@@ -1,0 +1,11 @@
+<theme>
+   <variables>
+      <systemName>Music Player</systemName>
+      <systemDescription>Powered by GMU an open source music player created by Johannes Heimansberg.</systemDescription>
+      <systemManufacturer>Various</systemManufacturer>
+      <systemReleaseYear>Various</systemReleaseYear>
+      <systemReleaseDate>Various</systemReleaseDate>
+      <systemReleaseDateFormated>Various</systemReleaseDateFormated>
+      <systemHardwareType>System</systemHardwareType>
+   </variables>
+</theme>

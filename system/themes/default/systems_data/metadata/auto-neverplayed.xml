@@ -1,0 +1,11 @@
+<theme>
+   <variables>
+      <systemName>Never Played</systemName>
+      <systemDescription>Quick access to the all of games in your library that you haven't played yet.</systemDescription>
+      <systemManufacturer>Various</systemManufacturer>
+      <systemReleaseYear>Various</systemReleaseYear>
+      <systemReleaseDate>Various</systemReleaseDate>
+      <systemReleaseDateFormated>Various</systemReleaseDateFormated>
+      <systemHardwareType>Collection</systemHardwareType>
+   </variables>
+</theme>

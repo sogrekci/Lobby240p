@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lobby240p — Player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #game { position: fixed; inset: 0; }
+  #load-error {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    color: #eee; font: 14px system-ui, sans-serif; text-align: center; padding: 20px;
+  }
+</style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="load-error">
+    Missing required parameters. Please open this window using the "PLAY" button in the main app.
+  </div>
+  <script src="js/player.js"></script>
+</body>
+</html>

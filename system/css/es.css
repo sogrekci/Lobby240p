@@ -1,0 +1,262 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+/* Ana sayfa düzeni — kullanıcının verdiği mockup'a (Untitled.html) birebir
+   uyacak şekilde yeniden yazıldı. style.css'teki :root değişkenlerini
+   kullanır, hiçbir mevcut kuralı değiştirmez. */
+
+:root{
+  --card-red: #c0266f;
+  --card-red-dark: #1a0f2e;
+  --card-ink: #f8e4ff;
+  --card-ink-muted: #d4a3e0;
+  --panel-bg: rgba(25, 10, 45, 0.85);
+  --panel-bg-soft: rgba(18, 7, 35, 0.75);
+  --accent-glow: #e879f9;
+}
+
+.es-body{
+  margin: 0; height: 100vh; overflow: hidden;
+  background: #0a0514;
+  font-family: 'Press Start 2P', var(--body-font);
+  color: var(--card-ink);
+}
+
+#splash-screen{
+  position: fixed; inset: 0; z-index: 1000;
+  margin: 0; padding: 0; border: none; cursor: pointer;
+  background: #000;
+  transition: opacity 0.4s ease;
+}
+#splash-screen img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+#splash-screen.hidden{ opacity: 0; pointer-events: none; }
+
+#fullscreen-prompt{
+  position: fixed; inset: 0; z-index: 1001;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity 0.3s ease;
+}
+#fullscreen-prompt.hidden{ opacity: 0; pointer-events: none; }
+
+.fs-prompt-buttons{
+  width: 418px; height: 418px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+
+.fs-btn{
+  width: 100%; border: none; cursor: pointer; border-radius: 8px;
+  font-family: 'Press Start 2P', var(--body-font); text-transform: uppercase;
+  color: white; background: linear-gradient(90deg, var(--card-red), var(--accent-glow));
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.fs-btn:hover{ transform: translateY(-3px); box-shadow: 0 10px 30px rgba(232, 121, 249, 0.5); }
+.fs-btn:active{ transform: translateY(0); }
+.fs-btn.selected{ outline: 3px solid white; box-shadow: 0 0 25px var(--accent-glow); }
+
+.fs-btn-big{ flex: none; height: 310px; font-size: 25px; line-height: 1.7; }
+.fs-btn-small{ flex: none; height: 90px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
+
+.fs-dont-ask{
+  position: fixed; right: 24px; bottom: 24px; z-index: 1002;
+  display: flex; align-items: center; gap: 8px;
+  color: white; font-size: 13px; cursor: pointer; user-select: none;
+}
+.fs-dont-ask input{ width: 16px; height: 16px; cursor: pointer; }
+
+#app-view{
+  position: relative;
+  height: 100vh; width: 100vw;
+  background: linear-gradient(155deg, var(--card-red-dark) 0%, #120822 100%);
+  display: flex;
+  box-sizing: border-box;
+}
+
+/* Oklar */
+.es-arrow{
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 58px; height: 58px; border-radius: 50%;
+  background: var(--panel-bg); border: 2px solid rgba(232, 121, 249, 0.3);
+  color: white; font-size: 28px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10; transition: all 0.25s;
+  box-shadow: 0 0 25px rgba(232, 121, 249, 0.25);
+}
+.es-arrow-left{ left: 30px; }
+.es-arrow-right{ right: 30px; }
+.es-arrow:hover{
+  background: rgba(232, 121, 249, 0.15);
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 0 35px var(--accent-glow);
+}
+.es-arrow:active{ transform: translateY(-50%) scale(0.96); }
+
+/* ---------- sol lejant ---------- */
+.es-sidebar{
+  flex-shrink: 0; width: 560px;
+  margin: 20px 0 20px 20px;
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(232, 121, 249, 0.2);
+  border-radius: 8px;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.6);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  z-index: 2;
+}
+
+.es-sidebar-title{
+  flex-shrink: 0; padding: 20px; text-align: center;
+  font-size: clamp(17px, 2.4vh, 24px); letter-spacing: 3px;
+  background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(232, 121, 249, 0.2);
+}
+
+.es-sidebar-search{ flex-shrink: 0; padding: 12px 12px 4px; }
+.es-sidebar-search input{
+  width: 100%; box-sizing: border-box;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(232, 121, 249, 0.2);
+  color: var(--card-ink); padding: 18px 14px; border-radius: 4px;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 12px;
+}
+.es-sidebar-search input::placeholder{ color: var(--card-ink-muted); }
+.es-sidebar-search input:focus{ outline: none; border-color: var(--accent-glow); background: rgba(255,255,255,0.12); }
+
+.es-sidebar-list{
+  flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
+  scrollbar-width: auto; scrollbar-color: var(--card-red) rgba(0,0,0,0.15);
+}
+.es-sidebar-list::-webkit-scrollbar{ width: 17px; }
+.es-sidebar-list::-webkit-scrollbar-track{ background: rgba(0,0,0,0.15); }
+.es-sidebar-list::-webkit-scrollbar-thumb{ background: var(--card-red); border-radius: 0; }
+.es-sidebar-list::-webkit-scrollbar-thumb:hover{ background: var(--accent-glow); }
+
+.es-game-desc-box{
+  scrollbar-width: auto; scrollbar-color: var(--card-red) rgba(0,0,0,0.15);
+}
+.es-game-desc-box::-webkit-scrollbar{ width: 17px; }
+.es-game-desc-box::-webkit-scrollbar-track{ background: rgba(0,0,0,0.15); }
+.es-game-desc-box::-webkit-scrollbar-thumb{ background: var(--card-red); border-radius: 0; }
+.es-game-desc-box::-webkit-scrollbar-thumb:hover{ background: var(--accent-glow); }
+
+.es-game-row{
+  padding: 15px; margin-bottom: 2px; border-radius: 4px; cursor: pointer; font-size: 14.5px;
+  line-height: 1.5; text-transform: uppercase;
+  color: var(--card-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.es-game-row:hover{ background: rgba(255,255,255,0.08); }
+.es-game-row.active{ background: rgba(255,255,255,0.1); color: white; }
+.es-sidebar-hint{ color: var(--card-ink-muted); font-size: 12px; padding: 10px 12px; }
+
+/* ---------- sağ taraf ---------- */
+.es-main{
+  flex: 1; min-width: 0;
+  margin: 20px 20px 20px 10px;
+  display: flex; flex-direction: column; gap: 18px;
+  z-index: 1;
+}
+
+/* üst 1/3: sadece sistem logosu */
+.es-system-panel{
+  position: relative;
+  flex: 1 1 0; min-height: 0; overflow: hidden;
+  background: var(--panel-bg-soft);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(232, 121, 249, 0.15);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;
+}
+.es-system-logo{
+  display: none; width: 70%; height: 70%;
+  background-size: contain; background-position: center; background-repeat: no-repeat;
+}
+.es-system-logo.visible{ display: block; }
+.es-system-logo-fallback{
+  margin: 0; text-align: center; color: var(--accent-glow);
+  font-size: clamp(20px, 3.4vh, 32px); letter-spacing: 1px; text-transform: uppercase;
+}
+.es-system-logo-fallback.hidden{ display: none; }
+
+/* alt 2/3: seçili oyun */
+.es-game-panel{
+  flex: 2 1 0; min-height: 0; overflow: hidden;
+  background: var(--panel-bg-soft);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(232, 121, 249, 0.15);
+  border-radius: 8px;
+  display: flex; flex-direction: column; gap: 22px; padding: 28px 20px 20px; box-sizing: border-box;
+}
+.es-game-title{
+  flex-shrink: 0; margin: 0; text-align: center; color: white;
+  text-shadow: 0 0 20px var(--accent-glow);
+  font-weight: 400; text-transform: uppercase;
+  font-size: clamp(28px, 4.4vh, 44px); line-height: 1.3; letter-spacing: 0.5px;
+}
+.es-game-body{ flex: 1; min-height: 0; display: flex; gap: 24px; }
+.es-game-media-col{
+  flex: 0 0 36%; height: 100%; min-height: 0;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.es-game-media-wrap{ position: relative; flex: 1; min-height: 0; }
+.es-game-media{
+  position: absolute; inset: 0; border-radius: 6px; overflow: hidden;
+  background-size: contain; background-position: center; background-repeat: no-repeat;
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(36px, 5vh, 60px); color: rgba(255,255,255,0.4);
+}
+.es-game-media.has-image{ font-size: 0; }
+.es-game-video{
+  display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 6px;
+}
+.es-game-video.visible{ display: block; }
+
+/* CRTFilterWebGL: kaynak canvas'ımız + kütüphanenin kendi oluşturduğu
+   WebGL katmanı (muhtemelen bir <canvas> daha) — ikisi de video ile aynı
+   alanı doldursun. */
+.es-game-media-wrap canvas{
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px;
+}
+.es-game-crt-source[hidden]{ display: none; }
+.es-game-info{ flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.es-game-desc-area{ flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; }
+.es-game-desc-box{ width: 100%; max-height: 85%; overflow-y: auto; padding-right: 6px; }
+.es-game-desc{
+  margin: 0; color: var(--card-ink-muted);
+  font-size: clamp(9.5px, 1.4vh, 12px); line-height: 2;
+}
+
+.es-play-btn{
+  flex-shrink: 0; width: 100%; text-align: center;
+  font-weight: 700; letter-spacing: 1.5px;
+  background: linear-gradient(90deg, #c0266f, #e879f9); color: white; border: none;
+  padding: 16px; font-size: 13px; cursor: pointer; border-radius: 6px;
+  transition: all 0.3s;
+}
+.es-play-btn:hover:not(:disabled){ transform: translateY(-2px); box-shadow: 0 10px 30px rgba(232, 121, 249, 0.5); }
+.es-play-btn:disabled{ opacity: 0.5; cursor: default; background: rgba(0,0,0,0.3); color: var(--card-ink); }
+
+/* ---------- paylaşılan meta rozet grid'i (oyun paneli) ---------- */
+.meta-grid{ flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.meta-chip{ background: rgba(0,0,0,0.22); padding: 5px 8px; border-radius: 4px; overflow: hidden; }
+.meta-chip-label{
+  font-size: 8.5px; letter-spacing: 0.5px; text-transform: uppercase;
+  color: var(--card-ink-muted); margin-bottom: 1px;
+}
+.meta-chip-value{ font-size: 11px; font-weight: 700; color: var(--card-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta-chip-value .stars{ color: #ffd166; letter-spacing: 2px; }
+.meta-chip-value .stars .dim{ color: rgba(255,255,255,0.25); }
+
+@media (max-width: 1100px){
+  #app-view{ flex-direction: column; overflow-y: auto; height: auto; min-height: 100vh; }
+  .es-sidebar{ width: auto; margin: 20px; max-height: 38vh; }
+  .es-main{ margin: 0 20px 20px; }
+  .es-game-body{ flex-direction: column; }
+  .es-game-media-col{ flex: 0 0 200px; width: 100%; }
+}
+
+@media (max-width: 768px){
+  .es-sidebar{ max-height: 32vh; }
+}
+
+@media (max-height: 480px), (max-width: 460px){
+  .fs-prompt-buttons{ width: 260px; height: 260px; gap: 12px; }
+  .fs-btn-big{ height: 193px; font-size: 16px; }
+  .fs-btn-small{ height: 55px; font-size: 9px; }
+}

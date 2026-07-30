@@ -1,0 +1,11 @@
+<theme>
+   <variables>
+      <systemName>Vertical Arcade Games</systemName>
+      <systemDescription>This collection automatically organizes arcade games that are played in TATE mode.</systemDescription>
+      <systemManufacturer>Various</systemManufacturer>
+      <systemReleaseYear>Various</systemReleaseYear>
+      <systemReleaseDate>Various</systemReleaseDate>
+      <systemReleaseDateFormated>Various</systemReleaseDateFormated>
+      <systemHardwareType>Collection</systemHardwareType>
+   </variables>
+</theme>

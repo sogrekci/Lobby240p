@@ -1,0 +1,31 @@
+/* Paylaşılan tema temeli: renk/font değişkenleri ve genel reset.
+   Eski sidebar/grid arayüzü kaldırıldı — sayfaya özel stiller artık
+   css/es.css içinde. */
+
+:root{
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --surface-raised: #eceef6;
+  --accent-marquee: #c77d00;
+  --accent-arcade: #d92851;
+  --accent-phosphor: #0d8f83;
+  --text: #1b1d2b;
+  --text-muted: #666a7f;
+  --border: #d7dae5;
+  --display-font: 'SFMono-Regular', ui-monospace, 'Courier New', monospace;
+  --body-font: -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+*{ box-sizing: border-box; }
+
+html, body{
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--body-font);
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}

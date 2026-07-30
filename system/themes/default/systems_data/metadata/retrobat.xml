@@ -1,0 +1,11 @@
+<theme>
+   <variables>
+      <systemName>Retrobat</systemName>
+      <systemDescription>Programs, scripts and utilities to manage the system and stand-alone emulators.</systemDescription>
+      <systemManufacturer>Various</systemManufacturer>
+      <systemReleaseYear>Various</systemReleaseYear>
+      <systemReleaseDate>Various</systemReleaseDate>
+      <systemReleaseDateFormated>Various</systemReleaseDateFormated>
+      <systemHardwareType>System</systemHardwareType>
+   </variables>
+</theme>

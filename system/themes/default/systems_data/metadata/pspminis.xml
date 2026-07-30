@@ -1,0 +1,12 @@
+<theme>
+   <variables>
+      <systemName>PSP Minis</systemName>
+      <systemDescription>PlayStation Minis, also known simply as minis, are a line of small, casual games available to download from the PlayStation Store.</systemDescription>
+      <systemManufacturer>Sony</systemManufacturer>
+      <systemReleaseYear>2004</systemReleaseYear>
+      <systemReleaseDate>2004-12-12</systemReleaseDate>
+      <systemReleaseDateFormated>December 12, 2004</systemReleaseDateFormated>
+      <systemHardwareType>Portable</systemHardwareType>
+      <systemColor>366DA7</systemColor>
+   </variables>
+</theme>

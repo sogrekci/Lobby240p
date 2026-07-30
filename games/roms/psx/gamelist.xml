@@ -1,0 +1,289 @@
+<?xml version="1.0"?>
+<gameList>
+	<provider>
+		<System>PSX</System>
+		<software>Skraper</software>
+		<database>ScreenScraper.fr</database>
+		<web>http://www.screenscraper.fr</web>
+	</provider>
+	<game id="98001" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>World Warrior Union</name>
+		<desc>You belong to the only labor union where every negotiation ends in a best-of-three. Special moves are collective bargaining tools and the grand prize is a slightly better cubicle. Features authentic office politics violence, performance reviews disguised as tournament brackets, and a final boss who is the embodiment of mandatory fun.</desc>
+		<rating>0.9</rating>
+		<releasedate>19910206T000000</releasedate>
+		<developer>Capcom of Shame</developer>
+		<publisher>Quarter Muncher Co.</publisher>
+		<genre>Fighting</genre>
+		<players>1-2</players>
+		<image>../../demo/2.png</image>
+		<video>../../demo/4.mp4</video>
+		<genreid>262</genreid>
+	</game>
+	<game id="98002" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Team Therapy Session</name>
+		<desc>You and a partner have been court-ordered into the same experimental therapy group where all issues are resolved through synchronized violence. Session goals include externalizing internal conflict and punching your feelings. What begins as healing quickly becomes an excuse to clear entire city blocks while calling it personal growth. Features co-op emotional damage and a final group hug that is actually a piledriver.</desc>
+		<rating>0.8</rating>
+		<releasedate>19870401T000000</releasedate>
+		<developer>Technos Japan of Elbows</developer>
+		<publisher>Lee Brothers Inc.</publisher>
+		<genre>Beat 'em up</genre>
+		<players>1-2</players>
+		<image>../../demo/5.png</image>
+		<video>../../demo/1.mp4</video>
+		<genreid>263</genreid>
+	</game>
+	<game id="98003" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Quarter-Circle Burnout</name>
+		<desc>You have performed the same quarter-circle motion so many times that your wrist has filed a formal complaint. Every special move is muscle memory and mild regret. The tournament continues, the opponents keep coming, and your physical therapist has started charging overtime. Features authentic input lag of the soul and a final boss who is just the concept of one more match.</desc>
+		<rating>0.9</rating>
+		<releasedate>19910206T000000</releasedate>
+		<developer>Capcom of Shame</developer>
+		<publisher>Quarter Muncher Co.</publisher>
+		<genre>Fighting</genre>
+		<players>1-2</players>
+		<image>../../demo/1.png</image>
+		<video>../../demo/3.mp4</video>
+		<genreid>262</genreid>
+	</game>
+	<game id="98004" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Warehouse Shelf Optimizer</name>
+		<desc>You are a logistics expert whose entire career is stacking colored blocks in the most efficient way possible. The warehouse never stops receiving new shipments and the shelves keep getting taller. One wrong placement and the entire structure collapses into a cascade of regret. Features authentic warehouse anxiety, gravity as your greatest enemy, and a final shift where management demands you clear 999 lines before going home.</desc>
+		<rating>0.95</rating>
+		<releasedate>19840606T000000</releasedate>
+		<developer>Alexey Pajitnov's Revenge</developer>
+		<publisher>Soviet Puzzle Ministry</publisher>
+		<genre>Puzzle</genre>
+		<players>1</players>
+		<image>../../demo/4.png</image>
+		<video>../../demo/2.mp4</video>
+		<genreid>261</genreid>
+	</game>
+	<game id="98005" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Demon Pest Control</name>
+		<desc>You run the only licensed pest control service in Hell. Imps in the walls, lost souls in the attic, and a client base that pays in screaming. Your methods are thorough, your reviews are mixed, and the only way to get promoted is to successfully exterminate the previous manager. Features realistic corporate horror and a final contract against the concept of eternal warranty.</desc>
+		<rating>0.85</rating>
+		<releasedate>19930901T000000</releasedate>
+		<developer>id Software of HR</developer>
+		<publisher>Infernal Resources Ltd.</publisher>
+		<genre>Shooter</genre>
+		<players>1</players>
+		<image>../../demo/3.png</image>
+		<video>../../demo/5.mp4</video>
+		<genreid>264</genreid>
+	</game>
+	<game id="98006" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Tournament HR</name>
+		<desc>The world's greatest fighting tournament is actually just a poorly disguised human resources conference. Every match is a performance review in disguise, every special move is a corporate buzzword, and the grand prize is a slightly better cubicle. You must defeat opponents named things like Synergy and Q3 Projections while trying not to get written up for excessive fireballs. Features authentic office politics violence.</desc>
+		<rating>0.9</rating>
+		<releasedate>19910206T000000</releasedate>
+		<developer>Capcom of Shame</developer>
+		<publisher>Quarter Muncher Co.</publisher>
+		<genre>Fighting</genre>
+		<players>1-2</players>
+		<image>../../demo/2.png</image>
+		<video>../../demo/1.mp4</video>
+		<genreid>262</genreid>
+	</game>
+	<game id="98007" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Demon HR</name>
+		<desc>Welcome to the human resources department of Hell. Your daily tasks include onboarding new demons, processing eternal torment requests, and mediating conflicts between imps who refuse to share the office microwave. Performance reviews involve literal fire, the benefits package is damnation, and the only way to get promoted is to successfully fire the previous manager into a lava pit.</desc>
+		<rating>0.85</rating>
+		<releasedate>19930901T000000</releasedate>
+		<developer>id Software of HR</developer>
+		<publisher>Infernal Resources Ltd.</publisher>
+		<genre>Shooter</genre>
+		<players>1</players>
+		<image>../../demo/5.png</image>
+		<video>../../demo/3.mp4</video>
+		<genreid>264</genreid>
+	</game>
+	<game id="98008" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Punching Strangers International</name>
+		<desc>You work for a global organization dedicated to punching people you have never met. Assignments arrive by mysterious envelope, destinations vary from back alleys to boardrooms, and the only consistent rule is that someone must leave with a black eye. Features authentic international violence logistics, zero background checks, and a final boss who is just the concept of diplomatic immunity.</desc>
+		<rating>0.8</rating>
+		<releasedate>19891201T000000</releasedate>
+		<developer>Capcom Street Cleanup</developer>
+		<publisher>Haggar's Gym</publisher>
+		<genre>Beat 'em up</genre>
+		<players>1-2</players>
+		<image>../../demo/1.png</image>
+		<video>../../demo/4.mp4</video>
+		<genreid>263</genreid>
+	</game>
+	<game id="98009" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Muscle vs Aliens</name>
+		<desc>You are a heavily muscled soldier whose only strategy is more guns. Aliens have invaded and the only thing standing between Earth and total annihilation is your complete inability to take cover. Run forward, shoot everything, die, respawn, repeat. Features authentic 80s action hero logic, infinite ammo anxiety, and a final boss who is just a bigger version of the first enemy.</desc>
+		<rating>0.9</rating>
+		<releasedate>19870220T000000</releasedate>
+		<developer>Konami of Spreads</developer>
+		<publisher>Bill &amp; Lance Survival</publisher>
+		<genre>Run and Gun</genre>
+		<players>1-2</players>
+		<image>../../demo/4.png</image>
+		<video>../../demo/2.mp4</video>
+		<genreid>266</genreid>
+	</game>
+	<game id="98010" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Mars Safety Violations</name>
+		<desc>You are a space marine whose entire mission is a walking OSHA nightmare. No helmet protocol, no buddy system, just pure aggression and an unreasonable amount of ammunition. The demons keep coming and the safety inspector keeps leaving voicemails. Features authentic workplace hazards, soul-crushing environments, and a final boss who is just the concept of proper PPE.</desc>
+		<rating>0.9</rating>
+		<releasedate>19931210T000000</releasedate>
+		<developer>id Software of HR</developer>
+		<publisher>Infernal Resources Ltd.</publisher>
+		<genre>Shooter</genre>
+		<players>1</players>
+		<image>../../demo/3.png</image>
+		<video>../../demo/5.mp4</video>
+		<genreid>264</genreid>
+	</game>
+	<game id="98011" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Forklift Certified Ape</name>
+		<desc>You are a large ape responsible for the entire banana logistics network of a tropical island. Barrels must roll, platforms must be timed, and the little man in the red hat keeps interfering with deliveries. One wrong move and the whole supply chain collapses into a pile of bruised fruit and broken dreams. Features industrial barrel physics and primate management stress.</desc>
+		<rating>0.8</rating>
+		<releasedate>19810709T000000</releasedate>
+		<developer>Nintendo Barrel Works</developer>
+		<publisher>Kong's Construction</publisher>
+		<genre>Platform</genre>
+		<players>1-2</players>
+		<image>../../demo/2.png</image>
+		<video>../../demo/1.mp4</video>
+		<genreid>257</genreid>
+	</game>
+	<game id="98012" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Diet Starts Tomorrow</name>
+		<desc>You are a perfect circle of pure consumption. Your only purpose is to eat every small pellet in a maze while four colorful ghosts try to stop your dietary rampage. There is no deeper meaning, no character arc, just the endless pursuit of more dots and the growing realization that you will never be full. Features authentic midlife crisis energy and power pellets that temporarily make you feel in control.</desc>
+		<rating>0.9</rating>
+		<releasedate>19800522T000000</releasedate>
+		<developer>Namco Almost</developer>
+		<publisher>Dot Devourers Ltd.</publisher>
+		<genre>Maze</genre>
+		<players>1-2</players>
+		<image>../../demo/5.png</image>
+		<video>../../demo/3.mp4</video>
+		<genreid>260</genreid>
+	</game>
+	<game id="98013" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Corporate Anger Management</name>
+		<desc>You have been sentenced to mandatory anger management classes after an incident involving a stapler and three middle managers. The classes take place in a fighting tournament where every participant is a former office worker with unresolved issues. Special moves include Passive-Aggressive Hadouken and Reply-All Uppercut. Features authentic workplace rage and a final boss who is the embodiment of per my last email.</desc>
+		<rating>0.9</rating>
+		<releasedate>19910206T000000</releasedate>
+		<developer>Capcom of Shame</developer>
+		<publisher>Quarter Muncher Co.</publisher>
+		<genre>Fighting</genre>
+		<players>1-2</players>
+		<image>../../demo/1.png</image>
+		<video>../../demo/4.mp4</video>
+		<genreid>262</genreid>
+	</game>
+	<game id="98014" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Eight Lives Weren't Enough</name>
+		<desc>You have died so many times that the respawn system has started sending formal rejection letters. Every continue deducts a small part of your soul as a processing fee. The game itself has grown tired of your persistence and has begun placing increasingly unfair obstacles just to make you quit. Features authentic stubbornness and a final screen that simply says please stop.</desc>
+		<rating>0.9</rating>
+		<releasedate>19870220T000000</releasedate>
+		<developer>Konami of Spreads</developer>
+		<publisher>Bill &amp; Lance Survival</publisher>
+		<genre>Run and Gun</genre>
+		<players>1-2</players>
+		<image>../../demo/4.png</image>
+		<video>../../demo/2.mp4</video>
+		<genreid>266</genreid>
+	</game>
+	<game id="98015" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Scenic Traffic Crimes</name>
+		<desc>You bought the red convertible, quit the stable job, and hit the open road. The scenery is beautiful, the music is perfect, and the timer is laughing at every life choice that led you here. Features authentic midlife acceleration, scenic traffic crimes, and a final stretch where you realize the real destination was always the gas station.</desc>
+		<rating>0.8</rating>
+		<releasedate>19860920T000000</releasedate>
+		<developer>Sega of Speed Limits</developer>
+		<publisher>Sunset Boulevard Games</publisher>
+		<genre>Racing</genre>
+		<players>1</players>
+		<image>../../demo/3.png</image>
+		<video>../../demo/5.mp4</video>
+		<genreid>265</genreid>
+	</game>
+	<game id="98016" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Corporate Block Alignment</name>
+		<desc>You are a logistics expert whose entire career is stacking colored blocks under the constant threat of gravity. The spreadsheet never ends and management has decided that one more line is a valid overtime policy. Features authentic late-shift despair, gravity as a performance metric, and a final level where the blocks form the words please clock out.</desc>
+		<rating>0.95</rating>
+		<releasedate>19840606T000000</releasedate>
+		<developer>Alexey Pajitnov's Revenge</developer>
+		<publisher>Soviet Puzzle Ministry</publisher>
+		<genre>Puzzle</genre>
+		<players>1</players>
+		<image>../../demo/2.png</image>
+		<video>../../demo/1.mp4</video>
+		<genreid>261</genreid>
+	</game>
+	<game id="98017" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Round Thing Eats Everything</name>
+		<desc>You are a perfect circle of pure consumption. Your only purpose is to eat every small pellet in a maze while four colorful ghosts try to stop your dietary rampage. There is no deeper meaning, no character arc, just the endless pursuit of more dots and the growing realization that you will never be full. Features authentic midlife crisis energy and power pellets that temporarily make you feel in control.</desc>
+		<rating>0.9</rating>
+		<releasedate>19800522T000000</releasedate>
+		<developer>Namco Almost</developer>
+		<publisher>Dot Devourers Ltd.</publisher>
+		<genre>Maze</genre>
+		<players>1-2</players>
+		<image>../../demo/5.png</image>
+		<video>../../demo/3.mp4</video>
+		<genreid>260</genreid>
+	</game>
+	<game id="98018" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Two Guys One Street</name>
+		<desc>Two brothers, one extremely long street, and an endless supply of people who need punching. You and your sibling have decided the best way to rescue your kidnapped friend is to walk in a straight line while elbowing everyone in the face. No complex plans, no stealth, just pure cooperative violence from one end of the city to the other. Features authentic brotherly arguments mid-combo.</desc>
+		<rating>0.8</rating>
+		<releasedate>19870401T000000</releasedate>
+		<developer>Technos Japan of Elbows</developer>
+		<publisher>Lee Brothers Inc.</publisher>
+		<genre>Beat 'em up</genre>
+		<players>1-2</players>
+		<image>../../demo/1.png</image>
+		<video>../../demo/4.mp4</video>
+		<genreid>263</genreid>
+	</game>
+	<game id="98019" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Fireball Accountant</name>
+		<desc>You are a highly specialized consultant whose only deliverable is a perfectly timed fireball. Clients pay premium rates for projectile-based conflict resolution. Your spreadsheets track hadouken efficiency ratios and quarterly ki expenditure. Features authentic corporate spellcasting, performance reviews disguised as best-of-three matches, and a final audit against a rival who prefers the sonic boom.</desc>
+		<rating>0.9</rating>
+		<releasedate>19910206T000000</releasedate>
+		<developer>Capcom of Shame</developer>
+		<publisher>Quarter Muncher Co.</publisher>
+		<genre>Fighting</genre>
+		<players>1-2</players>
+		<image>../../demo/4.png</image>
+		<video>../../demo/2.mp4</video>
+		<genreid>262</genreid>
+	</game>
+	<game id="98020" source="ScreenScraper.fr">
+		<path>../../demo/demogame.zip</path>
+		<name>Neighborhood Chiropractors</name>
+		<desc>You and your brother offer free spinal adjustments to everyone on the street, whether they want them or not. Your methods involve elbows, flying kicks, and the occasional bicycle. The neighborhood has never had better posture or more emergency room visits. Features cooperative violence disguised as healthcare, authentic brotherly arguments mid-combo, and a final patient who is just the concept of informed consent.</desc>
+		<rating>0.8</rating>
+		<releasedate>19870401T000000</releasedate>
+		<developer>Technos Japan of Elbows</developer>
+		<publisher>Lee Brothers Inc.</publisher>
+		<genre>Beat 'em up</genre>
+		<players>1-2</players>
+		<image>../../demo/3.png</image>
+		<video>../../demo/5.mp4</video>
+		<genreid>263</genreid>
+	</game>
+</gameList>

@@ -1,0 +1,12 @@
+<theme>
+   <variables>
+      <systemName>Commodore 128</systemName>
+      <systemDescription>The Commodore 128, also known as the C128, C-128, C= 128, is the last 8-bit home computer that was commercially released by Commodore. Introduced in January 1985 at the CES in Las Vegas, it appeared three years after its predecessor, the Commodore 64, the bestselling computer of the 1980s.</systemDescription>
+      <systemManufacturer>Commodore</systemManufacturer>
+      <systemReleaseYear>1985</systemReleaseYear>
+      <systemReleaseDate>1985</systemReleaseDate>
+      <systemReleaseDateFormated>1985</systemReleaseDateFormated>
+      <systemHardwareType>Computer</systemHardwareType>
+      <systemColor>315E98</systemColor>
+   </variables>
+</theme>

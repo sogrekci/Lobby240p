@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gameList>
+  <game>
+    <path>./roms/Normal Game.nes</path>
+    <name>Normal Game</name>
+    <desc>Deterministic fixture entry.</desc>
+    <image>./media/images/Normal Game.png</image>
+    <thumbnail>./media/thumbnails/Normal Game-thumb.png</thumbnail>
+    <marquee>./media/marquees/Normal Game-logo.png</marquee>
+    <video>./media/videos/Normal Game.mp4</video>
+  </game>
+  <game>
+    <path>./roms/Missing Game.nes</path>
+    <name>Missing ROM Entry</name>
+    <image>./media/images/Missing Game.png</image>
+  </game>
+  <game>
+    <path>./roms/Odd 100% + 日本 O&apos;Brien [v1] &amp; More.NES</path>
+    <name>Path Edge Game</name>
+  </game>
+</gameList>

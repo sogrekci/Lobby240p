@@ -1,0 +1,55 @@
+# Changelog
+
+## [1.0.0] - Unreleased
+
+### Added
+
+- Local-first system and game browsing with EmulationStation-style gamelists
+  and conservative filesystem fallback discovery.
+- Artwork/video previews, CRT treatment, BIOS status, and popup-based
+  EmulatorJS launching with stable per-game identity.
+- Remembered selection, Recently Played, Favorites, play counts, Most Played,
+  Never Played, Forgotten Games, and Surprise discovery.
+- Read-only Library Health diagnostics for ROM, media, BIOS, system and core
+  mapping issues.
+- Mouse, keyboard and standard Gamepad API launcher navigation.
+- A zero-dependency Node test suite with deterministic, non-playable fixtures.
+
+### Changed
+
+- Library discovery now distinguishes launch descriptors from obvious junk,
+  patches, checksums and disc sidecars while keeping explicit gamelists
+  authoritative.
+- Errors, recovery actions, popup failures, BIOS states and EmulatorJS loader
+  fallback are visible in the launcher/player instead of being console-only.
+- The public documentation now records the mixed-license asset boundary,
+  system-logo lineage, demo-media provenance, and end-user packaging boundary.
+
+### Fixed
+
+- Stale system, BIOS and media callbacks can no longer reclaim the UI after
+  newer navigation.
+- Missing/corrupt preview media falls back deterministically, and failed CRT
+  attachment rolls back to usable plain video.
+- Range, request-body, method and startup errors are handled locally and
+  consistently.
+
+### Security
+
+- The server binds to `127.0.0.1` and serves only explicit application/library
+  roots.
+- Lexical and physical path containment reject traversal and symlink escape.
+- Static methods, request sizes, byte ranges and API input shapes are bounded
+  and validated.
+
+### Known limitations
+
+- The default EmulatorJS `stable` CDN is floating; Lobby240p v1 was tested
+  against version 4.2.3 as observed on 2026-08-15. Install a matching local
+  runtime for reproducible/offline launches.
+- BIOS checks verify expected-file existence, not hashes or archive contents.
+- Firefox/Safari, every emulator core, controller popup activation and Windows
+  junction behavior have not been exhaustively tested.
+- Optional logos/metadata and demo media are third-party material under the
+  separately documented non-commercial/share-alike notices; Lobby240p's MIT
+  license does not relicense them.

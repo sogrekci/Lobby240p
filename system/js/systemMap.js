@@ -5,25 +5,10 @@
 // games/roms/ altındaki klasör adıyla birebir aynı olmalı (ör. 3ds.xml ->
 // games/roms/3ds/).
 //
-// EmulatorJS'in çekirdek (core) adı bu XML dosyalarında yer almıyor —
-// bu yalnızca EmulatorJS'e özgü bir isimlendirme. Çoğu sistemde klasör adı
-// zaten EmulatorJS core adıyla aynı (ör. "gba" -> "gba"), bu yüzden sadece
-// gerçekten FARKLI olan istisnalar için küçük bir eşleme tablosu tutuyoruz.
-const CORE_OVERRIDES = {
-  megadrive: 'segaMD',
-  genesis: 'segaMD',
-  mastersystem: 'segaMS',
-  gamegear: 'segaGG',
-  segacd: 'segaCD',
-  saturn: 'segaSaturn',
-  ps1: 'psx',
-  virtualboy: 'vb',
-  pcengine: 'pce',
-  neogeopocket: 'ngp',
-  mame: 'mame2003',
-  fbneo: 'arcade',
-  gbc: 'gb', // GBC oyunları da EmulatorJS'te ayrı bir çekirdek değil, "gb" çekirdeğiyle çalışıyor
-};
+// Klasör/system ID ile EmulatorJS core ID aynı namespace değildir. Ortak
+// alias sözleşmesi systemDefinitions.js'dedir; server tarafındaki ROM policy
+// de aynı kaynağı kullanır. Bilinmeyen bir ID core diye sessizce geçirilmez.
+const { getSystemDefinition } = LobbySystemDefinitions;
 
 // EmulatorJS'in resmi sistem sayfalarından (emulatorjs.org/docs/systems/*)
 // derlenmiş BIOS dosya adları. "required: true" olanlar olmadan oyun hiç
@@ -44,7 +29,6 @@ const CORE_OVERRIDES = {
 // ihtiyaç duyarsa onu buluyor.
 const BIOS_MAP = {
   psx: { file: 'psx.zip', required: true },           // scph5500/5501/5502/7001/101.bin, PSXONPSP660.bin, vs. hepsi bir arada
-  ps1: { file: 'psx.zip', required: true },
   '3do': { file: '3do.zip', required: true },          // panafz1/panafz10/goldstar/sanyotry/3do_arcade_saot.bin, vs. hepsi bir arada
   segacd: { file: 'segacd.zip', required: true },      // bios_CD_U.bin + bios_CD_E.bin + bios_CD_J.bin
   mastersystem: { file: 'mastersystem.zip', required: false }, // bios_U.sms + bios_E.sms
@@ -53,13 +37,11 @@ const BIOS_MAP = {
   lynx: { file: 'lynxboot.img', required: true },
   coleco: { file: 'colecovision.rom', required: true },
   megadrive: { file: 'bios_MD.bin', required: false },
-  genesis: { file: 'bios_MD.bin', required: false },
   gamegear: { file: 'bios.gg', required: false },
   nds: { file: 'nds.zip', required: true },            // bios7.bin + bios9.bin + firmware.bin bir arada
   c64: { file: 'c64.zip', required: false },
   c128: { file: 'c128.zip', required: false },
   gb: { file: 'gb.zip', required: false },
-  gbc: { file: 'gb.zip', required: false },
   gba: { file: 'gb.zip', required: false }, // gba çekirdeği (mGBA) gb/gbc roms'ları da oynatabiliyor, aynı bios havuzunu paylaşıyor
   nes: { file: 'nes.zip', required: false },  // Famicom bios varyantları
   snes: { file: 'snes.zip', required: false }, // Super Famicom bios varyantları
@@ -110,9 +92,11 @@ async function loadSystemLabels(systemIds) {
 }
 
 function getSystemInfo(systemId) {
+  const definition = getSystemDefinition(systemId);
   return {
     label: systemLabelCache[systemId] || defaultLabel(systemId),
-    core: CORE_OVERRIDES[systemId] || systemId,
-    bios: BIOS_MAP[systemId] || null, // { file, required } veya null
+    core: definition?.core || null,
+    supported: Boolean(definition?.core),
+    bios: definition?.biosKey ? (BIOS_MAP[definition.biosKey] || null) : null,
   };
 }

@@ -1,5 +1,7 @@
 @echo off
 cd /d "%~dp0system"
-start "" http://localhost:8080/
+set "LOBBY240P_OPEN_BROWSER=1"
 node server.js
+set "LOBBY240P_EXIT_CODE=%ERRORLEVEL%"
 pause
+exit /b %LOBBY240P_EXIT_CODE%

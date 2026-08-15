@@ -1,224 +1,515 @@
 # Lobby240p
 
-Lobby240p is a portable, self-contained retro game browser and launcher.
-It runs entirely in your browser (via a tiny local Node.js server), scans
-your own ROM archive, shows box art / preview videos / metadata, and
-launches games with in-browser emulation ([EmulatorJS](https://emulatorjs.org)) —
-no database, no cloud account, no installation beyond Node.js.
+Lobby240p is a local-first retro game library and launcher with a deliberately
+chunky pixel/CRT personality. It reads a personal game archive directly from
+the filesystem, presents EmulationStation-style metadata and media, and opens
+games in a separate [EmulatorJS](https://emulatorjs.org/) player window.
 
-## Folder structure
+It is a small, single-user application: plain HTML, CSS and JavaScript; one
+zero-dependency Node.js server; no database; no build step; no account; and no
+Lobby240p telemetry. The folder can be renamed or moved without changing its
+configuration.
 
-```
-Lobby240p/                          <- rename this folder to anything you like
-├── README.md
-├── start.sh                        <- double-click to launch on macOS/Linux
-├── start.bat                       <- double-click to launch on Windows
-│
-├── system/                         <- the app itself — you normally don't need to touch this
-│   ├── server.js                   <- the local Node.js server
-│   ├── index.html                  <- main page
-│   ├── player.html                 <- EmulatorJS opens in its own window from here
-│   ├── css/
-│   ├── js/
-│   ├── fonts/
-│   ├── img/
-│   ├── emulators/
-│   │   └── data/                   <- (optional) offline copy of EmulatorJS, see below
-│   └── themes/
-│       └── default/
-│           └── systems_data/       <- (optional) system logos/art/descriptions, see below
-│               ├── logo/           <- <systemId>.svg   (console logo)
-│               └── metadata/       <- <systemId>.xml   (name/manufacturer/description)
-│
-└── games/                          <- YOUR content goes here
-    ├── bios/                       <- BIOS files, see the BIOS section below
-    │   ├── psx.zip
-    │   ├── 3do.zip
-    │   ├── segacd.zip
-    │   ├── lynxboot.img
-    │   └── ...
-    │
-    └── roms/                       <- one folder per system
-        ├── nes/
-        │   ├── gamelist.xml        <- optional, see below
-        │   ├── media/
-        │   │   ├── images/
-        │   │   │   └── Super Mario Bros.png
-        │   │   └── videos/
-        │   │       └── Super Mario Bros.mp4
-        │   └── roms/
-        │       └── Super Mario Bros.zip
-        │
-        ├── snes/
-        │   └── ...
-        ├── psx/
-        │   └── ...
-        └── <any other system>/
-            └── ...
-```
+> **Project status:** v1.0.0 release candidate. Lobby240p is intended for a
+> trusted local machine and a personal, legally obtained ROM/BIOS library. It
+> is not a ROM store, scraper, cloud service or universal emulator frontend.
 
-The name of each folder under `games/roms/` (`nes`, `snes`, `psx`, `nds`,
-`megadrive`, ...) determines which system it is. Use the short,
-lowercase names used by EmulationStation / Batocera / RetroPie / ES-DE —
-the same names EmulatorJS itself uses for its systems
-(see [emulatorjs.org/docs/systems](https://emulatorjs.org/docs/systems)).
+## What it does
+
+### Library and launch
+
+- Discovers systems from folders under `games/roms/`.
+- Reads EmulationStation/Batocera/RetroPie/ES-DE-style `gamelist.xml` files.
+- Falls back to conservative filesystem scanning when no usable gamelist is
+  available, filtering obvious documents, patches, checksums and disc
+  sidecars instead of presenting every file as a game.
+- Supports common cartridge, archive, optical-disc and M3U layouts through a
+  small per-system ROM policy.
+- Verifies gamelist ROM references before displaying them.
+- Uses video previews when available, then artwork in the order `image` →
+  `thumbnail` → `marquee` → placeholder.
+- Applies the bundled WebGL CRT treatment to preview video, with automatic
+  plain-video fallback if WebGL is unavailable.
+- Detects mapped BIOS files, distinguishes required and optional firmware, and
+  never passes a missing BIOS URL to EmulatorJS.
+- Gives every launch a deterministic numeric `EJS_gameID` based on the resolved
+  core and raw ROM path, keeping EmulatorJS saves/states/cache separated with
+  extremely high probability.
+
+### Personal library state
+
+Lobby240p stores a small versioned record in the browser's `localStorage`. It
+contains only stable library identities and local usage state—never ROM data or
+absolute filesystem paths.
+
+- Remembers the last selected system and game.
+- Records a play only after the player popup is successfully created.
+- Tracks last-played time and aggregate play count.
+- Supports persistent Favorites.
+- Provides cross-system discovery views for:
+  - Recently Played (the 12 newest current games)
+  - Favorites
+  - Most Played
+  - Never Played
+  - Forgotten Games (played, but not for 90 days)
+- Offers **Surprise**, which selects a random current, launchable game without
+  launching it or recording a play.
+
+Removed or renamed games are not offered as broken discovery actions. Their
+small historical records may remain in local storage for future reconciliation.
+
+### Library Health
+
+**Library Health** is a read-only, on-demand diagnostics view. It reports:
+
+- detected, playable, empty and unavailable systems;
+- playable games and files ignored by fallback ROM scanning;
+- gamelist entries whose ROM files are missing;
+- missing artwork/video references and games without preview media;
+- mapped, present, missing or failed BIOS checks; and
+- systems with no compatible EmulatorJS core mapping.
+
+Diagnostics never renames, moves, repairs, hashes or deletes library files.
 
 ## Requirements
 
-- **Node.js** (any recent version, LTS recommended) — download from
-  [nodejs.org](https://nodejs.org). Nothing else is installed: no npm
-  packages, no database, no web server software like nginx or Apache.
+- **Node.js 18 or newer**. No npm install is needed.
+- A current desktop browser. Current Chromium/Chrome is the primary tested
+  path; see [Browser notes](#browser-notes).
+- Internet access when launching a game through the default EmulatorJS CDN,
+  **or** a compatible local EmulatorJS data directory for offline launches.
+- Your own legally obtained ROM and BIOS files.
 
-## Running the app
+## Start Lobby240p
 
-**Windows:** double-click `start.bat`.
-**macOS / Linux:** double-click `start.sh` (or run `./start.sh` in a terminal).
+### macOS or Linux
 
-Both scripts just start the local server and open your browser. If you'd
-rather run it manually:
+From the project folder:
 
-```bash
-cd Lobby240p/system   # use whatever you renamed the root folder to
+```sh
+chmod +x start.sh   # needed only if the executable bit was not preserved
+./start.sh
+```
+
+### Windows
+
+Double-click `start.bat`, or run it from Command Prompt.
+
+Both scripts start the server first and then ask the operating system to open:
+
+```text
+http://127.0.0.1:8080/
+```
+
+You can also start it manually:
+
+```sh
+cd system
 node server.js
 ```
 
-Then open **http://localhost:8080/** in your browser.
+Lobby240p binds only to `127.0.0.1`; it is not exposed to the LAN. If port
+`8080` is busy, the server prints a clear startup error and exits nonzero. For
+a temporary alternate port:
 
-## Adding your games
-
-Create one folder per system under `games/roms/`, for example:
-
-```
-games/roms/nes/
-games/roms/snes/
-games/roms/psx/
+```sh
+PORT=18080 node system/server.js
 ```
 
-Inside each system folder, put your ROM files. They can sit directly in
-the system folder, or inside any subfolder (a common convention is
-`roms/` or `mylovelypixels/` :) ) — the app scans a few levels deep automatically.
+## Library layout
 
-### Option A — you have a `gamelist.xml` (EmulationStation / Batocera / RetroPie / ES-DE style)
+```text
+Lobby240p/                    # this folder may have any name
+├── games/
+│   ├── bios/                 # BIOS files; flat, exact names described below
+│   └── roms/
+│       ├── nes/              # filesystem/system ID
+│       │   ├── gamelist.xml  # optional
+│       │   ├── Game.zip
+│       │   └── media/
+│       │       ├── images/
+│       │       └── videos/
+│       └── psx/
+│           ├── gamelist.xml  # optional
+│           └── discs/
+│               ├── Game.cue
+│               └── Game.bin
+└── system/                   # Lobby240p application; do not put ROMs here
+```
 
-Just place your existing `gamelist.xml` (and its `media/images/` and
-`media/videos/` folders, produced by a scraper like Skyscraper or
-EmulationStation's own scraper) inside the system folder, exactly as
-they came from your scraper. Lobby240p reads these fields per game:
+Every direct child directory of `games/roms/` is a system. Its folder ID is the
+stable library identity. It is **not necessarily the EmulatorJS core ID**:
+Lobby240p maps, for example, `atari5200` → `a5200`, `famicom` → `nes` and
+`megadrive` → `segaMD`. Do not rename library folders to match core names.
 
-| `gamelist.xml` tag | Used for |
+### Recognized system folder IDs
+
+These IDs have an explicit current core and fallback-scan policy. Aliases on
+the same row share the listed EmulatorJS core.
+
+| Folder IDs | EmulatorJS core |
 |---|---|
-| `<path>` | the ROM file |
-| `<name>` | game title |
-| `<desc>` | description |
-| `<image>` | cover art |
-| `<video>` | preview video (plays once when selected, then falls back to the image) |
-| `<thumbnail>` / `<marquee>` | fallback image if `<image>` is missing |
-| `<rating>` | star rating |
-| `<releasedate>` | release year |
-| `<developer>` / `<publisher>` | credits |
-| `<genre>` | genre |
-| `<players>` | player count |
+| `nes`, `famicom`, `fds` | `nes` |
+| `snes`, `sfc` | `snes` |
+| `gb`, `gbc` | `gb` |
+| `gba` | `gba` |
+| `n64` | `n64` |
+| `nds` | `nds` |
+| `virtualboy`, `vb` | `vb` |
+| `megadrive`, `genesis`, `segamd` | `segaMD` |
+| `sega32x`, `32x` | `sega32x` |
+| `mastersystem`, `segams` | `segaMS` |
+| `gamegear`, `segagg` | `segaGG` |
+| `segacd` | `segaCD` |
+| `segasaturn`, `saturn` | `segaSaturn` |
+| `atari2600` | `atari2600` |
+| `atari5200`, `a5200` | `a5200` |
+| `atari7800` | `atari7800` |
+| `jaguar`, `atarijaguar` | `jaguar` |
+| `lynx`, `atarilynx` | `lynx` |
+| `coleco`, `colecovision` | `coleco` |
+| `pcengine`, `pce` | `pce` |
+| `pcfx` | `pcfx` |
+| `neogeopocket`, `ngp` | `ngp` |
+| `wonderswan`, `wonderswancolor`, `ws` | `ws` |
+| `c64`, `c128`, `pet`, `plus4`, `vic20` | matching computer core |
+| `amiga` | `amiga` |
+| `ps1`, `psx` | `psx` |
+| `3do`, `psp`, `3ds` | matching core |
+| `arcade`, `fbneo` | `arcade` |
+| `mame`, `mame2003` | `mame2003` |
+| `dos` | `dos` |
 
-Games listed in `gamelist.xml` whose ROM file can't actually be found on
-disk are silently skipped — so it's fine if your `gamelist.xml` covers a
-bigger collection than what you've actually copied into this archive.
+`segacd32x` is recognized conservatively for browsing/diagnostics but has no
+documented compatible core in the current map, so PLAY remains disabled.
+Completely unknown folder IDs accept only `.zip`/`.7z` during fallback scans
+and remain non-launchable until a deliberate core mapping is added.
 
-### Option B — you don't have a `gamelist.xml`
+The source of truth is
+[`system/js/systemDefinitions.js`](system/js/systemDefinitions.js); the exact
+extension groups are in [`system/romPolicy.js`](system/romPolicy.js).
 
-No problem — just drop your ROM files into the system folder (with or
-without a subfolder). Lobby240p will:
+## Gamelists and media
 
-- List every ROM file it finds, using the **file name (without
-  extension)** as the game's title.
-- Look for a matching cover image in `<system>/media/images/` and a
-  matching preview video in `<system>/media/videos/` — matched by exact
-  file name (without extension), any image/video format. For example, a
-  ROM named `Chrono Trigger.zip` will automatically pick up
-  `media/images/Chrono Trigger.png` and/or `media/videos/Chrono Trigger.mp4`
-  if present. Neither is required — games without matching media just
-  show a placeholder icon.
+Place `gamelist.xml` in the system folder. Lobby240p reads these fields:
 
-You can freely mix both approaches across different systems (some with
-`gamelist.xml`, some without).
+```xml
+<gameList>
+  <game>
+    <path>./Game.zip</path>
+    <name>Game</name>
+    <desc>...</desc>
+    <image>./media/images/Game.png</image>
+    <thumbnail>./media/thumbnails/Game.png</thumbnail>
+    <marquee>./media/marquees/Game.png</marquee>
+    <video>./media/videos/Game.mp4</video>
+    <rating>0.8</rating>
+    <releasedate>19900101T000000</releasedate>
+    <developer>...</developer>
+    <publisher>...</publisher>
+    <genre>...</genre>
+    <players>1-2</players>
+  </game>
+</gameList>
+```
+
+Relative paths are resolved from the system directory. Explicit gamelist
+entries are authoritative regardless of extension, but an entry is displayed
+only when its ROM exists. Invalid XML is reported visibly and can be bypassed
+for that session with **SCAN FOLDER**; Lobby240p never rewrites the gamelist.
+
+Without a usable gamelist, the server scans non-hidden files up to four nested
+directory levels, skips `media/`, and applies the system's ROM policy. For disc
+libraries, `.cue`, `.ccd`, `.chd`, `.m3u` and selected single-file formats are
+launch entries; raw tracks such as `.bin`, `.img` and `.sub` are sidecars. An
+M3U hides uniquely matched disc entries that it references so a multi-disc game
+does not appear several times.
 
 ## BIOS files
 
-Some systems need BIOS file(s) to run games correctly. Put yours in
-`games/bios/`, directly (no subfolders), using the exact names below.
-You only need to add BIOS files for the systems you actually use.
+Put BIOS files directly in `games/bios/`. Filename matching is exact.
 
-Some systems only ever need a **single, specific BIOS file**. Others
-support several regional/hardware BIOS variants — for those, Lobby240p
-expects **one ZIP file containing all the variants you own** (placed
-flat inside the ZIP, no subfolders); EmulatorJS unpacks it automatically
-and picks whichever file the current game actually needs.
-
-**Systems that use a single BIOS file:**
-
-| System folder | BIOS file name | Required? |
+| System identity | Expected file | Status |
 |---|---|---|
-| `lynx` | `lynxboot.img` | Required |
-| `coleco` | `colecovision.rom` | Required |
-| `atari7800` | `7800 BIOS (U).rom` | Optional |
-| `megadrive` / `genesis` | `bios_MD.bin` | Optional |
-| `gamegear` | `bios.gg` | Optional |
+| `psx` / `ps1` | `psx.zip` | required |
+| `3do` | `3do.zip` | required |
+| `segacd` | `segacd.zip` | required |
+| `amiga` | `amiga.zip` | required |
+| `nds` | `nds.zip` | required |
+| `lynx` / `atarilynx` | `lynxboot.img` | required |
+| `coleco` / `colecovision` | `colecovision.rom` | required |
+| `mastersystem` / `segams` | `mastersystem.zip` | optional |
+| `atari7800` | `7800 BIOS (U).rom` | optional |
+| `megadrive` / `genesis` / `segamd` | `bios_MD.bin` | optional |
+| `gamegear` / `segagg` | `bios.gg` | optional |
+| `c64` | `c64.zip` | optional |
+| `c128` | `c128.zip` | optional |
+| `gb` / `gbc` / `gba` | `gb.zip` | optional |
+| `nes` / `famicom` / `fds` | `nes.zip` | optional |
+| `snes` / `sfc` | `snes.zip` | optional |
 
-**Systems that use a ZIP of multiple BIOS variants:**
+ZIP files are intended to contain the region/hardware BIOS variants required by
+the corresponding EmulatorJS core. Lobby240p checks only for the expected
+file's existence; it does not validate hashes or archive members. A corrupt or
+incorrect BIOS can still fail inside the emulator.
 
-| System folder(s) | BIOS ZIP name | Required? | Should contain |
-|---|---|---|---|
-| `psx` / `ps1` | `psx.zip` | Required | Whichever `scph....bin` region BIOS files you own |
-| `3do` | `3do.zip` | Required | Whichever Panasonic/Goldstar/Sanyo 3DO BIOS files you own |
-| `segacd` | `segacd.zip` | Required | `bios_CD_U.bin`, `bios_CD_E.bin`, `bios_CD_J.bin` |
-| `mastersystem` | `mastersystem.zip` | Optional | `bios_U.sms`, `bios_E.sms` |
-| `amiga` | `amiga.zip` | Required | Whichever Kickstart ROM(s) you own |
-| `nds` | `nds.zip` | Required | `bios7.bin`, `bios9.bin`, `firmware.bin` |
-| `c64` | `c64.zip` | Optional | e.g. JiffyDOS ROM, if you use one |
-| `c128` | `c128.zip` | Optional | e.g. JiffyDOS ROM, if you use one |
-| `gb`, `gbc`, `gba` (all three share the same file) | `gb.zip` | Optional | `gb_bios.bin`, `gbc_bios.bin`, `sgb_bios.bin`, `gba_bios.bin` |
-| `nes` | `nes.zip` | Optional | Famicom BIOS variant(s) |
-| `snes` | `snes.zip` | Optional | Super Famicom BIOS variant(s) |
+## Controls
 
-Systems not listed above don't need a BIOS at all.
+### Mouse and keyboard
 
-## Playing a game
+- Click a system arrow or press **Left/Right** to change systems.
+- Click a game or press **Up/Down** to change the selected game.
+- Press **Enter** from launcher navigation to activate PLAY (or choose the
+  selected cross-system discovery entry).
+- Press **/** to focus search. Arrow Left/Right keep normal caret behavior while
+  the search field owns focus.
+- Press **Escape** to clear search, return focus to the game list, or leave a
+  discovery/health view.
+- All library actions and PLAY remain ordinary focusable buttons.
 
-Pick a system, pick a game, hit **PLAY**. The game opens in its own
-small window running EmulatorJS. While that window is open, the main
-app pauses its own background work (preview videos, effects) so your
-CPU/GPU is available for the game.
+### Standard gamepads
 
-## Optional: fully offline EmulatorJS (no internet required)
+Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
+`standard` mapping:
 
-By default, EmulatorJS is loaded from its public CDN when you hit Play.
-If it can't be reached within a few seconds (no internet, CDN down),
-Lobby240p **automatically** falls back to a local copy — nothing to
-configure. To make that fallback available:
+- D-pad or left stick **Up/Down**: game/discovery selection
+- D-pad or left stick **Left/Right**: previous/next system
+- **A / Cross** (button 0): primary action / PLAY
+- **B / Circle** (button 1): back from discovery/health mode
+- **X / Square** (button 2): Surprise
+- **Y / Triangle** (button 3): toggle Favorite
 
-1. Download the `data/` folder from
-   [github.com/EmulatorJS/EmulatorJS](https://github.com/EmulatorJS/EmulatorJS).
-2. Copy its contents into `system/emulators/data/`.
+A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
+frame-rate-speed navigation. Controller state resets around overlays, hidden
+tabs and the player lifecycle to avoid phantom actions. Browsers may not treat a
+polled gamepad press as trusted popup activation; when that happens Lobby240p
+asks for one keyboard/mouse press on PLAY instead of pretending the launch
+succeeded.
 
-If neither the CDN nor a local copy is available, you'll see a clear
-error instead of a silent freeze.
+Controller support here is only for the Lobby240p launcher. EmulatorJS owns
+controller mapping after a game opens.
 
-If neither the CDN nor a local copy is available, you'll see a clear
-error instead of a silent freeze.
+## EmulatorJS
 
-## Known limitations
+Lobby240p does not bundle the EmulatorJS runtime. On PLAY, `player.js`:
 
-- CD-based systems (PS1, Sega CD, Saturn) can take a little longer to
-  load the first time, due to larger file sizes.
-- `gamelist.xml` paths starting with `~` (home-directory shortcuts) are
-  skipped — use relative paths (e.g. `./media/images/...`) instead,
-  which is what scrapers normally produce anyway.
-- Save states are stored in the browser's own local storage; clearing
-  your browser data will also clear your saves.
+1. tries `https://cdn.emulatorjs.org/stable/data/loader.js`;
+2. after an error or four-second timeout, tries
+   `system/emulators/data/loader.js`; and
+3. displays an explicit player error if neither loader is usable.
 
-## Disclaimer
+For offline use, obtain a compatible EmulatorJS `data/` distribution from the
+[official project](https://github.com/EmulatorJS/EmulatorJS) and place its
+contents at:
 
-Lobby240p is a browser front-end for organizing and launching your own
-game files — it does not include, distribute, or download any ROMs,
-BIOS files, or copyrighted game data of any kind. **Do not use this
-software to distribute copyrighted content. Only use it with games and
-BIOS files you legally own.**
+```text
+system/emulators/data/
+├── loader.js
+└── ...the rest of that same EmulatorJS data release
+```
+
+Use one internally consistent EmulatorJS release; do not mix `loader.js`, core,
+WASM and asset files from different versions. The default `stable` channel is a
+floating third-party dependency, so release testing should record the actual
+EmulatorJS build/date used.
+
+Lobby240p v1 was tested against EmulatorJS **4.2.3** as served by the official
+stable CDN on **2026-08-15**. The `stable` channel is floating and may change
+independently of Lobby240p; this is a dated compatibility reference, not a pin.
+For reproducible and offline launches, install one complete EmulatorJS `data/`
+release locally as described above and keep its loader, core, WASM and support
+files together.
+
+EmulatorJS stores its own settings, cache, saves and save states in browser
+storage. Lobby240p does not inspect or migrate that data. Older Lobby240p usage
+that stored everything under EmulatorJS's historical default ID `1` is not
+automatically migrated to the current per-game IDs.
+
+## Browser notes
+
+- **Current Chromium/Chrome** is the primary tested path. Current Edge uses the
+  same browser engine and is expected to be compatible, but should be
+  smoke-tested with the intended EmulatorJS cores.
+- **Firefox and Safari** implement the main web APIs used here, but popup rules,
+  WebGL/video behavior, SharedArrayBuffer support and individual EmulatorJS
+  cores may differ. Treat them as best-effort until the desired cores are smoke
+  tested there.
+- Popup permission is required for the separate player window.
+- Fullscreen requests can be declined; the launcher continues normally.
+- Lobby240p sends matching COOP/COEP headers on the launcher and player pages so
+  cross-origin isolation and threaded cores can work. Opening HTML directly as
+  `file://` is unsupported—use the Node server.
+
+## Security and privacy
+
+- The HTTP server listens only on `127.0.0.1`.
+- Static access is limited to explicit `/system/*` and `/games/*` roots; project
+  metadata, dotfiles and paths outside those roots are not served.
+- Lexical and physical path checks reject traversal and symlinks in served or
+  scanned library paths.
+- Request sizes, path counts, methods and byte ranges are validated.
+- Lobby240p contains no account system, analytics SDK, telemetry endpoint,
+  advertising integration or cloud synchronization.
+- Library selection/history/Favorites stay in that browser profile's
+  `localStorage`.
+
+Launching via the default EmulatorJS CDN necessarily makes ordinary network
+requests to that third party. Install the local EmulatorJS data directory if a
+fully local launch path is required.
+
+## Bundled assets, demo library and tests
+
+### System logos and metadata
+
+The optional system logos and metadata under
+`system/themes/default/systems_data/` were sourced from the
+[Canvas-ES theme](https://github.com/Siddy212/canvas-es), specifically its
+`_inc/systems/logos/` and `_inc/systems/metadata/` collections. They are
+third-party theme data, not Lobby240p code and not relicensed by Lobby240p's
+MIT license.
+
+Byte-level v1 verification found that all 327 distributed logos exactly match
+[Art Book Next](https://github.com/anthonycaccese/art-book-next-es) at revision
+`9a50ef366e750aabfab29e6915a2867607212971`; 219 also exactly match current
+Canvas-ES, while 108 are absent or different there. Art Book Next credits most
+logos to work by Dan Patrick, adapted by Anthony Caccese for EmulationStation
+SVG support, and states CC BY-NC-SA 2.0. Lobby240p preserves those credits and
+uses that more conservative treatment for the logo set.
+
+Canvas-ES itself currently presents two different license signals: its root
+`LICENSE` contains CC0 1.0, while its README and metadata documentation state
+CC BY-NC-SA 2.0. Lobby240p records both without guessing which statement
+overrides another. See [`SYSTEM_ASSET_PROVENANCE.md`](SYSTEM_ASSET_PROVENANCE.md)
+for exact revisions, byte-match counts and exceptions, and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) before redistribution.
+
+### Splash artwork
+
+`system/img/splash.PNG` was custom-created specifically for Lobby240p through
+an AI image-generation workflow. It is a Lobby240p project asset, not an asset
+copied from Canvas-ES, ScreenScraper or another theme pack. Its inclusion does
+not imply affiliation with or ownership of third-party names, characters or
+marks that viewers may recognize. The image visibly references retro gaming,
+including Mario-, Sonic- and Toad-like characters, Super Mario Bros. gameplay
+and several game-title names; those references are documented, not claimed as
+Lobby240p trademarks or separately cleared character assets.
+
+### Demo library
+
+The bundled demo library exists so the launcher does not greet a first-time
+user with a magnificent wall of nothing:
+
+- The sample `gamelist.xml` files under `games/roms/` contain fictional titles,
+  descriptions, developers and publishers written solely to demonstrate the
+  interface. They are not a real catalog and must not be treated as factual
+  game metadata.
+- Every demo entry points to `games/demo/demogame.zip`. That file is a tiny,
+  intentionally non-playable placeholder (and contains a RAR header despite
+  its `.zip` name); it is not a ROM or a playable demo game.
+- The PNG/MP4 preview samples under `games/demo/` were collected through
+  [ScreenScraper](https://www.screenscraper.fr/) to demonstrate image, video
+  and CRT-preview behavior. Lobby240p does not claim ownership of that scraped
+  media. ScreenScraper currently publishes a CC BY-NC-SA 4.0 notice and general
+  credits to multiple community and upstream media providers. Each sample's
+  path, size, SHA-256, identified game/platform, ScreenScraper page and
+  provenance qualification is recorded in
+  [`DEMO_MEDIA_SOURCES.md`](DEMO_MEDIA_SOURCES.md). The v1 recommendation is
+  **include with qualification** for the intended non-commercial release:
+  individual per-file contributors remain generalized rather than exposed by
+  ScreenScraper, so its site-wide notice is not presented as proof that it owns
+  every underlying work.
+
+Before importing a real collection, remove these eight bundled sample files:
+
+```text
+games/roms/arcade/gamelist.xml
+games/roms/atari5200/gamelist.xml
+games/roms/gba/gamelist.xml
+games/roms/mastersystem/gamelist.xml
+games/roms/megadrive/gamelist.xml
+games/roms/nes/gamelist.xml
+games/roms/psx/gamelist.xml
+games/roms/snes/gamelist.xml
+```
+
+Then remove `games/demo/`, or replace those samples with your own scraper
+output. Do this before copying a personal library so the placeholder path is
+never confused with user content. Do **not** delete `games/roms/` itself.
+
+### Tests and release packages
+
+`tests/` contains the zero-dependency regression suite and tiny deterministic
+fixtures. The fixtures are deliberately non-playable and independent of the
+personal `games/` library.
+
+The tests should remain tracked in the open-source repository: they document
+the project's security and lifecycle contracts and let contributors verify
+changes. A separately curated, end-user convenience ZIP may omit `tests/` to
+reduce clutter; normal GitHub source archives will include them, which is
+expected. `tests/` should therefore **not** be added to `.gitignore`.
+
+### Packaging boundary
+
+- **Source repository:** application source, startup scripts, tests/fixtures,
+  demo content, README, `CHANGELOG.md`, root license, third-party notices,
+  provenance manifests and license copies.
+- **End-user convenience package:** `start.sh`, `start.bat`, `system/`,
+  `games/`, `README.md`, `CHANGELOG.md`, `LICENSE`,
+  `THIRD_PARTY_NOTICES.md`, `SYSTEM_ASSET_PROVENANCE.md`,
+  `DEMO_MEDIA_SOURCES.md` and `licenses/`. Tests may be omitted from this
+  convenience package; ordinary GitHub source archives correctly retain them.
+- **Internal only:** `PROJECT-DEVELOPMENT.md`, the audit/review reports, OS
+  debris, personal ROM/BIOS/media/save files, a user-installed
+  `system/emulators/data/` runtime and local development artifacts.
+
+An offline EmulatorJS distribution is not part of the default package. If a
+release later bundles one, it needs a separate versioned inventory and the
+license/source obligations of EmulatorJS and its included cores.
+
+## Troubleshooting
+
+- **Port already in use:** close the process using 8080 or start with a temporary
+  `PORT` value.
+- **Library is empty:** check that systems are direct child directories of
+  `games/roms/` and contain either existing gamelist ROM paths or recognized
+  fallback-scan files.
+- **Gamelist is busted:** use the visible **SCAN FOLDER** action, then repair the
+  XML outside Lobby240p when convenient.
+- **PLAY is disabled:** wait for the BIOS check, confirm the system has a mapped
+  core, and inspect the BIOS badge/Library Health report.
+- **Popup blocked:** allow popups for `127.0.0.1` and try PLAY again.
+- **EmulatorJS could not load:** check internet access or install a complete
+  local data directory.
+- **Preview has no CRT effect:** WebGL may be unavailable; plain video is the
+  intended fallback.
+
+## Development
+
+There are no package-manager or build commands. Run the zero-dependency tests
+with Node's built-in test runner:
+
+```sh
+node --test tests/*.test.js
+```
+
+The deterministic archives under `tests/fixtures/` do not use the personal
+`games/` library. For implementation history and load-bearing invariants,
+maintainers should also read the internal `PROJECT-DEVELOPMENT.md` file when it
+is available; it is deliberately excluded from public release packages.
+
+## License and third-party material
+
+Original Lobby240p code and public project documentation are available under
+the root [MIT License](LICENSE). This is a mixed-license distribution:
+third-party system logos/metadata, ScreenScraper-obtained demo media,
+EmulatorJS, CRTFilterWebGL and Press Start 2P remain subject to their own
+upstream notices or distribution terms. The MIT license does not relicense
+those materials, and their non-commercial/share-alike terms do not
+automatically convert Lobby240p's original source code to that license. Review
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md),
+[`SYSTEM_ASSET_PROVENANCE.md`](SYSTEM_ASSET_PROVENANCE.md) and
+[`DEMO_MEDIA_SOURCES.md`](DEMO_MEDIA_SOURCES.md) before redistributing a build.
+
+Lobby240p is an independent project and is not affiliated with EmulatorJS or
+any console, game, platform or trademark owner represented by user library
+metadata or theme assets.

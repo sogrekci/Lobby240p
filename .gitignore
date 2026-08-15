@@ -1,0 +1,20 @@
+/PROJECT-DEVELOPMENT.md
+/LOBBY240P-AUDIT.md
+/LOBBY240P-POST-PHASE1-REVIEW.md
+
+# Local operating-system/editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*~
+
+# Personal library content. Existing tracked demo manifests remain tracked;
+# this prevents newly copied ROMs, media, saves, and BIOS files being added by
+# accident.
+/games/bios/*
+!/games/bios/readme.txt
+/games/roms/**/*
+
+# Optional user-installed EmulatorJS runtime (downloaded separately).
+/system/emulators/data/

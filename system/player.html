@@ -9,14 +9,21 @@
   #game { position: fixed; inset: 0; }
   #load-error {
     position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    color: #eee; font: 14px system-ui, sans-serif; text-align: center; padding: 20px;
+    color: #f8e4ff; font: 14px system-ui, sans-serif; text-align: center; padding: 20px;
+    background: radial-gradient(circle, #28103f 0%, #050208 70%);
   }
+  .load-error-card { max-width: 680px; border: 2px solid #e879f9; padding: 28px; }
+  #load-error-title { display: block; color: #ffd166; font-size: 20px; margin-bottom: 14px; }
+  #load-error-detail { display: block; line-height: 1.7; }
 </style>
 </head>
 <body>
   <div id="game"></div>
-  <div id="load-error">
-    Missing required parameters. Please open this window using the "PLAY" button in the main app.
+  <div id="load-error" role="alert">
+    <div class="load-error-card">
+      <strong id="load-error-title"></strong>
+      <span id="load-error-detail"></span>
+    </div>
   </div>
   <script src="js/player.js"></script>
 </body>

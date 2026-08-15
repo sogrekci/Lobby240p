@@ -1,4 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@font-face{
+  font-family: 'Press Start 2P';
+  src: url('../fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-display: swap;
+}
 
 /* Ana sayfa düzeni — kullanıcının verdiği mockup'a (Untitled.html) birebir
    uyacak şekilde yeniden yazıldı. style.css'teki :root değişkenlerini
@@ -51,7 +55,8 @@
 }
 .fs-btn:hover{ transform: translateY(-3px); box-shadow: 0 10px 30px rgba(232, 121, 249, 0.5); }
 .fs-btn:active{ transform: translateY(0); }
-.fs-btn.selected{ outline: 3px solid white; box-shadow: 0 0 25px var(--accent-glow); }
+.fs-btn.selected,
+.fs-btn:focus-visible{ outline: 3px solid white; box-shadow: 0 0 25px var(--accent-glow); }
 
 .fs-btn-big{ flex: none; height: 310px; font-size: 25px; line-height: 1.7; }
 .fs-btn-small{ flex: none; height: 90px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
@@ -109,15 +114,25 @@
   background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(232, 121, 249, 0.2);
 }
 
-.es-sidebar-search{ flex-shrink: 0; padding: 12px 12px 4px; }
+.es-sidebar-search{ flex-shrink: 0; padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 8px; }
 .es-sidebar-search input{
-  width: 100%; box-sizing: border-box;
+  width: 100%; min-width: 0; box-sizing: border-box;
   background: rgba(255,255,255,0.08); border: 1px solid rgba(232, 121, 249, 0.2);
   color: var(--card-ink); padding: 18px 14px; border-radius: 4px;
   font-family: 'Press Start 2P', var(--body-font); font-size: 12px;
 }
 .es-sidebar-search input::placeholder{ color: var(--card-ink-muted); }
 .es-sidebar-search input:focus{ outline: none; border-color: var(--accent-glow); background: rgba(255,255,255,0.12); }
+.es-library-actions{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.es-library-btn{
+  min-height: 34px; padding: 5px 6px; border: 1px solid rgba(232, 121, 249, 0.35);
+  border-radius: 4px; color: var(--card-ink); background: rgba(255,255,255,0.08);
+  cursor: pointer; font-family: 'Press Start 2P', var(--body-font); font-size: 7px; line-height: 1.35;
+}
+.es-library-btn:hover:not(:disabled),
+.es-library-btn.active{ color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.2); }
+.es-library-btn:disabled{ cursor: default; opacity: 0.55; }
+.es-health-btn{ grid-column: 1 / -1; }
 
 .es-sidebar-list{
   flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
@@ -143,7 +158,49 @@
 }
 .es-game-row:hover{ background: rgba(255,255,255,0.08); }
 .es-game-row.active{ background: rgba(255,255,255,0.1); color: white; }
-.es-sidebar-hint{ color: var(--card-ink-muted); font-size: 12px; padding: 10px 12px; }
+.es-sidebar-list:focus-visible{ outline: 2px solid #fff; outline-offset: -4px; }
+.es-sidebar-list:focus-visible .es-game-row.active{ outline: 2px solid var(--accent-glow); outline-offset: -2px; }
+.es-game-desc-box:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
+.es-sidebar-hint{ color: var(--card-ink-muted); font-size: 12px; line-height: 1.7; padding: 10px 12px; }
+.es-diagnostics{ display: flex; flex-direction: column; gap: 10px; padding: 2px; }
+.es-diagnostic-section{
+  padding: 12px; border: 1px solid rgba(232, 121, 249, 0.22);
+  border-radius: 5px; background: rgba(255,255,255,0.045);
+}
+.es-diagnostic-heading{
+  margin: 0 0 9px; color: #fff; font-size: 10px; line-height: 1.5;
+  letter-spacing: 0.7px;
+}
+.es-diagnostic-line,
+.es-diagnostic-detail{
+  margin: 4px 0; color: var(--card-ink-muted); font-size: 9px; line-height: 1.55;
+}
+.es-diagnostic-detail{ color: #ffd6f8; padding-left: 10px; }
+
+/* Tek, hafif durum/hata yüzeyi. Başlangıç, sistem yükleme ve popup
+   hataları aynı dili kullanır; ayrı bir modal/toast altyapısı yoktur. */
+.es-status{
+  position: fixed; right: 28px; bottom: 28px; z-index: 900;
+  max-width: min(410px, calc(100vw - 56px)); box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px;
+  color: #fff4cf; background: rgba(15, 6, 28, 0.96);
+  border: 2px solid #ffd166; border-radius: 6px;
+  padding: 13px 14px; box-shadow: 0 0 28px rgba(255, 209, 102, 0.22);
+  font-size: 10px; line-height: 1.7; letter-spacing: 0.35px;
+}
+.es-status[hidden]{ display: none; }
+.es-status-text{ flex: 1; min-width: 0; }
+.es-status-action,
+.es-status-dismiss{
+  flex-shrink: 0; border: 1px solid rgba(255,255,255,0.5); border-radius: 4px;
+  color: #fff; background: rgba(255,255,255,0.08); cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font);
+}
+.es-status-action{ padding: 9px 10px; font-size: 9px; }
+.es-status-dismiss{ width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; }
+.es-status-action:hover,
+.es-status-dismiss:hover{ background: rgba(255,255,255,0.18); }
+.es-status-action[hidden]{ display: none; }
 
 /* ---------- sağ taraf ---------- */
 .es-main{
@@ -162,6 +219,12 @@
   border: 1px solid rgba(232, 121, 249, 0.15);
   border-radius: 8px;
   display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;
+}
+.es-bios-badge{
+  position: absolute; bottom: 10px; right: 10px; z-index: 5;
+  font-family: var(--display-font); font-size: 10px; letter-spacing: 0.5px;
+  color: #ffd166; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,209,102,0.4);
+  padding: 4px 8px; border-radius: 4px; pointer-events: none;
 }
 .es-system-logo{
   display: none; width: 70%; height: 70%;
@@ -222,8 +285,9 @@
   font-size: clamp(9.5px, 1.4vh, 12px); line-height: 2;
 }
 
+.es-game-actions{ flex-shrink: 0; display: flex; gap: 8px; }
 .es-play-btn{
-  flex-shrink: 0; width: 100%; text-align: center;
+  flex: 1 1 auto; min-width: 0; text-align: center;
   font-weight: 700; letter-spacing: 1.5px;
   background: linear-gradient(90deg, #c0266f, #e879f9); color: white; border: none;
   padding: 16px; font-size: 13px; cursor: pointer; border-radius: 6px;
@@ -231,6 +295,23 @@
 }
 .es-play-btn:hover:not(:disabled){ transform: translateY(-2px); box-shadow: 0 10px 30px rgba(232, 121, 249, 0.5); }
 .es-play-btn:disabled{ opacity: 0.5; cursor: default; background: rgba(0,0,0,0.3); color: var(--card-ink); }
+.es-favorite-btn{
+  flex: 0 0 92px; border: 1px solid rgba(255, 209, 102, 0.45); border-radius: 6px;
+  color: var(--card-ink-muted); background: rgba(0,0,0,0.28); cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px;
+}
+.es-favorite-btn:hover:not(:disabled),
+.es-favorite-btn[aria-pressed="true"]{
+  color: #ffd166; border-color: #ffd166; background: rgba(255, 209, 102, 0.12);
+}
+.es-favorite-btn:disabled{ opacity: 0.45; cursor: default; }
+.es-library-btn:focus-visible,
+.es-play-btn:focus-visible,
+.es-favorite-btn:focus-visible,
+.es-arrow:focus-visible,
+.es-status-action:focus-visible,
+.es-status-dismiss:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
+.es-arrow:focus-visible{ outline-offset: -4px; }
 
 /* ---------- paylaşılan meta rozet grid'i (oyun paneli) ---------- */
 .meta-grid{ flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }

@@ -1,0 +1,1769 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const LibraryDiscovery = require('../system/js/libraryDiscovery');
+const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
+
+const ES_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'es.js'), 'utf8')
+  .replace(/\ninit\(\);\s*$/, '');
+const PARSER_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'gamelistParser.js'), 'utf8');
+const INDEX_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
+const QUIET_CONSOLE = { log() {}, warn() {}, error() {} };
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+async function flushAsync(turns = 6) {
+  for (let i = 0; i < turns; i++) await new Promise((resolve) => setImmediate(resolve));
+}
+
+class FakeClassList {
+  constructor() { this.values = new Set(); }
+  add(...names) { names.forEach((name) => this.values.add(name)); }
+  remove(...names) { names.forEach((name) => this.values.delete(name)); }
+  contains(name) { return this.values.has(name); }
+  toggle(name, force) {
+    const enabled = force === undefined ? !this.values.has(name) : force;
+    if (enabled) this.values.add(name); else this.values.delete(name);
+    return enabled;
+  }
+}
+
+class FakeElement {
+  constructor(id = '', tagName = 'DIV') {
+    this.id = id;
+    this.tagName = tagName;
+    this.style = {};
+    this.classList = new FakeClassList();
+    this.children = [];
+    this.listeners = {};
+    this.attributes = new Map();
+    this.textContent = '';
+    this.value = '';
+    this.disabled = false;
+    this.hidden = false;
+    this.onclick = null;
+    this._innerHTML = '';
+  }
+  set innerHTML(value) { this._innerHTML = value; this.children = []; }
+  get innerHTML() { return this._innerHTML; }
+  appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
+  addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
+  removeAttribute(name) { this.attributes.delete(name); }
+  scrollIntoView() {}
+  focus() {}
+  blur() {}
+  click() {
+    if (this.disabled) return;
+    if (this.onclick) this.onclick();
+    for (const listener of this.listeners.click || []) listener({ target: this });
+  }
+}
+
+class FakeVideo extends FakeElement {
+  constructor(id) {
+    super(id);
+    this.playQueue = [];
+    this.paused = true;
+    this.ended = false;
+    this.readyState = 4;
+    this.videoWidth = 320;
+    this.videoHeight = 240;
+    this.onended = null;
+    this.onerror = null;
+  }
+  set src(value) { this.setAttribute('src', value); }
+  get src() { return this.getAttribute('src') || ''; }
+  queuePlay(promise) { this.playQueue.push(promise); }
+  play() {
+    this.paused = false;
+    return this.playQueue.length ? this.playQueue.shift() : Promise.resolve();
+  }
+  pause() { this.paused = true; }
+  load() {}
+}
+
+function createHarness(options = {}) {
+  const elements = new Map();
+  const ids = [
+    'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
+    'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn', 'es-never-played-btn',
+    'es-forgotten-btn', 'es-surprise-btn', 'es-health-btn', 'es-sidebar-list', 'es-system-logo', 'es-system-logo-fallback',
+    'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
+    'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
+    'es-status-action', 'es-status-dismiss',
+  ];
+  ids.forEach((id) => {
+    const tagName = id === 'es-search-input' ? 'INPUT' : (
+      id.includes('btn') || id.startsWith('arrow-') || id === 'es-status-action' || id === 'es-status-dismiss'
+        ? 'BUTTON'
+        : 'DIV'
+    );
+    elements.set(id, new FakeElement(id, tagName));
+  });
+  if (options.overlay) elements.set(options.overlay, new FakeElement(options.overlay));
+  elements.get('es-status').hidden = true;
+  elements.get('es-status-action').hidden = true;
+  const video = new FakeVideo('es-game-video');
+  elements.set('es-game-video', video);
+
+  const images = [];
+  class FakeImage {
+    constructor() {
+      this.onload = null;
+      this.onerror = null;
+      this._src = '';
+      images.push(this);
+    }
+    set src(value) { this._src = value; }
+    get src() { return this._src; }
+    load() { this.onload?.(); }
+    fail() { this.onerror?.(); }
+  }
+
+  const documentListeners = {};
+  const document = {
+    activeElement: null,
+    hidden: false,
+    getElementById(id) { return elements.get(id) || null; },
+    createElement(tagName = 'div') { return new FakeElement('', String(tagName).toUpperCase()); },
+    addEventListener(type, listener) { (documentListeners[type] ||= []).push(listener); },
+  };
+  elements.get('es-search-input').focus = () => { document.activeElement = elements.get('es-search-input'); };
+  elements.get('es-search-input').blur = () => {
+    if (document.activeElement === elements.get('es-search-input')) document.activeElement = null;
+  };
+  elements.get('es-sidebar-list').focus = () => { document.activeElement = elements.get('es-sidebar-list'); };
+
+  const windowListeners = {};
+  const crt = { attached: [], detachCount: 0, attach(videoElement) { this.attached.push(videoElement.src); }, detach() { this.detachCount++; } };
+  const openCalls = [];
+  const popup = options.popup || { closed: false };
+  const intervals = [];
+  const libraryStateCalls = [];
+  const playHistoryCalls = [];
+  const favoriteCalls = [];
+  const favoriteKeys = new Set(options.favoriteKeys || []);
+  const favoriteKey = (systemId, romPath) => JSON.stringify([systemId, romPath]);
+  const libraryState = options.libraryState || {
+    load() {
+      const records = new Map();
+      for (const record of [...(options.recentGames || []), ...(options.libraryRecords || [])]) {
+        records.set(favoriteKey(record.systemId, record.romPath), { ...record });
+      }
+      for (const key of favoriteKeys) {
+        const [systemId, romPath] = JSON.parse(key);
+        records.set(key, { ...records.get(key), systemId, romPath, favorite: true });
+      }
+      return { version: 3, selection: options.savedSelection || null, games: Object.fromEntries(records) };
+    },
+    getSelection: () => options.savedSelection || null,
+    setSelection(systemId, romPath = null) {
+      libraryStateCalls.push({ systemId, romPath });
+      return true;
+    },
+    getRecentGames: () => options.recentGames || [],
+    isFavorite(systemId, romPath) {
+      return favoriteKeys.has(favoriteKey(systemId, romPath));
+    },
+    toggleFavorite(systemId, romPath) {
+      const key = favoriteKey(systemId, romPath);
+      const favorite = !favoriteKeys.has(key);
+      favoriteCalls.push({ systemId, romPath, favorite });
+      options.onFavoriteToggle?.({ systemId, romPath, favorite });
+      if (options.favoriteWriteFails) return null;
+      if (favorite) favoriteKeys.add(key); else favoriteKeys.delete(key);
+      return favorite;
+    },
+    recordPlay(systemId, romPath) {
+      playHistoryCalls.push({ systemId, romPath });
+      if (options.recordPlayThrows) throw new Error('storage unavailable');
+      return true;
+    },
+  };
+  const window = {
+    CRTVideoEffect: crt,
+    LobbyGameIdentity: { createGameId: () => 12345 },
+    open(url, name, features) {
+      openCalls.push({ url, name, features });
+      return options.popupBlocked ? null : popup;
+    },
+    addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
+    navigator: {},
+  };
+  const gamepadController = options.gamepad ? {
+    startCount: 0,
+    suspendCount: 0,
+    resumeCount: 0,
+    destroyCount: 0,
+    start() { this.startCount++; },
+    suspend() { this.suspendCount++; },
+    resume() { this.resumeCount++; },
+    destroy() { this.destroyCount++; },
+  } : null;
+  let gamepadActions = null;
+  if (gamepadController) {
+    window.LobbyGamepadNavigation = {
+      create(config) {
+        gamepadActions = config.actions;
+        options.onGamepadConfig?.(config);
+        return gamepadController;
+      },
+    };
+  }
+
+  const infoFor = options.infoFor || ((id) => ({ label: id, core: id, bios: null }));
+  const fetchImpl = options.fetch || (async (url, request = {}) => {
+    if (url === '/api/exists') {
+      const paths = JSON.parse(request.body).paths;
+      return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((entry) => [entry, true])) };
+    }
+    return { ok: true, status: 200, text: async () => String(url), json: async () => ({ games: [] }) };
+  });
+
+  const context = vm.createContext({
+    console: options.console || console,
+    document,
+    window,
+    LobbyGameIdentity: window.LobbyGameIdentity,
+    LobbyLibraryState: libraryState,
+    LobbyLibraryDiscovery: LibraryDiscovery,
+    LobbyLibraryDiagnostics: LibraryDiagnostics,
+    Image: FakeImage,
+    URLSearchParams,
+    Promise,
+    fetch: fetchImpl,
+    getSystemInfo: infoFor,
+    loadSystemLabels: async () => {},
+    parseGamelist: options.parseGamelist || ((text, base) => [{ name: text, romPath: `${base}/${text}.zip` }]),
+    encodeUrlPath: (rawPath) => rawPath?.split('/').map(encodeURIComponent).join('/'),
+    setInterval(callback) {
+      const handle = { callback, cleared: false };
+      intervals.push(handle);
+      return handle;
+    },
+    clearInterval(handle) { if (handle) handle.cleared = true; },
+  });
+
+  vm.runInContext(`${ES_SOURCE}\n;globalThis.__phase1a = {
+    state, el, renderSystem, applySearch, moveGameSelection, selectGame,
+    artworkCandidates, showGameImage, launchGame, loadSystemGames,
+    ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
+    init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
+    showRecentGames, navigateToRecentGame, renderRecentEntries,
+    showDiscoveryGames, navigateToDiscoveryGame, renderDiscoveryEntries,
+    resolveRecordedDiscovery, resolveNeverPlayedDiscovery,
+    showLibraryDiagnostics, renderDiagnosticsReport, analyzeDiagnosticSystem,
+    analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
+    updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
+    stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
+    initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow
+  };`, context);
+
+  return {
+    api: context.__phase1a,
+    elements,
+    video,
+    images,
+    crt,
+    openCalls,
+    popup,
+    intervals,
+    libraryStateCalls,
+    playHistoryCalls,
+    favoriteCalls,
+    favoriteKeys,
+    document,
+    documentListeners,
+    windowListeners,
+    gamepadController,
+    get gamepadActions() { return gamepadActions; },
+  };
+}
+
+function game(name, extras = {}) {
+  return { name, romPath: `/games/${name}.zip`, image: null, thumbnail: null, marquee: null, video: null, ...extras };
+}
+
+function collectElementText(element) {
+  if (!element) return '';
+  return [element.textContent, ...element.children.map(collectElementText)].filter(Boolean).join(' ');
+}
+
+function installSystemState(harness, games) {
+  harness.api.state.systems = [{ id: 'S', hasGamelist: true }];
+  harness.api.state.currentIndex = 0;
+  harness.api.state.systemGeneration = 1;
+  harness.api.state.activeGames = games;
+  harness.api.state.filteredGames = games;
+  harness.api.state.biosSystemId = 'S';
+  harness.api.state.biosStatus = 'not-needed';
+}
+
+test('system generations reject A completion after B starts and clear stale arrays immediately', async () => {
+  const aLoad = deferred();
+  const bLoad = deferred();
+  const harness = createHarness({
+    fetch: async (url, request = {}) => {
+      if (url.endsWith('/A/gamelist.xml')) return aLoad.promise;
+      if (url.endsWith('/B/gamelist.xml')) return bLoad.promise;
+      const paths = JSON.parse(request.body).paths;
+      return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((entry) => [entry, true])) };
+    },
+  });
+  const { state, renderSystem } = harness.api;
+  state.systems = [{ id: 'A', hasGamelist: true }, { id: 'B', hasGamelist: true }];
+  state.activeGames = [game('OLD')];
+  state.filteredGames = state.activeGames;
+  state.activeGame = state.activeGames[0];
+
+  renderSystem(0);
+  renderSystem(1);
+  assert.equal(state.activeGames.length, 0);
+  assert.equal(state.filteredGames.length, 0);
+  assert.equal(state.activeGame, null);
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  assert.equal(harness.elements.get('es-search-input').disabled, true);
+  harness.api.moveGameSelection(1);
+  harness.api.applySearch('OLD');
+  assert.equal(state.activeGame, null);
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+
+  aLoad.resolve({ ok: true, status: 200, text: async () => 'A' });
+  await flushAsync();
+  assert.equal(state.activeGames.length, 0);
+
+  bLoad.resolve({ ok: true, status: 200, text: async () => 'B' });
+  await flushAsync();
+  assert.deepEqual(state.activeGames.map((entry) => entry.name), ['B']);
+  assert.equal(state.activeGame.name, 'B');
+});
+
+test('system generations keep B active when B resolves before stale A', async () => {
+  const aLoad = deferred();
+  const bLoad = deferred();
+  const harness = createHarness({
+    fetch: async (url, request = {}) => {
+      if (url.endsWith('/A/gamelist.xml')) return aLoad.promise;
+      if (url.endsWith('/B/gamelist.xml')) return bLoad.promise;
+      const paths = JSON.parse(request.body).paths;
+      return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((entry) => [entry, true])) };
+    },
+  });
+  const { state, renderSystem } = harness.api;
+  state.systems = [{ id: 'A', hasGamelist: true }, { id: 'B', hasGamelist: true }];
+  renderSystem(0);
+  renderSystem(1);
+
+  bLoad.resolve({ ok: true, status: 200, text: async () => 'B' });
+  await flushAsync();
+  assert.equal(state.activeGame.name, 'B');
+  aLoad.resolve({ ok: true, status: 200, text: async () => 'A' });
+  await flushAsync();
+  assert.deepEqual(state.activeGames.map((entry) => entry.name), ['B']);
+  assert.equal(state.activeGame.name, 'B');
+});
+
+test('in-flight system loads are shared and become resolved cache entries', async () => {
+  const load = deferred();
+  let gamelistFetches = 0;
+  const harness = createHarness({
+    fetch: async (url, request = {}) => {
+      if (url.endsWith('/A/gamelist.xml')) { gamelistFetches++; return load.promise; }
+      const paths = JSON.parse(request.body).paths;
+      return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((entry) => [entry, true])) };
+    },
+  });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
+  const first = harness.api.loadSystemGames('A');
+  const second = harness.api.loadSystemGames('A');
+  assert.equal(gamelistFetches, 1);
+  load.resolve({ ok: true, status: 200, text: async () => 'A' });
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+  assert.deepEqual(firstResult, secondResult);
+  assert.equal(harness.api.state.cache.A.games[0].name, 'A');
+});
+
+test('stale video success, rejection, ended, and error callbacks cannot alter the new selection', async () => {
+  const harness = createHarness();
+  const a = game('A', { video: '/video/A.mp4', image: '/image/A.png' });
+  const b = game('B', { video: '/video/B.mp4', image: '/image/B.png' });
+  installSystemState(harness, [a, b]);
+  const aPlay = deferred();
+  const bPlay = deferred();
+  harness.video.queuePlay(aPlay.promise);
+  harness.video.queuePlay(bPlay.promise);
+
+  harness.api.selectGame(a, 1);
+  const staleEnded = harness.video.onended;
+  const staleError = harness.video.onerror;
+  harness.api.selectGame(b, 1);
+  aPlay.resolve();
+  await flushAsync();
+  staleEnded();
+  staleError();
+  assert.equal(harness.video.getAttribute('src'), '/video/B.mp4');
+  assert.equal(harness.video.classList.contains('visible'), true);
+  assert.equal(harness.crt.attached.length, 0);
+  assert.equal(harness.images.length, 0);
+
+  bPlay.resolve();
+  await flushAsync();
+  assert.deepEqual(harness.crt.attached, ['/video/B.mp4']);
+
+  const rejectionHarness = createHarness();
+  installSystemState(rejectionHarness, [a, b]);
+  const rejectedA = deferred();
+  const pendingB = deferred();
+  rejectionHarness.video.queuePlay(rejectedA.promise);
+  rejectionHarness.video.queuePlay(pendingB.promise);
+  rejectionHarness.api.selectGame(a, 1);
+  rejectionHarness.api.selectGame(b, 1);
+  rejectedA.reject(new Error('A failed late'));
+  await flushAsync();
+  assert.equal(rejectionHarness.video.getAttribute('src'), '/video/B.mp4');
+  assert.equal(rejectionHarness.video.classList.contains('visible'), true);
+  assert.equal(rejectionHarness.images.length, 0);
+});
+
+test('stale image callbacks cannot replace current artwork', () => {
+  const harness = createHarness();
+  const a = game('A', { image: '/image/A.png' });
+  const b = game('B', { image: '/image/B.png' });
+  installSystemState(harness, [a, b]);
+  harness.api.selectGame(a, 1);
+  const imageA = harness.images[0];
+  harness.api.selectGame(b, 1);
+  const imageB = harness.images[1];
+
+  imageA.load();
+  assert.equal(harness.elements.get('es-game-media').style.backgroundImage, '');
+  imageB.load();
+  assert.equal(harness.elements.get('es-game-media').style.backgroundImage, 'url("/image/B.png")');
+});
+
+test('artwork falls back image to thumbnail to marquee to placeholder', () => {
+  const directCases = [
+    [game('Primary', { image: '/image/primary.png', thumbnail: '/image/thumb.png', marquee: '/image/marquee.png' }), '/image/primary.png'],
+    [game('Thumbnail', { thumbnail: '/image/thumb.png', marquee: '/image/marquee.png' }), '/image/thumb.png'],
+    [game('Marquee', { marquee: '/image/marquee.png' }), '/image/marquee.png'],
+  ];
+  for (const [candidateGame, expected] of directCases) {
+    const directHarness = createHarness();
+    installSystemState(directHarness, [candidateGame]);
+    directHarness.api.selectGame(candidateGame, 1);
+    assert.equal(directHarness.images[0].src, expected);
+    directHarness.images[0].load();
+    assert.equal(directHarness.elements.get('es-game-media').classList.contains('has-image'), true);
+  }
+
+  const noArtwork = game('None');
+  const noArtworkHarness = createHarness();
+  installSystemState(noArtworkHarness, [noArtwork]);
+  noArtworkHarness.api.selectGame(noArtwork, 1);
+  assert.equal(noArtworkHarness.images.length, 0);
+  assert.equal(noArtworkHarness.elements.get('es-game-media').textContent, '🎮');
+
+  const harness = createHarness();
+  const fallbackGame = game('Fallback', {
+    image: '/image/primary.png',
+    thumbnail: '/image/thumb.png',
+    marquee: '/image/marquee.png',
+  });
+  installSystemState(harness, [fallbackGame]);
+  harness.api.selectGame(fallbackGame, 1);
+  assert.equal(harness.images[0].src, '/image/primary.png');
+  harness.images[0].fail();
+  assert.equal(harness.images[1].src, '/image/thumb.png');
+  harness.images[1].fail();
+  assert.equal(harness.images[2].src, '/image/marquee.png');
+  harness.images[2].load();
+  assert.equal(harness.elements.get('es-game-media').style.backgroundImage, 'url("/image/marquee.png")');
+
+  const allFailHarness = createHarness();
+  installSystemState(allFailHarness, [fallbackGame]);
+  allFailHarness.api.selectGame(fallbackGame, 1);
+  allFailHarness.images[0].fail();
+  allFailHarness.images[1].fail();
+  allFailHarness.images[2].fail();
+  assert.equal(allFailHarness.elements.get('es-game-media').textContent, '🎮');
+  assert.equal(allFailHarness.elements.get('es-game-media').classList.contains('has-image'), false);
+});
+
+test('BIOS checking gates launch, present BIOS is included, and absent BIOS is omitted', async () => {
+  for (const available of [true, false]) {
+    const biosLoad = deferred();
+    const biosInfo = { label: 'A', core: 'psx', bios: { file: 'psx.zip', required: true } };
+    const selected = game('Game');
+    const harness = createHarness({
+      infoFor: () => biosInfo,
+      fetch: async () => biosLoad.promise,
+    });
+    harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
+    harness.api.state.cache.A = { games: [selected] };
+    harness.api.renderSystem(0);
+    await flushAsync();
+
+    assert.equal(harness.api.state.biosStatus, 'checking');
+    assert.equal(harness.elements.get('es-play-btn').disabled, true);
+    harness.api.launchGame(selected, biosInfo, harness.api.state.systemGeneration);
+    assert.equal(harness.openCalls.length, 0);
+
+    biosLoad.resolve({ ok: true, status: 200, json: async () => ({ '/games/bios/psx.zip': available }) });
+    await flushAsync();
+    assert.equal(harness.api.state.biosStatus, available ? 'present' : 'absent');
+    assert.equal(harness.elements.get('es-play-btn').disabled, false);
+    harness.elements.get('es-play-btn').click();
+    assert.equal(harness.openCalls.length, 1);
+    assert.equal(harness.openCalls[0].url.includes('bios='), available);
+  }
+});
+
+test('a stale BIOS response cannot mutate the active system BIOS state or badge', async () => {
+  const aBios = deferred();
+  const bBios = deferred();
+  const harness = createHarness({
+    infoFor: (id) => ({ label: id, core: id, bios: { file: `${id}.zip`, required: true } }),
+    fetch: async (_url, request) => {
+      const biosPath = JSON.parse(request.body).paths[0];
+      return biosPath.endsWith('/A.zip') ? aBios.promise : bBios.promise;
+    },
+  });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: true }, { id: 'B', hasGamelist: true }];
+  harness.api.state.cache.A = { games: [game('A')] };
+  harness.api.state.cache.B = { games: [game('B')] };
+  harness.api.renderSystem(0);
+  harness.api.renderSystem(1);
+  await flushAsync();
+
+  aBios.resolve({ ok: true, status: 200, json: async () => ({ '/games/bios/A.zip': true }) });
+  await flushAsync();
+  assert.equal(harness.api.state.biosSystemId, 'B');
+  assert.equal(harness.api.state.biosStatus, 'checking');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, false);
+  assert.equal(harness.elements.get('es-bios-badge').textContent, 'BIOS CHECK…');
+
+  bBios.resolve({ ok: true, status: 200, json: async () => ({ '/games/bios/B.zip': false }) });
+  await flushAsync();
+  assert.equal(harness.api.state.biosStatus, 'absent');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, false);
+});
+
+test('one named popup owns one close poll across repeated launches', () => {
+  const harness = createHarness();
+  const selected = game('Game');
+  installSystemState(harness, [selected]);
+  harness.api.state.activeGame = selected;
+  harness.api.launchGame(selected, { label: 'S', core: 'S', bios: null }, 1);
+  harness.api.launchGame(selected, { label: 'S', core: 'S', bios: null }, 1);
+  assert.equal(harness.openCalls.length, 2);
+  assert.deepEqual(harness.playHistoryCalls, [
+    { systemId: 'S', romPath: selected.romPath },
+    { systemId: 'S', romPath: selected.romPath },
+  ]);
+  assert.equal(harness.intervals.length, 2);
+  assert.equal(harness.intervals[0].cleared, true);
+  assert.equal(harness.intervals[1].cleared, false);
+  assert.equal(harness.api.state.playerWindow, harness.popup);
+
+  const generationBeforeClose = harness.api.state.mediaGeneration;
+  harness.popup.closed = true;
+  harness.intervals[1].callback();
+  harness.intervals[1].callback();
+  assert.equal(harness.intervals[1].cleared, true);
+  assert.equal(harness.api.state.playerOpen, false);
+  assert.equal(harness.api.state.playerWindow, null);
+  assert.ok(harness.api.state.mediaGeneration > generationBeforeClose);
+});
+
+test('launch suspension invalidates a pending preview callback', async () => {
+  const harness = createHarness();
+  const selected = game('Game', { video: '/video/Game.mp4' });
+  installSystemState(harness, [selected]);
+  const play = deferred();
+  harness.video.queuePlay(play.promise);
+  harness.api.selectGame(selected, 1);
+  harness.api.launchGame(selected, { label: 'S', core: 'S', bios: null }, 1);
+  play.resolve();
+  await flushAsync();
+  assert.equal(harness.crt.attached.length, 0);
+  assert.equal(harness.video.getAttribute('src'), null);
+});
+
+test('unsupported systems remain browsable but cannot open an invalid EmulatorJS core', () => {
+  const unsupportedInfo = { label: 'Unsupported', core: null, bios: null };
+  const harness = createHarness({ infoFor: () => unsupportedInfo });
+  const selected = game('Archive Only');
+  installSystemState(harness, [selected]);
+  harness.api.selectGame(selected, 1);
+
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  harness.api.launchGame(selected, unsupportedInfo, 1);
+  assert.equal(harness.openCalls.length, 0);
+  assert.match(harness.elements.get('es-status-text').textContent, /CORE NOT SUPPORTED/);
+});
+
+test('system and raw ROM selections are persisted only at meaningful selection changes', async () => {
+  const first = game('First', { romPath: '/games/roms/B/First.zip' });
+  const second = game('Second', { romPath: '/games/roms/B/Second.zip' });
+  const harness = createHarness();
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: true },
+    { id: 'B', hasGamelist: true },
+  ];
+  harness.api.state.cache.B = { games: [first, second], source: 'gamelist', error: null };
+
+  harness.api.renderSystem(1);
+  await flushAsync();
+  harness.api.selectGame(second, harness.api.state.systemGeneration);
+
+  assert.deepEqual(harness.libraryStateCalls[0], { systemId: 'B', romPath: null });
+  assert.deepEqual(harness.libraryStateCalls.at(-1), {
+    systemId: 'B',
+    romPath: '/games/roms/B/Second.zip',
+  });
+  assert.equal(harness.libraryStateCalls.some((entry) => entry.romPath?.startsWith('/Users/')), false);
+});
+
+test('startup restores a saved folder system and raw ROM selection', async () => {
+  const first = game('First', { romPath: '/games/roms/B/First.zip' });
+  const remembered = game('Remembered', { romPath: '/games/roms/B/Remembered.zip' });
+  const harness = createHarness({
+    savedSelection: { systemId: 'B', romPath: remembered.romPath },
+    fetch: async (url) => {
+      if (url === '/api/systems') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 'A', hasGamelist: false, hasGames: true },
+            { id: 'B', hasGamelist: false, hasGames: true },
+          ],
+        };
+      }
+      if (url.includes('system=B')) {
+        return { ok: true, status: 200, json: async () => ({ games: [first, remembered] }) };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+
+  await harness.api.init();
+  await flushAsync(10);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, remembered);
+});
+
+test('missing saved systems and games fall back to current library defaults', async () => {
+  for (const savedSelection of [
+    { systemId: 'REMOVED', romPath: '/games/roms/REMOVED/Old.zip' },
+    { systemId: 'A', romPath: '/games/roms/A/Removed.zip' },
+  ]) {
+    const available = game('Available', { romPath: '/games/roms/A/Available.zip' });
+    const harness = createHarness({
+      savedSelection,
+      fetch: async (url) => {
+        if (url === '/api/systems') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [{ id: 'A', hasGamelist: false, hasGames: true }],
+          };
+        }
+        if (url.includes('system=A')) {
+          return { ok: true, status: 200, json: async () => ({ games: [available] }) };
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      },
+    });
+    await harness.api.init();
+    await flushAsync(10);
+    assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
+    assert.equal(harness.api.state.activeGame, available);
+  }
+});
+
+test('a saved-system restore cannot override newer system navigation', async () => {
+  const aLoad = deferred();
+  const bGame = game('B Game', { romPath: '/games/roms/B/B Game.zip' });
+  const harness = createHarness({
+    savedSelection: { systemId: 'A', romPath: '/games/roms/A/A Saved.zip' },
+    fetch: async (url) => {
+      if (url === '/api/systems') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 'A', hasGamelist: false, hasGames: true },
+            { id: 'B', hasGamelist: false, hasGames: true },
+          ],
+        };
+      }
+      if (url.includes('system=A')) return aLoad.promise;
+      if (url.includes('system=B')) {
+        return { ok: true, status: 200, json: async () => ({ games: [bGame] }) };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+
+  await harness.api.init();
+  harness.api.renderSystem(1);
+  await flushAsync(10);
+  aLoad.resolve({
+    ok: true,
+    status: 200,
+    json: async () => ({ games: [game('A Saved', { romPath: '/games/roms/A/A Saved.zip' })] }),
+  });
+  await flushAsync(10);
+
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, bGame);
+  assert.equal(harness.libraryStateCalls.at(-1).systemId, 'B');
+});
+
+test('newer game selection wins if a saved-game restoration loses media ownership', async () => {
+  const load = deferred();
+  const remembered = game('Remembered', { romPath: '/games/roms/A/Remembered.zip' });
+  const chosen = game('Chosen', { romPath: '/games/roms/A/Chosen.zip' });
+  const harness = createHarness({ savedSelection: { systemId: 'A', romPath: remembered.romPath } });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: false }];
+  harness.api.state.cache.A = load.promise;
+  harness.api.renderSystem(0, { restoreRomPath: remembered.romPath });
+
+  harness.api.state.activeGames = [remembered, chosen];
+  harness.api.state.filteredGames = [remembered, chosen];
+  harness.api.selectGame(chosen, harness.api.state.systemGeneration);
+  load.resolve({ games: [remembered, chosen], source: 'scan', error: null });
+  await flushAsync(10);
+
+  assert.equal(harness.api.state.activeGame, chosen);
+  assert.equal(harness.libraryStateCalls.at(-1).romPath, chosen.romPath);
+});
+
+test('saved unsupported systems restore for browsing without enabling PLAY', async () => {
+  const archived = game('Archive', { romPath: '/games/roms/U/Archive.zip' });
+  const harness = createHarness({
+    savedSelection: { systemId: 'U', romPath: archived.romPath },
+    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
+    fetch: async (url) => {
+      if (url === '/api/systems') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { id: 'A', hasGamelist: false, hasGames: true },
+            { id: 'U', hasGamelist: false, hasGames: true },
+          ],
+        };
+      }
+      if (url.includes('system=U')) {
+        return { ok: true, status: 200, json: async () => ({ games: [archived] }) };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+
+  await harness.api.init();
+  await flushAsync(10);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'U');
+  assert.equal(harness.api.state.activeGame, archived);
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+});
+
+test('parser preserves distinct thumbnail and marquee paths for ordered fallback', () => {
+  const values = {
+    path: './roms/Game.zip',
+    name: 'Game',
+    image: './media/image.png',
+    thumbnail: './media/thumb.png',
+    marquee: './media/marquee.png',
+  };
+  const gameNode = {
+    querySelector(tag) { return values[tag] ? { textContent: values[tag] } : null; },
+  };
+  class FakeDOMParser {
+    parseFromString() {
+      return {
+        documentElement: { tagName: 'gameList' },
+        querySelector() { return null; },
+        querySelectorAll(selector) { return selector === 'gameList > game' ? [gameNode] : []; },
+      };
+    }
+  }
+  const context = vm.createContext({ DOMParser: FakeDOMParser });
+  vm.runInContext(`${PARSER_SOURCE}\n;globalThis.__parse = parseGamelist;`, context);
+  const parsed = context.__parse('<gameList/>', '/games/roms/test')[0];
+  assert.equal(parsed.image, '/games/roms/test/media/image.png');
+  assert.equal(parsed.thumbnail, '/games/roms/test/media/thumb.png');
+  assert.equal(parsed.marquee, '/games/roms/test/media/marquee.png');
+});
+
+test('parser rejects well-formed but unexpected XML instead of treating it as an empty gamelist', () => {
+  class WrongRootDOMParser {
+    parseFromString() {
+      return {
+        documentElement: { tagName: 'html' },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+      };
+    }
+  }
+  const context = vm.createContext({ DOMParser: WrongRootDOMParser });
+  vm.runInContext(`${PARSER_SOURCE}\n;globalThis.__parse = parseGamelist;`, context);
+  assert.throws(() => context.__parse('<html/>', '/games/roms/test'), /gameList/);
+});
+
+test('initial library failures are visible and retry reuses the normal initialization path', async () => {
+  let systemsCalls = 0;
+  const selected = game('Recovered');
+  const harness = createHarness({
+    console: QUIET_CONSOLE,
+    fetch: async (url) => {
+      if (url === '/api/systems') {
+        systemsCalls++;
+        if (systemsCalls === 1) return { ok: false, status: 503, json: async () => ({}) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ id: 'A', hasGamelist: false, hasGames: true }],
+        };
+      }
+      if (url.startsWith('/api/scan-folder')) {
+        return { ok: true, status: 200, json: async () => ({ games: [selected] }) };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+
+  await harness.api.init();
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, 'NO SIGNAL');
+  assert.match(harness.elements.get('es-status-text').textContent, /LIBRARY LOAD FAILED/);
+  assert.equal(harness.elements.get('es-status-action').hidden, false);
+
+  harness.elements.get('es-status-action').click();
+  await flushAsync(10);
+  assert.equal(systemsCalls, 2);
+  assert.equal(harness.api.state.activeGame.name, 'Recovered');
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, '1 GAMES');
+});
+
+test('malformed and unexpected initial system responses produce the retry state', async () => {
+  const responses = [
+    { ok: true, status: 200, json: async () => { throw new SyntaxError('bad json'); } },
+    { ok: true, status: 200, json: async () => ({ systems: [] }) },
+  ];
+
+  for (const response of responses) {
+    const harness = createHarness({ console: QUIET_CONSOLE, fetch: async () => response });
+    await harness.api.init();
+    assert.equal(harness.elements.get('es-sidebar-title').textContent, 'NO SIGNAL');
+    assert.match(harness.elements.get('es-status-text').textContent, /LIBRARY LOAD FAILED/);
+    assert.equal(harness.elements.get('es-status-action').textContent, 'RETRY');
+  }
+});
+
+test('malformed gamelist offers an explicit generation-owned folder scan fallback', async () => {
+  const scanned = game('Scanned', { romPath: '/games/roms/A/Scanned.zip' });
+  const remembered = game('Remembered', { romPath: '/games/roms/A/Remembered.zip' });
+  const harness = createHarness({
+    console: QUIET_CONSOLE,
+    parseGamelist: () => { throw new Error('parsererror'); },
+    fetch: async (url) => {
+      if (url.endsWith('/A/gamelist.xml')) {
+        return { ok: true, status: 200, text: async () => '<broken>' };
+      }
+      if (url.startsWith('/api/scan-folder')) {
+        return { ok: true, status: 200, json: async () => ({ games: [scanned, remembered] }) };
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
+  harness.api.renderSystem(0, { restoreRomPath: remembered.romPath });
+  await flushAsync();
+
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, 'LOAD ERROR');
+  assert.match(harness.elements.get('es-status-text').textContent, /GAMELIST IS BUSTED/);
+  assert.equal(harness.elements.get('es-status-action').textContent, 'SCAN FOLDER');
+
+  harness.elements.get('es-status-action').click();
+  await flushAsync(10);
+  assert.equal(harness.api.state.activeLoadSource, 'scan-fallback');
+  assert.equal(harness.api.state.activeGame.name, 'Remembered');
+  assert.match(harness.elements.get('es-status-text').textContent, /USING FOLDER SCAN/);
+});
+
+test('gamelist HTTP failure, failed fallback scan, missing gamelist, and true empty are distinct', async () => {
+  const failed = createHarness({
+    console: QUIET_CONSOLE,
+    fetch: async (url) => {
+      if (url.endsWith('/A/gamelist.xml')) return { ok: false, status: 500, text: async () => '' };
+      if (url.startsWith('/api/scan-folder')) return { ok: false, status: 500, json: async () => ({}) };
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  failed.api.state.systems = [{ id: 'A', hasGamelist: true }];
+  failed.api.renderSystem(0);
+  await flushAsync();
+  assert.match(failed.elements.get('es-status-text').textContent, /GAMELIST COULD NOT BE LOADED/);
+  failed.elements.get('es-status-action').click();
+  await flushAsync(10);
+  assert.match(failed.elements.get('es-status-text').textContent, /FOLDER SCAN FAILED/);
+  assert.equal(failed.elements.get('es-sidebar-title').textContent, 'LOAD ERROR');
+
+  const scanOnly = createHarness({
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ games: [game('NoMeta')] }) }),
+  });
+  scanOnly.api.state.systems = [{ id: 'B', hasGamelist: false }];
+  scanOnly.api.renderSystem(0);
+  await flushAsync();
+  assert.equal(scanOnly.api.state.activeLoadSource, 'scan');
+  assert.match(scanOnly.elements.get('es-status-text').textContent, /NO GAMELIST/);
+
+  const empty = createHarness({
+    parseGamelist: () => [],
+    fetch: async () => ({ ok: true, status: 200, text: async () => '<gameList />' }),
+  });
+  empty.api.state.systems = [{ id: 'C', hasGamelist: true }];
+  empty.api.renderSystem(0);
+  await flushAsync();
+  assert.equal(empty.api.state.activeLoadSource, 'gamelist');
+  assert.match(empty.elements.get('es-sidebar-list').innerHTML, /Gamelist loaded/);
+});
+
+test('blocked popup shows actionable feedback and resumes preview ownership', () => {
+  const harness = createHarness({ popupBlocked: true });
+  const selected = game('Blocked');
+  installSystemState(harness, [selected]);
+  harness.api.state.activeGame = selected;
+  const before = harness.api.state.mediaGeneration;
+
+  harness.api.launchGame(selected, { label: 'S', core: 'S', bios: null }, 1);
+
+  assert.equal(harness.api.state.playerOpen, false);
+  assert.ok(harness.api.state.mediaGeneration > before);
+  assert.match(harness.elements.get('es-status-text').textContent, /POPUP BLOCKED/);
+  assert.equal(harness.elements.get('es-status').hidden, false);
+  assert.equal(harness.playHistoryCalls.length, 0);
+});
+
+test('history storage failure cannot interrupt a successfully claimed popup launch', () => {
+  const harness = createHarness({ recordPlayThrows: true });
+  const selected = game('Storage Failure');
+  installSystemState(harness, [selected]);
+  harness.api.state.activeGame = selected;
+
+  assert.doesNotThrow(() => {
+    harness.api.launchGame(selected, { label: 'S', core: 'S', bios: null }, 1);
+  });
+  assert.equal(harness.openCalls.length, 1);
+  assert.equal(harness.playHistoryCalls.length, 1);
+  assert.equal(harness.api.state.playerOpen, true);
+});
+
+test('Recent lazily reconciles current games and navigates across systems through renderSystem', async () => {
+  const aGame = game('A Recent', { romPath: '/games/roms/A/A.zip' });
+  const bGame = game('B Recent', { romPath: '/games/roms/B/B.zip' });
+  const harness = createHarness({
+    favoriteKeys: [JSON.stringify(['A', aGame.romPath])],
+    recentGames: [
+      { systemId: 'A', romPath: aGame.romPath, lastPlayed: 300, playCount: 2 },
+      { systemId: 'B', romPath: '/games/roms/B/Missing.zip', lastPlayed: 200, playCount: 1 },
+      { systemId: 'U', romPath: '/games/roms/U/Unsupported.zip', lastPlayed: 150, playCount: 1 },
+      { systemId: 'REMOVED', romPath: '/games/roms/REMOVED/Old.zip', lastPlayed: 100, playCount: 1 },
+    ],
+    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+    { id: 'U', hasGamelist: false },
+  ];
+  harness.api.state.currentIndex = 1;
+  harness.api.state.cache.A = { games: [aGame], source: 'scan', error: null };
+  harness.api.state.cache.B = { games: [bGame], source: 'scan', error: null };
+  harness.api.state.cache.U = {
+    games: [game('Unsupported', { romPath: '/games/roms/U/Unsupported.zip' })],
+    source: 'scan',
+    error: null,
+  };
+
+  await harness.api.showRecentGames();
+  assert.equal(harness.api.state.recentMode, true);
+  assert.equal(harness.elements.get('es-sidebar-list').children.length, 1);
+  assert.match(harness.elements.get('es-sidebar-list').children[0].textContent, /A RECENT|A Recent/);
+
+  harness.elements.get('es-sidebar-list').children[0].click();
+  await flushAsync(10);
+  assert.equal(harness.api.state.recentMode, false);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
+  assert.equal(harness.api.state.activeGame, aGame);
+  assert.equal(harness.elements.get('es-favorite-btn').getAttribute('aria-pressed'), 'true');
+});
+
+test('competing Recent navigations keep the newest system generation active', async () => {
+  const aLoad = deferred();
+  const bLoad = deferred();
+  const aGame = game('A Recent', { romPath: '/games/roms/A/A.zip' });
+  const bGame = game('B Recent', { romPath: '/games/roms/B/B.zip' });
+  const harness = createHarness({
+    fetch: async (url) => {
+      if (url.includes('system=A')) return aLoad.promise;
+      if (url.includes('system=B')) return bLoad.promise;
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+
+  harness.api.navigateToRecentGame({ systemId: 'A', romPath: aGame.romPath });
+  harness.api.navigateToRecentGame({ systemId: 'B', romPath: bGame.romPath });
+  aLoad.resolve({ ok: true, status: 200, json: async () => ({ games: [aGame] }) });
+  await flushAsync(10);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, null);
+
+  bLoad.resolve({ ok: true, status: 200, json: async () => ({ games: [bGame] }) });
+  await flushAsync(10);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, bGame);
+});
+
+test('a normal system choice supersedes a pending Recent navigation', async () => {
+  const aLoad = deferred();
+  const bGame = game('B Choice', { romPath: '/games/roms/B/B.zip' });
+  const harness = createHarness({
+    fetch: async (url) => {
+      if (url.includes('system=A')) return aLoad.promise;
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.B = { games: [bGame], source: 'scan', error: null };
+
+  harness.api.navigateToRecentGame({ systemId: 'A', romPath: '/games/roms/A/A.zip' });
+  harness.elements.get('arrow-right').click();
+  await flushAsync(10);
+  aLoad.resolve({
+    ok: true,
+    status: 200,
+    json: async () => ({ games: [game('A Recent', { romPath: '/games/roms/A/A.zip' })] }),
+  });
+  await flushAsync(10);
+
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, bGame);
+});
+
+test('system navigation exits Recent mode and restores the normal list lifecycle', async () => {
+  const harness = createHarness({ recentGames: [] });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.B = { games: [game('B')], source: 'scan', error: null };
+
+  await harness.api.showRecentGames();
+  assert.equal(harness.api.state.recentMode, true);
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /NO PLAYS YET/);
+
+  harness.elements.get('arrow-right').click();
+  await flushAsync(10);
+  assert.equal(harness.api.state.recentMode, false);
+  assert.equal(harness.elements.get('es-recent-btn').textContent, 'RECENT');
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame.name, 'B');
+});
+
+test('Favorite button reflects each selected game and toggles persisted library state', () => {
+  const favorite = game('Favorite', { romPath: '/games/roms/S/Favorite.zip' });
+  const ordinary = game('Ordinary', { romPath: '/games/roms/S/Ordinary.zip' });
+  const harness = createHarness({
+    favoriteKeys: [JSON.stringify(['S', favorite.romPath])],
+  });
+  installSystemState(harness, [favorite, ordinary]);
+
+  harness.api.selectGame(favorite, 1);
+  const button = harness.elements.get('es-favorite-btn');
+  assert.equal(button.disabled, false);
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  assert.match(button.textContent, /★/);
+
+  harness.api.selectGame(ordinary, 1);
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  assert.match(button.textContent, /☆/);
+  button.click();
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(harness.favoriteCalls.at(-1), {
+    systemId: 'S', romPath: ordinary.romPath, favorite: true,
+  });
+
+  button.click();
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  assert.equal(harness.favoriteCalls.at(-1).favorite, false);
+});
+
+test('failed or stale Favorite updates cannot change the wrong game UI', async () => {
+  const first = game('First', { romPath: '/games/roms/A/First.zip' });
+  const second = game('Second', { romPath: '/games/roms/B/Second.zip' });
+  const failed = createHarness({ favoriteWriteFails: true });
+  installSystemState(failed, [first]);
+  failed.api.selectGame(first, 1);
+  failed.elements.get('es-favorite-btn').click();
+  assert.equal(failed.elements.get('es-favorite-btn').getAttribute('aria-pressed'), 'false');
+
+  let harness;
+  harness = createHarness({
+    onFavoriteToggle: () => harness.api.renderSystem(1),
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.currentIndex = 0;
+  harness.api.state.systemGeneration = 1;
+  harness.api.state.activeGames = [first];
+  harness.api.state.filteredGames = [first];
+  harness.api.state.biosSystemId = 'A';
+  harness.api.state.biosStatus = 'not-needed';
+  harness.api.state.cache.B = { games: [second], source: 'scan', error: null };
+  harness.api.selectGame(first, 1);
+  harness.elements.get('es-favorite-btn').click();
+  await flushAsync(10);
+
+  assert.equal(harness.api.state.activeGame, second);
+  assert.equal(harness.elements.get('es-favorite-btn').getAttribute('aria-pressed'), 'false');
+});
+
+test('Surprise candidate selection excludes the current game when alternatives exist', () => {
+  const current = { systemId: 'A', game: game('Current', { romPath: '/games/roms/A/Current.zip' }) };
+  const other = { systemId: 'B', game: game('Other', { romPath: '/games/roms/B/Other.zip' }) };
+  assert.equal(
+    createHarness().api.pickSurpriseCandidate([current, other], {
+      systemId: 'A', romPath: current.game.romPath,
+    }, () => 0),
+    other,
+  );
+  assert.equal(createHarness().api.pickSurpriseCandidate([current], {
+    systemId: 'A', romPath: current.game.romPath,
+  }, () => 0), current);
+});
+
+test('Surprise loads supported systems on demand and navigates cross-system without playing', async () => {
+  const current = game('Current', { romPath: '/games/roms/nes/Current.zip' });
+  const other = game('Other NES', { romPath: '/games/roms/nes/Other.zip' });
+  const gb = game('GB Pick', { romPath: '/games/roms/gb/Pick.gb' });
+  const unsupported = game('Unsupported', { romPath: '/games/roms/U/Nope.zip' });
+  const harness = createHarness({
+    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
+  });
+  harness.api.state.systems = [
+    { id: 'nes', hasGamelist: false },
+    { id: 'gb', hasGamelist: false },
+    { id: 'U', hasGamelist: false },
+  ];
+  harness.api.state.currentIndex = 0;
+  harness.api.state.systemGeneration = 1;
+  harness.api.state.activeGames = [current, other];
+  harness.api.state.filteredGames = [current, other];
+  harness.api.state.activeGame = current;
+  harness.api.state.cache.nes = { games: [current, other], source: 'scan', error: null };
+  harness.api.state.cache.gb = { games: [gb], source: 'scan', error: null };
+  harness.api.state.cache.U = { games: [unsupported], source: 'scan', error: null };
+
+  const target = await harness.api.surpriseMe(() => 0.99);
+  await flushAsync(10);
+  assert.equal(target.systemId, 'gb');
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'gb');
+  assert.equal(harness.api.state.activeGame, gb);
+  assert.equal(harness.openCalls.length, 0);
+  assert.equal(harness.playHistoryCalls.length, 0);
+
+  harness.api.launchGame(gb, { label: 'gb', core: 'gb', bios: null }, harness.api.state.systemGeneration);
+  assert.equal(harness.openCalls.length, 1);
+  assert.equal(harness.playHistoryCalls.length, 1);
+});
+
+test('manual navigation and a newer Surprise supersede stale Surprise work', async () => {
+  const aLoad = deferred();
+  const a = game('A Pick', { romPath: '/games/roms/A/A.zip' });
+  const b = game('B Pick', { romPath: '/games/roms/B/B.zip' });
+  const harness = createHarness({
+    fetch: async (url) => {
+      if (url.includes('system=A')) return aLoad.promise;
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+
+  const pending = harness.api.surpriseMe(() => 0);
+  harness.elements.get('arrow-right').click();
+  await flushAsync(10);
+  aLoad.resolve({ ok: true, status: 200, json: async () => ({ games: [a] }) });
+  await pending;
+  await flushAsync(10);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, b);
+
+  const secondHarnessLoad = deferred();
+  const secondHarness = createHarness({
+    fetch: async (url) => {
+      if (url.includes('system=A')) return secondHarnessLoad.promise;
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  secondHarness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  secondHarness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+  const firstSurprise = secondHarness.api.surpriseMe(() => 0);
+  const secondSurprise = secondHarness.api.surpriseMe(() => 0.99);
+  secondHarnessLoad.resolve({ ok: true, status: 200, json: async () => ({ games: [a] }) });
+  await Promise.all([firstSurprise, secondSurprise]);
+  await flushAsync(10);
+  assert.equal(secondHarness.api.state.systems[secondHarness.api.state.currentIndex].id, 'B');
+  assert.equal(secondHarness.api.state.activeGame, b);
+});
+
+test('Surprise reports an empty playable pool without opening a player', async () => {
+  const harness = createHarness({
+    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
+  });
+  harness.api.state.systems = [
+    { id: 'E', hasGamelist: false },
+    { id: 'F', hasGamelist: true },
+    { id: 'U', hasGamelist: false },
+  ];
+  harness.api.state.cache.E = { games: [], source: 'scan', error: null };
+  harness.api.state.cache.F = {
+    games: [], source: 'gamelist',
+    error: { kind: 'gamelist', message: 'BROKEN', canScan: true },
+  };
+  harness.api.state.cache.U = { games: [game('Nope')], source: 'scan', error: null };
+
+  assert.equal(await harness.api.surpriseMe(() => 0), null);
+  assert.match(harness.elements.get('es-status-text').textContent, /NOTHING PLAYABLE/);
+  assert.equal(harness.openCalls.length, 0);
+  assert.equal(harness.playHistoryCalls.length, 0);
+});
+
+test('optional and required missing BIOS badges use accurate wording', async () => {
+  for (const required of [false, true]) {
+    const harness = createHarness({
+      infoFor: () => ({ label: 'A', core: 'A', bios: { file: 'A.zip', required } }),
+      fetch: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ '/games/bios/A.zip': false }),
+      }),
+    });
+    harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
+    harness.api.state.cache.A = { games: [game('A')], source: 'gamelist', error: null };
+    harness.api.renderSystem(0);
+    await flushAsync();
+    assert.match(
+      harness.elements.get('es-bios-badge').textContent,
+      required ? /REQUIRED BIOS MISSING/ : /OPTIONAL BIOS MISSING/
+    );
+  }
+});
+
+test('game list uses one focusable listbox with selected non-Tabbable options', () => {
+  assert.match(INDEX_SOURCE, /id="es-sidebar-list"[^>]*role="listbox"[\s\S]*?tabindex="0"/);
+  assert.match(INDEX_SOURCE, /id="es-search-input"[^>]*aria-label="Search games"/);
+  assert.match(INDEX_SOURCE, /class="es-game-desc-box"[^>]*role="region"[^>]*tabindex="0"/);
+  assert.match(INDEX_SOURCE, /id="fullscreen-prompt"[^>]*role="dialog"[^>]*aria-modal="true"/);
+  assert.match(INDEX_SOURCE, /id="es-system-logo"[^>]*role="img"/);
+  assert.match(INDEX_SOURCE, /id="es-bios-badge"[^>]*role="status"[^>]*aria-live="polite"/);
+
+  const harness = createHarness();
+  const games = [game('One'), game('Two')];
+  installSystemState(harness, games);
+  harness.api.applySearch('');
+
+  const rows = harness.elements.get('es-sidebar-list').children;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].getAttribute('role'), 'option');
+  assert.equal(rows[0].getAttribute('tabindex'), '-1');
+  assert.equal(rows[0].getAttribute('aria-selected'), 'true');
+  assert.equal(rows[0].title, 'One');
+  assert.equal(rows[1].getAttribute('aria-selected'), 'false');
+  assert.equal(
+    harness.elements.get('es-sidebar-list').getAttribute('aria-activedescendant'),
+    rows[0].id,
+  );
+
+  harness.api.moveGameSelection(1);
+  assert.equal(rows[0].getAttribute('aria-selected'), 'false');
+  assert.equal(rows[1].getAttribute('aria-selected'), 'true');
+  assert.equal(harness.elements.get('es-game-title').getAttribute('title'), 'Two');
+  assert.equal(harness.elements.get('es-sidebar-list').getAttribute('aria-activedescendant'), rows[1].id);
+});
+
+test('preview and CRT work wait for launcher entry, then resume the current generation', async () => {
+  const harness = createHarness({ overlay: 'splash-screen' });
+  const selected = game('Preview', {
+    video: '/games/roms/S/media/videos/Preview.mp4',
+    image: '/games/roms/S/media/images/Preview.png',
+  });
+  installSystemState(harness, [selected]);
+  harness.video.queuePlay(Promise.resolve());
+
+  harness.api.applySearch('');
+  await flushAsync();
+  assert.equal(harness.api.state.activeGame, selected);
+  assert.equal(harness.video.getAttribute('src'), null);
+  assert.equal(harness.crt.attached.length, 0);
+  assert.equal(harness.images.length, 0);
+
+  harness.elements.delete('splash-screen');
+  assert.equal(harness.windowListeners['lobby:entered'].length, 1);
+  harness.windowListeners['lobby:entered'][0]();
+  await flushAsync();
+  assert.equal(harness.video.getAttribute('src'), '/games/roms/S/media/videos/Preview.mp4');
+  assert.deepEqual(harness.crt.attached, ['/games/roms/S/media/videos/Preview.mp4']);
+});
+
+test('shared keyboard actions preserve arrows, slash, Enter, search editing, and Escape', () => {
+  const harness = createHarness();
+  const games = [game('One'), game('Two')];
+  installSystemState(harness, games);
+  harness.api.applySearch('');
+  const key = (keyName) => {
+    let prevented = false;
+    harness.api.handleLauncherKeydown({ key: keyName, preventDefault() { prevented = true; } });
+    return prevented;
+  };
+
+  assert.equal(key('ArrowDown'), true);
+  assert.equal(harness.api.state.activeGame, games[1]);
+  assert.equal(key('ArrowUp'), true);
+  assert.equal(harness.api.state.activeGame, games[0]);
+
+  assert.equal(key('/'), true);
+  assert.equal(harness.document.activeElement, harness.elements.get('es-search-input'));
+  harness.elements.get('es-search-input').value = 'One';
+  assert.equal(key('ArrowLeft'), false);
+  assert.equal(harness.elements.get('es-search-input').value, 'One');
+  assert.equal(key('Escape'), true);
+  assert.equal(harness.elements.get('es-search-input').value, '');
+  assert.equal(harness.document.activeElement, harness.elements.get('es-search-input'));
+  assert.equal(key('Escape'), true);
+  assert.equal(harness.document.activeElement, harness.elements.get('es-sidebar-list'));
+
+  assert.equal(key('Enter'), true);
+  assert.equal(harness.openCalls.length, 1);
+  assert.equal(harness.playHistoryCalls.length, 1);
+});
+
+test('launcher keyboard and controller actions cannot operate beneath entry overlays', () => {
+  const harness = createHarness({ overlay: 'splash-screen', gamepad: true });
+  const games = [game('One'), game('Two')];
+  installSystemState(harness, games);
+  harness.api.applySearch('');
+
+  let prevented = false;
+  harness.api.handleLauncherKeydown({ key: 'ArrowDown', preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  assert.equal(harness.api.state.activeGame, games[0]);
+  assert.equal(harness.api.isLauncherInputBlocked(), true);
+  assert.equal(harness.gamepadController.startCount, 1);
+});
+
+test('RECENT shares list selection semantics and supports primary activation and Back', async () => {
+  const a = game('A Recent', { romPath: '/games/roms/A/A.zip' });
+  const b = game('B Recent', { romPath: '/games/roms/B/B.zip' });
+  const harness = createHarness({
+    gamepad: true,
+    recentGames: [
+      { systemId: 'A', romPath: a.romPath, lastPlayed: 200, playCount: 1 },
+      { systemId: 'B', romPath: b.romPath, lastPlayed: 100, playCount: 1 },
+    ],
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
+  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+
+  await harness.api.showRecentGames();
+  const rows = harness.elements.get('es-sidebar-list').children;
+  assert.equal(rows[0].getAttribute('aria-selected'), 'true');
+  harness.gamepadActions.onDown();
+  assert.equal(rows[1].getAttribute('aria-selected'), 'true');
+  harness.gamepadActions.onPrimary();
+  await flushAsync(10);
+  assert.equal(harness.api.state.recentMode, false);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, b);
+
+  await harness.api.showRecentGames();
+  harness.gamepadActions.onBack();
+  await flushAsync(10);
+  assert.equal(harness.api.state.recentMode, false);
+  assert.equal(harness.elements.get('es-recent-btn').textContent, 'RECENT');
+
+  await harness.api.showRecentGames();
+  let prevented = false;
+  harness.api.handleLauncherKeydown({ key: 'Escape', preventDefault() { prevented = true; } });
+  await flushAsync(10);
+  assert.equal(prevented, true);
+  assert.equal(harness.api.state.recentMode, false);
+});
+
+test('gamepad semantic callbacks reuse normal navigation, Favorite, PLAY, and history paths', async () => {
+  const a1 = game('A One', { romPath: '/games/roms/A/One.zip' });
+  const a2 = game('A Two', { romPath: '/games/roms/A/Two.zip' });
+  const b = game('B One', { romPath: '/games/roms/B/One.zip' });
+  const harness = createHarness({ gamepad: true });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.A = { games: [a1, a2], source: 'scan', error: null };
+  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync(10);
+
+  harness.gamepadActions.onDown();
+  assert.equal(harness.api.state.activeGame, a2);
+  harness.gamepadActions.onFavorite();
+  assert.equal(harness.favoriteCalls.at(-1).romPath, a2.romPath);
+
+  harness.gamepadActions.onRight();
+  await flushAsync(10);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, b);
+
+  harness.gamepadActions.onPrimary();
+  assert.equal(harness.openCalls.length, 1);
+  assert.equal(harness.playHistoryCalls.length, 1);
+  assert.deepEqual(harness.playHistoryCalls[0], { systemId: 'B', romPath: b.romPath });
+  assert.equal(harness.gamepadController.suspendCount, 1);
+});
+
+test('gamepad popup rejection explains the confirmation requirement and records no play', () => {
+  const harness = createHarness({ gamepad: true, popupBlocked: true });
+  const selected = game('Pad Blocked');
+  installSystemState(harness, [selected]);
+  harness.api.applySearch('');
+
+  harness.gamepadActions.onPrimary();
+  assert.equal(harness.openCalls.length, 1);
+  assert.equal(harness.playHistoryCalls.length, 0);
+  assert.match(harness.elements.get('es-status-text').textContent, /KEYBOARD OR MOUSE CONFIRMATION/);
+  assert.equal(harness.gamepadController.suspendCount, 1);
+  assert.equal(harness.gamepadController.resumeCount, 1);
+});
+
+test('gamepad Surprise shortcut reuses selection-only behavior without recording a play', async () => {
+  const selected = game('Only Choice', { romPath: '/games/roms/S/Only.zip' });
+  const harness = createHarness({ gamepad: true });
+  harness.api.state.systems = [{ id: 'S', hasGamelist: false }];
+  harness.api.state.cache.S = { games: [selected], source: 'scan', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync(10);
+
+  harness.gamepadActions.onSurprise();
+  await flushAsync(10);
+  assert.equal(harness.api.state.activeGame, selected);
+  assert.equal(harness.openCalls.length, 0);
+  assert.equal(harness.playHistoryCalls.length, 0);
+});
+
+test('Favorites discovery reconciles current games and unfavoriting removes the row immediately', async () => {
+  const a = game('A Favorite', { romPath: '/games/roms/A/A.zip' });
+  const b = game('B Favorite', { romPath: '/games/roms/B/B.zip' });
+  const missingPath = '/games/roms/A/Missing.zip';
+  const harness = createHarness({
+    favoriteKeys: [
+      JSON.stringify(['A', a.romPath]),
+      JSON.stringify(['B', b.romPath]),
+      JSON.stringify(['A', missingPath]),
+    ],
+    libraryRecords: [
+      { systemId: 'A', romPath: a.romPath, playCount: 2, lastPlayed: 200 },
+      { systemId: 'B', romPath: b.romPath, playCount: 1, lastPlayed: 100 },
+    ],
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
+  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+
+  await harness.api.showDiscoveryGames('favorites');
+  assert.equal(harness.api.state.discoveryMode, 'favorites');
+  assert.equal(harness.api.state.discoveryEntries.length, 2);
+  assert.equal(harness.elements.get('es-favorite-btn').getAttribute('aria-pressed'), 'true');
+  harness.elements.get('es-favorite-btn').click();
+
+  assert.equal(harness.api.state.discoveryEntries.length, 1);
+  assert.equal(harness.elements.get('es-sidebar-list').children.length, 1);
+  assert.equal(harness.playHistoryCalls.length, 0);
+  assert.equal(harness.favoriteCalls.at(-1).favorite, false);
+});
+
+test('Most Played is deterministic, hides removed games, and navigates cross-system without recording play', async () => {
+  const a = game('A Popular', { romPath: '/games/roms/A/A.zip' });
+  const b = game('B Champion', { romPath: '/games/roms/B/B.zip' });
+  const harness = createHarness({
+    libraryRecords: [
+      { systemId: 'A', romPath: a.romPath, playCount: 2, lastPlayed: 300 },
+      { systemId: 'B', romPath: b.romPath, playCount: 5, lastPlayed: 100 },
+      { systemId: 'A', romPath: '/games/roms/A/Removed.zip', playCount: 99, lastPlayed: 500 },
+    ],
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
+  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+
+  await harness.api.showDiscoveryGames('most-played');
+  assert.equal(harness.api.state.discoveryEntries.length, 2);
+  assert.match(harness.elements.get('es-sidebar-list').children[0].textContent, /B Champion/i);
+  harness.elements.get('es-sidebar-list').children[0].click();
+  await flushAsync(10);
+  assert.equal(harness.api.state.discoveryMode, null);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, b);
+  assert.equal(harness.playHistoryCalls.length, 0);
+});
+
+test('Never Played derives the supported current library without creating state records', async () => {
+  const played = game('Played', { romPath: '/games/roms/A/Played.zip' });
+  const untouched = game('Untouched', { romPath: '/games/roms/A/Untouched.zip' });
+  const unsupported = game('Unsupported', { romPath: '/games/roms/U/Unsupported.zip' });
+  const harness = createHarness({
+    libraryRecords: [
+      { systemId: 'A', romPath: played.romPath, playCount: 1, lastPlayed: 100 },
+    ],
+    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'U', hasGamelist: false },
+  ];
+  harness.api.state.cache.A = { games: [played, untouched], source: 'scan', error: null };
+  harness.api.state.cache.U = { games: [unsupported], source: 'scan', error: null };
+
+  await harness.api.showDiscoveryGames('never-played');
+  assert.equal(harness.api.state.discoveryEntries.length, 1);
+  assert.equal(harness.api.state.discoveryEntries[0].game, untouched);
+  assert.equal(harness.libraryStateCalls.length, 0);
+  assert.equal(harness.playHistoryCalls.length, 0);
+});
+
+test('Forgotten Games applies the 90-day rule and renders oldest played first', async () => {
+  const day = 24 * 60 * 60 * 1000;
+  const oldest = game('Oldest', { romPath: '/games/roms/A/Oldest.zip' });
+  const old = game('Old', { romPath: '/games/roms/A/Old.zip' });
+  const fresh = game('Fresh', { romPath: '/games/roms/A/Fresh.zip' });
+  const now = Date.now();
+  const harness = createHarness({
+    libraryRecords: [
+      { systemId: 'A', romPath: old.romPath, playCount: 1, lastPlayed: now - 100 * day },
+      { systemId: 'A', romPath: oldest.romPath, playCount: 1, lastPlayed: now - 120 * day },
+      { systemId: 'A', romPath: fresh.romPath, playCount: 1, lastPlayed: now - 10 * day },
+    ],
+  });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: false }];
+  harness.api.state.cache.A = { games: [old, oldest, fresh], source: 'scan', error: null };
+
+  await harness.api.showDiscoveryGames('forgotten');
+  assert.equal(harness.api.state.discoveryEntries.length, 2);
+  assert.equal(harness.api.state.discoveryEntries[0].game, oldest);
+  assert.equal(harness.api.state.discoveryEntries[1].game, old);
+});
+
+test('newer system navigation invalidates a pending discovery load', async () => {
+  const aLoad = deferred();
+  const b = game('B Current', { romPath: '/games/roms/B/B.zip' });
+  const aPath = '/games/roms/A/A.zip';
+  const harness = createHarness({
+    favoriteKeys: [JSON.stringify(['A', aPath])],
+    fetch: async (url) => {
+      if (url.includes('system=A')) return aLoad.promise;
+      throw new Error(`Unexpected fetch: ${url}`);
+    },
+  });
+  harness.api.state.systems = [
+    { id: 'A', hasGamelist: false },
+    { id: 'B', hasGamelist: false },
+  ];
+  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
+
+  const pending = harness.api.showDiscoveryGames('favorites');
+  harness.elements.get('arrow-right').click();
+  await flushAsync(10);
+  aLoad.resolve({
+    ok: true,
+    status: 200,
+    json: async () => ({ games: [game('A', { romPath: aPath })] }),
+  });
+  await pending;
+  await flushAsync(10);
+
+  assert.equal(harness.api.state.discoveryMode, null);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
+  assert.equal(harness.api.state.activeGame, b);
+});
+
+test('discovery modes retain listbox semantics and controller primary/Back actions', async () => {
+  const a = game('A Favorite', { romPath: '/games/roms/A/A.zip' });
+  const harness = createHarness({
+    gamepad: true,
+    favoriteKeys: [JSON.stringify(['A', a.romPath])],
+  });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: false }];
+  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
+
+  await harness.api.showDiscoveryGames('favorites');
+  const row = harness.elements.get('es-sidebar-list').children[0];
+  assert.equal(row.getAttribute('role'), 'option');
+  assert.equal(row.getAttribute('aria-selected'), 'true');
+  assert.equal(row.getAttribute('tabindex'), '-1');
+  harness.gamepadActions.onPrimary();
+  await flushAsync(10);
+  assert.equal(harness.api.state.activeGame, a);
+
+  await harness.api.showDiscoveryGames('favorites');
+  harness.gamepadActions.onBack();
+  await flushAsync(10);
+  assert.equal(harness.api.state.discoveryMode, null);
+  assert.equal(harness.elements.get('es-favorites-btn').textContent, 'FAVORITES');
+});
+
+test('Library Health lazily derives ROM, media, BIOS, and system status without mutating library state', async () => {
+  const harness = createHarness({
+    infoFor(id) {
+      if (id === 'nes') return { label: 'NES', core: 'nes', bios: { file: 'nes.zip', required: false } };
+      return { label: 'GBA', core: 'gba', bios: null };
+    },
+    parseGamelist() {
+      return [
+        game('Current', {
+          romPath: '/games/roms/nes/Current.nes',
+          image: '/games/roms/nes/media/images/broken.png',
+          thumbnail: '/games/roms/nes/media/images/good.png',
+        }),
+        game('Missing', { romPath: '/games/roms/nes/Missing.nes' }),
+      ];
+    },
+    fetch: async (url, request = {}) => {
+      if (url === '/games/roms/nes/gamelist.xml') {
+        return { ok: true, status: 200, text: async () => '<gameList />' };
+      }
+      if (url === '/api/scan-folder?system=gba') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            games: [game('Advance', { romPath: '/games/roms/gba/Advance.gba' })],
+            diagnostics: { ignoredFiles: 3, unsupportedFiles: 2 },
+          }),
+        };
+      }
+      if (url === '/api/exists') {
+        const paths = JSON.parse(request.body).paths;
+        const missing = new Set([
+          '/games/roms/nes/Missing.nes',
+          '/games/roms/nes/media/images/broken.png',
+          '/games/bios/nes.zip',
+        ]);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => Object.fromEntries(paths.map((path) => [path, !missing.has(path)])),
+        };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    },
+  });
+  harness.api.state.systems = [
+    { id: 'nes', hasGamelist: true, hasGames: true },
+    { id: 'gba', hasGamelist: false, hasGames: true },
+  ];
+  harness.api.state.detectedSystems = harness.api.state.systems.slice();
+
+  await harness.api.showLibraryDiagnostics();
+
+  assert.equal(harness.api.state.discoveryMode, 'diagnostics');
+  assert.equal(harness.elements.get('es-sidebar-list').getAttribute('role'), 'region');
+  const reportText = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(reportText, /2 DETECTED/);
+  assert.match(reportText, /2 PLAYABLE/);
+  assert.match(reportText, /2 PLAYABLE GAMES/);
+  assert.match(reportText, /3 IGNORED FILES · 2 UNSUPPORTED FILES/);
+  assert.match(reportText, /1 MISSING GAMELIST ENTRIES/);
+  assert.match(reportText, /1 GAMES WITHOUT PREVIEW ART/);
+  assert.match(reportText, /2 GAMES WITHOUT VIDEO · 1 BROKEN MEDIA REFERENCES/);
+  assert.match(reportText, /OPTIONAL BIOS MISSING/);
+  assert.deepEqual(harness.libraryStateCalls, []);
+  assert.deepEqual(harness.playHistoryCalls, []);
+  assert.deepEqual(harness.favoriteCalls, []);
+});
+
+test('leaving Library Health invalidates late diagnostics and restores normal generation ownership', async () => {
+  const xml = deferred();
+  const harness = createHarness({
+    infoFor: () => ({ label: 'NES', core: 'nes', bios: null }),
+    parseGamelist: () => [game('Late', { romPath: '/games/roms/nes/Late.nes' })],
+    fetch: async (url, request = {}) => {
+      if (url === '/games/roms/nes/gamelist.xml') {
+        return { ok: true, status: 200, text: async () => xml.promise };
+      }
+      if (url === '/api/exists') {
+        const paths = JSON.parse(request.body).paths;
+        return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((path) => [path, true])) };
+      }
+      return { ok: false, status: 404, text: async () => '' };
+    },
+  });
+  const current = game('Current', { romPath: '/games/roms/nes/Current.nes' });
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.detectedSystems = harness.api.state.systems.slice();
+  harness.api.state.cache.nes = { games: [current], source: 'gamelist', error: null };
+
+  const pending = harness.api.showLibraryDiagnostics();
+  await flushAsync();
+  assert.equal(harness.api.state.discoveryMode, 'diagnostics');
+  harness.api.renderSystem(0);
+  await flushAsync();
+  xml.resolve('<gameList />');
+  await pending;
+  await flushAsync();
+
+  assert.equal(harness.api.state.discoveryMode, null);
+  assert.equal(harness.elements.get('es-sidebar-list').getAttribute('role'), 'listbox');
+  assert.equal(harness.api.state.activeGame.name, 'Current');
+  assert.doesNotMatch(collectElementText(harness.elements.get('es-sidebar-list')), /LIBRARY HEALTH|MISSING ROMS/);
+});

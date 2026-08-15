@@ -41,13 +41,22 @@ function parseGamelist(xmlString, systemUrlBase) {
     throw new Error('gamelist.xml parse hatasi: ' + parserError.textContent);
   }
 
+  // A 200 response containing an HTML error page or unrelated XML is not an
+  // empty gamelist. Treat the expected root element as part of the data
+  // contract so the launcher can offer filesystem-scan recovery instead of
+  // showing a misleading empty system.
+  if (!doc.documentElement || doc.documentElement.tagName !== 'gameList') {
+    throw new Error('gamelist.xml beklenen <gameList> kokunu icermiyor');
+  }
+
   const gameNodes = Array.from(doc.querySelectorAll('gameList > game'));
 
   return gameNodes.map((node) => {
     const rawPath = textOf(node, 'path');
     const rawImage = textOf(node, 'image');
     const rawVideo = textOf(node, 'video');
-    const rawThumb = textOf(node, 'thumbnail') || textOf(node, 'marquee');
+    const rawThumbnail = textOf(node, 'thumbnail');
+    const rawMarquee = textOf(node, 'marquee');
 
     return {
       name: textOf(node, 'name') || (rawPath.split('/').pop() || 'Isimsiz Oyun'),
@@ -55,7 +64,8 @@ function parseGamelist(xmlString, systemUrlBase) {
       romPath: resolveMediaPath(rawPath, systemUrlBase),
       image: resolveMediaPath(rawImage, systemUrlBase),
       video: resolveMediaPath(rawVideo, systemUrlBase),
-      thumbnail: resolveMediaPath(rawThumb, systemUrlBase),
+      thumbnail: resolveMediaPath(rawThumbnail, systemUrlBase),
+      marquee: resolveMediaPath(rawMarquee, systemUrlBase),
       rating: parseFloat(textOf(node, 'rating')) || 0,
       releaseDate: textOf(node, 'releasedate'),
       developer: textOf(node, 'developer'),

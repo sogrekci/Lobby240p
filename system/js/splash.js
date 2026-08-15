@@ -5,7 +5,10 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   const splash = document.getElementById('splash-screen');
   splash.classList.add('hidden');
   splash.removeEventListener('click', onSplashClick);
-  setTimeout(() => splash.remove(), 450); // fade bitince DOM'dan tamamen kaldır
+  setTimeout(() => {
+    splash.remove();
+    window.dispatchEvent(new Event('lobby:entered'));
+  }, 450); // fade bitince DOM'dan tamamen kaldır ve preview yaşam döngüsünü başlat
 });
 
 // Tam ekran teşviki: splash'ın üzerinde yarı saydam bir katman olarak durur.
@@ -22,6 +25,7 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   try { skipSaved = localStorage.getItem(STORAGE_KEY) === 'true'; } catch (e) {}
   if (skipSaved) {
     overlay.remove();
+    document.getElementById('splash-screen')?.focus({ preventScroll: true });
     return;
   }
 
@@ -33,6 +37,7 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
 
   function updateSelection() {
     buttons.forEach((btn, i) => btn.classList.toggle('selected', i === selectedIndex));
+    buttons[selectedIndex].focus({ preventScroll: true });
   }
   updateSelection(); // varsayılan olarak büyük buton seçili görünsün
 
@@ -41,7 +46,10 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
       try { localStorage.setItem(STORAGE_KEY, 'true'); } catch (e) {}
     }
     overlay.classList.add('hidden');
-    setTimeout(() => overlay.remove(), 350);
+    setTimeout(() => {
+      overlay.remove();
+      document.getElementById('splash-screen')?.focus({ preventScroll: true });
+    }, 350);
   }
 
   // stopPropagation: bu butonlar, altındaki splash-screen'in kendi tıklama

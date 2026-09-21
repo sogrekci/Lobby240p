@@ -24,7 +24,7 @@ const AREA_NAMES = Object.freeze(['settings', 'saves', 'runtime']);
 // Upper bounds for a single file. runtime/ holds EmulatorJS cores, which are
 // the largest files Lobby240p will write (Phase 4).
 const AREA_MAX_BYTES = Object.freeze({
-  settings: 1024 * 1024,
+  settings: 4 * 1024 * 1024,
   saves: 64 * 1024 * 1024,
   runtime: 128 * 1024 * 1024,
 });

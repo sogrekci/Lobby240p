@@ -29,8 +29,10 @@ async function init() {
   el.sidebarTitle.textContent = 'LOADING';
   el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Reading the library…</p>';
   clearGamePanel();
-  // Settings load alongside the library; a failure keeps the defaults.
+  // Settings and library state (Favorites, history, last selection) load
+  // alongside the library; failures fall back to defaults / this browser.
   const settingsReady = loadSettings({ report: true });
+  const libraryStateReady = loadLibraryState();
 
   try {
     const response = await fetch('/api/systems');
@@ -49,6 +51,7 @@ async function init() {
     // default label on its own.
     await loadSystemLabels(state.systems.map((system) => system.id));
     await settingsReady;
+    await libraryStateReady;
     if (initializationGeneration !== state.initializationGeneration) return;
 
     el.arrowLeft.disabled = false;

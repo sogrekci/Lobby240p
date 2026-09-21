@@ -22,7 +22,7 @@ planned phases in order, and what "done" means for each phase.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders, settings + menu done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders, settings, library state done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -165,10 +165,14 @@ snes["Chrono Trigger.sfc"].player.shader=none
   startup; defaults apply (server side done).
 - [x] Show settings issues/read errors in Library Health (SETTINGS section)
   and as a startup status warning.
-- [ ] **Library state migration:** move `lobby240p_library_state` from
-  `localStorage` to `settings/library-state.json` (schema v4). One-time
-  import of existing browser data; `localStorage` stays as a fallback cache
-  only. Add export/import buttons in the menu.
+- [x] **Library state migration:** `lobby240p_library_state` moved from
+  `localStorage` to `settings/library-state.json` (`GET`/`PUT
+  /api/library-state`). The schema stays version 3 — only the storage location
+  changed, so no version bump was needed. Browser data from older versions is
+  merged into the file once, then removed from the browser; `localStorage` is
+  otherwise only a fallback when the server cannot save (merged back on the
+  next load). A damaged file is reported and never overwritten. SETTINGS has
+  EXPORT / IMPORT LIBRARY DATA rows (import merges, never removes).
 - [x] The fullscreen "Never Lecture Me Again!" flag moves into settings too
   (`ui.fullscreenPrompt`; localStorage is only a fallback cache).
 

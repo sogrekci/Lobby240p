@@ -24,6 +24,7 @@ const {
 const { createDataStore } = require('./dataStore');
 const settingsConf = require('./js/settingsConf');
 const settingsSchema = require('./js/settingsSchema');
+const libraryState = require('./js/libraryState');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -54,6 +55,10 @@ const MAX_EXISTS_PATHS = 2000;
 const SETTINGS_FILE = 'lobby240p.conf';
 const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
+
+const LIBRARY_STATE_FILE = 'library-state.json';
+// Favorites and play history for many thousands of games fit well below this.
+const MAX_LIBRARY_STATE_BODY_BYTES = 4 * 1024 * 1024;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -642,6 +647,49 @@ function putSettings(req, res) {
   });
 }
 
+// ---------- library state (settings/library-state.json) ----------
+
+// Selection, play history and Favorites. The browser keeps a synchronous
+// in-memory copy (libraryState.js) and saves the whole state here.
+function getLibraryState(req, res) {
+  let text;
+  try {
+    text = dataStore.readText('settings', LIBRARY_STATE_FILE);
+  } catch (error) {
+    if (!['unsafe-path', 'too-large'].includes(error.code)) console.error('Library state read error:', error);
+    return sendJson(res, 200, { exists: false, state: null, readError: 'Library state file could not be read' });
+  }
+  if (text === null) return sendJson(res, 200, { exists: false, state: null, readError: null });
+
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return sendJson(res, 200, { exists: true, state: null, readError: 'Library state file is not valid JSON' });
+  }
+  const state = libraryState.normalizeStoredState(parsed);
+  if (!state) {
+    return sendJson(res, 200, { exists: true, state: null, readError: 'Library state file has an unsupported format' });
+  }
+  sendJson(res, 200, { exists: true, state, readError: null });
+}
+
+// Body: a complete library state of any supported version. It is normalized
+// to the current schema before being written atomically.
+function putLibraryState(req, res) {
+  readJsonBody(req, res, MAX_LIBRARY_STATE_BODY_BYTES, '/api/library-state', (payload) => {
+    const state = libraryState.normalizeStoredState(payload);
+    if (!state) return sendJson(res, 400, { error: 'invalid library state' });
+    try {
+      dataStore.writeText('settings', LIBRARY_STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
+    } catch (error) {
+      console.error('Library state write error:', error);
+      return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'library state could not be saved' });
+    }
+    sendJson(res, 200, { exists: true, state, readError: null });
+  });
+}
+
 function resolveStaticPath(requestPath) {
   let root;
   let relativeRequestPath;
@@ -692,6 +740,12 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/exists') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return checkExists(req, res);
+    }
+
+    if (requestPath === '/api/library-state') {
+      if (req.method === 'GET') return getLibraryState(req, res);
+      if (req.method === 'PUT') return putLibraryState(req, res);
+      return methodNotAllowed(res, ['GET', 'PUT']);
     }
 
     if (requestPath === '/api/settings') {
@@ -810,6 +864,8 @@ module.exports = {
   SETTINGS_FILE,
   MAX_SETTINGS_BODY_BYTES,
   MAX_SETTINGS_CHANGES,
+  LIBRARY_STATE_FILE,
+  MAX_LIBRARY_STATE_BODY_BYTES,
   isPathContained,
   safeJoin,
   safeJoinRaw,

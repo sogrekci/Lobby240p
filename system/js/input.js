@@ -14,7 +14,7 @@ function focusLauncherList() {
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
   if (state.discoveryMode === 'settings') {
-    adjustActiveSetting(1);
+    activateSettingsRow();
     return;
   }
   if (state.discoveryMode) {

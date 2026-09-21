@@ -114,14 +114,35 @@ function settingsLevelLabel(level, context) {
   return 'GLOBAL · ALL SYSTEMS';
 }
 
+function libraryDataActionsAvailable() {
+  return typeof LobbyLibraryState.mergeStates === 'function' && typeof LobbyLibraryState.load === 'function';
+}
+
 function settingsMenuRows() {
   const { level } = state.settingsMenu;
-  return [
+  const rows = [
     { type: 'level' },
     ...LobbySettingsSchema.DEFINITIONS
       .filter((definition) => definition.levels.includes(level))
       .map((definition) => ({ type: 'setting', definition })),
   ];
+  if (level === 'global' && libraryDataActionsAvailable()) {
+    rows.push(
+      {
+        type: 'action',
+        label: 'EXPORT LIBRARY DATA',
+        help: 'Save Favorites, play history and the last selection as a JSON file.',
+        run: exportLibraryData,
+      },
+      {
+        type: 'action',
+        label: 'IMPORT LIBRARY DATA',
+        help: 'Merge an exported file into this library. Nothing is removed: play counts keep the larger value and Favorites are combined.',
+        run: importLibraryData,
+      },
+    );
+  }
+  return rows;
 }
 
 // Values the menu can cycle through. Non-global levels start with null, which
@@ -187,7 +208,7 @@ function createSettingsRow(index, label, valueText, { inherited = false, help = 
     state.activeDiscoveryIndex = index;
     setActiveListRow(index);
     updateSettingsHint();
-    adjustActiveSetting(1);
+    activateSettingsRow();
   });
   return row;
 }
@@ -218,6 +239,10 @@ function renderSettingsMenu(activeIndex = 0) {
       }));
       return;
     }
+    if (row.type === 'action') {
+      el.sidebarList.appendChild(createSettingsRow(index, row.label, 'ENTER', { help: row.help, adjustable: false }));
+      return;
+    }
     const rowState = settingRowState(row.definition);
     el.sidebarList.appendChild(createSettingsRow(index, row.definition.label.toUpperCase(), rowState.text, {
       inherited: rowState.inherited,
@@ -243,8 +268,9 @@ function updateSettingsHint() {
   const row = state.discoveryEntries[state.activeDiscoveryIndex];
   const lines = [];
   if (row?.type === 'setting') lines.push(row.definition.help);
+  else if (row?.type === 'action') lines.push(row.help);
   else if (row?.type === 'level') lines.push('Choose which level these settings apply to.');
-  lines.push('◀ ▶ / ENTER CHANGE · ESC BACK');
+  lines.push(row?.type === 'action' ? 'ENTER RUN · ESC BACK' : '◀ ▶ / ENTER CHANGE · ESC BACK');
   if (state.settings.readError) lines.push(`⚠ ${state.settings.readError}`);
   else if (state.settings.issues.length > 0) lines.push('⚠ SOME LINES IN settings/lobby240p.conf ARE IGNORED — SEE LIBRARY HEALTH.');
   hint.textContent = lines.join('\n');
@@ -270,6 +296,9 @@ async function showSettingsMenu() {
   setDiscoveryModeActive('settings');
   hideStatus('discovery');
   el.searchInput.disabled = true;
+  // Coming from a discovery view there is no shown game; its Favorite state
+  // must not linger on the button.
+  if (!state.activeGame) setFavoriteButtonState(false, true);
   state.settingsMenu = { level: 'global', context };
   renderSettingsMenu(0);
 
@@ -280,10 +309,21 @@ async function showSettingsMenu() {
   }
 }
 
+// Enter / A / click: run an action row, otherwise step the value forward.
+function activateSettingsRow() {
+  if (state.discoveryMode !== 'settings' || !state.settingsMenu) return;
+  const row = state.discoveryEntries[state.activeDiscoveryIndex];
+  if (row?.type === 'action') {
+    row.run();
+    return;
+  }
+  adjustActiveSetting(1);
+}
+
 function adjustActiveSetting(delta) {
   if (state.discoveryMode !== 'settings' || !state.settingsMenu) return;
   const row = state.discoveryEntries[state.activeDiscoveryIndex];
-  if (!row) return;
+  if (!row || row.type === 'action') return;
 
   if (row.type === 'level') {
     const levels = settingsLevelsFor(state.settingsMenu.context);
@@ -351,6 +391,70 @@ function appendSettingsDiagnostics(root) {
   if (readError) lines.push(readError.toUpperCase(), 'DEFAULTS ARE ACTIVE');
   else if (!exists) lines.push('NO SETTINGS FILE YET — DEFAULTS ARE ACTIVE');
   else lines.push(issues.length === 0 ? 'settings/lobby240p.conf IS VALID' : `${issues.length} IGNORED LINES IN settings/lobby240p.conf`);
+  if (libraryStateSync.readError) {
+    lines.push(`LIBRARY DATA: ${libraryStateSync.readError.toUpperCase()} — CHANGES ARE KEPT IN THIS BROWSER`);
+  } else if (libraryStateSync.mode === 'local') {
+    lines.push('LIBRARY DATA: SERVER UNAVAILABLE — CHANGES ARE KEPT IN THIS BROWSER');
+  } else if (libraryStateSync.mode === 'server') {
+    lines.push('LIBRARY DATA: SAVED IN settings/library-state.json');
+  }
   appendDiagnosticSection(root, 'SETTINGS', lines,
     readError ? [] : issues.map((issue) => `LINE ${issue.line}: ${issue.reason}`));
+}
+
+// ---------- library data export / import ----------
+
+function exportLibraryData() {
+  const data = LobbyLibraryState.load();
+  const blob = new Blob([`${JSON.stringify(data, null, 2)}\n`], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `lobby240p-library-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  const count = Object.keys(data.games).length;
+  showStatus(`LIBRARY DATA EXPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'}.`, { scope: 'settings' });
+}
+
+function importLibraryData() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      await importLibraryDataText(await file.text());
+    } catch (error) {
+      console.error('Library data import failed:', error);
+      showStatus('LIBRARY DATA COULD NOT BE IMPORTED.', { scope: 'settings' });
+    }
+  });
+  input.click();
+}
+
+// Merges exported library data into the current state and saves it.
+async function importLibraryDataText(text) {
+  let imported = null;
+  try {
+    imported = LobbyLibraryState.normalizeStoredState(JSON.parse(text));
+  } catch (error) {
+    imported = null;
+  }
+  if (!imported) {
+    showStatus('THIS FILE IS NOT LOBBY240P LIBRARY DATA.', { scope: 'settings' });
+    return false;
+  }
+  const merged = LobbyLibraryState.mergeStates(LobbyLibraryState.load(), imported);
+  if (!LobbyLibraryState.save(merged)) {
+    showStatus('LIBRARY DATA COULD NOT BE IMPORTED.', { scope: 'settings' });
+    return false;
+  }
+  await flushLibraryState();
+  const count = Object.keys(merged.games).length;
+  showStatus(`LIBRARY DATA IMPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'} NOW TRACKED.`, { scope: 'settings' });
+  return true;
 }

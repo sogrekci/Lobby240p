@@ -129,9 +129,50 @@
     return { state: normalizeCurrentState(value), migrated: false };
   }
 
+  // Parses a stored/imported value of any supported version into the current
+  // schema. Returns null when the value is not a library state at all.
+  function normalizeStoredState(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        ![1, 2, SCHEMA_VERSION].includes(value.version)) {
+      return null;
+    }
+    return readStoredState(value).state;
+  }
+
+  // Merges two library states without losing play history or Favorites:
+  // per game the larger playCount and newer lastPlayed win and Favorite is
+  // kept when either side has it. The primary state's selection wins.
+  function mergeStates(primary, secondary) {
+    const a = normalizeStoredState(primary) || emptyState();
+    const b = normalizeStoredState(secondary) || emptyState();
+    const games = { ...a.games };
+    for (const [key, other] of Object.entries(b.games)) {
+      const current = games[key];
+      if (!current) {
+        games[key] = { ...other };
+        continue;
+      }
+      const merged = { systemId: current.systemId, romPath: current.romPath };
+      const playCount = Math.max(current.playCount || 0, other.playCount || 0);
+      const lastPlayed = Math.max(current.lastPlayed ?? -1, other.lastPlayed ?? -1);
+      if (lastPlayed >= 0) {
+        merged.lastPlayed = lastPlayed;
+        merged.playCount = playCount;
+      }
+      if (current.favorite === true || other.favorite === true) merged.favorite = true;
+      games[key] = merged;
+    }
+    return normalizeCurrentState({
+      version: SCHEMA_VERSION,
+      selection: a.selection || b.selection,
+      games,
+    });
+  }
+
   function createLibraryState(storageOverride) {
     function getStorage() {
       if (storageOverride !== undefined) return storageOverride;
+      if (defaultStorage !== undefined) return defaultStorage;
       try {
         return root?.localStorage || null;
       } catch (error) {
@@ -264,11 +305,21 @@
     });
   }
 
+  // The default instance uses localStorage unless the launcher installs
+  // another synchronous storage (the server-backed one in libraryData.js).
+  let defaultStorage;
+  function setStorage(storage) {
+    defaultStorage = storage;
+  }
+
   const state = createLibraryState();
   return Object.freeze({
     STORAGE_KEY,
     SCHEMA_VERSION,
     createGameKey,
+    normalizeStoredState,
+    mergeStates,
+    setStorage,
     createLibraryState,
     load: state.load,
     save: state.save,

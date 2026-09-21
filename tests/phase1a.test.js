@@ -25,6 +25,7 @@ const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
     source: index === LAUNCHER_SCRIPTS.length - 1 ? source.replace(/\ninit\(\);\s*$/, '\n') : source,
   };
 });
+const LIBRARY_STATE_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'libraryState.js'), 'utf8');
 const PARSER_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'gamelistParser.js'), 'utf8');
 const INDEX_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
 const QUIET_CONSOLE = { log() {}, warn() {}, error() {} };
@@ -282,16 +283,37 @@ function createHarness(options = {}) {
     }
     return { ok: true, status: 200, text: async () => String(url), json: async () => ({ games: [] }) };
   });
-  const fetchImpl = async (url, request = {}) => (
-    url === '/api/settings' ? settingsServer.handle(request) : baseFetch(url, request)
-  );
+  // In-memory /api/library-state for the real libraryState module.
+  const libraryStateServer = {
+    state: options.serverLibraryState ?? null,
+    readError: options.libraryStateReadError || null,
+    failPut: !!options.libraryStatePutFails,
+    puts: [],
+    handle(request) {
+      if ((request.method || 'GET') === 'PUT') {
+        this.puts.push(JSON.parse(request.body));
+        if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+        this.state = JSON.parse(request.body);
+      }
+      const payload = { exists: this.state !== null || !!this.readError, state: this.readError ? null : this.state, readError: this.readError };
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  };
+  const fetchImpl = async (url, request = {}) => {
+    if (url === '/api/settings') return settingsServer.handle(request);
+    if (url === '/api/library-state') return libraryStateServer.handle(request);
+    return baseFetch(url, request);
+  };
+  if (options.localStorage) window.localStorage = options.localStorage;
 
   const context = vm.createContext({
     console: options.console || console,
     document,
     window,
+    setTimeout,
+    clearTimeout,
     LobbyGameIdentity: window.LobbyGameIdentity,
-    LobbyLibraryState: libraryState,
+    ...(options.realLibraryState ? {} : { LobbyLibraryState: libraryState }),
     LobbyLibraryDiscovery: LibraryDiscovery,
     LobbyLibraryDiagnostics: LibraryDiagnostics,
     LobbySettingsConf: SettingsConf,
@@ -312,6 +334,7 @@ function createHarness(options = {}) {
     clearInterval(handle) { if (handle) handle.cleared = true; },
   });
 
+  if (options.realLibraryState) vm.runInContext(LIBRARY_STATE_SOURCE, context, { filename: 'libraryState.js' });
   for (const { name, source } of LAUNCHER_SOURCES) {
     vm.runInContext(source, context, { filename: name });
   }
@@ -328,12 +351,15 @@ function createHarness(options = {}) {
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
-    showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings
+    showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings,
+    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText,
+    activateSettingsRow, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
     api: context.__phase1a,
     settingsServer,
+    libraryStateServer,
     elements,
     video,
     images,
@@ -1976,4 +2002,169 @@ test('an unusable settings file keeps defaults and says so', async () => {
   const harness = createHarness({ settingsText: 'global.preview.crt=false\n', settingsReadError: 'Settings file rejected: symlink' });
   await harness.api.loadSettings({ report: true });
   assert.match(harness.elements.get('es-status-text').textContent, /DEFAULTS ARE ACTIVE/);
+});
+
+// ---------- Phase 3: library state in settings/library-state.json ----------
+
+class FakeLocalStorage {
+  constructor(entries = {}) { this.map = new Map(Object.entries(entries)); }
+  getItem(name) { return this.map.has(name) ? this.map.get(name) : null; }
+  setItem(name, value) { this.map.set(name, String(value)); }
+  removeItem(name) { this.map.delete(name); }
+}
+
+const STATE_KEY = 'lobby240p_library_state';
+const gameKey = (systemId, romPath) => JSON.stringify([systemId, romPath]);
+const ROM_A = '/games/roms/nes/A.nes';
+const ROM_B = '/games/roms/snes/B.sfc';
+
+function stateWith(games, selection = null) {
+  return { version: 3, selection, games };
+}
+
+test('browser-only library data is merged into the server file once, then cleared from the browser', async () => {
+  const localStorage = new FakeLocalStorage({
+    [STATE_KEY]: JSON.stringify({
+      version: 2,
+      selection: { systemId: 'nes', romPath: ROM_A },
+      games: { x: { systemId: 'nes', romPath: ROM_A, lastPlayed: 20, playCount: 1 } },
+    }),
+  });
+  const harness = createHarness({
+    realLibraryState: true,
+    localStorage,
+    serverLibraryState: stateWith({
+      [gameKey('snes', ROM_B)]: { systemId: 'snes', romPath: ROM_B, favorite: true },
+    }),
+  });
+  await harness.api.loadLibraryState();
+  await harness.api.libraryStateSync.saving;
+
+  assert.equal(harness.libraryStateServer.puts.length, 1);
+  const saved = harness.libraryStateServer.state;
+  assert.deepEqual(Object.keys(saved.games).sort(), [gameKey('nes', ROM_A), gameKey('snes', ROM_B)].sort());
+  assert.equal(localStorage.getItem(STATE_KEY), null);
+  assert.equal(harness.api.LobbyLibraryState.isFavorite('snes', ROM_B), true);
+  // Objects created inside the vm context have a different prototype.
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.api.LobbyLibraryState.getSelection())), { systemId: 'nes', romPath: ROM_A });
+});
+
+test('loading writes nothing without browser data, and later changes are coalesced into one save', async () => {
+  const harness = createHarness({
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    serverLibraryState: stateWith({}, { systemId: 'nes', romPath: ROM_A }),
+  });
+  await harness.api.loadLibraryState();
+  assert.equal(harness.libraryStateServer.puts.length, 0);
+  assert.equal(harness.api.libraryStateSync.mode, 'server');
+
+  const library = harness.api.LobbyLibraryState;
+  library.setSelection('snes', ROM_B);
+  library.recordPlay('snes', ROM_B, 1000);
+  library.toggleFavorite('snes', ROM_B);
+  await harness.api.flushLibraryState();
+
+  assert.equal(harness.libraryStateServer.puts.length, 1);
+  assert.deepEqual(harness.libraryStateServer.state.selection, { systemId: 'snes', romPath: ROM_B });
+  assert.deepEqual(harness.libraryStateServer.state.games[gameKey('snes', ROM_B)], {
+    systemId: 'snes', romPath: ROM_B, lastPlayed: 1000, playCount: 1, favorite: true,
+  });
+});
+
+test('a failed save keeps changes in this browser and reports it once', async () => {
+  const localStorage = new FakeLocalStorage();
+  const harness = createHarness({
+    realLibraryState: true,
+    localStorage,
+    libraryStatePutFails: true,
+    console: QUIET_CONSOLE,
+  });
+  await harness.api.loadLibraryState();
+  harness.api.LobbyLibraryState.recordPlay('nes', ROM_A, 500);
+  await harness.api.flushLibraryState();
+
+  assert.match(harness.elements.get('es-status-text').textContent, /PLAY HISTORY COULD NOT BE SAVED/);
+  const kept = JSON.parse(localStorage.getItem(STATE_KEY));
+  assert.equal(kept.games[gameKey('nes', ROM_A)].playCount, 1);
+
+  // The next successful load merges the kept data back into the server file.
+  const next = createHarness({ realLibraryState: true, localStorage });
+  await next.api.loadLibraryState();
+  await next.api.libraryStateSync.saving;
+  assert.equal(next.libraryStateServer.state.games[gameKey('nes', ROM_A)].playCount, 1);
+  assert.equal(localStorage.getItem(STATE_KEY), null);
+});
+
+test('a damaged server file is never overwritten; changes stay in the browser', async () => {
+  const localStorage = new FakeLocalStorage();
+  const harness = createHarness({
+    realLibraryState: true,
+    localStorage,
+    libraryStateReadError: 'Library state file is not valid JSON',
+  });
+  await harness.api.loadLibraryState();
+  assert.equal(harness.api.libraryStateSync.mode, 'local');
+  assert.match(harness.elements.get('es-status-text').textContent, /LIBRARY STATE FILE IS DAMAGED/);
+
+  harness.api.LobbyLibraryState.recordPlay('nes', ROM_A, 42);
+  await harness.api.flushLibraryState();
+  assert.equal(harness.libraryStateServer.puts.length, 0);
+  assert.equal(JSON.parse(localStorage.getItem(STATE_KEY)).games[gameKey('nes', ROM_A)].lastPlayed, 42);
+});
+
+test('importing exported library data merges it and saves; foreign files are refused', async () => {
+  const harness = createHarness({
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    serverLibraryState: stateWith({ [gameKey('nes', ROM_A)]: { systemId: 'nes', romPath: ROM_A, lastPlayed: 10, playCount: 3 } }),
+  });
+  await harness.api.loadLibraryState();
+
+  const exported = stateWith({
+    [gameKey('nes', ROM_A)]: { systemId: 'nes', romPath: ROM_A, lastPlayed: 99, playCount: 1, favorite: true },
+    [gameKey('snes', ROM_B)]: { systemId: 'snes', romPath: ROM_B, favorite: true },
+  });
+  assert.equal(await harness.api.importLibraryDataText(JSON.stringify(exported)), true);
+  assert.match(harness.elements.get('es-status-text').textContent, /IMPORTED — 2 GAMES/);
+  assert.deepEqual(harness.libraryStateServer.state.games[gameKey('nes', ROM_A)], {
+    systemId: 'nes', romPath: ROM_A, lastPlayed: 99, playCount: 3, favorite: true,
+  });
+
+  const putsBefore = harness.libraryStateServer.puts.length;
+  assert.equal(await harness.api.importLibraryDataText('{"hello":"world"}'), false);
+  assert.equal(await harness.api.importLibraryDataText('not json'), false);
+  assert.match(harness.elements.get('es-status-text').textContent, /NOT LOBBY240P LIBRARY DATA/);
+  assert.equal(harness.libraryStateServer.puts.length, putsBefore);
+});
+
+test('the SETTINGS menu offers library data export and import at the global level only', async () => {
+  const harness = createHarness({ realLibraryState: true, localStorage: new FakeLocalStorage() });
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [game('A', { romPath: ROM_A })], source: 'gamelist', error: null };
+  await harness.api.loadLibraryState();
+  harness.api.renderSystem(0);
+  await flushAsync();
+  await harness.api.showSettingsMenu();
+
+  let rows = settingsRowTexts(harness);
+  assert.match(rows.at(-2), /EXPORT LIBRARY DATA ENTER/);
+  assert.match(rows.at(-1), /IMPORT LIBRARY DATA ENTER/);
+  harness.api.adjustActiveSetting(1); // switch to THIS SYSTEM
+  rows = settingsRowTexts(harness);
+  assert.equal(rows.some((row) => /LIBRARY DATA/.test(row)), false);
+});
+
+test('opening SETTINGS from a discovery view disables the stale Favorite button', async () => {
+  const romPath = '/games/roms/nes/A.nes';
+  const harness = createHarness({ favoriteKeys: [JSON.stringify(['nes', romPath])], libraryRecords: [] });
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [game('A', { romPath })], source: 'gamelist', error: null };
+  await harness.api.showDiscoveryGames('favorites');
+  await flushAsync();
+  assert.equal(harness.elements.get('es-favorite-btn').disabled, false);
+
+  await harness.api.showSettingsMenu();
+  assert.equal(harness.api.state.activeGame, null);
+  assert.equal(harness.elements.get('es-favorite-btn').disabled, true);
 });

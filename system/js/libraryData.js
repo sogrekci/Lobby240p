@@ -177,3 +177,162 @@ async function filterToExistingRoms(games) {
 
   return withPath.filter((g) => existsMap[g.romPath] === true);
 }
+
+// ---------- library state persistence (settings/library-state.json) ----------
+//
+// LobbyLibraryState stays synchronous: it reads and writes a JSON string
+// through a storage object. The launcher installs libraryStateStorage, which
+// keeps that string in memory and saves it to the server shortly after each
+// change (writes are coalesced and serialized). localStorage is used only to
+// import state from older versions and as a temporary fallback when the
+// server cannot save; both are merged back into the server file, never lost.
+
+const LIBRARY_STATE_SAVE_DELAY_MS = 300;
+const libraryStateSync = {
+  memory: null,        // JSON text of the current state
+  mode: 'loading',     // loading | server | local (server unusable: browser only)
+  saveTimer: null,
+  saving: Promise.resolve(),
+  pendingBeforeLoad: false,
+  failureReported: false,
+  readError: null,     // set when settings/library-state.json exists but is unusable
+};
+
+function browserLocalStorage() {
+  try {
+    return window.localStorage || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeLibraryStateFallback(text) {
+  try {
+    browserLocalStorage()?.setItem(LobbyLibraryState.STORAGE_KEY, text);
+  } catch (error) {
+    // Nothing else can be done; the in-memory state still works this session.
+  }
+}
+
+const libraryStateStorage = {
+  getItem(key) {
+    return key === LobbyLibraryState.STORAGE_KEY ? libraryStateSync.memory : null;
+  },
+  setItem(key, value) {
+    if (key !== LobbyLibraryState.STORAGE_KEY) return;
+    libraryStateSync.memory = String(value);
+    scheduleLibraryStateSave();
+  },
+  removeItem(key) {
+    if (key === LobbyLibraryState.STORAGE_KEY) libraryStateSync.memory = null;
+  },
+};
+
+if (typeof LobbyLibraryState.setStorage === 'function') {
+  LobbyLibraryState.setStorage(libraryStateStorage);
+}
+
+function scheduleLibraryStateSave() {
+  if (libraryStateSync.mode === 'loading') {
+    libraryStateSync.pendingBeforeLoad = true;
+    return;
+  }
+  clearTimeout(libraryStateSync.saveTimer);
+  libraryStateSync.saveTimer = setTimeout(() => flushLibraryState(), LIBRARY_STATE_SAVE_DELAY_MS);
+}
+
+// Saves the current state now. Returns the serialized save chain.
+function flushLibraryState({ keepalive = false } = {}) {
+  clearTimeout(libraryStateSync.saveTimer);
+  libraryStateSync.saveTimer = null;
+  const text = libraryStateSync.memory;
+  if (text === null || libraryStateSync.mode === 'loading') return libraryStateSync.saving;
+  if (libraryStateSync.mode === 'local') {
+    writeLibraryStateFallback(text);
+    return libraryStateSync.saving;
+  }
+
+  libraryStateSync.saving = libraryStateSync.saving.then(async () => {
+    try {
+      const response = await fetch('/api/library-state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: text,
+        keepalive,
+      });
+      await readJsonResponse(response, 'Library state save');
+      // Anything kept in the browser is now part of the server file.
+      try { browserLocalStorage()?.removeItem(LobbyLibraryState.STORAGE_KEY); } catch (error) { /* cache only */ }
+      if (libraryStateSync.failureReported) {
+        libraryStateSync.failureReported = false;
+        hideStatus('library-state');
+      }
+    } catch (error) {
+      writeLibraryStateFallback(text);
+      if (!libraryStateSync.failureReported) {
+        libraryStateSync.failureReported = true;
+        console.error('Library state could not be saved:', error);
+        showStatus('PLAY HISTORY COULD NOT BE SAVED — IT IS KEPT IN THIS BROWSER FOR NOW.', { scope: 'library-state' });
+      }
+    }
+  });
+  return libraryStateSync.saving;
+}
+
+function parseLibraryStateText(text) {
+  if (!text) return null;
+  try {
+    return LobbyLibraryState.normalizeStoredState(JSON.parse(text));
+  } catch (error) {
+    return null;
+  }
+}
+
+// Loads settings/library-state.json and merges any state left in this
+// browser (from older versions or a failed save). Never throws.
+async function loadLibraryState() {
+  if (typeof LobbyLibraryState.setStorage !== 'function') return;
+  let serverState = null;
+  let serverUsable = false;
+  try {
+    const payload = await readJsonResponse(await fetch('/api/library-state'), 'Library state request');
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw createLoadError('shape', 'Library state response has an unexpected shape');
+    }
+    if (typeof payload.readError === 'string' && payload.readError) {
+      libraryStateSync.readError = payload.readError;
+      showStatus('LIBRARY STATE FILE IS DAMAGED — CHANGES ARE KEPT IN THIS BROWSER. SEE LIBRARY HEALTH.', {
+        scope: 'library-state',
+      });
+    } else {
+      libraryStateSync.readError = null;
+      serverState = payload.state ? LobbyLibraryState.normalizeStoredState(payload.state) : null;
+      serverUsable = true;
+    }
+  } catch (error) {
+    console.warn('Library state unavailable; using this browser only.', error);
+  }
+
+  let localText = null;
+  try {
+    localText = browserLocalStorage()?.getItem(LobbyLibraryState.STORAGE_KEY) ?? null;
+  } catch (error) {
+    localText = null;
+  }
+  const localState = parseLibraryStateText(localText);
+  const earlyState = libraryStateSync.pendingBeforeLoad ? parseLibraryStateText(libraryStateSync.memory) : null;
+
+  let merged = LobbyLibraryState.mergeStates(serverState, localState);
+  if (earlyState) merged = LobbyLibraryState.mergeStates(earlyState, merged);
+  libraryStateSync.memory = JSON.stringify(merged);
+  libraryStateSync.mode = serverUsable ? 'server' : 'local';
+  libraryStateSync.pendingBeforeLoad = false;
+
+  // Import browser-only data into the file; otherwise nothing is written.
+  if (localState || earlyState) flushLibraryState();
+}
+
+// Unsaved changes are sent when the page goes away.
+window.addEventListener('pagehide', () => {
+  if (libraryStateSync.saveTimer !== null) flushLibraryState({ keepalive: true });
+});

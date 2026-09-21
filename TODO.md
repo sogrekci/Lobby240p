@@ -43,7 +43,7 @@ may still change without migration guarantees.
 |---|---|---|
 | 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
-| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | 5a in design (decisions agreed) |
+| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | 5a in progress |
 | 6 | Full BIOS verification | Not started |
 | 7 | Library & personality features | Not started |
 | 8 | Multiplayer: LAN access, then netplay | Not started |
@@ -484,17 +484,24 @@ play time; **5b** saves and Continue, briefly re-reviewed once 5a exists.
 - [ ] `player.mode` popup kept as an option.
 - [ ] SVG frames (CRT TV, arcade cabinet) and the two scenes.
 - [ ] Fullscreen of the current layout; `player.fullscreenOnLaunch`.
-- [ ] Exit paths and the confirmation dialog; EmulatorJS adapter with
-  feature detection; SAVE & EXIT and autosave on exit write to `saves/`
-  (single autosave slot) — full save browsing is 5b.
-- [ ] `player.shader`, `player.volume`, `player.frame`, `player.layout`,
-  `player.autosaveOnExit` in schema, SETTINGS and the player.
+- [ ] Exit paths and the confirmation dialog (EXIT · CANCEL in 5a; SAVE &
+  EXIT arrives with the save store in 5b); EmulatorJS adapter with feature
+  detection.
+- [ ] `player.mode`, `player.layout`, `player.frame`, `player.shader`,
+  `player.fullscreenOnLaunch`, `player.volume` in schema, SETTINGS and the
+  player (`player.autosaveOnExit` moves to 5b with the save store).
+- [ ] "PRESS START" layer inside the player page, shown only when a Web Audio
+  test context in that page starts suspended (Safari); a click or key inside
+  the iframe dismisses it and lets EmulatorJS start.
 - [ ] Play-time tracking: session duration stored as aggregate `playTime`
   in library state.
 
 ### 5b work items
 
-- [ ] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation).
+- [ ] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation);
+  store states compressed (gzip, Node built-in): a PSP state is ~40 MB raw.
+- [ ] SAVE & EXIT in the exit dialog and `player.autosaveOnExit` (default
+  false, one autosave slot) through the adapter.
 - [ ] In-game save states to disk (`EJS_onSaveState`), SAV exports.
 - [ ] `▶ CONTINUE` and `LOAD STATE…` list with screenshots.
 - [ ] In-game Load State through the adapter.
@@ -506,12 +513,21 @@ exit (verified over repeated launches); saves survive clearing browser data.
 **Open questions:** game folder naming under `saves/` (readable name + short
 hash of the ROM identity?) — decide at the start of 5b.
 
-**Early probe (start of 5a, before the player design is committed):**
-EmulatorJS inside a same-origin iframe in Chrome, Firefox and Safari —
-SharedArrayBuffer/threads (PSP), fullscreen of the framed container, gamepad
-input reaching the game, keyboard focus handover and key listening from the
-parent, the adapter's `getState`/`loadState`, native resolution for integer
-scaling, and memory/audio release after removing the iframe.
+**Early probe — done 2026-09-22** (EmulatorJS 4.2.3 in a same-origin
+iframe; Chromium 152 and Safari 26.6, Firefox left to the release gate):
+isolation and SharedArrayBuffer inside the iframe ✅; NES and threaded PSP run
+✅ (Chrome and Safari); the parent sees keydown events inside the iframe and
+can time a held Escape ✅; the framed container goes fullscreen ✅; the
+parent's Gamepad API sees an 8BitDo Arcade Stick (standard mapping) while the
+game has focus, so Select+Start (buttons 8+9) can be detected ✅; adapter
+`getState`/`loadState` work (NES 13 KB, PSP ~40 MB) ✅; `getVideoDimensions`
+reports the native size (NES 256×224) ✅; removing the iframe stops the game.
+Findings: objects passed from the parent must be recreated in the iframe
+(EmulatorJS uses `instanceof File`) — the real player passes URLs only;
+Safari keeps audio suspended until a click/key inside the iframe (PSP waits
+on a black screen), EmulatorJS only handles this on mobile Safari → the
+"PRESS START" layer; gamepad input is not a user activation, so gamepad-only
+Safari users need one click/key per launch (Chrome starts immediately).
 
 ---
 

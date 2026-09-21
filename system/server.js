@@ -509,6 +509,24 @@ function serveStatic(req, res, filePath, staticRoot) {
   });
 }
 
+// /api/exists answers only for raw library paths under /games/. It applies the
+// same boundary as static /games/ serving (lexical containment, no hidden
+// segments, no symlink components), so it cannot be used to probe project
+// files, dotfiles or targets reached through links.
+function libraryFileExists(rawPath) {
+  if (typeof rawPath !== 'string' || !rawPath.startsWith('/games/') || rawPath.includes('\0')) {
+    return false;
+  }
+  const filePath = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
+  if (!filePath || hasHiddenPathSegment(GAMES_DIR, filePath)) return false;
+  if (!isPathSymlinkFree(GAMES_DIR, filePath)) return false;
+  try {
+    return fs.statSync(filePath).isFile();
+  } catch (error) {
+    return false;
+  }
+}
+
 function checkExists(req, res) {
   const declaredLength = Number(req.headers['content-length']);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_EXISTS_BODY_BYTES) {
@@ -568,12 +586,7 @@ function checkExists(req, res) {
 
       const result = Object.create(null);
       for (const p of paths) {
-        const filePath = safeJoinRaw(DATA_ARCHIVE_ROOT, p);
-        try {
-          result[p] = !!(filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile());
-        } catch (e) {
-          result[p] = false;
-        }
+        result[p] = libraryFileExists(p);
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(result));
@@ -766,6 +779,7 @@ module.exports = {
   findLibraryFiles,
   discoverRomFiles,
   resolveStaticPath,
+  libraryFileExists,
   pipeFile,
   startServer,
 };

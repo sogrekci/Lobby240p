@@ -179,6 +179,38 @@ test('static serving rejects outside and contained symlinks while normal files r
   assert.equal(isPathSymlinkFree(GAMES_DIR, path.join(GAMES_DIR, 'outside-link.zip')), false);
 });
 
+test('/api/exists answers only for contained, visible, symlink-free /games/ paths', async () => {
+  fs.writeFileSync(path.join(FIXTURE_ARCHIVE, 'PROJECT-FILE.md'), 'outside games/');
+  const paths = [
+    '/games/roms/nes/game.nes',
+    '/games/roms/nes/../nes/game.nes',
+    '/games/bios/readme.txt',
+    '/PROJECT-FILE.md',
+    '/system/server.js',
+    '/games/../PROJECT-FILE.md',
+    '/games/roms/nes/.hidden.nes',
+    '/games/roms/nes',
+    'games/roms/nes/game.nes',
+    '/games/roms/nes/game.nes\0',
+  ];
+  if (symlinksAvailable) paths.push('/games/outside-link.zip', '/games/contained-link.nes');
+
+  const response = await request('/api/exists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths }),
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+
+  assert.equal(result['/games/roms/nes/game.nes'], true);
+  assert.equal(result['/games/roms/nes/../nes/game.nes'], true);
+  assert.equal(result['/games/bios/readme.txt'], true);
+  for (const rejected of paths.slice(3)) {
+    assert.equal(result[rejected], false, rejected);
+  }
+});
+
 test('scan-folder rejects a symlinked system root before enumeration', async (t) => {
   if (!symlinksAvailable) return t.skip('symlink creation is unavailable on this platform');
   const response = await request('/api/scan-folder?system=escape');

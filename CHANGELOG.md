@@ -26,6 +26,12 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   `settings/library-state.json` instead of browser storage, with export and
   merge-import in SETTINGS. Data from older browser storage is imported once.
 - Library Health reports ignored settings lines and library-data problems.
+- EmulatorJS runtimes: pinned reference version 4.2.3 loaded from the
+  versioned CDN; AUTO / ONLINE / OFFLINE source setting; per-system version
+  choice; one-click, SHA-256-verified installs of 4.2.0–4.2.3 into
+  `runtime/emulatorjs/<version>/` (my systems, all cores, or one system);
+  manual installs of other 4.x versions; runtime labels, disk usage and
+  offline readiness in Library Health.
 
 ### Changed
 
@@ -37,7 +43,10 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
 - The public documentation now records the mixed-license asset boundary,
   system-logo lineage, demo-media provenance, and end-user packaging boundary.
 - All code comments, log lines and API errors are English.
-- The launcher script is split into seven ordered files for maintainability.
+- The launcher script is split into ordered files for maintainability.
+- The floating `stable` EmulatorJS CDN and the `system/emulators/data/`
+  offline folder are no longer used; runtimes live in `runtime/`.
+- EmulatorJS menus follow the interface language instead of the OS locale.
 
 ### Fixed
 
@@ -56,13 +65,15 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
 - Static methods, request sizes, byte ranges and API input shapes are bounded
   and validated.
 - `/api/exists` answers only for symlink-free paths under `games/`.
+- Offline launches are served with a same-origin Content-Security-Policy, and
+  EmulatorJS's CDN update check is answered locally, so a local runtime makes
+  no third-party request.
 - Every disk write is contained, symlink-free, size-bounded and atomic.
 
 ### Known limitations
 
-- The default EmulatorJS `stable` CDN is floating; Lobby240p v1 was tested
-  against version 4.2.3 as observed on 2026-08-15. Install a matching local
-  runtime for reproducible/offline launches.
+- Only EmulatorJS 4.2.3 is tested with Lobby240p; other versions can be
+  selected but are untested.
 - BIOS checks verify expected-file existence, not hashes or archive contents.
 - Firefox/Safari, every emulator core, controller popup activation and Windows
   junction behavior have not been exhaustively tested.

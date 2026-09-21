@@ -17,12 +17,14 @@ listed below.
 - **License reported by upstream:** GNU General Public License v3.0.
 - **Reference version:** 4.2.3, verified on the versioned CDN on 2026-09-21
   (see `TESTING.md`).
-- **Distribution note:** a user-supplied local copy is not part of the current
-  repository inventory and must retain the notices/source availability required
-  by the particular EmulatorJS distribution and its included cores.
-  Because no EmulatorJS runtime is distributed here, this repository does not
-  duplicate its GPL text; obtain the license and source from the linked
-  upstream release when installing or redistributing a runtime.
+- **Downloaded runtimes:** SETTINGS can download EmulatorJS 4.2.0–4.2.3 from
+  the official versioned CDN into `runtime/emulatorjs/<version>/` on the
+  user's machine. Lobby240p does not redistribute EmulatorJS: the repository
+  contains only manifests (`system/data/emulatorjs/*.json`) listing file
+  names, sizes and SHA-256 values used to verify those downloads. A downloaded
+  or hand-installed runtime remains under EmulatorJS's GPL-3.0 and the terms
+  of its bundled cores; anyone redistributing a runtime must provide the
+  corresponding notices and source from the upstream release.
 
 ## CRTFilterWebGL
 

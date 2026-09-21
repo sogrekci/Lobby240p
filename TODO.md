@@ -42,7 +42,7 @@ may still change without migration guarantees.
 | Phase | Theme | Status |
 |---|---|---|
 | 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
-| 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
+| 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
 | 7 | Library & personality features | Not started |
@@ -332,7 +332,7 @@ player cannot be tested reliably.
 
 ### Work items
 
-- [ ] Serve `runtime/` read-only at `/runtime/…` with the same containment,
+- [x] Serve `runtime/` read-only at `/runtime/…` with the same containment,
   symlink and header rules as static files.
 - [x] Remove `system/emulators/data/` support from `player.js`, `.gitignore`,
   README and THIRD_PARTY_NOTICES; the player uses versioned CDN/local URLs
@@ -381,14 +381,19 @@ player cannot be tested reliably.
   the version, its state goes to the hint line.
 - [x] Library Health runtime section with labels, disk usage, per-version
   problems and "OFFLINE READY: n OF m SYSTEMS" with the missing cores.
-- [ ] README: offline use, other versions, manual installation.
-- [ ] Licensing: a downloaded runtime is GPL-3.0; keep its license files and
-  document that Lobby240p does not redistribute it.
+- [x] README: offline use, other versions, manual installation (plus
+  CHANGELOG, TESTING and troubleshooting).
+- [x] Licensing: THIRD_PARTY_NOTICES states that runtimes are downloaded on
+  the user's machine from the official CDN, stay GPL-3.0 with their cores'
+  terms, and that the repository only contains verification manifests.
 
 **Acceptance:** with `offline` selected, a game launches with the network
 cable connected and zero requests to the CDN (checked in devtools); a second
 installed version can be selected per system; the installer survives
 interruption; Health reflects runtime state accurately.
+✅ Offline launch with zero external requests verified in Chromium; per-system
+versions, interruption/cancel cleanup and Health covered by tests and a real
+install; other browsers at the release gate.
 
 **Early probe (start of phase) — done 2026-09-21:** a local runtime served
 from `runtime/emulatorjs/4.2.3/` and the versioned CDN both load under COEP.

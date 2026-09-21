@@ -79,8 +79,10 @@ editing:
   which falls back to the global value.
 
 Available settings: CRT preview effect, preview autoplay, preview sound,
-the fullscreen prompt on the start screen, and interface language. Changes
-apply immediately.
+EmulatorJS source and version (see [EmulatorJS](#emulatorjs)), the fullscreen
+prompt on the start screen, and interface language. Changes apply
+immediately. The install rows for EmulatorJS runtimes and the library-data
+export/import rows are in SETTINGS too.
 
 Settings are saved in `settings/lobby240p.conf`, a Batocera-style text file
 you can also edit by hand while Lobby240p is not running:
@@ -119,7 +121,7 @@ Diagnostics never renames, moves, repairs, hashes or deletes library files.
 
 Lobby240p never writes to `games/`. It writes only to three folders beside it:
 `settings/` (settings and library data), `saves/` (reserved for save backups)
-and `runtime/` (reserved for a downloaded EmulatorJS runtime). Each write is
+and `runtime/` (downloaded EmulatorJS runtimes). Each write is
 atomic, so an interrupted save keeps the previous file. Deleting `settings/`
 resets Lobby240p to its defaults.
 
@@ -128,8 +130,8 @@ resets Lobby240p to its defaults.
 - **Node.js 18 or newer**. No npm install is needed.
 - A current desktop browser. Current Chromium/Chrome is the primary tested
   path; see [Browser notes](#browser-notes).
-- Internet access when launching a game through the default EmulatorJS CDN,
-  **or** a compatible local EmulatorJS data directory for offline launches.
+- Internet access when launching games through the EmulatorJS CDN, **or** an
+  EmulatorJS runtime installed from SETTINGS for offline play.
 - Your own legally obtained ROM and BIOS files.
 
 ## Start Lobby240p
@@ -188,7 +190,7 @@ Lobby240p/                    # this folder may have any name
 │               └── Game.bin
 ├── settings/                 # written by Lobby240p: settings + library data
 ├── saves/                    # written by Lobby240p (save backups, later)
-├── runtime/                  # written by Lobby240p (EmulatorJS runtime, later)
+├── runtime/                  # written by Lobby240p: downloaded EmulatorJS runtimes
 └── system/                   # Lobby240p application; do not put ROMs here
 ```
 
@@ -354,34 +356,74 @@ controller mapping after a game opens.
 
 ## EmulatorJS
 
-Lobby240p does not bundle the EmulatorJS runtime. It is tested against
-EmulatorJS **4.2.3** (the reference version, see [`TESTING.md`](TESTING.md))
-and always loads a specific version — never the floating `stable` channel.
-On PLAY, `player.js`:
+Lobby240p runs games with [EmulatorJS](https://emulatorjs.org/) but does not
+bundle it. It is tested against EmulatorJS **4.2.3**, the *reference version*
+(see [`TESTING.md`](TESTING.md)), and always loads a specific version — never
+the floating `stable` channel.
 
-1. loads `https://cdn.emulatorjs.org/4.2.3/data/loader.js`;
-2. after an error or four-second timeout, tries the local copy at
-   `runtime/emulatorjs/4.2.3/loader.js`; and
-3. displays an explicit player error if neither loader is usable.
+### Online, offline and auto
 
-For offline use, place the contents of the official EmulatorJS 4.2.3 release's
-`data/` folder ([releases](https://github.com/EmulatorJS/EmulatorJS/releases))
-at:
+**SETTINGS → EMULATORJS SOURCE** decides where EmulatorJS comes from:
 
-```text
-runtime/emulatorjs/4.2.3/
-├── loader.js
-└── ...the rest of that same EmulatorJS data release
-```
+| Source | Behavior |
+|---|---|
+| **AUTO** (default) | Uses the installed runtime when it has the system's core, otherwise the versioned CDN (`https://cdn.emulatorjs.org/<version>/data/`); if the first source fails, the other one is tried. |
+| **ONLINE** | Always the versioned CDN. |
+| **OFFLINE** | Only the installed runtime; no network request at all. PLAY shows **CORE NOT INSTALLED** when the system's core is missing (click the badge to open SETTINGS). |
 
-Use one internally consistent release; do not mix `loader.js`, core, WASM and
-asset files from different versions. A one-click installer, an offline mode
-and a per-system version choice are being added (roadmap Phase 4).
+In offline mode the player page is served with a Content-Security-Policy that
+only allows this machine, so nothing can leave it even if EmulatorJS tries.
+EmulatorJS normally checks the CDN for updates when it runs on
+`localhost`/`127.0.0.1`; Lobby240p answers that check locally in every mode.
+EmulatorJS menus use Lobby240p's interface language (English).
 
-EmulatorJS normally checks the CDN for updates whenever it runs on
-`localhost`/`127.0.0.1`; Lobby240p answers that check locally, so a local
-runtime makes no request to the CDN. EmulatorJS menus use Lobby240p's
-interface language (English).
+### Installing a runtime
+
+In **SETTINGS**, the install rows download the selected EmulatorJS version
+into `runtime/emulatorjs/<version>/`:
+
+- **INSTALL MY SYSTEMS** — the shared files plus the core each of your systems
+  uses (all its variants), typically a few to a few dozen MB;
+- **INSTALL ALL CORES** — every core of that version (about 230–245 MB);
+- **INSTALL THIS SYSTEM** (when editing one system) — just that system's core.
+
+Each row shows how much is still to download. Every file is checked against
+the size and SHA-256 recorded in Lobby240p's manifest for that version, and
+files only move into place once all of them verified; a cancelled or failed
+install leaves the previous state untouched. Installing again downloads only
+what is missing or damaged. Lobby240p can download and verify versions
+**4.2.0, 4.2.1, 4.2.2 and 4.2.3**.
+
+### Other EmulatorJS versions
+
+**SETTINGS → EMULATORJS VERSION** can be set globally or per system (for
+example, keep one system on an older release if its core regressed). Versions
+other than 4.2.3 are not tested with Lobby240p. The DOS core
+(`dosbox_pure`) only exists in 4.2.2 and newer; choosing an older version for
+DOS shows a badge such as **NO CORE IN EMULATORJS 4.2.0**.
+
+To use a version Lobby240p cannot download (for example `4.3.0-pre` or a
+custom build), download that release from the
+[EmulatorJS releases](https://github.com/EmulatorJS/EmulatorJS/releases),
+extract the contents of its `data/` folder into
+`runtime/emulatorjs/<version>/` (so that `loader.js` is directly inside), and
+select the version in SETTINGS. Keep one release together; do not mix files
+from different versions. EmulatorJS 3.x is not supported.
+
+Installed versions carry a label in SETTINGS and LIBRARY HEALTH:
+
+| Label | Meaning |
+|---|---|
+| `REFERENCE` | 4.2.3, the version Lobby240p is tested with; files verified |
+| `VERIFIED` | another version whose files match Lobby240p's manifest |
+| `INCOMPLETE` | a shared file or part of a core is missing or damaged — install again |
+| `UNVERIFIED` | installed by hand, no manifest to check against |
+
+To remove a version, delete its folder in `runtime/emulatorjs/` while
+Lobby240p is not running. LIBRARY HEALTH shows the disk space each version
+uses and which systems are ready for offline play.
+
+### Saves
 
 EmulatorJS stores its own settings, cache, saves and save states in browser
 storage. Lobby240p does not inspect or migrate that data. Older Lobby240p usage
@@ -415,11 +457,12 @@ automatically migrated to the current per-game IDs.
   advertising integration or cloud synchronization.
 - Settings, selection, history and Favorites stay in the local `settings/`
   folder. Lobby240p writes only to `settings/`, `saves/` and `runtime/`,
-  never to `games/`, and those folders are not served over HTTP.
+  never to `games/`. `settings/` and `saves/` are never served over HTTP;
+  `runtime/` is served read-only so the player can load installed runtimes.
 
-Launching via the default EmulatorJS CDN necessarily makes ordinary network
-requests to that third party. Install the local EmulatorJS data directory if a
-fully local launch path is required.
+Launching through the EmulatorJS CDN necessarily makes ordinary network
+requests to that third party. Install a runtime in SETTINGS and select the
+OFFLINE source for a fully local launch path.
 
 ## Bundled assets, demo library and tests
 
@@ -544,8 +587,13 @@ license/source obligations of EmulatorJS and its included cores.
 - **PLAY is disabled:** wait for the BIOS check, confirm the system has a mapped
   core, and inspect the BIOS badge/Library Health report.
 - **Popup blocked:** allow popups for `127.0.0.1` and try PLAY again.
-- **EmulatorJS could not load:** check internet access or install a complete
-  local data directory.
+- **EmulatorJS could not load:** check internet access, or install the runtime
+  in SETTINGS and switch the source to AUTO or OFFLINE.
+- **CORE NOT INSTALLED:** the source is OFFLINE and this system's core is not
+  installed for the chosen version; use SETTINGS → INSTALL MY SYSTEMS (or
+  INSTALL THIS SYSTEM), or switch the source to AUTO.
+- **NO CORE IN EMULATORJS (version):** that EmulatorJS version has no
+  core for this system; choose another version in SETTINGS.
 - **Preview has no CRT effect:** check SETTINGS → CRT preview effect (also per
   system). Otherwise WebGL may be unavailable; plain video is the intended
   fallback.

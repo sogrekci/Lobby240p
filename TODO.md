@@ -345,6 +345,11 @@ player cannot be tested reliably.
   "everything".
 - [ ] Player loader: source + version resolution per system; offline mode
   makes no network request.
+- [ ] Network guard in the player: answer EmulatorJS's update check
+  (`/stable/data/version.json`) locally in every mode; in offline mode also
+  serve `player.html` with a `Content-Security-Policy` that allows only the
+  page's own origin (plus `blob:`/`data:` as EmulatorJS needs), so no future
+  EmulatorJS request can leave the machine.
 - [ ] Settings `emulatorjs.source` and `emulatorjs.version` in the schema and
   SETTINGS (version choices = installed + downloadable + CDN-known).
 - [ ] `CORE NOT INSTALLED` badge and PLAY gating in offline mode.
@@ -358,9 +363,22 @@ cable connected and zero requests to the CDN (checked in devtools); a second
 installed version can be selected per system; the installer survives
 interruption; Health reflects runtime state accurately.
 
-**Early probe (start of phase):** a local runtime served from `runtime/`
-loads under COEP in Chrome, Firefox and Safari, including one threaded core
-(PSP).
+**Early probe (start of phase) — done 2026-09-21:** a local runtime served
+from `runtime/emulatorjs/4.2.3/` and the versioned CDN both load under COEP.
+Chromium 152: isolated, NES local ✅, NES CDN ✅. Safari 26.6: isolated, NES
+local ✅, NES CDN ✅, PSP (threaded `ppsspp`) local ✅. Firefox is left to the
+release gate. Findings that change the work items:
+
+- EmulatorJS 4.2.3 always fetches `https://cdn.emulatorjs.org/stable/data/version.json`
+  (update check) when the page host is `localhost`/`127.0.0.1`
+  (`emulator.js`, constructor), even with a local runtime. Lobby240p must
+  suppress it (see work item) so offline mode makes no network request.
+- With WebGL2 available, 4.2.3 still loaded `fceumm-legacy-wasm.data`: all
+  existing variants of a core must be installed for offline use.
+- Not every variant exists (`ppsspp` has only `-thread`): the manifest tool
+  must probe each variant.
+- The Wake Lock request is refused when the page is not visible or permission
+  is denied; harmless unhandled rejection.
 
 ---
 

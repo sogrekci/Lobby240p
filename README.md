@@ -515,7 +515,7 @@ expected. `tests/` should therefore **not** be added to `.gitignore`.
 ### Packaging boundary
 
 - **Source repository:** application source, startup scripts, tests/fixtures,
-  `TESTING.md`, `TODO.md`, demo content, README, `CHANGELOG.md`, root license,
+  `tools/` (maintainer tools), `TESTING.md`, `TODO.md`, demo content, README, `CHANGELOG.md`, root license,
   third-party notices, provenance manifests and license copies.
 - **End-user convenience package:** `start.sh`, `start.bat`, `system/`,
   `games/`, `settings/`, `saves/` and `runtime/` (each with only its

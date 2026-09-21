@@ -338,9 +338,18 @@ player cannot be tested reliably.
   README and THIRD_PARTY_NOTICES; the player uses versioned CDN/local URLs
   from `system/js/emulatorjsRuntime.js` (`ejs`, `runtime`, `fallback` query
   parameters).
-- [ ] Dev-time manifest tool and committed manifests for 4.2.0–4.2.3.
-- [ ] Runtime discovery API: installed versions, completeness per manifest,
-  disk usage, cores available per detected system.
+- [x] Dev-time manifest tool (`tools/build-emulatorjs-manifest.js`) and
+  committed manifests `system/data/emulatorjs/4.2.0–4.2.3.json` (built
+  2026-09-21): 222–228 files / 227–244 MB per version, each with the
+  version's own system → core table. `dosbox_pure` (DOS) exists only in
+  4.2.2+, so the version choice must show when a system's core is missing
+  from a version.
+- [x] Runtime discovery: `system/runtimeInventory.js` + `GET /api/runtime`
+  (reference, downloadable versions, installed versions with label, cores,
+  issues and disk use, per-version core tables). Present files are verified
+  against the manifest by SHA-256 once and remembered in
+  `runtime/emulatorjs/<version>.verified.json` (size + mtime); later listings
+  re-hash only changed files.
 - [ ] Installer (Node built-ins only): download to a temp folder inside
   `runtime/`, verify every file, rename on success, report progress; a partial
   or failed download is never treated as installed; "only my systems" or

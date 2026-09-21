@@ -125,3 +125,24 @@ test('the runtime helper builds only versioned 4.x URLs', () => {
     assert.throws(() => runtime.cdnDataUrl(bad));
   }
 });
+
+test('GET /api/runtime reports the reference, downloadable versions, installs and core tables', async () => {
+  const response = await get('/api/runtime');
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.reference, '4.2.3');
+  const downloadable = body.downloadable.map((entry) => entry.version);
+  assert.ok(downloadable.includes('4.2.3'));
+  for (const entry of body.downloadable) {
+    assert.ok(entry.totalBytes > 100 * 1024 * 1024, entry.version);
+    assert.deepEqual(body.coreTables[entry.version].nes.slice(0, 1), ['fceumm'], entry.version);
+    assert.deepEqual(body.coreTables[entry.version].psp, ['ppsspp'], entry.version);
+  }
+
+  // The fixture folder holds a fake 4.2.3 with a stub loader: it is listed
+  // but cannot match the real manifest.
+  const installed = body.installed.find((entry) => entry.version === '4.2.3');
+  assert.equal(installed.label, 'incomplete');
+  assert.ok(installed.issues.some((issue) => issue.startsWith('loader.js: wrong')));
+  assert.equal((await get('/api/runtime', { method: 'POST' })).status, 405);
+});

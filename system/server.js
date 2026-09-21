@@ -25,6 +25,8 @@ const { createDataStore } = require('./dataStore');
 const settingsConf = require('./js/settingsConf');
 const settingsSchema = require('./js/settingsSchema');
 const libraryState = require('./js/libraryState');
+const emulatorJsRuntime = require('./js/emulatorjsRuntime');
+const { createRuntimeInventory } = require('./runtimeInventory');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -48,6 +50,13 @@ const dataStore = createDataStore(DATA_ARCHIVE_ROOT);
 // Downloaded EmulatorJS runtimes are served read-only at /runtime/…; the
 // settings/ and saves/ areas are never served.
 const RUNTIME_DIR = dataStore.areaRoot('runtime');
+// Manifests of the EmulatorJS versions Lobby240p can install and verify.
+const EMULATORJS_MANIFEST_DIR = path.join(SYSTEM_DIR, 'data', 'emulatorjs');
+const runtimeInventory = createRuntimeInventory({
+  runtimeDir: RUNTIME_DIR,
+  manifestDir: EMULATORJS_MANIFEST_DIR,
+  dataStore,
+});
 
 // The frontend currently checks ROMs in chunks of 300. These limits leave
 // ample headroom for normal use while bounding memory and synchronous stat
@@ -673,6 +682,33 @@ function putSettings(req, res) {
   });
 }
 
+// ---------- EmulatorJS runtimes (runtime/emulatorjs/<version>/) ----------
+
+// Reference version, downloadable versions, installed versions with their
+// labels and cores, and each manifest's EmulatorJS system → cores table (the
+// first core is the one EmulatorJS uses by default).
+function getRuntime(req, res) {
+  let installed;
+  try {
+    installed = runtimeInventory.listInstalled();
+  } catch (error) {
+    console.error('Runtime inventory error:', error);
+    return sendJson(res, 500, { error: 'runtime inventory failed' });
+  }
+  const downloadable = runtimeInventory.manifestVersions();
+  const coreTables = {};
+  for (const version of downloadable) coreTables[version] = runtimeInventory.loadManifest(version).systems;
+  sendJson(res, 200, {
+    reference: emulatorJsRuntime.REFERENCE_VERSION,
+    downloadable: downloadable.map((version) => ({
+      version,
+      totalBytes: runtimeInventory.loadManifest(version).totalBytes,
+    })),
+    installed,
+    coreTables,
+  });
+}
+
 // ---------- library state (settings/library-state.json) ----------
 
 // Selection, play history and Favorites. The browser keeps a synchronous
@@ -763,6 +799,11 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/exists') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return checkExists(req, res);
+    }
+
+    if (requestPath === '/api/runtime') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return getRuntime(req, res);
     }
 
     if (requestPath === '/api/library-state') {
@@ -880,6 +921,8 @@ module.exports = {
   ROMS_DIR,
   dataStore,
   RUNTIME_DIR,
+  EMULATORJS_MANIFEST_DIR,
+  runtimeInventory,
   OFFLINE_PLAYER_CSP,
   MAX_EXISTS_BODY_BYTES,
   MAX_EXISTS_PATHS,

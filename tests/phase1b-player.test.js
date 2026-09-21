@@ -17,13 +17,20 @@ const DEFAULT_SEARCH = '?rom=%2Fgames%2Froms%2Fnes%2FGame.zip&core=nes&name=Game
 const CDN_423 = 'https://cdn.emulatorjs.org/4.2.3/data/';
 const LOCAL_423 = '/runtime/emulatorjs/4.2.3/';
 
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1') {
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null } = {}) {
+  const classes = new Set();
   const elements = new Map([
     ['game', { style: {} }],
     ['load-error', { style: { display: 'none' } }],
     ['load-error-title', { textContent: '' }],
     ['load-error-detail', { textContent: '' }],
+    ['press-start', {
+      classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name) },
+      focus() {},
+    }],
   ]);
+  const windowListeners = {};
+  const audio = { resumed: false, closed: false };
   const scripts = [];
   const timers = [];
   const networkFetches = [];
@@ -53,7 +60,21 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1') {
       networkFetches.push(url);
       return new Response('{}', { status: 200 });
     },
+    addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
+    removeEventListener(type, listener) {
+      windowListeners[type] = (windowListeners[type] || []).filter((entry) => entry !== listener);
+    },
   };
+  if (audioState) {
+    window.AudioContext = class {
+      constructor() { this.state = audioState; }
+      resume() { audio.resumed = true; return Promise.resolve(); }
+      close() { audio.closed = true; }
+    };
+  }
+  if (hostEvents) {
+    window.parent = { LobbyPlayerHost: { onPlayerEvent: (event) => hostEvents.push(event) } };
+  }
   const quietConsole = { log() {}, warn() {}, error() {} };
 
   const context = vm.createContext({
@@ -74,7 +95,10 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1') {
   });
 
   vm.runInContext(`${PLAYER_SOURCE}\n;globalThis.__phase1bPlayer = { loader, loadEmulatorJS };`, context);
-  return { loader: context.__phase1bPlayer.loader, elements, scripts, timers, window, networkFetches };
+  return {
+    loader: context.__phase1bPlayer.loader, elements, scripts, timers, window, networkFetches,
+    pressStartVisible: () => classes.has('visible'), windowListeners, audio,
+  };
 }
 
 test('EmulatorJS loader accepts a successful CDN attempt as authoritative', () => {
@@ -179,4 +203,53 @@ test('EmulatorJS menus use the interface language instead of the OS locale', () 
   const harness = createPlayerHarness();
   assert.equal(harness.window.EJS_language, 'en-US');
   assert.equal(harness.window.EJS_disableAutoLang, false);
+});
+
+test('presentation parameters map to documented EmulatorJS options', () => {
+  let harness = createPlayerHarness('&runtime=cdn&shader=crt-geom.glslp&volume=70&host=popup&fullscreen=1');
+  assert.deepEqual({ ...harness.window.EJS_defaultOptions }, { shader: 'crt-geom.glslp' });
+  assert.equal(harness.window.EJS_volume, 0.7);
+  assert.equal(harness.window.EJS_fullscreenOnLoaded, true);
+  assert.deepEqual({ ...harness.window.EJS_Buttons }, { exitEmulation: false });
+
+  // Inline fullscreen belongs to the launcher; "none" and odd shaders are ignored.
+  harness = createPlayerHarness('&runtime=cdn&shader=none&host=inline&fullscreen=1');
+  assert.equal(harness.window.EJS_defaultOptions, undefined);
+  assert.equal(harness.window.EJS_fullscreenOnLoaded, undefined);
+  assert.equal(harness.window.EJS_volume, undefined);
+  harness = createPlayerHarness('&runtime=cdn&shader=../evil<script>');
+  assert.equal(harness.window.EJS_defaultOptions, undefined);
+});
+
+test('an inline player reports its events to the launcher; a popup has no host', () => {
+  const events = [];
+  let harness = createPlayerHarness('&runtime=cdn&host=inline', { hostEvents: events });
+  harness.window.EJS_onGameStart();
+  assert.deepEqual(events, ['started']);
+
+  const popupEvents = [];
+  harness = createPlayerHarness('&runtime=cdn&host=popup', { hostEvents: popupEvents });
+  harness.window.EJS_onGameStart();
+  assert.deepEqual(popupEvents, []);
+});
+
+test('PRESS START appears only when audio starts suspended and a click or Enter dismisses it', () => {
+  let harness = createPlayerHarness('&runtime=cdn', { audioState: 'running' });
+  assert.equal(harness.pressStartVisible(), false);
+  assert.equal(harness.audio.closed, true);
+
+  const events = [];
+  harness = createPlayerHarness('&runtime=cdn&host=inline', { audioState: 'suspended', hostEvents: events });
+  assert.equal(harness.pressStartVisible(), true);
+  assert.deepEqual(events, ['press-start']);
+
+  const [keyListener] = harness.windowListeners.keydown;
+  keyListener({ type: 'keydown', key: 'a' });
+  assert.equal(harness.pressStartVisible(), true, 'other keys stay with the game');
+  keyListener({ type: 'keydown', key: 'Enter' });
+  assert.equal(harness.pressStartVisible(), false);
+  assert.equal(harness.audio.resumed, true);
+  assert.deepEqual(events, ['press-start', 'audio-unlocked']);
+  assert.deepEqual(harness.windowListeners.keydown, []);
+  assert.deepEqual(harness.windowListeners.pointerdown, []);
 });

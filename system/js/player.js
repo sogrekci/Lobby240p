@@ -27,6 +27,15 @@ const runtimeApi = window.LobbyEmulatorJsRuntime;
 const ejsVersion = params.get('ejs') || runtimeApi.REFERENCE_VERSION;
 const firstSource = params.get('runtime') === 'local' ? 'local' : 'cdn';
 const allowFallback = params.get('fallback') === '1';
+// Presentation (resolved by the launcher from the player.* settings).
+//   host=inline|popup   inline: inside the launcher's iframe
+//   shader=<name>       EmulatorJS shader (EJS_defaultOptions.shader)
+//   volume=0..100       starting volume
+//   fullscreen=1        popup only; inline fullscreen is done by the launcher
+const host = params.get('host') === 'inline' ? 'inline' : 'popup';
+const shader = params.get('shader');
+const volume = Number(params.get('volume'));
+const fullscreen = params.get('fullscreen') === '1';
 const LOAD_TIMEOUT_MS = 4000;
 const SOURCE_LABELS = { local: 'LOCAL RUNTIME', cdn: 'CDN' };
 const loader = {
@@ -82,6 +91,18 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   // guessing from the OS locale, which requests missing translation files.
   window.EJS_language = 'en-US';
   window.EJS_disableAutoLang = false;
+  if (shader && shader !== 'none' && /^[a-z0-9_.-]{1,40}$/.test(shader)) {
+    window.EJS_defaultOptions = { shader };
+  }
+  if (Number.isFinite(volume) && volume >= 0 && volume <= 100 && params.has('volume')) {
+    window.EJS_volume = volume / 100;
+  }
+  if (host === 'popup' && fullscreen) window.EJS_fullscreenOnLoaded = true;
+  // EmulatorJS's own Exit button ends in an "EmulatorJS has exited" page;
+  // Lobby240p provides its own exit (frame button, held Escape/Select+Start).
+  // (4.2.3 rejects custom toolbar buttons, so no "back" button is added.)
+  window.EJS_Buttons = { exitEmulation: false };
+  window.EJS_onGameStart = () => notifyHost('started');
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
 
@@ -90,7 +111,52 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   // headers, so this works for both CDN and local loading.
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
 
+  setupPressStart();
   loadEmulatorJS();
+}
+
+// Tells the launcher (inline host) about player events. Same origin, so a
+// direct call is fine; a popup has no host.
+function notifyHost(event, detail = null) {
+  if (host !== 'inline') return;
+  try {
+    window.parent?.LobbyPlayerHost?.onPlayerEvent?.(event, detail);
+  } catch (error) {
+    // The launcher may already have removed this player.
+  }
+}
+
+// Safari keeps Web Audio suspended in this page until it receives a click or
+// key of its own (activation in the launcher does not count), and some cores
+// (e.g. PSP) wait on a black screen until then. A test context tells whether
+// this browser needs it; Chrome starts immediately and never shows the layer.
+function setupPressStart() {
+  const layer = document.getElementById('press-start');
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!layer || !AudioContextClass) return;
+  let probe;
+  try {
+    probe = new AudioContextClass();
+  } catch (error) {
+    return;
+  }
+  if (probe.state !== 'suspended') {
+    probe.close?.();
+    return;
+  }
+  layer.classList.add('visible');
+  notifyHost('press-start');
+  const dismiss = (event) => {
+    if (event.type === 'keydown' && !['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+    probe.resume?.().finally(() => probe.close?.());
+    layer.classList.remove('visible');
+    window.removeEventListener('pointerdown', dismiss, true);
+    window.removeEventListener('keydown', dismiss, true);
+    notifyHost('audio-unlocked');
+  };
+  window.addEventListener('pointerdown', dismiss, true);
+  window.addEventListener('keydown', dismiss, true);
+  layer.focus({ preventScroll: true });
 }
 
 function sourceBase(source) {

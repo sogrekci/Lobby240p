@@ -15,10 +15,27 @@
   .load-error-card { max-width: 680px; border: 2px solid #e879f9; padding: 28px; }
   #load-error-title { display: block; color: #ffd166; font-size: 20px; margin-bottom: 14px; }
   #load-error-detail { display: block; line-height: 1.7; }
+  @font-face { font-family: 'Press Start 2P'; src: url('fonts/PressStart2P-Regular.ttf') format('truetype'); }
+  /* Safari keeps game audio suspended until the player page itself receives a
+     click or key; this layer asks for it (see player.js). */
+  #press-start {
+    position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 18px; cursor: pointer; background: rgba(0,0,0,0.72);
+    font-family: 'Press Start 2P', monospace; color: #ffd166; text-align: center;
+  }
+  #press-start.visible { display: flex; }
+  #press-start strong { font-size: 22px; letter-spacing: 2px; animation: blink 1s steps(1) infinite; }
+  #press-start span { font-size: 10px; color: #f8e4ff; line-height: 1.8; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #press-start strong { animation: none; } }
 </style>
 </head>
 <body>
   <div id="game"></div>
+  <div id="press-start" role="button" tabindex="0" aria-label="Press start">
+    <strong>PRESS START</strong>
+    <span>CLICK OR PRESS ENTER TO BEGIN</span>
+  </div>
   <div id="load-error" role="alert">
     <div class="load-error-card">
       <strong id="load-error-title"></strong>

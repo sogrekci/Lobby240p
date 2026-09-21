@@ -153,12 +153,17 @@ function settingChoices(definition, level) {
   if (definition.type === 'boolean') values = [true, false];
   else if (definition.type === 'enum') values = [...definition.values];
   else if (definition.type === 'version') values = versionChoices();
+  else if (definition.type === 'integer' && Number.isSafeInteger(definition.step)) {
+    values = [];
+    for (let value = definition.min; value <= definition.max; value += definition.step) values.push(value);
+  }
   if (!values) return null;
   return level === 'global' ? values : [null, ...values];
 }
 
 function formatSettingDisplay(definition, value) {
   if (definition.type === 'boolean') return value ? 'ON' : 'OFF';
+  if (definition.labels?.[value]) return definition.labels[value];
   // The version's state (REFERENCE, NOT INSTALLED, …) is shown in the hint.
   if (definition.type === 'version') return String(value);
   return String(value).toUpperCase();

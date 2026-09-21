@@ -20,6 +20,22 @@
   const CATEGORIES = Object.freeze(['display', 'player', 'runtime', 'general']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
+  // labels: optional display names for enum values
+  // step: for integers, the increment the menu cycles through (min..max)
+
+  // The CRT shaders EmulatorJS 4.2.3 ships (EJS_defaultOptions.shader values).
+  const SHADER_LABELS = {
+    none: 'NONE',
+    'crt-easymode.glslp': 'CRT EASYMODE',
+    'crt-geom.glslp': 'CRT GEOM',
+    'crt-aperture.glslp': 'CRT APERTURE',
+    'crt-mattias.glslp': 'CRT MATTIAS',
+    'crt-beam': 'CRT BEAM',
+    'crt-caligari': 'CRT CALIGARI',
+    'crt-lottes': 'CRT LOTTES',
+    'crt-yeetron': 'CRT YEETRON',
+    'crt-zfast': 'CRT ZFAST',
+  };
   // levels: where the setting may be overridden
   // ejs: EmulatorJS mapping (added by the player phases); null when unused
   const DEFINITIONS = Object.freeze([
@@ -49,6 +65,71 @@
       category: 'display',
       label: 'Preview video sound',
       help: 'Play preview videos with sound.',
+    },
+    {
+      key: 'player.mode',
+      type: 'enum',
+      values: ['inline', 'popup'],
+      labels: { inline: 'IN PAGE', popup: 'POPUP WINDOW' },
+      default: 'inline',
+      levels: ['global'],
+      category: 'player',
+      label: 'Player window',
+      help: 'IN PAGE plays inside Lobby240p. POPUP WINDOW opens a separate window (useful with two monitors).',
+    },
+    {
+      key: 'player.layout',
+      type: 'enum',
+      values: ['panel', 'scene'],
+      labels: { panel: 'GAME PANEL', scene: 'FULL SCENE' },
+      default: 'panel',
+      levels: ['global', 'system'],
+      category: 'player',
+      label: 'Player layout',
+      help: 'GAME PANEL shows the game in place of the game details. FULL SCENE fills the window with a room or arcade hall around the screen.',
+    },
+    {
+      key: 'player.frame',
+      type: 'enum',
+      values: ['crt-tv', 'arcade', 'none'],
+      labels: { 'crt-tv': 'CRT TV', arcade: 'ARCADE CABINET', none: 'NONE' },
+      default: 'crt-tv',
+      levels: ['global', 'system', 'game'],
+      category: 'player',
+      label: 'Frame',
+      help: 'The frame drawn around the game screen.',
+    },
+    {
+      key: 'player.shader',
+      type: 'enum',
+      values: Object.keys(SHADER_LABELS),
+      labels: SHADER_LABELS,
+      default: 'none',
+      levels: ['global', 'system', 'game'],
+      category: 'player',
+      label: 'Game shader',
+      help: 'EmulatorJS video shader applied to the running game.',
+    },
+    {
+      key: 'player.fullscreenOnLaunch',
+      type: 'boolean',
+      default: false,
+      levels: ['global', 'system'],
+      category: 'player',
+      label: 'Fullscreen on launch',
+      help: 'Start games in fullscreen (with their frame).',
+    },
+    {
+      key: 'player.volume',
+      type: 'integer',
+      min: 0,
+      max: 100,
+      step: 10,
+      default: 50,
+      levels: ['global'],
+      category: 'player',
+      label: 'Game volume',
+      help: 'Starting volume of games, 0-100.',
     },
     {
       key: 'emulatorjs.source',
@@ -93,6 +174,7 @@
     ...definition,
     levels: Object.freeze([...definition.levels]),
     ...(definition.values ? { values: Object.freeze([...definition.values]) } : {}),
+    ...(definition.labels ? { labels: Object.freeze({ ...definition.labels }) } : {}),
   })));
 
   const byKey = new Map(DEFINITIONS.map((definition) => [definition.key, definition]));

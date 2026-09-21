@@ -43,7 +43,7 @@ may still change without migration guarantees.
 |---|---|---|
 | 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
-| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
+| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | 5a in design (decisions agreed) |
 | 6 | Full BIOS verification | Not started |
 | 7 | Library & personality features | Not started |
 | 8 | Multiplayer: LAN access, then netplay | Not started |
@@ -425,66 +425,93 @@ gamepad-triggered `window.open`), feel dated, and prevent a TV-like
 experience. Saves living only in browser storage are one "clear site data"
 away from being lost.
 
-### 5.1 Player host
+Split (agreed 2026-09-22): **5a** player, layout, frames, exit, settings,
+play time; **5b** saves and Continue, briefly re-reviewed once 5a exists.
 
-- [ ] Host `player.html` in a same-origin **iframe** inside the launcher
-  instead of running EmulatorJS in `index.html`. Reasons: EmulatorJS expects
-  one instance per page; removing the iframe fully tears down WASM memory,
-  audio and loops; existing `player.js` logic (loader, game ID, BIOS rule)
-  is reused; COOP/COEP and `SharedArrayBuffer` keep working **(verify)** the
-  iframe needs no extra `allow` attributes for fullscreen/gamepad/threads.
-- [ ] `player.mode` setting: `inline` (default) or `popup` (kept for
-  multi-monitor use).
-- [ ] Launcher suspend/resume lifecycle reused (preview, CRT loop, gamepad
-  input paused while playing).
+### Decisions (agreed 2026-09-22)
 
-### 5.2 Frames and display
+1. **Host:** `player.html` runs in a same-origin **iframe** inside the
+   launcher (one EmulatorJS instance per page; removing the iframe tears it
+   down). `player.mode`: `inline` (default) or `popup` (kept for multi-monitor
+   use).
+2. **Layout** `player.layout`: `panel` (default) — the game replaces the game
+   info panel; sidebar and system logo stay. `scene` — the whole window
+   becomes a scene (dark room with a CRT TV, or an arcade hall) with the game
+   screen at a moderate size inside it, not stretched. Retro resolutions look
+   right at about 2× (NES 256×240 → 512×480, PSP 480×272 → 960×544), which
+   fits the panel at 1440×900 and larger. The game area keeps its aspect
+   ratio (4:3, or the system's own, e.g. GBA/PSP). Integer scaling only if
+   the probe shows the native resolution can be known reliably.
+3. **Frames** `player.frame`: `none` | `crt-tv` | `arcade`
+   (global/system/game). Claude draws project-created SVG prototypes; they
+   are reviewed later.
+4. **Exit paths** (all three): a "← LOBBY" button added to the EmulatorJS
+   toolbar through the documented `EJS_Buttons` (EmulatorJS's own Exit
+   button hidden — 4.2.3 has no `EJS_onExit`); a `✕` in the frame corner that
+   appears on mouse movement; holding Escape or Select+Start for 1.5 s.
+   The launcher listens to keys inside the same-origin iframe.
+5. **Exit confirmation:** always shown — SAVE & EXIT · EXIT · CANCEL. With
+   `player.autosaveOnExit=true` (default **false**, global/system) it saves
+   without asking (a short "SAVING…" is shown).
+6. **Controlled exception to "documented EmulatorJS only":** one isolated
+   adapter may call `EJS_emulator.gameManager.getState()` / `.loadState()`
+   for SAVE & EXIT, autosave on exit and in-game loading. It checks that the
+   functions exist at run time and is tested per supported version; when
+   they are missing, those features are hidden and only documented paths
+   remain. Closing the browser tab cannot autosave reliably (documented).
+7. **Settings:** `player.mode`, `player.layout`, `player.frame`,
+   `player.shader` (`none` or one of the nine 4.2.3 CRT shaders via
+   `EJS_defaultOptions.shader`; global/system/game), `player.fullscreenOnLaunch`
+   (`EJS_fullscreenOnLoaded`; global/system), `player.volume` (0–100,
+   `EJS_volume`; global), `player.autosaveOnExit`. THIS GAME becomes
+   available in SETTINGS. No settings UI inside the player.
+8. **Save states (5b):** each save is kept separately under
+   `saves/<system>/<game>/states/` as `<timestamp>.state` + screenshot `.png`
+   (EmulatorJS provides the screenshot), plus `index.json` listing kind
+   (`manual` / `autosave`), time (written by the server) and files. The last
+   **10** manual saves are kept (setting), the oldest removed; autosave is
+   **one separate slot** overwritten on each exit. `▶ CONTINUE` loads the
+   newest of all via the documented `EJS_loadStateURL`; `LOAD STATE…` lists
+   saves with screenshots and dates in the sidebar. In-game "Save State"
+   goes to disk through the documented `EJS_onSaveState`; in-game "Load
+   State" uses the adapter (hidden without it). `EJS_onSaveSave` SAV exports
+   go to the same folder; automatic SRAM backup is out of scope.
 
-- [ ] `player.frame`: `none` | `crt-tv` | `arcade` (global/system/game).
-  Frames are project-created SVG/PNG bezels (no third-party artwork) with a
-  defined screen cut-out the iframe is fitted into, keeping aspect ratio.
-- [ ] Fullscreen options: framed fullscreen or game-only fullscreen;
-  `player.fullscreenOnLaunch` setting.
-- [ ] `player.shader`: default shader passed through documented EmulatorJS
-  options **(verify)** option names and available shader IDs. The launcher's
-  WebGL CRT filter is **not** reused for live gameplay (it cannot access the
-  emulator frame); optional light CSS vignette/glass overlay only.
+### 5a work items
 
-### 5.3 Exiting and input
+- [ ] Iframe host in `panel` and `scene` layouts; launcher suspend/resume and
+  input handover (launcher input paused while playing).
+- [ ] `player.mode` popup kept as an option.
+- [ ] SVG frames (CRT TV, arcade cabinet) and the two scenes.
+- [ ] Fullscreen of the current layout; `player.fullscreenOnLaunch`.
+- [ ] Exit paths and the confirmation dialog; EmulatorJS adapter with
+  feature detection; SAVE & EXIT and autosave on exit write to `saves/`
+  (single autosave slot) — full save browsing is 5b.
+- [ ] `player.shader`, `player.volume`, `player.frame`, `player.layout`,
+  `player.autosaveOnExit` in schema, SETTINGS and the player.
+- [ ] Play-time tracking: session duration stored as aggregate `playTime`
+  in library state.
 
-- [ ] Clear exit paths: on-screen `✕ EXIT` control, gamepad combo
-  (e.g. Select+Start held), keyboard (long-press Escape) — without stealing
-  keys games need.
-- [ ] Focus handling between launcher and iframe; gamepad ownership handed to
-  EmulatorJS while playing and returned on exit.
+### 5b work items
 
-### 5.4 Play time, Continue and saves
-
-- [ ] **Play-time tracking:** session duration from launch to exit stored as
-  aggregate `playTime` in library state.
-- [ ] **Continue:** research documented EmulatorJS save-state hooks
-  **(verify)**; if supported, auto-save a state on exit and offer
-  `▶ CONTINUE`. If not reliably supported, document and drop.
-- [ ] **Save backup to `saves/`:** export/import EmulatorJS saves/states per
-  game into `saves/<systemId>/<game>/` using documented hooks **(verify)**.
-- [ ] Settings keys added: `player.mode`, `player.frame`,
-  `player.fullscreenOnLaunch`, `player.shader`, `player.volume`, and others
-  confirmed during design.
+- [ ] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation).
+- [ ] In-game save states to disk (`EJS_onSaveState`), SAV exports.
+- [ ] `▶ CONTINUE` and `LOAD STATE…` list with screenshots.
+- [ ] In-game Load State through the adapter.
 
 **Acceptance:** gamepad-only launch → play → exit → launcher works without a
 popup; frames scale correctly at common resolutions; memory is released after
-exit (verified over repeated launches); saves survive clearing browser data
-when backup is enabled.
+exit (verified over repeated launches); saves survive clearing browser data.
 
-**Open questions:** exact exit gestures; bezel art style and who draws it;
-whether Continue is in scope after research; per-game settings access from
-inside the player.
+**Open questions:** game folder naming under `saves/` (readable name + short
+hash of the ROM identity?) — decide at the start of 5b.
 
-**Early probe (start of phase, before the player design is committed):**
+**Early probe (start of 5a, before the player design is committed):**
 EmulatorJS inside a same-origin iframe in Chrome, Firefox and Safari —
 SharedArrayBuffer/threads (PSP), fullscreen of the framed container, gamepad
-input reaching the game, keyboard focus handover, and memory release after
-removing the iframe.
+input reaching the game, keyboard focus handover and key listening from the
+parent, the adapter's `getState`/`loadState`, native resolution for integer
+scaling, and memory/audio release after removing the iframe.
 
 ---
 

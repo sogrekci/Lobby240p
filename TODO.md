@@ -17,6 +17,13 @@ order, and what "done" means for each phase.
 - When a phase is complete, its checkboxes are ticked, its load-bearing
   invariants are added to `PROJECT-DEVELOPMENT.md`, user-facing changes are
   added to `README.md`/`CHANGELOG.md`, and the phase status below is updated.
+- Testing has three layers (decided 2026-09-21):
+  1. **Phase-end smoke test** in the in-app Chromium browser, every phase.
+  2. **Early probes** for browser behavior a phase's design depends on, run
+     at the *start* of that phase with a small probe page in 2–3 browsers,
+     before the design is committed (listed in each phase's open questions).
+  3. **Comprehensive browser test** (`TESTING.md`) once, as the v1.0.0
+     release gate.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done
 
@@ -34,12 +41,13 @@ may still change without migration guarantees.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (only R7 remaining) |
+| 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
 | 7 | Library & personality features | Not started |
 | 8 | Multiplayer: LAN access, then netplay | Not started |
+| — | v1.0.0 release gate: comprehensive browser test | After Phase 6 |
 
 ---
 
@@ -122,9 +130,10 @@ The risk fixes are small and should land before new surface area is added.
   (see release plan), so no tag now. `CHANGELOG.md` uses `[Unreleased]` and
   records Phase 3 changes; README states the in-development status. Work is
   committed per step with meaningful messages.
-- [ ] **R7 — Test the untested paths** and record results: Firefox and Safari
-  (launcher + a few cores), gamepad-triggered launch, Windows junctions under
-  `games/`. Fix what is cheap; document the rest as known limitations.
+- [x] **R7 — Test the untested paths:** deferred (decided 2026-09-21) to the
+  [v1.0.0 release gate](#v100-release-gate), because Phases 4–5 replace the
+  runtime loading and the popup it would test. Design-critical browser
+  behavior is probed early instead (Phase 4 and 5 open questions).
 
 ### 3.2 Writable folders
 
@@ -225,7 +234,8 @@ views and LIBRARY HEALTH) instead of opening a modal.
 
 ### Acceptance criteria
 
-- All R1–R7 items closed or explicitly documented as limitations.
+- All R1–R7 items closed or explicitly documented as limitations. ✅ (R7
+  deferred to the release gate.)
 - All existing tests pass; new tests cover writes, settings parsing,
   resolution, validation, API and state migration.
 - Deleting `settings/` entirely returns the app to defaults without errors.
@@ -306,9 +316,14 @@ player cannot be tested reliably.
 cable connected and zero requests to the CDN (checked in devtools); installer
 survives interruption; Health reflects runtime state accurately.
 
-**Open questions:** which version to pin; migrate or keep
-`system/emulators/data/`; checksum source (upstream-provided vs. our own
-recorded hashes); should removing old runtime versions be offered?
+**Open questions:** migrate or keep `system/emulators/data/`; checksum
+source (upstream-provided vs. our own recorded hashes); should removing old
+runtime versions be offered? (Pinned version decided: 4.2.3, see
+`TESTING.md`.)
+
+**Early probe (start of phase):** a local runtime served from `runtime/`
+loads under COEP in Chrome, Firefox and Safari, including one threaded core
+(PSP).
 
 ---
 
@@ -377,6 +392,12 @@ when backup is enabled.
 **Open questions:** exact exit gestures; bezel art style and who draws it;
 whether Continue is in scope after research; per-game settings access from
 inside the player.
+
+**Early probe (start of phase, before the player design is committed):**
+EmulatorJS inside a same-origin iframe in Chrome, Firefox and Safari —
+SharedArrayBuffer/threads (PSP), fullscreen of the framed container, gamepad
+input reaching the game, keyboard focus handover, and memory release after
+removing the iframe.
 
 ---
 
@@ -527,6 +548,22 @@ virtualization if grid/large libraries need it.
   netplay compatibility.
 
 **Open questions:** approach (a/b/c); whether internet play is in scope.
+
+---
+
+## v1.0.0 release gate
+
+Run once after Phase 6, on the release candidate (moved here from Phase 3 R7
+on 2026-09-21).
+
+- [ ] Comprehensive browser test with `TESTING.md`: launcher checklist,
+  gamepad, and the browser matrix (current Chrome, Edge, Firefox, Safari).
+- [ ] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
+  runtime, including a threaded core (PSP) and BIOS-dependent systems.
+- [ ] Windows: directory junctions under `games/`, renamed project folder.
+- [ ] Fix what is cheap; record the rest as known limitations in README and
+  `CHANGELOG.md`.
+- [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.
 
 ---
 

@@ -39,9 +39,10 @@ configuration.
 
 ### Personal library state
 
-Lobby240p stores a small versioned record in the browser's `localStorage`. It
-contains only stable library identities and local usage state—never ROM data or
-absolute filesystem paths.
+Lobby240p stores a small versioned record in `settings/library-state.json`
+inside the Lobby240p folder, so it survives clearing browser data and moves
+with the folder. It contains only stable library identities and local usage
+state—never ROM data or absolute filesystem paths.
 
 - Remembers the last selected system and game.
 - Records a play only after the player popup is successfully created.
@@ -57,7 +58,47 @@ absolute filesystem paths.
   launching it or recording a play.
 
 Removed or renamed games are not offered as broken discovery actions. Their
-small historical records may remain in local storage for future reconciliation.
+small historical records may remain in the file for future reconciliation.
+
+**SETTINGS → EXPORT LIBRARY DATA** saves this record as a JSON file, and
+**IMPORT LIBRARY DATA** merges such a file back in: nothing is removed, play
+counts keep the larger value and Favorites are combined. Data kept in browser
+storage by older Lobby240p versions is merged into the file automatically on
+first start. If the file cannot be written, changes are kept in the browser
+temporarily and merged back later; a damaged file is reported and never
+overwritten.
+
+### Settings
+
+**SETTINGS** opens in the sidebar. Up/Down select a row, Left/Right or Enter
+change it, Escape (or BACK) leaves. The first row chooses what you are
+editing:
+
+- **GLOBAL** — all systems;
+- **SYSTEM** — only the current system; each value can also be **INHERIT**,
+  which falls back to the global value.
+
+Available settings: CRT preview effect, preview autoplay, preview sound,
+the fullscreen prompt on the start screen, and interface language. Changes
+apply immediately.
+
+Settings are saved in `settings/lobby240p.conf`, a Batocera-style text file
+you can also edit by hand while Lobby240p is not running:
+
+```ini
+# All systems
+global.preview.crt=false
+# One system, by folder ID
+snes.preview.crt=true
+```
+
+Comments must be on their own line (a `#` after a value is part of the
+value). A third scope, `<system>["<path inside the system folder>"].<setting>`,
+is reserved for per-game settings that arrive with later features. More
+specific lines win (game > system > global > built-in default). The file
+is created on the first change and lists every setting as a commented
+default. Lines Lobby240p does not understand are kept untouched, ignored, and
+listed in Library Health.
 
 ### Library Health
 
@@ -67,10 +108,20 @@ small historical records may remain in local storage for future reconciliation.
 - playable games and files ignored by fallback ROM scanning;
 - gamelist entries whose ROM files are missing;
 - missing artwork/video references and games without preview media;
-- mapped, present, missing or failed BIOS checks; and
-- systems with no compatible EmulatorJS core mapping.
+- mapped, present, missing or failed BIOS checks;
+- systems with no compatible EmulatorJS core mapping; and
+- ignored lines in `settings/lobby240p.conf` and problems with the library
+  data file.
 
 Diagnostics never renames, moves, repairs, hashes or deletes library files.
+
+### Where Lobby240p writes
+
+Lobby240p never writes to `games/`. It writes only to three folders beside it:
+`settings/` (settings and library data), `saves/` (reserved for save backups)
+and `runtime/` (reserved for a downloaded EmulatorJS runtime). Each write is
+atomic, so an interrupted save keeps the previous file. Deleting `settings/`
+resets Lobby240p to its defaults.
 
 ## Requirements
 
@@ -135,6 +186,9 @@ Lobby240p/                    # this folder may have any name
 │           └── discs/
 │               ├── Game.cue
 │               └── Game.bin
+├── settings/                 # written by Lobby240p: settings + library data
+├── saves/                    # written by Lobby240p (save backups, later)
+├── runtime/                  # written by Lobby240p (EmulatorJS runtime, later)
 └── system/                   # Lobby240p application; do not put ROMs here
 ```
 
@@ -271,7 +325,8 @@ not block PLAY, because some cores can start many games without it.
 - Press **/** to focus search. Arrow Left/Right keep normal caret behavior while
   the search field owns focus.
 - Press **Escape** to clear search, return focus to the game list, or leave a
-  discovery/health view.
+  discovery/health/settings view.
+- In **SETTINGS**, Up/Down select a row and Left/Right or Enter change it.
 - All library actions and PLAY remain ordinary focusable buttons.
 
 ### Standard gamepads
@@ -280,9 +335,10 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 `standard` mapping:
 
 - D-pad or left stick **Up/Down**: game/discovery selection
-- D-pad or left stick **Left/Right**: previous/next system
+- D-pad or left stick **Left/Right**: previous/next system (in SETTINGS:
+  change the selected value)
 - **A / Cross** (button 0): primary action / PLAY
-- **B / Circle** (button 1): back from discovery/health mode
+- **B / Circle** (button 1): back from discovery/health/settings mode
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
 
@@ -357,8 +413,9 @@ automatically migrated to the current per-game IDs.
 - Request sizes, path counts, methods and byte ranges are validated.
 - Lobby240p contains no account system, analytics SDK, telemetry endpoint,
   advertising integration or cloud synchronization.
-- Library selection/history/Favorites stay in that browser profile's
-  `localStorage`.
+- Settings, selection, history and Favorites stay in the local `settings/`
+  folder. Lobby240p writes only to `settings/`, `saves/` and `runtime/`,
+  never to `games/`, and those folders are not served over HTTP.
 
 Launching via the default EmulatorJS CDN necessarily makes ordinary network
 requests to that third party. Install the local EmulatorJS data directory if a
@@ -461,12 +518,14 @@ expected. `tests/` should therefore **not** be added to `.gitignore`.
   `TESTING.md`, `TODO.md`, demo content, README, `CHANGELOG.md`, root license,
   third-party notices, provenance manifests and license copies.
 - **End-user convenience package:** `start.sh`, `start.bat`, `system/`,
-  `games/`, `README.md`, `CHANGELOG.md`, `LICENSE`,
+  `games/`, `settings/`, `saves/` and `runtime/` (each with only its
+  README), `README.md`, `CHANGELOG.md`, `LICENSE`,
   `THIRD_PARTY_NOTICES.md`, `SYSTEM_ASSET_PROVENANCE.md`,
   `DEMO_MEDIA_SOURCES.md` and `licenses/`. Tests may be omitted from this
   convenience package; ordinary GitHub source archives correctly retain them.
 - **Internal only:** `PROJECT-DEVELOPMENT.md`, the audit/review reports, OS
-  debris, personal ROM/BIOS/media/save files, a user-installed
+  debris, personal ROM/BIOS/media/save files, anything Lobby240p wrote to
+  `settings/`, `saves/` or `runtime/`, a user-installed
   `system/emulators/data/` runtime and local development artifacts.
 
 An offline EmulatorJS distribution is not part of the default package. If a
@@ -487,8 +546,14 @@ license/source obligations of EmulatorJS and its included cores.
 - **Popup blocked:** allow popups for `127.0.0.1` and try PLAY again.
 - **EmulatorJS could not load:** check internet access or install a complete
   local data directory.
-- **Preview has no CRT effect:** WebGL may be unavailable; plain video is the
-  intended fallback.
+- **Preview has no CRT effect:** check SETTINGS → CRT preview effect (also per
+  system). Otherwise WebGL may be unavailable; plain video is the intended
+  fallback.
+- **"Settings lines were ignored":** open LIBRARY HEALTH → SETTINGS for the
+  line numbers, then fix or delete those lines in `settings/lobby240p.conf`.
+- **"Library state file is damaged":** fix or remove
+  `settings/library-state.json` (a backup from EXPORT LIBRARY DATA can be
+  imported again); until then changes are kept in the browser.
 
 ## Development
 

@@ -1,6 +1,6 @@
-/* Paylaşılan tema temeli: renk/font değişkenleri ve genel reset.
-   Eski sidebar/grid arayüzü kaldırıldı — sayfaya özel stiller artık
-   css/es.css içinde. */
+/* Shared theme base: color/font variables and a general reset.
+   The old sidebar/grid interface was removed; page-specific styles now
+   live in css/es.css. */
 
 :root{
   --bg: #f4f5f9;

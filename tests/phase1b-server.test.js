@@ -95,8 +95,8 @@ test('occupied port produces a clear nonzero startup failure', { timeout: 10000 
   await new Promise((resolve) => blocker.close(resolve));
 
   assert.notEqual(exitCode, 0);
-  assert.match(output, /portu zaten kullanimda|EADDRINUSE/i);
-  assert.doesNotMatch(output, /sunucusu calisiyor/i);
+  assert.match(output, /already in use|EADDRINUSE/i);
+  assert.doesNotMatch(output, /server running/i);
 });
 
 test('launch scripts delegate browser opening until the server listen callback', () => {

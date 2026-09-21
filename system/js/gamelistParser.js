@@ -17,12 +17,11 @@ function resolveMediaPath(rawPath, systemUrlBase) {
   return systemUrlBase.replace(/\/$/, '') + '/' + p;
 }
 
-// Bir dosya sistemi yolunu (ör. içinde "%" geçen bir dosya adı) gerçek,
-// geçerli bir tarayıcı URL'ine çevirir. resolveMediaPath'in döndürdüğü
-// ham (encode edilmemiş) yollar hem /api/exists'e (encode edilmemiş hali
-// gerekiyor) hem de <img>/<video> src'sine (encode edilmiş hali gerekiyor)
-// gittiği için, encoding'i burada ayrı bir adım olarak, sadece gerçekten
-// bir URL'e atanacağı yerde uyguluyoruz.
+// Turns a filesystem path (e.g. a file name containing "%") into a real,
+// valid browser URL. The raw (unencoded) paths returned by resolveMediaPath
+// go both to /api/exists (which needs them unencoded) and to <img>/<video>
+// src (which needs them encoded), so encoding is a separate step applied
+// only where a path is actually assigned to a URL.
 function encodeUrlPath(rawPath) {
   if (!rawPath) return rawPath;
   return rawPath.split('/').map(encodeURIComponent).join('/');
@@ -38,7 +37,7 @@ function parseGamelist(xmlString, systemUrlBase) {
 
   const parserError = doc.querySelector('parsererror');
   if (parserError) {
-    throw new Error('gamelist.xml parse hatasi: ' + parserError.textContent);
+    throw new Error('gamelist.xml parse error: ' + parserError.textContent);
   }
 
   // A 200 response containing an HTML error page or unrelated XML is not an
@@ -46,7 +45,7 @@ function parseGamelist(xmlString, systemUrlBase) {
   // contract so the launcher can offer filesystem-scan recovery instead of
   // showing a misleading empty system.
   if (!doc.documentElement || doc.documentElement.tagName !== 'gameList') {
-    throw new Error('gamelist.xml beklenen <gameList> kokunu icermiyor');
+    throw new Error('gamelist.xml does not contain the expected <gameList> root');
   }
 
   const gameNodes = Array.from(doc.querySelectorAll('gameList > game'));
@@ -59,7 +58,7 @@ function parseGamelist(xmlString, systemUrlBase) {
     const rawMarquee = textOf(node, 'marquee');
 
     return {
-      name: textOf(node, 'name') || (rawPath.split('/').pop() || 'Isimsiz Oyun'),
+      name: textOf(node, 'name') || (rawPath.split('/').pop() || 'Untitled Game'),
       desc: textOf(node, 'desc'),
       romPath: resolveMediaPath(rawPath, systemUrlBase),
       image: resolveMediaPath(rawImage, systemUrlBase),

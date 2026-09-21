@@ -22,7 +22,7 @@ planned phases in order, and what "done" means for each phase.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | Decisions agreed, ready to start |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1, R3 done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -82,7 +82,7 @@ The risk fixes are small and should land before new surface area is added.
 
 ### 3.1 Risk fixes
 
-- [ ] **R1 — Narrow `/api/exists`.** It currently resolves paths against the
+- [x] **R1 — Narrow `/api/exists`.** It currently resolves paths against the
   whole archive root with no symlink check (`/README.md`, `/system/server.js`
   and `/.git/config` all return `true`). Accept only `/games/...` paths,
   apply `isPathSymlinkFree` against `GAMES_DIR`, reject hidden segments like
@@ -92,9 +92,10 @@ The risk fixes are small and should land before new surface area is added.
   discovery & diagnostics views, launch/player lifecycle, input/navigation.
   Preserve `systemGeneration` / `mediaGeneration` ownership exactly; no
   behavior change. Keep plain `<script>` loading (no bundler).
-- [ ] **R3 — Unify language.** Translate Turkish code comments and server
+- [x] **R3 — Unify language.** Translate Turkish code comments and server
   error/log strings to English. UI copy is already English. (Turkish UI
-  becomes an i18n option in Phase 7.)
+  becomes an i18n option in Phase 7.) The vendored `CRTFilterWebGL.js`
+  keeps its upstream Spanish comments: vendor files are not edited.
 - [ ] **R4 — Pin EmulatorJS** (design here, implementation in Phase 4): decide
   the pinned version and record it in one place. Build a per-core smoke-test
   matrix template (core × browser × CDN/local × result).

@@ -1,7 +1,7 @@
-// Ana sayfa mantığı. index.html/app.js'nin (eski sidebar+grid arayüzü)
-// yerine geçen tek ekranlı tasarım: sol lejant (logo + o sistemin oyun
-// listesi) ve sağda üstte sistem paneli / altta seçili oyun paneli.
-// systemMap.js ve gamelistParser.js dosyalarını olduğu gibi kullanır.
+// Launcher logic for the single-screen design (it replaced the old
+// sidebar+grid interface): a left legend with the current system's game list,
+// and on the right the system panel on top and the selected game panel below.
+// Uses systemMap.js and gamelistParser.js as-is.
 
 const EXISTS_CHUNK = 300;
 const THEME_DATA_BASE = 'themes/default/systems_data';
@@ -17,15 +17,15 @@ const DISCOVERY_MODES = Object.freeze({
 
 const state = {
   systems: [],       // [{id, hasGamelist}]
-  detectedSystems: [], // /api/systems sonucu; boş ve desteklenmeyen sistemler dahil
+  detectedSystems: [], // /api/systems result, including empty and unsupported systems
   currentIndex: 0,
   cache: {},         // { [systemId]: Promise<{games}> | {games} }
-  activeGames: [],   // o an seçili sistemin TÜM oyunları (aramadan bağımsız)
-  filteredGames: [], // arama kutusuna göre süzülmüş, o an listelenen oyunlar
+  activeGames: [],   // ALL games of the current system (independent of search)
+  filteredGames: [], // games currently listed, filtered by the search box
   activeGame: null,
-  systemGeneration: 0, // her sistem geçişinde artar; eski async sonuçları geçersiz kılar
-  mediaGeneration: 0,  // her seçim/teardown'da artar; eski medya callback'lerini geçersiz kılar
-  playerOpen: false, // player.html popup'ı açıkken true — visibilitychange'in erken "resume" yapmasını engeller
+  systemGeneration: 0, // incremented on every system change; invalidates stale async results
+  mediaGeneration: 0,  // incremented on every selection/teardown; invalidates stale media callbacks
+  playerOpen: false, // true while the player.html popup is open; stops visibilitychange from resuming early
   playerWindow: null,
   playerPollId: null,
   biosSystemId: null,
@@ -209,8 +209,8 @@ async function init() {
       return;
     }
 
-    // Tema metadata'sı isteğe bağlıdır; loadSystemLabels kendi içinde
-    // sessizce varsayılan etikete düşer.
+    // Theme metadata is optional; loadSystemLabels silently falls back to the
+    // default label on its own.
     await loadSystemLabels(state.systems.map((system) => system.id));
     if (initializationGeneration !== state.initializationGeneration) return;
 
@@ -313,8 +313,8 @@ function backNavigation() {
 el.arrowLeft.addEventListener('click', () => stepSystem(-1));
 el.arrowRight.addEventListener('click', () => stepSystem(1));
 function handleLauncherKeydown(e) {
-  // Splash / tam ekran teşviki hâlâ ekrandaysa (DOM'dan henüz kaldırılmadıysa)
-  // ana uygulamanın klavye kısayolları devre dışı kalsın — sıra onlarda.
+  // While the splash or fullscreen prompt is still in the DOM, the launcher's
+  // keyboard shortcuts stay disabled; those overlays own the keyboard.
   if (isLauncherInputBlocked()) return;
 
   const inSearch = document.activeElement === el.searchInput;
@@ -344,8 +344,8 @@ function handleLauncherKeydown(e) {
     return;
   }
 
-  // Sol/sağ ok: arama kutusuna yazarken imleç hareketini bozmasın diye
-  // sadece odak arama kutusunda DEĞİLKEN sistem değiştirir.
+  // Left/Right change the system only when focus is NOT in the search box,
+  // so caret movement keeps working while typing.
   if (e.key === 'ArrowLeft' && !inSearch) { stepSystem(-1); return; }
   if (e.key === 'ArrowRight' && !inSearch) { stepSystem(1); return; }
 
@@ -390,15 +390,15 @@ function renderSystem(index, options = {}) {
   hideStatus('bios');
   hideStatus('discovery');
 
-  // Yeni sistem yüklenmeye başlar başlamaz eski sistemin oyunları artık
-  // etkileşime açık değildir. Böylece arama/klavye yeni core ile eski ROM'u
-  // eşleştiremez.
+  // As soon as a new system starts loading, the previous system's games are
+  // no longer interactive, so search/keyboard can never pair the new core
+  // with an old ROM.
   state.activeGames = [];
   state.filteredGames = [];
   state.activeLoadSource = null;
   state.activeEmptyMessage = 'No games found for this system.';
 
-  // Yer tutuculara sıfırla; logo yüklenirse üzerine yazılır.
+  // Reset to placeholders; overwritten if the logo loads.
   el.systemLogo.style.backgroundImage = '';
   el.systemLogo.classList.remove('visible');
   el.systemLogo.setAttribute('aria-label', info.label);
@@ -551,8 +551,8 @@ function applySearch(query, preferredRomPath = null) {
     el.sidebarList.appendChild(createGameRow(game.name, index, 'game', () => selectGame(game, generation)));
   });
 
-  // Arama sırasında hâlâ listede olan bir oyun seçiliyse seçimi koru,
-  // değilse (veya ilk yüklemeyse) ilk sonucu seç.
+  // Keep the selection if the selected game is still listed after searching;
+  // otherwise (or on first load) select the first result.
   const stillVisible = state.activeGame && state.filteredGames.includes(state.activeGame);
   const preferredGame = preferredRomPath
     ? state.filteredGames.find((game) => game.romPath === preferredRomPath)
@@ -1075,14 +1075,14 @@ el.surpriseBtn.addEventListener('click', () => {
   });
 });
 
-// themes/default/systems_data/logo/<systemId>.svg dosyasını varsa kullanır;
-// yoksa (404) sistem adı düz metin olarak kalır.
+// Uses themes/default/systems_data/logo/<systemId>.svg when present;
+// otherwise (404) the system name stays as plain text.
 function applyThemeAssets(systemId, info, generation) {
   const stillCurrent = () => ownsSystemGeneration(generation, systemId);
 
-  // Logo <img> yerine background-image kullanılıyor çünkü bazı SVG'lerin
-  // iç width/height'ı yüzdelik olup viewBox fallback'i olmadığından <img>
-  // olarak 0 boyutunda render olabiliyor.
+  // The logo uses background-image instead of <img> because some SVGs have
+  // percentage width/height without a viewBox fallback and would render at
+  // zero size as an <img>.
   const logo = new Image();
   logo.onload = () => {
     if (!stillCurrent()) return;
@@ -1093,11 +1093,10 @@ function applyThemeAssets(systemId, info, generation) {
   logo.src = `${THEME_DATA_BASE}/logo/${systemId}.svg`;
 }
 
-// Sistemin bios'a ihtiyacı var mı, varsa dosya games/bios/ altında gerçekten
-// duruyor mu diye kontrol eder (mevcut /api/exists uç noktasını kullanır,
-// sunucuda yeni bir şey gerekmiyor). Sonuca göre küçük uyarı rozetini
-// gösterir/gizler ve launchGame()'in bios parametresi gönderip
-// göndermeyeceğine karar vermesini sağlar.
+// Checks whether the system needs a BIOS and, if so, whether the file really
+// exists under games/bios/ (via the existing /api/exists endpoint). Based on
+// the result it shows/hides the small warning badge and lets launchGame()
+// decide whether to send the bios parameter.
 async function checkBiosAvailability(systemId, info, generation) {
   const biosPath = `/games/bios/${info.bios.file}`;
   let available = false;
@@ -1115,7 +1114,7 @@ async function checkBiosAvailability(systemId, info, generation) {
     available = result[biosPath] === true;
   } catch (e) {
     checkFailed = true;
-    available = false; // kontrol başarısız olursa temkinli davran, gönderme
+    available = false; // if the check fails, be cautious and do not send it
     if (ownsSystemGeneration(generation, systemId)) {
       if (state.statusScope !== 'system' && state.statusScope !== 'application') {
         showStatus('BIOS CHECK FAILED — BIOS WILL BE OMITTED FOR SAFETY.', { scope: 'bios' });
@@ -1220,8 +1219,8 @@ async function loadSystemGamesUncached(systemId) {
     }
   }
 
-  // gamelist.xml yok — sunucu, klasörü tarayıp dosya adlarından sentetik
-  // bir oyun listesi üretir (isim = dosya adı, varsa eşleşen görsel/video).
+  // No gamelist.xml: the server scans the folder and builds a synthetic game
+  // list from file names (name = file name, plus matching image/video).
   try {
     const scan = await requestSystemScan(systemId);
     return { games: scan.games, source: 'scan', error: null, scanDiagnostics: scan.diagnostics };
@@ -1378,8 +1377,8 @@ function toggleActiveFavorite() {
 
 el.favoriteBtn.addEventListener('click', toggleActiveFavorite);
 
-// Video/görsel alanını tamamen sıfırlar: önceki oyunun video event
-// handler'larını temizler, video'yu durdurup gizler, görseli de siler.
+// Fully resets the video/image area: clears the previous game's video event
+// handlers, stops and hides the video and removes the image.
 function resetGameMedia() {
   const generation = ++state.mediaGeneration;
   el.gameVideo.onended = null;
@@ -1453,9 +1452,9 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   // autoplay, and CRT work wait until the user actually enters the launcher.
   // The lobby:entered handler below resumes this same generation-owned path.
   if (!isLauncherInputBlocked()) {
-    // Video varsa en baştan (görsel değil) doğrudan video gösterilir, bir kez
-    // sonuna kadar oynar (loop yok); bittiğinde ya da yüklenemezse görsele
-    // düşülür ve orada kalınır.
+    // When a video exists it is shown immediately (not the image) and plays
+    // once to the end (no loop); when it ends or fails to load, the image
+    // is shown and stays.
     if (game.video) {
       const videoUrl = encodeUrlPath(game.video);
       el.gameVideo.loop = false;
@@ -1528,9 +1527,9 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
     showStatus('CORE NOT SUPPORTED — THIS SYSTEM CANNOT BE LAUNCHED.', { scope: 'system' });
     return;
   }
-  // Mapped BIOS için "checking" ile "absent" aynı şey değildir. Kullanıcı
-  // aktivasyonunu (popup iznini) await ile kaybetmemek için PLAY UI'da gate
-  // edilir; bu guard da programatik/eski handler çağrılarını engeller.
+  // For a mapped BIOS, "checking" is not the same as "absent". PLAY is gated
+  // in the UI so that awaiting does not lose user activation (popup
+  // permission); this guard also blocks programmatic/stale handler calls.
   if (!isBiosReady(info, currentSystem.id)) return;
 
   suspendLauncher();
@@ -1542,18 +1541,17 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
     name: game.name,
     gameId: String(gameId),
   });
-  // bios dosyası gerçekten yoksa (biosStatus === 'absent') parametreyi
-  // hiç göndermiyoruz — EmulatorJS, biosUrl boş/undefined olduğunda bunu
-  // sessizce atlayıp devam ediyor; ama geçersiz/404 bir URL verirsek
-  // "Network Error" verip sonsuza kadar takılı kalıyor (emulator.js'te
-  // doğrulandı).
+  // If the BIOS file does not exist (biosStatus === 'absent') the parameter is
+  // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,
+  // but an invalid/404 URL makes it report "Network Error" and hang forever
+  // (verified in emulator.js).
   if (info.bios && state.biosStatus === 'present') params.set('bios', `/games/bios/${info.bios.file}`);
   const features = 'width=1100,height=720,toolbar=no,location=no,menubar=no,status=no,scrollbars=no,resizable=yes';
   const playerWindow = window.open(`player.html?${params.toString()}`, 'lobby240p_player', features);
 
   if (!playerWindow) {
-    // Popup engellenmiş olabilir — launcher'ı hemen canlandır ve kullanıcıya
-    // PLAY'in neden hiçbir şey yapmamış gibi göründüğünü açıkça söyle.
+    // The popup may have been blocked: revive the launcher immediately and
+    // tell the user clearly why PLAY seemed to do nothing.
     if (!state.playerOpen) resumeLauncher();
     const message = state.activationSource === 'gamepad'
       ? 'GAMEPAD PLAY NEEDS KEYBOARD OR MOUSE CONFIRMATION — PRESS PLAY.'
@@ -1579,12 +1577,11 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
   state.playerWindow = playerWindow;
   state.playerOpen = true;
 
-  // Popup ne zaman kapanır bilemeyiz (aynı origin olsa da güvenilir bir
-  // 'close' olayı yok) — .closed özelliğini yoklayarak (polling) tespit
-  // ediyoruz, bu popup pencereleri için standart ve güvenilir yöntem.
-  // (İki kez art arda doğrulama, sunucunun index.html/player.html'e
-  // eşleşen COOP header'ları göndermesi sayesinde artık gerekmiyor ama
-  // zararsız bir ek güvence olarak kalsın.)
+  // There is no reliable 'close' event for a popup (even same-origin), so its
+  // .closed property is polled, the standard approach for popup windows.
+  // (Requiring two consecutive confirmations is no longer necessary now that
+  // the server sends matching COOP headers for index.html and player.html,
+  // but it stays as harmless extra insurance.)
   let closedConfirmCount = 0;
   state.playerPollId = setInterval(() => {
     if (playerWindow.closed) {
@@ -1597,15 +1594,15 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
         resumeLauncher();
       }
     } else {
-      closedConfirmCount = 0; // tek seferlik yanlış pozitifti, sıfırla
+      closedConfirmCount = 0; // it was a one-off false positive; reset
     }
   }, 500);
 }
 
-// CD tabanlı ağır oyunlarda EmulatorJS'in mümkün olan en fazla CPU/GPU'ya
-// sahip olması için: preview videosunu durdurur, CRT shader'ı ve onun
-// requestAnimationFrame döngüsünü tamamen kapatır, video elemanını
-// bellekten ayırır (src="" + load()).
+// Gives EmulatorJS as much CPU/GPU as possible (important for heavy CD-based
+// games): stops the preview video, fully shuts down the CRT shader and its
+// requestAnimationFrame loop, and releases the video element's media
+// (src="" + load()).
 function suspendLauncher() {
   state.gamepadNavigation?.suspend();
   ++state.mediaGeneration;
@@ -1618,9 +1615,8 @@ function suspendLauncher() {
   el.gameVideo.classList.remove('visible');
 }
 
-// Launcher'a geri dönüldüğünde (popup kapandığında veya sekme tekrar
-// görünür olduğunda): hâlâ seçili olan oyun varsa video + CRT shader'ı
-// sıfırdan yeniden oluşturur.
+// When returning to the launcher (popup closed or tab visible again), rebuilds
+// the video + CRT shader from scratch if a game is still selected.
 function resumeLauncher() {
   state.gamepadNavigation?.resume();
   if (state.activeGame) selectGame(state.activeGame, state.systemGeneration);
@@ -1662,9 +1658,9 @@ function initializeGamepadNavigation() {
   state.gamepadNavigation.start();
 }
 
-// Ek güvenlik ağı: kullanıcı popup'a değil de bambaşka bir sekmeye/uygulamaya
-// geçse bile, launcher görünür değilken ağır işleri durdurur; geri
-// dönüldüğünde tazeler.
+// Extra safety net: even when the user switches to another tab/app instead of
+// the popup, heavy work stops while the launcher is hidden and is refreshed
+// on return.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     suspendLauncher();
@@ -1673,8 +1669,8 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Launcher sekmesi/penceresi tamamen kapatılırsa/yenilenirse de kaynaklar
-// (WebGL context, video) temiz bir şekilde bırakılsın.
+// Release resources (WebGL context, video) cleanly when the launcher tab or
+// window is closed or reloaded.
 function cleanupLauncher() {
   clearPlayerPoll();
   suspendLauncher();

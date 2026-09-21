@@ -4,21 +4,21 @@
 const params = new URLSearchParams(window.location.search);
 const rom = params.get('rom');
 const core = params.get('core');
-const name = params.get('name') || 'Oyun';
-const bios = params.get('bios'); // /games/bios/<dosya adi> — sadece ilgili sistem için gönderilir
+const name = params.get('name') || 'Game';
+const bios = params.get('bios'); // /games/bios/<file name>; sent only when that system's BIOS exists
 const gameId = Number(params.get('gameId'));
 
-// `rom`/`bios`, URLSearchParams sayesinde ham (encode edilmemiş) dosya
-// yoluyla birebir aynı şekilde geri geliyor (içinde "%" veya boşluk gibi
-// karakterler olsa bile). EmulatorJS bunları doğrudan bir fetch URL'i
-// olarak kullanacağı için, burada gerçek bir URL'e çevirmemiz gerekiyor.
+// Thanks to URLSearchParams, `rom`/`bios` come back exactly as the raw
+// (unencoded) file path, even when it contains characters such as "%" or
+// spaces. EmulatorJS uses them directly as fetch URLs, so they must be
+// turned into real URLs here.
 function encodeUrlPath(rawPath) {
   if (!rawPath) return rawPath;
   return rawPath.split('/').map(encodeURIComponent).join('/');
 }
 
 const CDN_BASE = 'https://cdn.emulatorjs.org/stable/data/';
-const LOCAL_BASE = './emulators/data/'; // system/emulators/data/ — kök klasör adından bağımsız, göreli
+const LOCAL_BASE = './emulators/data/'; // system/emulators/data/; relative, independent of the root folder name
 const LOAD_TIMEOUT_MS = 4000;
 const loader = {
   state: 'idle', // idle/loading-cdn/loading-local/loaded/failed
@@ -52,20 +52,19 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
 
-  // PSP (ppsspp çekirdeği) çalışabilmek için EJS_threads = true şart
-  // koşuyor; bu da SharedArrayBuffer gerektiriyor. server.js artık
-  // player.html'i her zaman COOP/COEP header'larıyla sunduğu için, bu
-  // hem CDN'den hem yerel/offline yükte sorunsuz çalışır.
+  // The PSP (ppsspp) core requires EJS_threads = true, which needs
+  // SharedArrayBuffer. server.js always serves player.html with COOP/COEP
+  // headers, so this works for both CDN and local/offline loading.
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
 
   loadEmulatorJS();
 }
 
-// Önce CDN'i dener (internet varsa en güncel/hafif yol); belirli bir sürede
-// yüklenemezse veya ağ hatası verirse otomatik olarak yerel/offline
-// kopyaya (system/emulators/data/) düşer. Kullanıcı bu klasöre EmulatorJS
-// dosyalarını kopyaladığı sürece, internet olmasa da oyun çalışmaya devam
-// eder.
+// Tries the CDN first (the lightest path when online). If it cannot load
+// within the timeout or fails with a network error, it automatically falls
+// back to the local/offline copy (system/emulators/data/). As long as the
+// user has copied the EmulatorJS files there, games keep working without an
+// internet connection.
 function loadEmulatorJS() {
   if (loader.state !== 'idle') return;
   startLoaderAttempt('cdn', CDN_BASE);
@@ -129,8 +128,8 @@ function startLoaderAttempt(source, base) {
     clearTimeout(timer);
     loader.state = 'loaded';
     loader.activeScript = null;
-    // loader.js kendi içinde asenkron devam eder (core/wasm dosyalarını
-    // kendisi çeker); burada sadece giriş dosyasının indiği doğrulanıyor.
+    // loader.js continues asynchronously on its own (it fetches the core/wasm
+    // files itself); here we only confirm that the entry file loaded.
   };
 
   document.body.appendChild(script);

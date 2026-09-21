@@ -4,9 +4,9 @@
   font-display: swap;
 }
 
-/* Ana sayfa düzeni — kullanıcının verdiği mockup'a (Untitled.html) birebir
-   uyacak şekilde yeniden yazıldı. style.css'teki :root değişkenlerini
-   kullanır, hiçbir mevcut kuralı değiştirmez. */
+/* Launcher layout, rewritten to match the original design mockup exactly.
+   Uses the :root variables from style.css and does not override any of its
+   rules. */
 
 :root{
   --card-red: #c0266f;
@@ -76,7 +76,7 @@
   box-sizing: border-box;
 }
 
-/* Oklar */
+/* Arrows */
 .es-arrow{
   position: absolute; top: 50%; transform: translateY(-50%);
   width: 58px; height: 58px; border-radius: 50%;
@@ -95,7 +95,7 @@
 }
 .es-arrow:active{ transform: translateY(-50%) scale(0.96); }
 
-/* ---------- sol lejant ---------- */
+/* ---------- left legend ---------- */
 .es-sidebar{
   flex-shrink: 0; width: 560px;
   margin: 20px 0 20px 20px;
@@ -177,8 +177,9 @@
 }
 .es-diagnostic-detail{ color: #ffd6f8; padding-left: 10px; }
 
-/* Tek, hafif durum/hata yüzeyi. Başlangıç, sistem yükleme ve popup
-   hataları aynı dili kullanır; ayrı bir modal/toast altyapısı yoktur. */
+/* One lightweight status/error surface. Startup, system-loading and popup
+   errors share the same visual language; there is no separate modal/toast
+   system. */
 .es-status{
   position: fixed; right: 28px; bottom: 28px; z-index: 900;
   max-width: min(410px, calc(100vw - 56px)); box-sizing: border-box;
@@ -202,7 +203,7 @@
 .es-status-dismiss:hover{ background: rgba(255,255,255,0.18); }
 .es-status-action[hidden]{ display: none; }
 
-/* ---------- sağ taraf ---------- */
+/* ---------- right side ---------- */
 .es-main{
   flex: 1; min-width: 0;
   margin: 20px 20px 20px 10px;
@@ -210,7 +211,7 @@
   z-index: 1;
 }
 
-/* üst 1/3: sadece sistem logosu */
+/* top 1/3: system logo only */
 .es-system-panel{
   position: relative;
   flex: 1 1 0; min-height: 0; overflow: hidden;
@@ -237,7 +238,7 @@
 }
 .es-system-logo-fallback.hidden{ display: none; }
 
-/* alt 2/3: seçili oyun */
+/* bottom 2/3: selected game */
 .es-game-panel{
   flex: 2 1 0; min-height: 0; overflow: hidden;
   background: var(--panel-bg-soft);
@@ -270,9 +271,8 @@
 }
 .es-game-video.visible{ display: block; }
 
-/* CRTFilterWebGL: kaynak canvas'ımız + kütüphanenin kendi oluşturduğu
-   WebGL katmanı (muhtemelen bir <canvas> daha) — ikisi de video ile aynı
-   alanı doldursun. */
+/* CRTFilterWebGL: our source canvas plus the WebGL layer the library creates
+   (another <canvas>) must both fill the same area as the video. */
 .es-game-media-wrap canvas{
   position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px;
 }
@@ -313,7 +313,7 @@
 .es-status-dismiss:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
 .es-arrow:focus-visible{ outline-offset: -4px; }
 
-/* ---------- paylaşılan meta rozet grid'i (oyun paneli) ---------- */
+/* ---------- shared metadata chip grid (game panel) ---------- */
 .meta-grid{ flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
 .meta-chip{ background: rgba(0,0,0,0.22); padding: 5px 8px; border-radius: 4px; overflow: hidden; }
 .meta-chip-label{

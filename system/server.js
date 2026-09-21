@@ -57,14 +57,14 @@ const MIME = {
   '.7z': 'application/x-7z-compressed',
 };
 
-// Gerçek HTTP istek URL'leri (req.url) tarayıcı tarafından yüzde-kodlanmış
-// olur, bu yüzden çözülmeleri gerekir. Ama /api/exists'e POST edilen yollar
-// (gamelist.xml'den gelen düz dosya adları) hiç URL-encode edilmemiştir —
-// içlerinde tek başına bir "%" (ör. "100% Complete Hack.zip") geçtiğinde
-// decodeURIComponent bunu geçersiz bir kaçış dizisi sanıp hata fırlatır.
-// Bu yüzden iki ayrı fonksiyon var: biri decode eder (safeJoin), diğeri
-// etmez (safeJoinRaw). safeJoin ayrıca kendi decode hatasını da yutar ki
-// hatalı/beklenmedik bir istek asla tüm sunucuyu çökertmesin.
+// Real HTTP request URLs (req.url) are percent-encoded by the browser, so
+// they must be decoded. Paths POSTed to /api/exists (plain file names taken
+// from gamelist.xml) were never URL-encoded — a lone "%" in them (e.g.
+// "100% Complete Hack.zip") makes decodeURIComponent throw on what it thinks
+// is an invalid escape sequence. That is why there are two helpers: one
+// decodes (safeJoin), the other does not (safeJoinRaw). safeJoin also
+// swallows its own decode error so a malformed request can never crash the
+// whole server.
 function isPathContained(root, target) {
   const relative = path.relative(root, target);
   return relative === '' || (
@@ -79,16 +79,16 @@ function safeJoin(root, requestPath) {
   try {
     decoded = decodeURIComponent(requestPath.split('?')[0]);
   } catch (e) {
-    return null; // hatalı yüzde-kodlama — 403/404 dönülsün, çökme
+    return null; // malformed percent-encoding: answer 404, never crash
   }
   const target = path.normalize(path.join(root, decoded));
-  if (!isPathContained(root, target)) return null; // path traversal engeli
+  if (!isPathContained(root, target)) return null; // blocks path traversal
   return target;
 }
 
 function safeJoinRaw(root, rawPath) {
   const target = path.normalize(path.join(root, String(rawPath || '')));
-  if (!isPathContained(root, target)) return null; // path traversal engeli
+  if (!isPathContained(root, target)) return null; // blocks path traversal
   return target;
 }
 
@@ -124,15 +124,14 @@ function isPathSymlinkFree(root, target) {
   }
 }
 
-// gamelist.xml'i olmayan sistemler için: dosya sistemini tarayarak "sentetik"
-// bir oyun listesi oluşturuyoruz. Bir klasör adının sadece [a-zA-Z0-9_.-]
-// içermesini şart koşuyoruz (query param olarak geldiği için ekstra temkinli).
+// For systems without a gamelist.xml a "synthetic" game list is built by
+// scanning the filesystem. The system ID arrives as a query parameter, so it
+// must contain only [a-zA-Z0-9_.-] (extra caution).
 const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_.-]+$/;
 
-// media/ klasörünü atlayarak bir sistem klasörünü (ve içindeki alt
-// klasörleri, ör. "romlar/" veya "roms/") sınırlı bir derinliğe kadar tarar.
-// Bu ilk adım yalnızca dosya bulur; romPolicy daha sonra sistem uzantılarını ve
-// playlist yan dosyalarını sınıflandırır.
+// Walks a system folder (and its subfolders, e.g. "roms/") up to a bounded
+// depth, skipping media/. This first step only finds files; romPolicy then
+// classifies system extensions and playlist sidecars.
 function findLibraryFiles(dir, maxDepth = 4, readErrors = null) {
   const results = [];
   function walk(currentDir, relPrefix, depth) {
@@ -164,15 +163,15 @@ function discoverRomFiles(systemId, systemDir, maxDepth = 4, readErrors = null) 
   const files = findLibraryFiles(systemDir, maxDepth, readErrors);
   return classifyRomFiles(systemId, files, (relativePath) => {
     const playlistPath = safeJoinRaw(systemDir, relativePath);
-    if (!playlistPath) throw new Error('gecersiz playlist yolu');
+    if (!playlistPath) throw new Error('invalid playlist path');
     const stats = fs.statSync(playlistPath);
-    if (!stats.isFile() || stats.size > 256 * 1024) throw new Error('playlist okunamadi');
+    if (!stats.isFile() || stats.size > 256 * 1024) throw new Error('playlist could not be read');
     return fs.readFileSync(playlistPath, 'utf8');
   });
 }
 
-// media/images ve media/videos altındaki dosyaları, uzantısız dosya adına
-// (küçük harfe çevrilmiş) göre eşleyen birer sözlük döner.
+// Returns lookup maps for media/images and media/videos keyed by the
+// lower-cased file name without extension.
 function buildMediaIndex(systemDir) {
   const index = { images: {}, videos: {} };
   for (const [key, folder] of [['images', 'images'], ['videos', 'videos']]) {
@@ -196,7 +195,7 @@ function buildMediaIndex(systemDir) {
 function scanFolder(req, res, systemId) {
   if (systemId === '.' || systemId === '..' || !SAFE_SYSTEM_ID.test(systemId)) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: 'gecersiz sistem id' }));
+    return res.end(JSON.stringify({ error: 'invalid system id' }));
   }
 
   const systemDir = path.resolve(ROMS_DIR, systemId);
@@ -207,7 +206,7 @@ function scanFolder(req, res, systemId) {
     relativeSystemPath.includes(path.sep)
   ) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: 'gecersiz sistem id' }));
+    return res.end(JSON.stringify({ error: 'invalid system id' }));
   }
 
   let directoryStats;
@@ -216,18 +215,18 @@ function scanFolder(req, res, systemId) {
   } catch (error) {
     if (error?.code === 'ENOENT') {
       res.writeHead(404, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ error: 'sistem klasoru bulunamadi' }));
+      return res.end(JSON.stringify({ error: 'system folder not found' }));
     }
     res.writeHead(500, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: 'sistem klasoru okunamadi' }));
+    return res.end(JSON.stringify({ error: 'system folder could not be read' }));
   }
   if (directoryStats.isSymbolicLink() || !isPathSymlinkFree(ROMS_DIR, systemDir)) {
     res.writeHead(403, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: 'sistem klasoru izin verilen sinirin disinda' }));
+    return res.end(JSON.stringify({ error: 'system folder is outside the allowed boundary' }));
   }
   if (!directoryStats.isDirectory()) {
     res.writeHead(404, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: 'sistem klasoru bulunamadi' }));
+    return res.end(JSON.stringify({ error: 'system folder not found' }));
   }
 
   const readErrors = [];
@@ -235,7 +234,7 @@ function scanFolder(req, res, systemId) {
   const { romFiles, ignored } = classification;
   if (readErrors.length > 0) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: 'sistem klasoru okunamadi' }));
+    return res.end(JSON.stringify({ error: 'system folder could not be read' }));
   }
   const media = buildMediaIndex(systemDir);
 
@@ -288,7 +287,7 @@ function listSystems(req, res) {
     if (res.destroyed) return;
     if (err) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ error: 'rom klasoru okunamadi' }));
+      return res.end(JSON.stringify({ error: 'ROM folder could not be read' }));
     }
     try {
       const systems = entries
@@ -297,18 +296,18 @@ function listSystems(req, res) {
           const systemDir = path.join(ROMS_DIR, e.name);
           const gamelistPath = path.join(systemDir, 'gamelist.xml');
           const hasGamelist = fs.existsSync(gamelistPath);
-          // gamelist.xml yoksa, en azından bir ROM dosyası var mı diye hızlıca
-          // bak — bu sistemin listede hiç görünmeyeceği yerine, dosya adından
-          // türetilmiş bir listeyle gösterilmesini sağlar.
+          // Without a gamelist.xml, quickly check for at least one ROM file so
+          // the system is shown with a file-name-derived list instead of
+          // disappearing entirely.
           const hasGames = hasGamelist || discoverRomFiles(e.name, systemDir).romFiles.length > 0;
           return { id: e.name, hasGamelist, hasGames };
         });
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(systems));
     } catch (error) {
-      console.error('/api/systems hatasi:', error);
+      console.error('/api/systems error:', error);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
-      if (!res.writableEnded) res.end(JSON.stringify({ error: 'sistem listesi okunamadi' }));
+      if (!res.writableEnded) res.end(JSON.stringify({ error: 'system list could not be read' }));
     }
   });
 }
@@ -381,7 +380,7 @@ function pipeFile(req, res, filePath, options = undefined) {
   try {
     stream = fs.createReadStream(filePath, options);
   } catch (error) {
-    console.error('Dosya akisi baslatilamadi:', error);
+    console.error('File stream could not be started:', error);
     if (!res.headersSent) {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('500 Internal Server Error');
@@ -399,7 +398,7 @@ function pipeFile(req, res, filePath, options = undefined) {
     if (!res.writableEnded) stopStream();
   });
   stream.once('error', (error) => {
-    console.error('Dosya akisi hatasi:', error);
+    console.error('File stream error:', error);
     if (!res.headersSent) {
       res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('500 Internal Server Error');
@@ -428,19 +427,18 @@ function serveStatic(req, res, filePath, staticRoot) {
       const range = req.headers.range;
       const { etag, lastModified } = createStaticValidators(stats);
 
-      // player.html: SharedArrayBuffer (ve dolayısıyla EJS_threads, ör.
-      // PSP çekirdeği için gerekli) için Cross-Origin-Opener-Policy /
-      // Cross-Origin-Embedder-Policy header'ları şart.
+      // player.html: SharedArrayBuffer (and therefore EJS_threads, required
+      // e.g. by the PSP core) needs the Cross-Origin-Opener-Policy and
+      // Cross-Origin-Embedder-Policy headers.
       //
-      // index.html'e de AYNI Cross-Origin-Opener-Policy'yi vermemiz
-      // gerekiyor — vermezsek, index.html player.html'i window.open() ile
-      // açtığında iki sayfanın COOP değerleri uyuşmadığı için tarayıcı
-      // popup'ı opener'dan izole ediyor; bu da playerWindow.closed'ın
-      // popup gerçekten açıkken bile hep "true" görünmesine sebep oluyordu
-      // (index.js'teki launcher suspend/resume mekanizması bu yüzden
-      // popup'ı erkenden "kapandı" sanıp video/CRT'yi geri başlatıyordu).
-      // index.html hiç cross-origin kaynak yüklemediği için COEP'i de
-      // eklemek güvenli/zararsız.
+      // index.html must receive the SAME Cross-Origin-Opener-Policy. Without
+      // it, when index.html opens player.html via window.open(), the
+      // mismatched COOP values make the browser isolate the popup from its
+      // opener; playerWindow.closed then reads "true" even while the popup is
+      // still open, so the launcher's suspend/resume logic believed the popup
+      // had closed and restarted the preview video/CRT too early.
+      // index.html loads no cross-origin resources, so adding COEP there is
+      // safe and harmless.
       const isPlayerPage = path.basename(filePath).toLowerCase() === 'player.html';
       const isIndexPage = path.basename(filePath).toLowerCase() === 'index.html';
       const crossOriginHeaders = (isPlayerPage || isIndexPage)
@@ -502,7 +500,7 @@ function serveStatic(req, res, filePath, staticRoot) {
       if (req.method === 'HEAD') return res.end();
       pipeFile(req, res, filePath);
     } catch (e) {
-      console.error('Statik dosya sunumu hatasi:', e);
+      console.error('Static file serving error:', e);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end('500 Internal Server Error');
     }
@@ -531,7 +529,7 @@ function checkExists(req, res) {
   const declaredLength = Number(req.headers['content-length']);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_EXISTS_BODY_BYTES) {
     res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-    res.end(JSON.stringify({ error: 'istek govdesi cok buyuk' }));
+    res.end(JSON.stringify({ error: 'request body too large' }));
     req.resume();
     return;
   }
@@ -552,7 +550,7 @@ function checkExists(req, res) {
       rejected = true;
       chunks.length = 0;
       res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({ error: 'istek govdesi cok buyuk' }));
+      res.end(JSON.stringify({ error: 'request body too large' }));
       return;
     }
     chunks.push(chunk);
@@ -566,22 +564,22 @@ function checkExists(req, res) {
         payload = JSON.parse(Buffer.concat(chunks, bodyBytes).toString('utf8'));
       } catch (e) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'gecersiz JSON govde' }));
+        return res.end(JSON.stringify({ error: 'invalid JSON body' }));
       }
 
       if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.paths)) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'paths bir dizi olmali' }));
+        return res.end(JSON.stringify({ error: 'paths must be an array' }));
       }
 
       const paths = payload.paths;
       if (paths.length > MAX_EXISTS_PATHS) {
         res.writeHead(413, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'cok fazla yol' }));
+        return res.end(JSON.stringify({ error: 'too many paths' }));
       }
       if (!paths.every((item) => typeof item === 'string')) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'tum yollar metin olmali' }));
+        return res.end(JSON.stringify({ error: 'all paths must be strings' }));
       }
 
       const result = Object.create(null);
@@ -591,17 +589,17 @@ function checkExists(req, res) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(result));
     } catch (err) {
-      console.error('/api/exists hatasi:', err);
+      console.error('/api/exists error:', err);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'sunucu hatasi' }));
+      res.end(JSON.stringify({ error: 'server error' }));
     }
   });
 
   req.on('error', (err) => {
     if (rejected || res.writableEnded || res.destroyed) return;
-    console.error('/api/exists istek hatasi:', err);
+    console.error('/api/exists request error:', err);
     res.writeHead(400, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'istek okunamadi' }));
+    res.end(JSON.stringify({ error: 'request could not be read' }));
   });
 }
 
@@ -654,16 +652,16 @@ const server = http.createServer((req, res) => {
       return listSystems(req, res);
     }
 
-    // Minimal test arşivleri için: gamelist.xml'deki her girdinin ROM dosyası
-    // diskte gerçekten var mı diye toplu kontrol. Client, bulunamayanları
-    // sessizce listeden eler.
+    // Batch check whether each gamelist.xml entry's ROM file actually exists
+    // on disk. The client silently drops entries that are not found, so a
+    // gamelist may describe a larger collection than the files present.
     if (requestPath === '/api/exists') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return checkExists(req, res);
     }
 
-    // gamelist.xml'i olmayan sistemler için: klasörü tarayarak dosya
-    // adlarından sentetik bir oyun listesi üretir.
+    // For systems without a gamelist.xml: scan the folder and build a
+    // synthetic game list from file names.
     if (requestPath === '/api/scan-folder') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       const params = new URLSearchParams(req.url.split('?')[1] || '');
@@ -693,7 +691,7 @@ const server = http.createServer((req, res) => {
       : GAMES_DIR;
     serveStatic(req, res, filePath, staticRoot);
   } catch (err) {
-    console.error('Istek isleme hatasi (sunucu calismaya devam ediyor):', err);
+    console.error('Request handling error (server keeps running):', err);
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
     res.end('500 Internal Server Error');
   }
@@ -716,11 +714,11 @@ function openBrowser(url) {
   try {
     const child = spawn(command, args, { detached: true, stdio: 'ignore' });
     child.once('error', (error) => {
-      console.warn(`Sunucu calisiyor ama tarayici acilamadi: ${error.message}`);
+      console.warn(`Server is running, but the browser could not be opened: ${error.message}`);
     });
     child.unref();
   } catch (error) {
-    console.warn(`Sunucu calisiyor ama tarayici acilamadi: ${error.message}`);
+    console.warn(`Server is running, but the browser could not be opened: ${error.message}`);
   }
 }
 
@@ -728,9 +726,9 @@ function startServer() {
   const url = `http://${HOST}:${PORT}/`;
   const handleStartupError = (error) => {
     if (error?.code === 'EADDRINUSE') {
-      console.error(`Lobby240p baslatilamadi: ${HOST}:${PORT} portu zaten kullanimda.`);
+      console.error(`Lobby240p could not start: port ${HOST}:${PORT} is already in use.`);
     } else {
-      console.error(`Lobby240p dinleme hatasi: ${error?.message || error}`);
+      console.error(`Lobby240p listen error: ${error?.message || error}`);
     }
     process.exitCode = 1;
   };
@@ -739,8 +737,8 @@ function startServer() {
   try {
     server.listen(PORT, HOST, () => {
       server.removeListener('error', handleStartupError);
-      console.log(`Lobby240p sunucusu calisiyor: ${url}`);
-      console.log(`Arsiv koku: ${ARCHIVE_ROOT}`);
+      console.log(`Lobby240p server running: ${url}`);
+      console.log(`Archive root: ${ARCHIVE_ROOT}`);
       if (process.env.LOBBY240P_OPEN_BROWSER === '1') openBrowser(url);
     });
   } catch (error) {
@@ -749,11 +747,11 @@ function startServer() {
   }
 }
 
-// Son çare güvenlik ağı: beklenen istek/akış/startup hataları kendi
-// sahiplerinde ele alınır. Bu handler yalnızca tarihsel savunma katmanı.
+// Last-resort safety net: expected request/stream/startup errors are handled
+// by their owners. This handler is only a historical defense-in-depth layer.
 if (require.main === module) {
   process.on('uncaughtException', (err) => {
-    console.error('Beklenmeyen hata (son care guvenlik agi):', err);
+    console.error('Unexpected error (last-resort safety net):', err);
   });
 
   startServer();

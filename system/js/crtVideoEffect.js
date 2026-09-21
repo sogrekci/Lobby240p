@@ -1,32 +1,30 @@
-// Oyun önizleme videosuna CRT (crt-geom benzeri) shader efekti uygular.
-// CRTFilterWebGL bir <canvas> üzerinde çalışıyor, doğrudan <video> almıyor
-// (bkz. https://github.com/Ichiaka/CRTFilterWebGL) — bu yüzden video
-// karelerini sürekli bir "kaynak" canvas'a çiziyoruz, kütüphane de o
-// canvas'ı temel alıp kendi WebGL katmanını (this.glcanvas) üstüne
-// bindiriyor.
+// Applies a CRT (crt-geom-like) shader effect to the game preview video.
+// CRTFilterWebGL works on a <canvas> and does not take a <video> directly
+// (see https://github.com/Ichiaka/CRTFilterWebGL), so video frames are drawn
+// continuously onto a "source" canvas and the library layers its own WebGL
+// canvas (this.glcanvas) on top of it.
 //
-// Gerçek kaynak koda göre doğrulanmış davranış:
-// - start(): sourceCanvas'ı DOM'dan kaldırıp yerine kendi glcanvas'ını
-//   koyar, kendi requestAnimationFrame döngüsünü (renderCRT) başlatır.
-// - stop(): bu döngüyü GERÇEKTEN cancelAnimationFrame ile durdurur,
-//   glcanvas'ı kaldırıp sourceCanvas'ı DOM'a geri koyar.
-// - renderCRT() her karede sourceCanvas'ın o anki piksellerini okur
-//   (getImageData); glcanvas'ın boyutu ise SADECE constructor anında
-//   sourceCanvas'tan kopyalanır, sonradan senkronize edilmez — bu yüzden
-//   boyutu efekti kurmadan önce kesinleştiriyoruz.
+// Behavior verified against the actual library source:
+// - start(): removes sourceCanvas from the DOM, puts its own glcanvas in its
+//   place and starts its own requestAnimationFrame loop (renderCRT).
+// - stop(): REALLY stops that loop with cancelAnimationFrame, removes the
+//   glcanvas and puts sourceCanvas back into the DOM.
+// - renderCRT() reads sourceCanvas's current pixels every frame
+//   (getImageData); the glcanvas size is copied from sourceCanvas ONLY in the
+//   constructor and never synchronized afterwards, so the size is fixed
+//   before the effect is created.
 //
-// KURULUM: indirdiğin dosyayı tam olarak şu yola koy:
-//   system/js/vendor/CRTFilterWebGL.js
+// The bundled library lives at system/js/vendor/CRTFilterWebGL.js.
 //
-// Bu dosya bir ES module olduğu için index.html'de
-// <script type="module" src="js/crtVideoEffect.js"> ile yükleniyor.
-// es.js (module olmayan normal script) ile haberleşmek için
-// window.CRTVideoEffect.attach(videoEl) / .detach() üzerinden çağrılıyor.
+// This file is an ES module, loaded by index.html via
+// <script type="module" src="js/crtVideoEffect.js">. es.js (a classic,
+// non-module script) talks to it through
+// window.CRTVideoEffect.attach(videoEl) / .detach().
 
 import { CRTFilterWebGL } from './vendor/CRTFilterWebGL.js';
 
-// Efekt ayarları — kütüphanenin kendi varsayılanlarından, hafif/okunabilir
-// bir önizleme için biraz yumuşatılmış. İstersen buradan ince ayar yapılabilir.
+// Effect settings: the library defaults, softened slightly for a light,
+// readable preview. Fine-tune here if needed.
 const CRT_CONFIG = {
   barrelDistortion: 0.001,
   curvature: 0.002,
@@ -67,13 +65,13 @@ function drawLoop() {
   try {
     ctx2d.drawImage(activeVideo, 0, 0, sourceCanvas.width, sourceCanvas.height);
   } catch (e) {
-    // videonun ilk karesi henüz hazır değilse sessizce bir sonraki
-    // frame'de tekrar dene
+    // The first video frame may not be ready yet; silently retry on the
+    // next frame.
   }
   rafId = requestAnimationFrame(drawLoop);
 }
 
-// videoEl: efekt uygulanacak, hâlihazırda oynayan <video> elementi.
+// videoEl: the already-playing <video> element to apply the effect to.
 function attach(videoEl) {
   detach();
   const wrap = videoEl.closest('.es-game-media-wrap') || videoEl.parentElement;
@@ -85,36 +83,36 @@ function attach(videoEl) {
     return false;
   }
 
-  // CRTFilterWebGL kendi glcanvas boyutunu YAPIM ANINDA sourceCanvas'tan
-  // kopyalıyor ve bir daha güncellemiyor — bu yüzden gerçek video boyutunu
-  // efekti kurmadan önce sabitliyoruz.
+  // CRTFilterWebGL copies its glcanvas size from sourceCanvas AT
+  // CONSTRUCTION TIME and never updates it, so the real video size is fixed
+  // before the effect is created.
   sourceCanvas.width = videoEl.videoWidth || 320;
   sourceCanvas.height = videoEl.videoHeight || 240;
   sourceCanvas.hidden = false;
 
-  // İlk kareyi hemen çizerek renderCRT()'nin ilk çağrısında (start()
-  // içinde senkron olarak tetikleniyor) boş/siyah bir kare göstermesini
-  // önlüyoruz.
+  // Draw the first frame immediately so the first renderCRT() call
+  // (triggered synchronously inside start()) does not show an empty/black
+  // frame.
   try { ctx2d.drawImage(videoEl, 0, 0, sourceCanvas.width, sourceCanvas.height); } catch (e) {}
 
   let candidate = null;
   try {
-    // PREPARE + VALIDATE: vendor constructor WebGL yoksa throw etmek yerine
-    // yarım bir nesne döndürüyor. start() çağrısından önce bunu reddet.
+    // PREPARE + VALIDATE: without WebGL the vendor constructor returns a
+    // half-initialized object instead of throwing. Reject it before start().
     candidate = new CRTFilterWebGL(sourceCanvas, CRT_CONFIG);
     if (!candidate?.gl || !candidate.glcanvas || typeof candidate.start !== 'function') {
       throw new Error('WebGL context unavailable');
     }
 
-    // START: vendor burada sourceCanvas'ı DOM'dan çıkarıp glcanvas ile
-    // değiştirir ve kendi render döngüsünü başlatır.
+    // START: the vendor replaces sourceCanvas with glcanvas in the DOM and
+    // starts its own render loop.
     candidate.start();
     if (candidate.glcanvas.parentNode !== wrap || sourceCanvas.parentNode) {
       throw new Error('CRT canvas swap did not complete');
     }
 
-    // COMMIT: her iki döngü de başarıyla kurulmadan global aktif durum
-    // yayınlanmaz. Böylece catch yolu tamamen plain video'ya dönebilir.
+    // COMMIT: global active state is published only after both loops are set
+    // up successfully, so the catch path can fall back fully to plain video.
     activeVideo = videoEl;
     const nextRafId = requestAnimationFrame(drawLoop);
     crtEffect = candidate;
@@ -131,9 +129,9 @@ function attach(videoEl) {
   }
 }
 
-// WebGL context'ini zorla düşürür — GPU kaynağının GERÇEKTEN serbest
-// bırakıldığını garanti eden standart yöntem. stop()'un kendi temizliğine
-// ek bir güvence olarak (zararsız, üstüne binmiyor).
+// Forcibly loses the WebGL context: the standard way to guarantee GPU
+// resources are REALLY released. Extra insurance on top of stop()'s own
+// cleanup (harmless, does not conflict with it).
 function forceLoseWebglContext(canvas) {
   try {
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
@@ -144,9 +142,9 @@ function forceLoseWebglContext(canvas) {
 function restoreSourceCanvas(wrap, effect) {
   const glcanvas = effect?.glcanvas || null;
 
-  // stop() normalde kaynak canvas'ı geri koyar. start() yarıda kaldıysa
-  // animationFrameId set edilmemiş olabileceğinden vendor stop() hiçbir şey
-  // yapmayabilir; aşağıdaki DOM düzeltmesi bu durumu da kapsar.
+  // stop() normally puts the source canvas back. If start() failed midway,
+  // animationFrameId may be unset and the vendor stop() may do nothing; the
+  // DOM repair below covers that case too.
   try { effect?.stop?.(); } catch (e) {}
 
   if (glcanvas?.parentNode) {

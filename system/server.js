@@ -22,6 +22,8 @@ const {
   hasHiddenPathSegment,
 } = require('./pathSafety');
 const { createDataStore } = require('./dataStore');
+const settingsConf = require('./js/settingsConf');
+const settingsSchema = require('./js/settingsSchema');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -48,6 +50,10 @@ const dataStore = createDataStore(DATA_ARCHIVE_ROOT);
 // work for malformed or abusive requests.
 const MAX_EXISTS_BODY_BYTES = 1024 * 1024;
 const MAX_EXISTS_PATHS = 2000;
+
+const SETTINGS_FILE = 'lobby240p.conf';
+const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
+const MAX_SETTINGS_CHANGES = 100;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -469,11 +475,18 @@ function libraryFileExists(rawPath) {
   }
 }
 
-function checkExists(req, res) {
+function sendJson(res, status, payload, extraHeaders = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json', ...extraHeaders });
+  res.end(JSON.stringify(payload));
+}
+
+// Reads a bounded JSON request body and calls onPayload(payload) with the
+// parsed value. Oversized, malformed and failed requests are answered here.
+// `label` is used only for log lines.
+function readJsonBody(req, res, maxBytes, label, onPayload) {
   const declaredLength = Number(req.headers['content-length']);
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_EXISTS_BODY_BYTES) {
-    res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-    res.end(JSON.stringify({ error: 'request body too large' }));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    sendJson(res, 413, { error: 'request body too large' }, { Connection: 'close' });
     req.resume();
     return;
   }
@@ -490,11 +503,10 @@ function checkExists(req, res) {
   req.on('data', (chunk) => {
     if (rejected) return;
     bodyBytes += chunk.length;
-    if (bodyBytes > MAX_EXISTS_BODY_BYTES) {
+    if (bodyBytes > maxBytes) {
       rejected = true;
       chunks.length = 0;
-      res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({ error: 'request body too large' }));
+      sendJson(res, 413, { error: 'request body too large' }, { Connection: 'close' });
       return;
     }
     chunks.push(chunk);
@@ -502,48 +514,131 @@ function checkExists(req, res) {
 
   req.on('end', () => {
     if (rejected) return;
+    let payload;
     try {
-      let payload;
-      try {
-        payload = JSON.parse(Buffer.concat(chunks, bodyBytes).toString('utf8'));
-      } catch (e) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'invalid JSON body' }));
-      }
-
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.paths)) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'paths must be an array' }));
-      }
-
-      const paths = payload.paths;
-      if (paths.length > MAX_EXISTS_PATHS) {
-        res.writeHead(413, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'too many paths' }));
-      }
-      if (!paths.every((item) => typeof item === 'string')) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'all paths must be strings' }));
-      }
-
-      const result = Object.create(null);
-      for (const p of paths) {
-        result[p] = libraryFileExists(p);
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(result));
+      payload = JSON.parse(Buffer.concat(chunks, bodyBytes).toString('utf8'));
+    } catch (e) {
+      return sendJson(res, 400, { error: 'invalid JSON body' });
+    }
+    try {
+      onPayload(payload);
     } catch (err) {
-      console.error('/api/exists error:', err);
+      console.error(`${label} error:`, err);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'server error' }));
+      if (!res.writableEnded) res.end(JSON.stringify({ error: 'server error' }));
     }
   });
 
   req.on('error', (err) => {
     if (rejected || res.writableEnded || res.destroyed) return;
-    console.error('/api/exists request error:', err);
-    res.writeHead(400, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'request could not be read' }));
+    console.error(`${label} request error:`, err);
+    sendJson(res, 400, { error: 'request could not be read' });
+  });
+}
+
+function checkExists(req, res) {
+  readJsonBody(req, res, MAX_EXISTS_BODY_BYTES, '/api/exists', (payload) => {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.paths)) {
+      return sendJson(res, 400, { error: 'paths must be an array' });
+    }
+
+    const paths = payload.paths;
+    if (paths.length > MAX_EXISTS_PATHS) {
+      return sendJson(res, 413, { error: 'too many paths' });
+    }
+    if (!paths.every((item) => typeof item === 'string')) {
+      return sendJson(res, 400, { error: 'all paths must be strings' });
+    }
+
+    const result = Object.create(null);
+    for (const p of paths) {
+      result[p] = libraryFileExists(p);
+    }
+    sendJson(res, 200, result);
+  });
+}
+
+// ---------- settings (settings/lobby240p.conf) ----------
+
+// Loads the settings file. A missing file is normal (defaults apply until the
+// first save). An unreadable or unsafe file is reported, never fatal.
+function loadSettings() {
+  let text = null;
+  let readError = null;
+  try {
+    text = dataStore.readText('settings', SETTINGS_FILE);
+  } catch (error) {
+    readError = error.code === 'unsafe-path' || error.code === 'too-large'
+      ? `Settings file rejected: ${error.message}`
+      : 'Settings file could not be read';
+    if (!error.code || !['unsafe-path', 'too-large'].includes(error.code)) {
+      console.error('Settings read error:', error);
+    }
+  }
+  const model = settingsConf.parseConf(text || '');
+  const { entries, issues } = settingsSchema.analyzeConf(model);
+  return { exists: text !== null, readError, model, entries, issues };
+}
+
+function settingsPayload(loaded) {
+  return {
+    exists: loaded.exists,
+    readError: loaded.readError,
+    entries: loaded.entries.map((entry) => ({
+      level: entry.scope.level,
+      systemId: entry.scope.systemId,
+      gamePath: entry.scope.gamePath,
+      key: entry.key,
+      value: entry.value,
+    })),
+    issues: loaded.issues,
+    global: settingsSchema.resolveSettings(loaded.entries),
+  };
+}
+
+function getSettings(req, res) {
+  sendJson(res, 200, settingsPayload(loadSettings()));
+}
+
+// Body: { changes: [{ level, systemId?, gamePath?, key, value }] } where
+// value null resets that scope to inherit. All changes are validated before
+// anything is written; the file is then rewritten atomically, preserving
+// comments, ordering and lines it did not change.
+function putSettings(req, res) {
+  readJsonBody(req, res, MAX_SETTINGS_BODY_BYTES, '/api/settings', (payload) => {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.changes)) {
+      return sendJson(res, 400, { error: 'changes must be an array' });
+    }
+    if (payload.changes.length === 0 || payload.changes.length > MAX_SETTINGS_CHANGES) {
+      return sendJson(res, 400, { error: `changes must contain 1-${MAX_SETTINGS_CHANGES} items` });
+    }
+
+    const validated = [];
+    for (let index = 0; index < payload.changes.length; index++) {
+      const result = settingsSchema.validateChange(payload.changes[index]);
+      if (!result.ok) return sendJson(res, 400, { error: result.error, index });
+      validated.push(result);
+    }
+
+    const loaded = loadSettings();
+    if (loaded.readError) {
+      return sendJson(res, 409, { error: loaded.readError });
+    }
+    const model = loaded.exists
+      ? loaded.model
+      : settingsConf.parseConf(settingsSchema.createDefaultConfText());
+    for (const change of validated) {
+      if (change.text === null) settingsConf.removeEntry(model, change.scope, change.key);
+      else settingsConf.setEntry(model, change.scope, change.key, change.text);
+    }
+
+    try {
+      dataStore.writeText('settings', SETTINGS_FILE, settingsConf.serializeConf(model));
+    } catch (error) {
+      console.error('Settings write error:', error);
+      return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'settings could not be saved' });
+    }
+    sendJson(res, 200, settingsPayload(loadSettings()));
   });
 }
 
@@ -597,6 +692,12 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/exists') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return checkExists(req, res);
+    }
+
+    if (requestPath === '/api/settings') {
+      if (req.method === 'GET') return getSettings(req, res);
+      if (req.method === 'PUT') return putSettings(req, res);
+      return methodNotAllowed(res, ['GET', 'PUT']);
     }
 
     // For systems without a gamelist.xml: scan the folder and build a
@@ -706,6 +807,9 @@ module.exports = {
   dataStore,
   MAX_EXISTS_BODY_BYTES,
   MAX_EXISTS_PATHS,
+  SETTINGS_FILE,
+  MAX_SETTINGS_BODY_BYTES,
+  MAX_SETTINGS_CHANGES,
   isPathContained,
   safeJoin,
   safeJoinRaw,

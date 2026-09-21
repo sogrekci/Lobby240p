@@ -22,7 +22,7 @@ planned phases in order, and what "done" means for each phase.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders, settings infrastructure done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -126,7 +126,9 @@ The risk fixes are small and should land before new surface area is added.
 
 ### 3.3 Settings system
 
-**File:** `settings/lobby240p.conf`, created from defaults on first run.
+**File:** `settings/lobby240p.conf`, created on the first save (a documented
+template listing every setting as a commented default). Until then defaults
+apply and nothing is written.
 
 ```ini
 # Global
@@ -145,22 +147,24 @@ arcade.player.frame=arcade
 snes["Chrono Trigger.sfc"].player.shader=none
 ```
 
-- [ ] **Format parser/serializer** (Node + browser, zero dependency): comments
+- [x] **Format parser/serializer** (`system/js/settingsConf.js`): comments
   and blank lines preserved on rewrite where practical; unknown keys and
   invalid values are ignored at runtime and reported in Library Health.
-- [ ] **Resolution order:** game → system → global → schema default. The
+- [x] **Resolution order:** game → system → global → schema default. The
   resolver returns the effective value *and* its source level.
-- [ ] **Shared schema module** `system/js/settingsSchema.js` (UMD like
+- [x] **Shared schema module** `system/js/settingsSchema.js` (UMD like
   `systemDefinitions.js`). Each entry defines: key, type, allowed values,
   default, allowed levels (global/system/game), category, label/help text,
   and an optional EmulatorJS mapping. The schema drives server validation,
   menu generation and player parameter mapping — adding a setting means adding
   one schema entry.
-- [ ] **API:** `GET /api/settings` (raw entries + resolved view),
+- [x] **API:** `GET /api/settings` (raw entries + resolved view),
   `PUT /api/settings` (validated against the schema, atomic write). Bounded
   request size, JSON only, method checks, tests.
-- [ ] **Failure model:** a missing, unreadable or malformed conf never blocks
-  startup; defaults apply and a status/Health warning is shown.
+- [x] **Failure model:** a missing, unreadable or malformed conf never blocks
+  startup; defaults apply (server side done).
+- [ ] Show settings issues/read errors in Library Health and as a status
+  warning (with the settings menu, 3.4).
 - [ ] **Library state migration:** move `lobby240p_library_state` from
   `localStorage` to `settings/library-state.json` (schema v4). One-time
   import of existing browser data; `localStorage` stays as a fallback cache

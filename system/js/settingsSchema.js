@@ -1,0 +1,284 @@
+// The single source of truth for Lobby240p settings, shared by the server and
+// the browser. Each definition drives validation (server), the settings menu
+// (browser) and, for player settings, the EmulatorJS parameter mapping. Adding
+// a setting means adding one definition here.
+//
+// Resolution order for a game: game -> system -> global -> schema default.
+(function exposeSettingsSchema(root, factory) {
+  'use strict';
+
+  const conf = typeof module === 'object' && module.exports
+    ? require('./settingsConf')
+    : root?.LobbySettingsConf;
+  const api = factory(conf);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.LobbySettingsSchema = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function createSettingsSchemaApi(conf) {
+  'use strict';
+
+  const LEVELS = Object.freeze(['global', 'system', 'game']);
+  const CATEGORIES = Object.freeze(['display', 'player', 'runtime', 'general']);
+
+  // type: boolean | integer | enum | string
+  // levels: where the setting may be overridden
+  // ejs: EmulatorJS mapping (added by the player phases); null when unused
+  const DEFINITIONS = Object.freeze([
+    {
+      key: 'preview.crt',
+      type: 'boolean',
+      default: true,
+      levels: ['global', 'system'],
+      category: 'display',
+      label: 'CRT preview effect',
+      help: 'Apply the WebGL CRT filter to preview videos.',
+    },
+    {
+      key: 'preview.autoplay',
+      type: 'boolean',
+      default: true,
+      levels: ['global', 'system'],
+      category: 'display',
+      label: 'Autoplay preview video',
+      help: 'Play a game\'s preview video when it is selected.',
+    },
+    {
+      key: 'preview.audio',
+      type: 'boolean',
+      default: false,
+      levels: ['global'],
+      category: 'display',
+      label: 'Preview video sound',
+      help: 'Play preview videos with sound.',
+    },
+    {
+      key: 'ui.fullscreenPrompt',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'general',
+      label: 'Fullscreen prompt',
+      help: 'Offer fullscreen on the start screen.',
+    },
+    {
+      key: 'ui.language',
+      type: 'enum',
+      values: ['en'],
+      default: 'en',
+      levels: ['global'],
+      category: 'general',
+      label: 'Language',
+      help: 'Interface language.',
+    },
+  ].map((definition) => Object.freeze({
+    ejs: null,
+    ...definition,
+    levels: Object.freeze([...definition.levels]),
+    ...(definition.values ? { values: Object.freeze([...definition.values]) } : {}),
+  })));
+
+  const byKey = new Map(DEFINITIONS.map((definition) => [definition.key, definition]));
+
+  function getDefinition(key) {
+    return byKey.get(key) || null;
+  }
+
+  // Parses the text form of a value. Returns { ok: true, value } or
+  // { ok: false, error }.
+  function parseValue(definition, text) {
+    if (typeof text !== 'string') return { ok: false, error: 'value must be text' };
+    const value = text.trim();
+    switch (definition.type) {
+      case 'boolean': {
+        const lower = value.toLowerCase();
+        if (lower === 'true') return { ok: true, value: true };
+        if (lower === 'false') return { ok: true, value: false };
+        return { ok: false, error: 'expected true or false' };
+      }
+      case 'integer': {
+        if (!/^-?\d+$/.test(value)) return { ok: false, error: 'expected a whole number' };
+        const number = Number(value);
+        if (!Number.isSafeInteger(number)) return { ok: false, error: 'number out of range' };
+        if (definition.min !== undefined && number < definition.min) return { ok: false, error: `minimum is ${definition.min}` };
+        if (definition.max !== undefined && number > definition.max) return { ok: false, error: `maximum is ${definition.max}` };
+        return { ok: true, value: number };
+      }
+      case 'enum':
+        return definition.values.includes(value)
+          ? { ok: true, value }
+          : { ok: false, error: `expected one of: ${definition.values.join(', ')}` };
+      case 'string': {
+        const maxLength = definition.maxLength || 256;
+        if (value.length > maxLength) return { ok: false, error: `longer than ${maxLength} characters` };
+        if (/[\0\r\n]/.test(value)) return { ok: false, error: 'contains control characters' };
+        return { ok: true, value };
+      }
+      default:
+        return { ok: false, error: 'unsupported setting type' };
+    }
+  }
+
+  // Validates a typed value (from JSON) and returns its text form, or null.
+  function formatValue(definition, value) {
+    let text;
+    if (definition.type === 'boolean') {
+      if (typeof value !== 'boolean') return null;
+      text = String(value);
+    } else if (definition.type === 'integer') {
+      if (!Number.isSafeInteger(value)) return null;
+      text = String(value);
+    } else {
+      if (typeof value !== 'string') return null;
+      text = value.trim();
+    }
+    return parseValue(definition, text).ok ? text : null;
+  }
+
+  // Splits a parsed conf model into typed, applicable entries and issues. An
+  // issue never changes the file; it is reported (e.g. in Library Health).
+  function analyzeConf(model) {
+    const entries = [];
+    const issues = [];
+    model.lines.forEach((line, index) => {
+      const lineNumber = index + 1;
+      if (line.type === 'invalid') {
+        issues.push({ line: lineNumber, text: line.raw.trim(), reason: `Invalid line: ${line.reason}` });
+        return;
+      }
+      if (line.type !== 'entry') return;
+      const definition = getDefinition(line.key);
+      if (!definition) {
+        issues.push({ line: lineNumber, text: line.raw.trim(), reason: `Unknown setting "${line.key}"` });
+        return;
+      }
+      if (!definition.levels.includes(line.scope.level)) {
+        issues.push({
+          line: lineNumber,
+          text: line.raw.trim(),
+          reason: `"${line.key}" cannot be set per ${line.scope.level}`,
+        });
+        return;
+      }
+      const parsed = parseValue(definition, line.value);
+      if (!parsed.ok) {
+        issues.push({ line: lineNumber, text: line.raw.trim(), reason: `Invalid value for "${line.key}": ${parsed.error}` });
+        return;
+      }
+      entries.push({ scope: line.scope, key: line.key, value: parsed.value, line: lineNumber });
+    });
+    return { entries, issues };
+  }
+
+  // Game-level settings are keyed by the ROM path relative to its system
+  // folder. Gamelists may point elsewhere under games/; those keep their raw
+  // root-relative path so the key still identifies exactly one ROM.
+  function gamePathFor(systemId, romPath) {
+    if (typeof romPath !== 'string' || romPath.length === 0) return null;
+    const prefix = `/games/roms/${systemId}/`;
+    const gamePath = romPath.startsWith(prefix) ? romPath.slice(prefix.length) : romPath;
+    return conf.isValidGamePath(gamePath) ? gamePath : null;
+  }
+
+  // Resolves every setting for an optional system/game context. Returns
+  // { [key]: { value, source } } where source is game|system|global|default.
+  function resolveSettings(entries, context = {}) {
+    const systemId = context.systemId || null;
+    const gamePath = context.gamePath || null;
+    const result = {};
+    for (const definition of DEFINITIONS) {
+      result[definition.key] = { value: definition.default, source: 'default' };
+    }
+    const rank = { global: 1, system: 2, game: 3 };
+    const bestRank = {};
+    for (const entry of entries) {
+      const { scope } = entry;
+      const applies = scope.level === 'global' ||
+        (scope.level === 'system' && scope.systemId === systemId) ||
+        (scope.level === 'game' && scope.systemId === systemId && scope.gamePath === gamePath);
+      if (!applies || !(entry.key in result)) continue;
+      // Later lines win within the same level; a more specific level always wins.
+      if ((bestRank[entry.key] || 0) <= rank[scope.level]) {
+        bestRank[entry.key] = rank[scope.level];
+        result[entry.key] = { value: entry.value, source: scope.level };
+      }
+    }
+    return result;
+  }
+
+  // Validates one requested change (from the settings API or menu). Returns
+  // { ok: true, scope, key, text } where text is null for "reset to
+  // inherited", or { ok: false, error }.
+  function validateChange(change) {
+    if (!change || typeof change !== 'object' || Array.isArray(change)) {
+      return { ok: false, error: 'change must be an object' };
+    }
+    const definition = getDefinition(change.key);
+    if (!definition) return { ok: false, error: `unknown setting "${String(change.key)}"` };
+    if (!LEVELS.includes(change.level) || !definition.levels.includes(change.level)) {
+      return { ok: false, error: `"${definition.key}" cannot be set per ${String(change.level)}` };
+    }
+
+    let scope;
+    if (change.level === 'global') {
+      scope = conf.globalScope();
+    } else if (!conf.isValidSystemId(change.systemId)) {
+      return { ok: false, error: 'invalid system id' };
+    } else if (change.level === 'system') {
+      scope = conf.systemScope(change.systemId);
+    } else if (!conf.isValidGamePath(change.gamePath)) {
+      return { ok: false, error: 'invalid game path' };
+    } else {
+      scope = conf.gameScope(change.systemId, change.gamePath);
+    }
+
+    if (change.value === null) return { ok: true, scope, key: definition.key, text: null };
+    const text = formatValue(definition, change.value);
+    if (text === null) return { ok: false, error: `invalid value for "${definition.key}"` };
+    return { ok: true, scope, key: definition.key, text };
+  }
+
+  // Text for a brand-new settings file: every setting listed as a commented
+  // default so the file documents itself for hand editing.
+  function createDefaultConfText() {
+    const lines = [
+      '# Lobby240p settings',
+      '#',
+      '# Format: <scope>.<setting>=<value>, where <scope> is one of',
+      '#   global                     all systems',
+      '#   <system>                   one system, by folder ID (e.g. snes)',
+      '#   <system>["<game path>"]    one game, by path inside the system folder',
+      '#                              (e.g. snes["Chrono Trigger.sfc"])',
+      '# More specific scopes win: game > system > global > built-in default.',
+      '# Lines starting with # are comments. Edit while Lobby240p is not running,',
+      '# or use the SETTINGS menu. Invalid lines are ignored and shown in',
+      '# LIBRARY HEALTH.',
+    ];
+    for (const category of CATEGORIES) {
+      const definitions = DEFINITIONS.filter((definition) => definition.category === category);
+      if (definitions.length === 0) continue;
+      lines.push('', `# --- ${category.toUpperCase()} ---`);
+      for (const definition of definitions) {
+        const values = definition.type === 'enum'
+          ? definition.values.join(' | ')
+          : definition.type === 'boolean' ? 'true | false' : definition.type;
+        const levels = definition.levels.join(', ');
+        lines.push(`# ${definition.label}: ${definition.help} [${values}] (levels: ${levels})`);
+        lines.push(`# global.${definition.key}=${formatValue(definition, definition.default)}`);
+      }
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  return Object.freeze({
+    LEVELS,
+    CATEGORIES,
+    DEFINITIONS,
+    getDefinition,
+    parseValue,
+    formatValue,
+    analyzeConf,
+    gamePathFor,
+    resolveSettings,
+    validateChange,
+    createDefaultConfText,
+  });
+}));

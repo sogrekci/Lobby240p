@@ -334,8 +334,10 @@ player cannot be tested reliably.
 
 - [ ] Serve `runtime/` read-only at `/runtime/…` with the same containment,
   symlink and header rules as static files.
-- [ ] Remove `system/emulators/data/` support from `player.js`, `.gitignore`,
-  README and THIRD_PARTY_NOTICES.
+- [x] Remove `system/emulators/data/` support from `player.js`, `.gitignore`,
+  README and THIRD_PARTY_NOTICES; the player uses versioned CDN/local URLs
+  from `system/js/emulatorjsRuntime.js` (`ejs`, `runtime`, `fallback` query
+  parameters).
 - [ ] Dev-time manifest tool and committed manifests for 4.2.0–4.2.3.
 - [ ] Runtime discovery API: installed versions, completeness per manifest,
   disk usage, cores available per detected system.
@@ -345,11 +347,14 @@ player cannot be tested reliably.
   "everything".
 - [ ] Player loader: source + version resolution per system; offline mode
   makes no network request.
-- [ ] Network guard in the player: answer EmulatorJS's update check
+- [x] Network guard in the player: answer EmulatorJS's update check
   (`/stable/data/version.json`) locally in every mode; in offline mode also
   serve `player.html` with a `Content-Security-Policy` that allows only the
   page's own origin (plus `blob:`/`data:` as EmulatorJS needs), so no future
-  EmulatorJS request can leave the machine.
+  EmulatorJS request can leave the machine. Verified in Chromium: offline
+  launch with zero external requests and no CSP violations. EmulatorJS menus
+  are pinned to the interface language (`EJS_language`), which also avoids
+  requests for missing OS-locale translation files.
 - [ ] Settings `emulatorjs.source` and `emulatorjs.version` in the schema and
   SETTINGS (version choices = installed + downloadable + CDN-known).
 - [ ] `CORE NOT INSTALLED` badge and PLAY gating in offline mode.
@@ -366,7 +371,7 @@ interruption; Health reflects runtime state accurately.
 **Early probe (start of phase) — done 2026-09-21:** a local runtime served
 from `runtime/emulatorjs/4.2.3/` and the versioned CDN both load under COEP.
 Chromium 152: isolated, NES local ✅, NES CDN ✅. Safari 26.6: isolated, NES
-local ✅, NES CDN ✅, PSP (threaded `ppsspp`) local ✅. Firefox is left to the
+local ✅, NES CDN ✅, PSP (threaded `ppsspp`) local ✅ (intro video played). Firefox is left to the
 release gate. Findings that change the work items:
 
 - EmulatorJS 4.2.3 always fetches `https://cdn.emulatorjs.org/stable/data/version.json`

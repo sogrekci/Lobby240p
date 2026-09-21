@@ -350,10 +350,13 @@ player cannot be tested reliably.
   against the manifest by SHA-256 once and remembered in
   `runtime/emulatorjs/<version>.verified.json` (size + mtime); later listings
   re-hash only changed files.
-- [ ] Installer (Node built-ins only): download to a temp folder inside
-  `runtime/`, verify every file, rename on success, report progress; a partial
-  or failed download is never treated as installed; "only my systems" or
-  "everything".
+- [x] Installer (`system/runtimeInstaller.js`, `POST/GET/DELETE
+  /api/runtime/install`): downloads into `runtime/emulatorjs-downloads/`,
+  verifies size + SHA-256 with retries, moves files into place with
+  `loader.js` last, skips files already verified, one job at a time,
+  cancellable; leftovers are removed at startup. Real run 2026-09-21: the 8
+  demo systems (61 MB, 68 files) installed and verified in 9 s and repaired
+  the incomplete probe install.
 - [x] Player loader: source + version resolution per system
   (`system/js/runtimeState.js` → `ejs`/`runtime`/`fallback`); offline mode
   makes no network request.
@@ -372,7 +375,12 @@ player cannot be tested reliably.
   `NO CORE IN EMULATORJS <version>` block in every mode when the chosen
   version lacks the system's core (e.g. DOS before 4.2.2). The badge opens
   SETTINGS.
-- [ ] Library Health runtime section with labels and disk usage.
+- [x] SETTINGS install rows (INSTALL MY SYSTEMS / ALL CORES globally,
+  INSTALL THIS SYSTEM per system) with remaining size, progress, cancel and a
+  manual-install hint for versions without a manifest; the version row shows
+  the version, its state goes to the hint line.
+- [x] Library Health runtime section with labels, disk usage, per-version
+  problems and "OFFLINE READY: n OF m SYSTEMS" with the missing cores.
 - [ ] README: offline use, other versions, manual installation.
 - [ ] Licensing: a downloaded runtime is GPL-3.0; keep its license files and
   document that Lobby240p does not redistribute it.

@@ -279,6 +279,7 @@ function renderDiagnosticsReport(report, generation) {
   appendDiagnosticSection(root, 'UNSUPPORTED', [
     report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${report.unsupported.length} SYSTEMS CANNOT LAUNCH`,
   ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
+  appendRuntimeDiagnostics(root);
   appendSettingsDiagnostics(root);
   el.sidebarTitle.textContent = 'LIBRARY HEALTH';
   el.sidebarList.innerHTML = '';
@@ -317,7 +318,7 @@ async function showLibraryDiagnostics() {
     return result;
   }));
   const biosResults = await analyzeDiagnosticBios(systems);
-  await loadSettings();
+  await Promise.all([loadSettings(), loadRuntimeInfo()]);
   if (state.discoveryMode !== 'diagnostics' || generation !== state.systemGeneration) return;
   renderDiagnosticsReport(LobbyLibraryDiagnostics.deriveReport(systemResults, biosResults), generation);
 }

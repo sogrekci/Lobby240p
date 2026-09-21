@@ -125,6 +125,7 @@ function settingsMenuRows() {
     ...LobbySettingsSchema.DEFINITIONS
       .filter((definition) => definition.levels.includes(level))
       .map((definition) => ({ type: 'setting', definition })),
+    ...runtimeInstallRows(level, state.settingsMenu.context),
   ];
   if (level === 'global' && libraryDataActionsAvailable()) {
     rows.push(
@@ -158,7 +159,8 @@ function settingChoices(definition, level) {
 
 function formatSettingDisplay(definition, value) {
   if (definition.type === 'boolean') return value ? 'ON' : 'OFF';
-  if (definition.type === 'version') return `${value} · ${versionTag(value)}`;
+  // The version's state (REFERENCE, NOT INSTALLED, …) is shown in the hint.
+  if (definition.type === 'version') return String(value);
   return String(value).toUpperCase();
 }
 
@@ -242,7 +244,7 @@ function renderSettingsMenu(activeIndex = 0) {
       return;
     }
     if (row.type === 'action') {
-      el.sidebarList.appendChild(createSettingsRow(index, row.label, 'ENTER', { help: row.help, adjustable: false }));
+      el.sidebarList.appendChild(createSettingsRow(index, row.label, row.value || 'ENTER', { help: row.help, adjustable: false }));
       return;
     }
     const rowState = settingRowState(row.definition);
@@ -269,7 +271,14 @@ function updateSettingsHint() {
   if (!hint || hint.id !== 'es-settings-hint') return;
   const row = state.discoveryEntries[state.activeDiscoveryIndex];
   const lines = [];
-  if (row?.type === 'setting') lines.push(row.definition.help);
+  if (row?.type === 'setting') {
+    lines.push(row.definition.help);
+    if (row.definition.type === 'version') {
+      const { level, context } = state.settingsMenu;
+      lines.push(versionHint(effectiveSetting('emulatorjs.version', level === 'global' ? null : context.systemId)
+        || state.runtime.reference));
+    }
+  }
   else if (row?.type === 'action') lines.push(row.help);
   else if (row?.type === 'level') lines.push('Choose which level these settings apply to.');
   lines.push(row?.type === 'action' ? 'ENTER RUN · ESC BACK' : '◀ ▶ / ENTER CHANGE · ESC BACK');

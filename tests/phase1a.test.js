@@ -284,6 +284,13 @@ function createHarness(options = {}) {
     }
     return { ok: true, status: 200, text: async () => String(url), json: async () => ({ games: [] }) };
   });
+  // In-memory /api/runtime and /api/runtime/install.
+  const runtimeServer = {
+    info: options.runtimeInfo || { reference: '4.2.3', downloadable: [], installed: [], coreTables: {} },
+    job: null,
+    posts: [],
+  };
+
   // In-memory /api/library-state for the real libraryState module.
   const libraryStateServer = {
     state: options.serverLibraryState ?? null,
@@ -304,8 +311,25 @@ function createHarness(options = {}) {
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/runtime') {
-      const payload = options.runtimeInfo || { reference: '4.2.3', downloadable: [], installed: [], coreTables: {} };
+      const payload = { ...runtimeServer.info, job: runtimeServer.job };
       return { ok: true, status: 200, json: async () => payload };
+    }
+    if (url === '/api/runtime/install') {
+      const method = request.method || 'GET';
+      if (method === 'POST') {
+        const body = JSON.parse(request.body);
+        runtimeServer.posts.push(body);
+        runtimeServer.job = {
+          id: runtimeServer.posts.length, version: body.version, scope: body.scope, cores: ['fceumm'],
+          status: 'running', totalFiles: 10, doneFiles: 0, totalBytes: 1000, doneBytes: 0, error: null,
+        };
+        return { ok: true, status: 202, json: async () => ({ job: runtimeServer.job }) };
+      }
+      if (method === 'DELETE') {
+        if (runtimeServer.job) runtimeServer.job.status = 'cancelled';
+        return { ok: true, status: 200, json: async () => ({ cancelled: true, job: runtimeServer.job }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ job: runtimeServer.job }) };
     }
     return baseFetch(url, request);
   };
@@ -358,7 +382,8 @@ function createHarness(options = {}) {
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings,
-    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
+    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
+    pollRuntimeInstall, activateSettingsRow,
     activateSettingsRow, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
@@ -366,6 +391,7 @@ function createHarness(options = {}) {
     api: context.__phase1a,
     settingsServer,
     libraryStateServer,
+    runtimeServer,
     elements,
     video,
     images,
@@ -1892,6 +1918,15 @@ function pressKey(harness, key) {
   for (const listener of harness.documentListeners.keydown || []) listener({ key, preventDefault() {} });
 }
 
+// Rows generated from the schema (not install or library-data action rows).
+function settingRowsOnly(rows) {
+  return rows.filter((row) => !/^(INSTALL|INSTALLING|EXPORT|IMPORT) /.test(row));
+}
+
+function settingsHintText(harness) {
+  return harness.elements.get('es-sidebar-list').children.at(-1).textContent;
+}
+
 function settingsRowTexts(harness) {
   return harness.elements.get('es-sidebar-list').children
     .filter((child) => child.getAttribute('role') === 'option')
@@ -1905,7 +1940,7 @@ test('SETTINGS owns the sidebar, saves a changed value, and BACK restores the ga
   assert.equal(harness.api.state.discoveryMode, 'settings');
   assert.equal(harness.elements.get('es-settings-btn').textContent, 'BACK');
   const rows = settingsRowTexts(harness);
-  assert.equal(rows.length, 1 + SettingsSchema.DEFINITIONS.length);
+  assert.equal(settingRowsOnly(rows).length, 1 + SettingsSchema.DEFINITIONS.length);
   assert.match(rows[0], /EDITING .*GLOBAL · ALL SYSTEMS/);
   assert.match(rows[1], /CRT PREVIEW EFFECT ◀ ON ▶/);
 
@@ -1934,7 +1969,7 @@ test('THIS SYSTEM lists only system-level settings and INHERIT removes the overr
   let rows = settingsRowTexts(harness);
   assert.match(rows[0], /SYSTEM · nes/);
   const systemLevelKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('system'));
-  assert.equal(rows.length, 1 + systemLevelKeys.length);
+  assert.equal(settingRowsOnly(rows).length, 1 + systemLevelKeys.length);
   assert.match(rows[1], /CRT PREVIEW EFFECT ◀ INHERIT · OFF ▶/);
 
   harness.api.moveGameSelection(1);
@@ -2290,15 +2325,76 @@ test('the version row lists reference, downloadable and installed versions with 
   await harness.api.showSettingsMenu();
   const rows = settingsRowTexts(harness);
   const versionRow = rows.findIndex((row) => row.startsWith('EMULATORJS VERSION'));
-  assert.match(rows[versionRow], /4\.2\.3 · REFERENCE/);
+  assert.match(rows[versionRow], /◀ 4\.2\.3 ▶/);
+  harness.api.state.activeDiscoveryIndex = versionRow;
+  harness.api.renderSettingsMenu(versionRow);
+  assert.match(settingsHintText(harness), /4\.2\.3: REFERENCE · tested with Lobby240p · 0\.0 MB on disk, 1 cores/);
 
   harness.api.state.activeDiscoveryIndex = versionRow;
   // Choices run newest first: 4.3.0-pre, 4.2.3, 4.2.1.
   harness.api.adjustActiveSetting(-1);
   await harness.api.state.settingsSaveChain;
-  assert.match(settingsRowTexts(harness)[versionRow], /4\.3\.0-pre · UNVERIFIED/);
+  assert.match(settingsRowTexts(harness)[versionRow], /◀ 4\.3\.0-pre ▶/);
+  assert.match(settingsHintText(harness), /4\.3\.0-pre: UNVERIFIED · not tested with Lobby240p/);
   assert.match(harness.settingsServer.text, /^global\.emulatorjs\.version=4\.3\.0-pre$/m);
   harness.api.adjustActiveSetting(-1); // wraps around to the oldest
   await harness.api.state.settingsSaveChain;
-  assert.match(settingsRowTexts(harness)[versionRow], /4\.2\.1 · NOT INSTALLED/);
+  assert.match(settingsRowTexts(harness)[versionRow], /◀ 4\.2\.1 ▶/);
+  assert.match(settingsHintText(harness), /4\.2\.1: NOT INSTALLED/);
+});
+
+test('SETTINGS offers installs with remaining sizes, starts one and reports completion', async () => {
+  const info = runtimeInfo({ installed: [] });
+  info.downloadable = [{ version: '4.2.3', totalBytes: 9e6, sharedBytes: 1048576, coreBytes: { fceumm: 2097152, ppsspp: 4194304 } }];
+  const harness = await runtimeHarness({ info });
+  await harness.api.showSettingsMenu();
+  let rows = settingsRowTexts(harness);
+  assert.ok(rows.some((row) => row === 'INSTALL MY SYSTEMS 3.0 MB'), rows.join(' | '));
+  assert.ok(rows.includes('INSTALL ALL CORES 7.0 MB'));
+
+  harness.api.state.activeDiscoveryIndex = rows.indexOf('INSTALL MY SYSTEMS 3.0 MB');
+  harness.api.activateSettingsRow();
+  await flushAsync();
+  assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.3', scope: 'mine', systems: ['nes'] }]);
+  rows = settingsRowTexts(harness);
+  assert.ok(rows.includes('INSTALLING 4.2.3 0%'), rows.join(' | '));
+
+  harness.runtimeServer.job = { ...harness.runtimeServer.job, status: 'done', doneFiles: 10, doneBytes: 1000 };
+  harness.runtimeServer.info = runtimeInfo({ installed: [INSTALLED_423_NES] });
+  harness.runtimeServer.info.downloadable = info.downloadable;
+  await harness.api.pollRuntimeInstall();
+  assert.match(harness.elements.get('es-status-text').textContent, /EMULATORJS 4\.2\.3 INSTALLED AND VERIFIED — 1 CORE READY/);
+  rows = settingsRowTexts(harness);
+  assert.ok(rows.includes('INSTALL MY SYSTEMS INSTALLED'), rows.join(' | '));
+});
+
+test('a version Lobby240p cannot download points to a manual install', async () => {
+  const harness = await runtimeHarness({ settingsText: 'global.emulatorjs.version=4.3.0-pre\n' });
+  await harness.api.showSettingsMenu();
+  const rows = settingsRowTexts(harness);
+  const index = rows.indexOf('INSTALL 4.3.0-pre MANUAL');
+  assert.ok(index >= 0, rows.join(' | '));
+  harness.api.state.activeDiscoveryIndex = index;
+  harness.api.activateSettingsRow();
+  assert.match(harness.elements.get('es-status-text').textContent, /RUNTIME\/EMULATORJS\/4\.3\.0-PRE\//);
+  assert.deepEqual(harness.runtimeServer.posts, []);
+});
+
+test('Library Health reports runtimes and which systems are ready for offline play', async () => {
+  const cores = { nes: 'nes', psp: 'psp', dos: 'dos' };
+  const tables = { '4.2.3': RUNTIME_TABLE };
+  const harness = createHarness({
+    runtimeInfo: runtimeInfo({ installed: [INSTALLED_423_NES], tables }),
+    infoFor: (id) => ({ label: id.toUpperCase(), core: cores[id], bios: null }),
+  });
+  harness.api.state.systems = Object.keys(cores).map((id) => ({ id, hasGamelist: true, hasGames: true }));
+  harness.api.state.detectedSystems = [];
+  await harness.api.showLibraryDiagnostics();
+
+  const text = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(text, /SOURCE AUTO · VERSION 4\.2\.3 \(REFERENCE\)/);
+  assert.match(text, /4\.2\.3 · REFERENCE · 0\.0 MB · 1 CORES/);
+  assert.match(text, /OFFLINE READY: 1 OF 3 SYSTEMS/);
+  assert.match(text, /PSP: ppsspp NOT INSTALLED \(EMULATORJS 4\.2\.3\)/);
+  assert.match(text, /DOS: NO CORE IN EMULATORJS 4\.2\.3/);
 });

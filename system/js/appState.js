@@ -56,6 +56,7 @@ const state = {
     downloadable: [],
     installed: [],
     coreTables: {},
+    job: null, // current install job (GET /api/runtime/install)
   },
 };
 

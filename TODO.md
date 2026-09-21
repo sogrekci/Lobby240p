@@ -22,7 +22,7 @@ planned phases in order, and what "done" means for each phase.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1, R2, R3 done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -112,15 +112,17 @@ The risk fixes are small and should land before new surface area is added.
 
 ### 3.2 Writable folders
 
-- [ ] Create `settings/`, `saves/`, `runtime/` with a `README.md` each;
+- [x] Create `settings/`, `saves/`, `runtime/` with a `README.md` each;
   update `.gitignore` to ignore everything else inside them.
-- [ ] Server helper `writeDataFile(root, relativePath, content)` with
-  containment, no-symlink check, size limit and atomic temp-file + rename.
-- [ ] The static server does **not** expose `settings/` or `saves/` over HTTP;
+- [x] Server helper with containment, no-symlink check, size limit and
+  atomic temp-file + rename — implemented as `system/dataStore.js`
+  (`createDataStore(root).writeFile/readFile/writeText/readText`); path
+  helpers moved to `system/pathSafety.js` so both modules share them.
+- [x] The static server does **not** expose `settings/` or `saves/` over HTTP;
   they are reachable only through dedicated APIs. (`runtime/` is served
   read-only for EmulatorJS files — Phase 4.)
-- [ ] Tests: traversal, symlinks, oversize writes, interrupted writes leave the
-  previous file intact.
+- [x] Tests: traversal, symlinks, oversize writes, interrupted writes leave the
+  previous file intact (`tests/phase3-datastore.test.js`).
 
 ### 3.3 Settings system
 

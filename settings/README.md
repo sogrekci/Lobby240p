@@ -1,0 +1,10 @@
+# settings/
+
+Lobby240p writes its user data here:
+
+- `lobby240p.conf` — your settings (Batocera-style `key=value`, safe to edit
+  by hand while Lobby240p is not running).
+- `library-state.json` — favorites, play history and the last selection.
+
+Everything in this folder except this README is ignored by git. Deleting the
+folder resets Lobby240p to its defaults; it is recreated when needed.

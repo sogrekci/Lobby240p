@@ -13,6 +13,10 @@ function focusLauncherList() {
 
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
+  if (state.discoveryMode === 'settings') {
+    adjustActiveSetting(1);
+    return;
+  }
   if (state.discoveryMode) {
     const entry = state.discoveryEntries[state.activeDiscoveryIndex];
     if (entry) navigateToDiscoveryGame(entry.record);
@@ -25,6 +29,12 @@ function activateCurrentAction(source = 'keyboard') {
   } finally {
     state.activationSource = null;
   }
+}
+
+// Left/Right: change the selected setting in SETTINGS, otherwise the system.
+function horizontalAction(delta) {
+  if (state.discoveryMode === 'settings') adjustActiveSetting(delta);
+  else stepSystem(delta);
 }
 
 function backNavigation() {
@@ -68,9 +78,13 @@ function handleLauncherKeydown(e) {
   }
 
   // Left/Right change the system only when focus is NOT in the search box,
-  // so caret movement keeps working while typing.
-  if (e.key === 'ArrowLeft' && !inSearch) { stepSystem(-1); return; }
-  if (e.key === 'ArrowRight' && !inSearch) { stepSystem(1); return; }
+  // so caret movement keeps working while typing. In SETTINGS they change the
+  // selected value instead.
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inSearch) {
+    if (state.discoveryMode === 'settings') e.preventDefault();
+    horizontalAction(e.key === 'ArrowLeft' ? -1 : 1);
+    return;
+  }
 
   if (e.key === 'ArrowUp') { e.preventDefault(); moveGameSelection(-1); return; }
   if (e.key === 'ArrowDown') { e.preventDefault(); moveGameSelection(1); return; }
@@ -91,8 +105,8 @@ function initializeGamepadNavigation() {
     actions: {
       onUp: () => { focusLauncherList(); moveGameSelection(-1); },
       onDown: () => { focusLauncherList(); moveGameSelection(1); },
-      onLeft: () => { focusLauncherList(); stepSystem(-1); },
-      onRight: () => { focusLauncherList(); stepSystem(1); },
+      onLeft: () => { focusLauncherList(); horizontalAction(-1); },
+      onRight: () => { focusLauncherList(); horizontalAction(1); },
       onPrimary: () => { focusLauncherList(); activateCurrentAction('gamepad'); },
       onBack: () => { if (backNavigation()) focusLauncherList(); },
       onFavorite: () => {

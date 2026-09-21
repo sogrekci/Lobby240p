@@ -22,7 +22,7 @@ planned phases in order, and what "done" means for each phase.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders, settings infrastructure done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders, settings + menu done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -163,13 +163,14 @@ snes["Chrono Trigger.sfc"].player.shader=none
   request size, JSON only, method checks, tests.
 - [x] **Failure model:** a missing, unreadable or malformed conf never blocks
   startup; defaults apply (server side done).
-- [ ] Show settings issues/read errors in Library Health and as a status
-  warning (with the settings menu, 3.4).
+- [x] Show settings issues/read errors in Library Health (SETTINGS section)
+  and as a startup status warning.
 - [ ] **Library state migration:** move `lobby240p_library_state` from
   `localStorage` to `settings/library-state.json` (schema v4). One-time
   import of existing browser data; `localStorage` stays as a fallback cache
   only. Add export/import buttons in the menu.
-- [ ] The fullscreen "Never Lecture Me Again!" flag moves into settings too.
+- [x] The fullscreen "Never Lecture Me Again!" flag moves into settings too
+  (`ui.fullscreenPrompt`; localStorage is only a fallback cache).
 
 **Settings available in Phase 3** (only for features that already exist):
 
@@ -185,17 +186,22 @@ Later phases add their own keys (runtime source, player mode/frame/shader…).
 
 ### 3.4 Settings menu
 
-- [ ] `⚙ SETTINGS` entry in the sidebar actions; opens a panel in the existing
-  retro style. Keyboard, mouse and gamepad navigable; focus is trapped while
-  open and restored on close.
-- [ ] Tabs: **GLOBAL / THIS SYSTEM / THIS GAME** (the game tab is available
-  when a game is selected).
-- [ ] Every control shows the effective value and where it comes from
-  (e.g. "CRT TV — from system"), and can be reset to inherit.
-- [ ] Menu is generated from the schema; categories: Display, Player,
-  Runtime, General.
-- [ ] Changes apply immediately where safe (preview CRT/autoplay) and are
-  persisted through `PUT /api/settings`.
+Decided 2026-09-21: the menu takes over the sidebar (like the discovery
+views and LIBRARY HEALTH) instead of opening a modal.
+
+- [x] `SETTINGS` entry in the sidebar actions (`system/js/settingsView.js`,
+  `discoveryMode = 'settings'`). Keyboard, mouse and gamepad navigable:
+  Up/Down select, Left/Right or Enter/A change, Escape/B/BACK leave. The game
+  panel stays visible so preview changes are seen live.
+- [x] Levels **GLOBAL / THIS SYSTEM / THIS GAME** as the first row ("EDITING");
+  a level appears only when some setting supports it (no game-level settings
+  exist yet, so THIS GAME is hidden for now).
+- [x] Every row shows the value at that level or `INHERIT · <value>`;
+  choosing INHERIT removes the override from the file.
+- [x] Menu is generated from the schema (label, help, choices).
+- [x] Changes apply immediately (preview CRT/autoplay/sound re-render the
+  shown game) and are saved through `PUT /api/settings`; a failed save shows
+  a status and reloads the saved state.
 
 ### Acceptance criteria
 

@@ -29,6 +29,8 @@ async function init() {
   el.sidebarTitle.textContent = 'LOADING';
   el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Reading the library…</p>';
   clearGamePanel();
+  // Settings load alongside the library; a failure keeps the defaults.
+  const settingsReady = loadSettings({ report: true });
 
   try {
     const response = await fetch('/api/systems');
@@ -46,6 +48,7 @@ async function init() {
     // Theme metadata is optional; loadSystemLabels silently falls back to the
     // default label on its own.
     await loadSystemLabels(state.systems.map((system) => system.id));
+    await settingsReady;
     if (initializationGeneration !== state.initializationGeneration) return;
 
     el.arrowLeft.disabled = false;
@@ -122,6 +125,7 @@ function moveGameSelection(delta) {
     setActiveListRow(nextIdx);
     el.sidebarList.children[nextIdx]?.scrollIntoView({ block: 'nearest' });
     updateDiscoveryFavoriteButton();
+    if (state.discoveryMode === 'settings') updateSettingsHint();
     return;
   }
   if (state.filteredGames.length === 0) return;

@@ -7,13 +7,15 @@ const path = require('node:path');
 const vm = require('node:vm');
 const LibraryDiscovery = require('../system/js/libraryDiscovery');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
+const SettingsConf = require('../system/js/settingsConf');
+const SettingsSchema = require('../system/js/settingsSchema');
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'settingsView.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -114,7 +116,7 @@ function createHarness(options = {}) {
   const ids = [
     'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
     'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn', 'es-never-played-btn',
-    'es-forgotten-btn', 'es-surprise-btn', 'es-health-btn', 'es-sidebar-list', 'es-system-logo', 'es-system-logo-fallback',
+    'es-forgotten-btn', 'es-surprise-btn', 'es-health-btn', 'es-settings-btn', 'es-sidebar-list', 'es-system-logo', 'es-system-logo-fallback',
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
@@ -239,13 +241,50 @@ function createHarness(options = {}) {
   }
 
   const infoFor = options.infoFor || ((id) => ({ label: id, core: id, bios: null }));
-  const fetchImpl = options.fetch || (async (url, request = {}) => {
+  // A small in-memory /api/settings built on the real format/schema modules.
+  const settingsServer = {
+    text: options.settingsText ?? null,
+    requests: [],
+    failPut: !!options.settingsPutFails,
+    payload() {
+      const model = SettingsConf.parseConf(this.text || '');
+      const { entries, issues } = SettingsSchema.analyzeConf(model);
+      return {
+        exists: this.text !== null,
+        readError: options.settingsReadError || null,
+        entries: entries.map((entry) => ({ ...entry.scope, key: entry.key, value: entry.value })),
+        issues,
+        global: SettingsSchema.resolveSettings(entries),
+      };
+    },
+    handle(request) {
+      if ((request.method || 'GET') === 'PUT') {
+        const body = JSON.parse(request.body);
+        this.requests.push(body);
+        if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+        const model = SettingsConf.parseConf(this.text ?? SettingsSchema.createDefaultConfText());
+        for (const change of body.changes) {
+          const result = SettingsSchema.validateChange(change);
+          assert.ok(result.ok, JSON.stringify(change));
+          if (result.text === null) SettingsConf.removeEntry(model, result.scope, result.key);
+          else SettingsConf.setEntry(model, result.scope, result.key, result.text);
+        }
+        this.text = SettingsConf.serializeConf(model);
+      }
+      const payload = this.payload();
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  };
+  const baseFetch = options.fetch || (async (url, request = {}) => {
     if (url === '/api/exists') {
       const paths = JSON.parse(request.body).paths;
       return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((entry) => [entry, true])) };
     }
     return { ok: true, status: 200, text: async () => String(url), json: async () => ({ games: [] }) };
   });
+  const fetchImpl = async (url, request = {}) => (
+    url === '/api/settings' ? settingsServer.handle(request) : baseFetch(url, request)
+  );
 
   const context = vm.createContext({
     console: options.console || console,
@@ -255,6 +294,8 @@ function createHarness(options = {}) {
     LobbyLibraryState: libraryState,
     LobbyLibraryDiscovery: LibraryDiscovery,
     LobbyLibraryDiagnostics: LibraryDiagnostics,
+    LobbySettingsConf: SettingsConf,
+    LobbySettingsSchema: SettingsSchema,
     Image: FakeImage,
     URLSearchParams,
     Promise,
@@ -286,11 +327,13 @@ function createHarness(options = {}) {
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
-    initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow
+    initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
+    showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings
   };`, context);
 
   return {
     api: context.__phase1a,
+    settingsServer,
     elements,
     video,
     images,
@@ -1793,8 +1836,144 @@ test('index.html loads the launcher scripts in dependency order after their help
 
   const firstLauncher = scripts.indexOf(LAUNCHER_SCRIPTS[0]);
   for (const helper of ['systemDefinitions.js', 'systemMap.js', 'gamelistParser.js', 'gameIdentity.js',
-    'libraryState.js', 'libraryDiscovery.js', 'libraryDiagnostics.js', 'gamepadNavigation.js']) {
+    'libraryState.js', 'libraryDiscovery.js', 'libraryDiagnostics.js', 'gamepadNavigation.js',
+    'settingsConf.js', 'settingsSchema.js']) {
     assert.ok(scripts.indexOf(helper) >= 0 && scripts.indexOf(helper) < firstLauncher, helper);
   }
   assert.ok(scripts.indexOf(LAUNCHER_SCRIPTS.at(-1)) < scripts.indexOf('splash.js'));
+});
+
+// ---------- Phase 3: settings ----------
+
+async function settingsHarness(options = {}) {
+  const harness = createHarness(options);
+  const video = game('Video Game', { romPath: '/games/roms/nes/Video Game.nes', video: '/games/roms/nes/media/videos/v.mp4' });
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [video], source: 'gamelist', error: null };
+  await harness.api.loadSettings();
+  harness.api.renderSystem(0);
+  await flushAsync();
+  return { harness, video };
+}
+
+function pressKey(harness, key) {
+  for (const listener of harness.documentListeners.keydown || []) listener({ key, preventDefault() {} });
+}
+
+function settingsRowTexts(harness) {
+  return harness.elements.get('es-sidebar-list').children
+    .filter((child) => child.getAttribute('role') === 'option')
+    .map((row) => row.children.map((part) => part.textContent).join(' '));
+}
+
+test('SETTINGS owns the sidebar, saves a changed value, and BACK restores the game list', async () => {
+  const { harness } = await settingsHarness();
+  await harness.api.showSettingsMenu();
+
+  assert.equal(harness.api.state.discoveryMode, 'settings');
+  assert.equal(harness.elements.get('es-settings-btn').textContent, 'BACK');
+  const rows = settingsRowTexts(harness);
+  assert.equal(rows.length, 1 + SettingsSchema.DEFINITIONS.length);
+  assert.match(rows[0], /EDITING .*GLOBAL · ALL SYSTEMS/);
+  assert.match(rows[1], /CRT PREVIEW EFFECT ◀ ON ▶/);
+
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+
+  assert.deepEqual(harness.settingsServer.requests, [
+    { changes: [{ level: 'global', key: 'preview.crt', value: false }] },
+  ]);
+  assert.match(harness.settingsServer.text, /\nglobal\.preview\.crt=false\n/);
+  assert.equal(harness.api.effectiveSetting('preview.crt', 'nes'), false);
+  assert.match(settingsRowTexts(harness)[1], /◀ OFF ▶/);
+  assert.equal(harness.api.state.activeDiscoveryIndex, 1);
+
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.state.discoveryMode, null);
+  assert.equal(harness.elements.get('es-settings-btn').textContent, 'SETTINGS');
+});
+
+test('THIS SYSTEM lists only system-level settings and INHERIT removes the override', async () => {
+  const { harness } = await settingsHarness({ settingsText: 'global.preview.crt=false\n' });
+  await harness.api.showSettingsMenu();
+
+  harness.api.adjustActiveSetting(1);
+  let rows = settingsRowTexts(harness);
+  assert.match(rows[0], /SYSTEM · nes/);
+  const systemLevelKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('system'));
+  assert.equal(rows.length, 1 + systemLevelKeys.length);
+  assert.match(rows[1], /CRT PREVIEW EFFECT ◀ INHERIT · OFF ▶/);
+
+  harness.api.moveGameSelection(1);
+  harness.api.adjustActiveSetting(1);
+  await harness.api.state.settingsSaveChain;
+  assert.deepEqual(harness.settingsServer.requests.at(-1), {
+    changes: [{ level: 'system', systemId: 'nes', key: 'preview.crt', value: true }],
+  });
+  assert.equal(harness.api.effectiveSetting('preview.crt', 'nes'), true);
+  assert.equal(harness.api.effectiveSetting('preview.crt', 'snes'), false);
+
+  harness.api.adjustActiveSetting(-1);
+  await harness.api.state.settingsSaveChain;
+  assert.equal(harness.settingsServer.requests.at(-1).changes[0].value, null);
+  assert.doesNotMatch(harness.settingsServer.text, /^nes\.preview\.crt=/m);
+  rows = settingsRowTexts(harness);
+  assert.match(rows[1], /INHERIT · OFF/);
+});
+
+test('preview settings control video autoplay and the CRT effect, including live changes', async () => {
+  const noCrt = await settingsHarness({ settingsText: 'global.preview.crt=false\n' });
+  assert.ok(noCrt.harness.video.src.endsWith('v.mp4'));
+  await flushAsync();
+  assert.deepEqual(noCrt.harness.crt.attached, []);
+
+  const noAutoplay = await settingsHarness({ settingsText: 'nes.preview.autoplay=false\n' });
+  assert.equal(noAutoplay.harness.video.src, '');
+  assert.ok(noAutoplay.harness.images.length > 0);
+
+  const live = await settingsHarness();
+  await flushAsync();
+  assert.equal(live.harness.crt.attached.length, 1);
+  await live.harness.api.showSettingsMenu();
+  live.harness.api.moveGameSelection(1);
+  live.harness.api.adjustActiveSetting(1);
+  await flushAsync();
+  assert.equal(live.harness.crt.attached.length, 1, 'CRT is not re-attached after being switched off');
+  assert.ok(live.harness.crt.detachCount > 0);
+  assert.equal(live.harness.api.state.discoveryMode, 'settings', 'the settings rows keep the sidebar');
+});
+
+test('a failed save reports a status and falls back to the saved settings', async () => {
+  const { harness } = await settingsHarness({ settingsPutFails: true, console: QUIET_CONSOLE });
+  await harness.api.showSettingsMenu();
+  harness.api.moveGameSelection(1);
+  harness.api.adjustActiveSetting(1);
+  assert.equal(harness.api.effectiveSetting('preview.crt'), false, 'the change applies locally first');
+  await harness.api.state.settingsSaveChain;
+
+  assert.match(harness.elements.get('es-status-text').textContent, /SETTINGS COULD NOT BE SAVED/);
+  assert.equal(harness.api.effectiveSetting('preview.crt'), true);
+  assert.match(settingsRowTexts(harness)[1], /◀ ON ▶/);
+});
+
+test('ignored settings lines are reported at startup and in Library Health', async () => {
+  const harness = createHarness({ settingsText: 'global.made.up=1\nglobal.preview.crt=false\n' });
+  await harness.api.loadSettings({ report: true });
+  assert.match(harness.elements.get('es-status-text').textContent, /1 SETTINGS LINE WAS IGNORED/);
+  assert.equal(harness.api.effectiveSetting('preview.crt'), false);
+
+  harness.api.state.systems = [];
+  harness.api.state.detectedSystems = [];
+  await harness.api.showLibraryDiagnostics();
+  const reportText = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(reportText, /SETTINGS/);
+  assert.match(reportText, /1 IGNORED LINES IN settings\/lobby240p\.conf/);
+  assert.match(reportText, /LINE 1: Unknown setting "made\.up"/);
+});
+
+test('an unusable settings file keeps defaults and says so', async () => {
+  const harness = createHarness({ settingsText: 'global.preview.crt=false\n', settingsReadError: 'Settings file rejected: symlink' });
+  await harness.api.loadSettings({ report: true });
+  assert.match(harness.elements.get('es-status-text').textContent, /DEFAULTS ARE ACTIVE/);
 });

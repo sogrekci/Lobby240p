@@ -91,7 +91,7 @@ test('serializing an unchanged model reproduces the file, including CRLF and a m
   for (const text of ['a=1\n# c\n\nglobal.preview.crt=true\n', 'global.preview.crt=true\r\n# c\r\n', 'global.preview.crt=true', '']) {
     assert.equal(conf.serializeConf(conf.parseConf(text)), text, JSON.stringify(text));
   }
-  assert.equal(conf.serializeConf(conf.parseConf('﻿global.preview.crt=true\n')), 'global.preview.crt=true\n');
+  assert.equal(conf.serializeConf(conf.parseConf('\uFEFFglobal.preview.crt=true\n')), 'global.preview.crt=true\n');
 });
 
 test('setEntry replaces in place, keeps comments and invalid lines, and inserts next to its scope', () => {
@@ -363,4 +363,13 @@ test('an unsafe settings file is reported by GET and never overwritten by PUT', 
   const result = await putSettings({ changes: [{ level: 'global', key: 'preview.crt', value: true }] });
   assert.equal(result.status, 409);
   assert.equal(fs.readFileSync(outside, 'utf8'), 'global.preview.crt=false\n');
+});
+
+test('in the default file every global setting is written under its own template line', () => {
+  const model = conf.parseConf(schema.createDefaultConfText());
+  conf.setEntry(model, conf.globalScope(), 'ui.fullscreenPrompt', 'false');
+  conf.setEntry(model, conf.globalScope(), 'preview.crt', 'false');
+  const lines = conf.serializeConf(model).split('\n');
+  assert.equal(lines[lines.indexOf('# global.preview.crt=true') + 1], 'global.preview.crt=false');
+  assert.equal(lines[lines.indexOf('# global.ui.fullscreenPrompt=true') + 1], 'global.ui.fullscreenPrompt=false');
 });

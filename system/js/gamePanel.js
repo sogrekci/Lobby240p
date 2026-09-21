@@ -120,6 +120,39 @@ function fallbackFromVideo(game, mediaGeneration, videoUrl) {
   showGameImage(game, mediaGeneration);
 }
 
+// Starts the preview video. With sound enabled, browsers may still refuse
+// unmuted autoplay; the video then retries muted before falling back to art.
+function playPreviewVideo(game, mediaGeneration, { crt, audio }) {
+  const videoUrl = encodeUrlPath(game.video);
+  const stillCurrent = () => ownsMediaGeneration(mediaGeneration, game) &&
+    el.gameVideo.getAttribute('src') === videoUrl;
+  el.gameVideo.loop = false;
+  el.gameVideo.muted = !audio;
+  el.gameVideo.onended = () => fallbackFromVideo(game, mediaGeneration, videoUrl);
+  el.gameVideo.onerror = () => fallbackFromVideo(game, mediaGeneration, videoUrl);
+  el.gameVideo.src = videoUrl;
+  el.gameVideo.classList.add('visible');
+
+  const start = (allowMutedRetry) => {
+    try {
+      Promise.resolve(el.gameVideo.play()).then(() => {
+        if (!stillCurrent()) return;
+        if (crt) window.CRTVideoEffect?.attach(el.gameVideo);
+      }).catch(() => {
+        if (allowMutedRetry && stillCurrent()) {
+          el.gameVideo.muted = true;
+          start(false);
+        } else {
+          fallbackFromVideo(game, mediaGeneration, videoUrl);
+        }
+      });
+    } catch (e) {
+      fallbackFromVideo(game, mediaGeneration, videoUrl);
+    }
+  };
+  start(!el.gameVideo.muted);
+}
+
 function selectGame(game, systemGeneration = state.systemGeneration) {
   if (!game) { clearGamePanel(); return; }
   const currentSystem = state.systems[state.currentIndex];
@@ -131,31 +164,21 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   LobbyLibraryState.setSelection(currentSystem.id, game.romPath);
   updateFavoriteButton(game, systemGeneration);
 
-  const activeIdx = state.filteredGames.indexOf(game);
-  setActiveListRow(activeIdx);
+  // A sidebar view (e.g. SETTINGS) may own the list while the game stays shown.
+  if (!state.discoveryMode) setActiveListRow(state.filteredGames.indexOf(game));
 
   // The library may finish loading beneath the entry artwork, but media decode,
   // autoplay, and CRT work wait until the user actually enters the launcher.
   // The lobby:entered handler below resumes this same generation-owned path.
   if (!isLauncherInputBlocked()) {
-    // When a video exists it is shown immediately (not the image) and plays
-    // once to the end (no loop); when it ends or fails to load, the image
-    // is shown and stays.
-    if (game.video) {
-      const videoUrl = encodeUrlPath(game.video);
-      el.gameVideo.loop = false;
-      el.gameVideo.onended = () => fallbackFromVideo(game, mediaGeneration, videoUrl);
-      el.gameVideo.onerror = () => fallbackFromVideo(game, mediaGeneration, videoUrl);
-      el.gameVideo.src = videoUrl;
-      el.gameVideo.classList.add('visible');
-      try {
-        Promise.resolve(el.gameVideo.play()).then(() => {
-          if (!ownsMediaGeneration(mediaGeneration, game) || el.gameVideo.getAttribute('src') !== videoUrl) return;
-          window.CRTVideoEffect?.attach(el.gameVideo);
-        }).catch(() => fallbackFromVideo(game, mediaGeneration, videoUrl));
-      } catch (e) {
-        fallbackFromVideo(game, mediaGeneration, videoUrl);
-      }
+    // When a video exists (and autoplay is on) it is shown immediately instead
+    // of the image and plays once to the end (no loop); when it ends or fails
+    // to load, the image is shown and stays.
+    if (game.video && effectiveSetting('preview.autoplay', currentSystem.id)) {
+      playPreviewVideo(game, mediaGeneration, {
+        crt: effectiveSetting('preview.crt', currentSystem.id),
+        audio: effectiveSetting('preview.audio'),
+      });
     } else {
       showGameImage(game, mediaGeneration);
     }

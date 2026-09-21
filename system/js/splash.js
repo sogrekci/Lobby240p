@@ -11,22 +11,48 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   }, 450); // after the fade, remove it from the DOM and start the preview lifecycle
 });
 
-// Fullscreen prompt: a translucent overlay above the splash. When "Never
-// Lecture Me Again!" is checked the choice is stored in localStorage and the
-// prompt is not shown again. Keyboard-usable: Up/Down switch between the
-// buttons and Enter activates the selected one (the checkbox is deliberately
-// unreachable by keyboard: tabindex="-1" and this custom navigation skips it).
+// Fullscreen prompt: a translucent overlay above the splash, controlled by the
+// ui.fullscreenPrompt setting (settings/lobby240p.conf). Checking "Never
+// Lecture Me Again!" saves that setting as false. The overlay stays hidden
+// ("pending") until the setting is known; if the server cannot be asked, a
+// localStorage cache of the last known value is used. Keyboard-usable: Up/Down
+// switch between the buttons and Enter activates the selected one (the
+// checkbox is deliberately unreachable by keyboard: tabindex="-1" and this
+// custom navigation skips it).
 (function initFullscreenPrompt() {
-  const STORAGE_KEY = 'lobby240p_skip_fullscreen_prompt';
+  const CACHE_KEY = 'lobby240p_skip_fullscreen_prompt';
   const overlay = document.getElementById('fullscreen-prompt');
   if (!overlay) return;
+  overlay.classList.add('pending');
 
-  let skipSaved = false;
-  try { skipSaved = localStorage.getItem(STORAGE_KEY) === 'true'; } catch (e) {}
-  if (skipSaved) {
+  function cachedPromptEnabled() {
+    try { return localStorage.getItem(CACHE_KEY) !== 'true'; } catch (e) { return true; }
+  }
+
+  async function promptEnabled() {
+    try {
+      const response = await fetch('/api/settings');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const value = (await response.json())?.global?.['ui.fullscreenPrompt']?.value;
+      if (typeof value === 'boolean') return value;
+    } catch (e) {
+      // Fall back to the cached preference.
+    }
+    return cachedPromptEnabled();
+  }
+
+  function removeOverlay() {
     overlay.remove();
     document.getElementById('splash-screen')?.focus({ preventScroll: true });
-    return;
+  }
+
+  function saveNeverAgain() {
+    try { localStorage.setItem(CACHE_KEY, 'true'); } catch (e) {}
+    fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ changes: [{ level: 'global', key: 'ui.fullscreenPrompt', value: false }] }),
+    }).catch(() => {});
   }
 
   const checkbox = document.getElementById('fs-dont-ask-checkbox');
@@ -39,12 +65,20 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
     buttons.forEach((btn, i) => btn.classList.toggle('selected', i === selectedIndex));
     buttons[selectedIndex].focus({ preventScroll: true });
   }
-  updateSelection(); // the big button is selected by default
+
+  promptEnabled().then((enabled) => {
+    // If the user already entered the launcher while the setting was loading,
+    // the prompt is no longer relevant.
+    if (!enabled || !document.getElementById('splash-screen')) {
+      removeOverlay();
+      return;
+    }
+    overlay.classList.remove('pending');
+    updateSelection(); // the big button is selected by default
+  });
 
   function dismiss() {
-    if (checkbox.checked) {
-      try { localStorage.setItem(STORAGE_KEY, 'true'); } catch (e) {}
-    }
+    if (checkbox.checked) saveNeverAgain();
     overlay.classList.add('hidden');
     setTimeout(() => {
       overlay.remove();
@@ -66,7 +100,8 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!document.body.contains(overlay)) return; // already dismissed
+    // Not shown yet, or already dismissed.
+    if (!document.body.contains(overlay) || overlay.classList.contains('pending')) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
       selectedIndex = selectedIndex === 0 ? 1 : 0; // only two options, so toggling is enough

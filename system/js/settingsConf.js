@@ -178,8 +178,8 @@
 
   // Sets scope.key=value. The last existing line for that target is replaced in
   // place (earlier duplicates are left alone; they were already overridden).
-  // A new line goes after the last entry with the same scope, else after a
-  // commented-out template line for the same target ("# global.x.y=default"),
+  // A new line goes after the commented-out template line for the same target
+  // ("# global.x.y=default"), else after the last entry with the same scope,
   // else at the end.
   function setEntry(model, scope, key, value) {
     assertTarget(scope, key, value);
@@ -192,21 +192,23 @@
       }
     }
 
+    // Prefer the documented template line for this exact target, so a global
+    // setting lands under its own description; then group with the same scope.
     let insertAt = -1;
+    const templatePrefix = `${formatScope(scope)}.${key}=`;
     for (let index = model.lines.length - 1; index >= 0; index--) {
       const line = model.lines[index];
-      if (line.type === 'entry' && scopeId(line.scope) === scopeId(scope)) {
+      const commented = line.type === 'comment' ? line.raw.trim().replace(/^[#;]\s*/, '') : '';
+      // A template line is exactly "# <scope>.<key>=<value>" with nothing after it.
+      if (commented.startsWith(templatePrefix) && !/\s/.test(commented.slice(templatePrefix.length))) {
         insertAt = index + 1;
         break;
       }
     }
     if (insertAt < 0) {
-      const templatePrefix = `${formatScope(scope)}.${key}=`;
       for (let index = model.lines.length - 1; index >= 0; index--) {
         const line = model.lines[index];
-        const commented = line.type === 'comment' ? line.raw.trim().replace(/^[#;]\s*/, '') : '';
-        // A template line is exactly "# <scope>.<key>=<value>" with nothing after it.
-        if (commented.startsWith(templatePrefix) && !/\s/.test(commented.slice(templatePrefix.length))) {
+        if (line.type === 'entry' && scopeId(line.scope) === scopeId(scope)) {
           insertAt = index + 1;
           break;
         }

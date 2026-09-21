@@ -279,6 +279,7 @@ function renderDiagnosticsReport(report, generation) {
   appendDiagnosticSection(root, 'UNSUPPORTED', [
     report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${report.unsupported.length} SYSTEMS CANNOT LAUNCH`,
   ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
+  appendSettingsDiagnostics(root);
   el.sidebarTitle.textContent = 'LIBRARY HEALTH';
   el.sidebarList.innerHTML = '';
   el.sidebarList.appendChild(root);
@@ -316,6 +317,7 @@ async function showLibraryDiagnostics() {
     return result;
   }));
   const biosResults = await analyzeDiagnosticBios(systems);
+  await loadSettings();
   if (state.discoveryMode !== 'diagnostics' || generation !== state.systemGeneration) return;
   renderDiagnosticsReport(LobbyLibraryDiagnostics.deriveReport(systemResults, biosResults), generation);
 }
@@ -415,7 +417,9 @@ function renderRecentEntries(entries, generation) {
 
 for (const [mode, button] of Object.entries(discoveryButtons)) {
   button.addEventListener('click', () => {
-    const action = mode === 'diagnostics' ? showLibraryDiagnostics() : showDiscoveryGames(mode);
+    const action = mode === 'diagnostics'
+      ? showLibraryDiagnostics()
+      : mode === 'settings' ? showSettingsMenu() : showDiscoveryGames(mode);
     action.catch((error) => {
       console.error(`Discovery view failed (${mode}):`, error);
       if (state.discoveryMode === mode) {

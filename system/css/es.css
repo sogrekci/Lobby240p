@@ -41,6 +41,8 @@
   transition: opacity 0.3s ease;
 }
 #fullscreen-prompt.hidden{ opacity: 0; pointer-events: none; }
+/* Hidden until the ui.fullscreenPrompt setting is known (splash.js). */
+#fullscreen-prompt.pending{ display: none; }
 
 .fs-prompt-buttons{
   width: 418px; height: 418px;
@@ -132,7 +134,19 @@
 .es-library-btn:hover:not(:disabled),
 .es-library-btn.active{ color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.2); }
 .es-library-btn:disabled{ cursor: default; opacity: 0.55; }
-.es-health-btn{ grid-column: 1 / -1; }
+.es-health-btn{ grid-column: span 2; }
+
+/* SETTINGS view rows: label on the left, the value (with change arrows) on
+   the right. Inherited values are dimmed. */
+.es-settings-row{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 13px 12px; font-size: 11px;
+}
+.es-settings-label{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.es-settings-value{ flex: none; color: #fff; }
+.es-settings-value.inherited{ color: var(--card-ink-muted); }
+.es-settings-row:first-child{ margin-bottom: 10px; border: 1px solid rgba(232, 121, 249, 0.35); }
+.es-settings-hint{ font-size: 9px; white-space: pre-line; }
 
 .es-sidebar-list{
   flex: 1; min-height: 0; overflow-y: auto; padding: 12px;

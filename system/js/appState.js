@@ -15,6 +15,7 @@ const DISCOVERY_MODES = Object.freeze({
   'never-played': { label: 'NEVER PLAYED', ariaLabel: 'Never played games' },
   forgotten: { label: 'FORGOTTEN', ariaLabel: 'Forgotten games' },
   diagnostics: { label: 'LIBRARY HEALTH', ariaLabel: 'Library health report' },
+  settings: { label: 'SETTINGS', ariaLabel: 'Settings' },
 });
 
 const state = {
@@ -43,6 +44,11 @@ const state = {
   activeDiscoveryIndex: -1,
   activationSource: null,
   gamepadNavigation: null,
+  // Client copy of settings/lobby240p.conf (see settingsView.js). Entries use
+  // the settingsSchema shape: { scope: { level, systemId, gamePath }, key, value }.
+  settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
+  settingsMenu: null, // { level, context } while the SETTINGS view owns the sidebar
+  settingsSaveChain: Promise.resolve(),
 };
 
 // RECENT was the first cross-system library view. Retain its read-only state
@@ -69,6 +75,7 @@ const el = {
   neverPlayedBtn: document.getElementById('es-never-played-btn'),
   forgottenBtn: document.getElementById('es-forgotten-btn'),
   healthBtn: document.getElementById('es-health-btn'),
+  settingsBtn: document.getElementById('es-settings-btn'),
   surpriseBtn: document.getElementById('es-surprise-btn'),
   sidebarList: document.getElementById('es-sidebar-list'),
 
@@ -97,6 +104,7 @@ const discoveryButtons = Object.freeze({
   'never-played': el.neverPlayedBtn,
   forgotten: el.forgottenBtn,
   diagnostics: el.healthBtn,
+  settings: el.settingsBtn,
 });
 
 function hideStatus(scope = null) {

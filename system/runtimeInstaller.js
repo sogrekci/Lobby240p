@@ -1,0 +1,178 @@
+'use strict';
+
+// Installs an EmulatorJS version from its manifest into
+// runtime/emulatorjs/<version>/, one job at a time.
+//
+// 1. Plan: the manifest's shared files plus the requested cores (all of them,
+//    or the default core of each requested EmulatorJS system with every
+//    variant and report). Files already present and verified are skipped.
+// 2. Download each file from the versioned CDN into
+//    runtime/emulatorjs-downloads/<version>-<job>/ and check its size and
+//    SHA-256 against the manifest (retried, never trusted unverified).
+// 3. Only when every file verified: move them into the version folder,
+//    loader.js last, so a new version is never recognized half-installed.
+//    The download folder is removed on success, failure and cancellation.
+
+const crypto = require('crypto');
+const runtimeApi = require('./js/emulatorjsRuntime');
+
+const CONCURRENCY = 4;
+const RETRIES = 3;
+
+class InstallError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'InstallError';
+    this.code = code;
+  }
+}
+
+function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.fetch, cdnDataUrl = runtimeApi.cdnDataUrl }) {
+  let job = null;
+  let nextJobId = 1;
+
+  // Download folders left by an interrupted process are never resumed.
+  try { dataStore.removeDirectory('runtime', 'emulatorjs-downloads'); } catch (error) { /* nothing to clean */ }
+
+  function publicJob() {
+    if (!job) return null;
+    const { controller, done, ...rest } = job;
+    return { ...rest };
+  }
+
+  // Default core of an EmulatorJS system id (or core name) in a manifest.
+  function defaultCore(manifest, ejsSystem) {
+    const listed = manifest.systems[ejsSystem];
+    if (Array.isArray(listed) && listed.length > 0) return listed[0];
+    return Object.values(manifest.systems).some((cores) => cores.includes(ejsSystem)) ? ejsSystem : null;
+  }
+
+  function plan(version, scope, ejsSystems) {
+    const manifest = inventory.loadManifest(version);
+    if (!manifest) throw new InstallError('unknown-version', `No manifest for EmulatorJS ${version}`);
+    let cores;
+    if (scope === 'all') {
+      cores = [...manifest.cores];
+    } else if (scope === 'mine') {
+      if (!Array.isArray(ejsSystems) || !ejsSystems.every((id) => typeof id === 'string')) {
+        throw new InstallError('invalid-request', 'systems must be a list of EmulatorJS system ids');
+      }
+      cores = [...new Set(ejsSystems.map((id) => defaultCore(manifest, id)).filter((core) => core && manifest.cores.includes(core)))];
+    } else {
+      throw new InstallError('invalid-request', 'scope must be "mine" or "all"');
+    }
+    const wanted = manifest.files.filter((file) => !file.core || cores.includes(file.core));
+
+    // Skip what is already installed and verified.
+    const installed = inventory.listInstalled().find((entry) => entry.version === version);
+    const verifiedCores = new Set(installed?.cores || []);
+    const sharedOk = installed?.sharedComplete === true && installed.label !== 'unverified';
+    const files = wanted.filter((file) => (file.core ? !verifiedCores.has(file.core) : !sharedOk));
+    return { manifest, cores, files };
+  }
+
+  async function downloadVerified(url, file, signal) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const response = await fetchImpl(url, { signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = Buffer.from(await response.arrayBuffer());
+        if (data.length !== file.size) throw new Error(`size ${data.length}, expected ${file.size}`);
+        const sha256 = crypto.createHash('sha256').update(data).digest('hex');
+        if (sha256 !== file.sha256) throw new Error('SHA-256 mismatch');
+        return data;
+      } catch (error) {
+        if (signal.aborted) throw new InstallError('cancelled', 'Installation cancelled');
+        if (attempt >= RETRIES) throw new InstallError('download-failed', `${file.path}: ${error.message}`);
+        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      }
+    }
+  }
+
+  async function run(current, planned) {
+    const { version } = current;
+    const base = cdnDataUrl(version);
+    const downloadDir = `emulatorjs-downloads/${version}-${current.id}`;
+    try {
+      let next = 0;
+      let firstError = null;
+      const worker = async () => {
+        while (next < planned.files.length && !current.controller.signal.aborted) {
+          const file = planned.files[next++];
+          try {
+            const data = await downloadVerified(base + file.path, file, current.controller.signal);
+            if (current.controller.signal.aborted) break;
+            dataStore.writeFile('runtime', `${downloadDir}/${file.path}`, data);
+            current.doneFiles++;
+            current.doneBytes += file.size;
+          } catch (error) {
+            // Stop the other workers; cleanup waits until all have settled.
+            firstError = firstError || error;
+            current.controller.abort();
+          }
+        }
+      };
+      await Promise.allSettled(Array.from({ length: Math.min(CONCURRENCY, planned.files.length) }, worker));
+      if (firstError && firstError.code !== 'cancelled') throw firstError;
+      if (current.controller.signal.aborted) throw new InstallError('cancelled', 'Installation cancelled');
+
+      current.status = 'finishing';
+      const ordered = [...planned.files].sort((a, b) => (a.path === 'loader.js') - (b.path === 'loader.js'));
+      for (const file of ordered) {
+        dataStore.moveFile('runtime', `${downloadDir}/${file.path}`, `emulatorjs/${version}/${file.path}`);
+      }
+      current.status = 'done';
+    } catch (error) {
+      current.status = error.code === 'cancelled' ? 'cancelled' : 'failed';
+      current.error = error.message;
+      if (current.status === 'failed') console.error('Runtime install failed:', error);
+    } finally {
+      // Only one job runs at a time, so the whole downloads folder can go.
+      try { dataStore.removeDirectory('runtime', 'emulatorjs-downloads'); } catch (error) { /* retried at next start */ }
+      current.finishedAt = new Date().toISOString();
+    }
+  }
+
+  // Starts a job and returns it; throws InstallError for bad requests or
+  // while another job is running.
+  function start({ version, scope, systems } = {}) {
+    if (job && (job.status === 'running' || job.status === 'finishing')) {
+      throw new InstallError('busy', 'Another installation is running');
+    }
+    if (!runtimeApi.isValidVersion(version)) throw new InstallError('invalid-request', 'Invalid version');
+    const planned = plan(version, scope, systems);
+    const current = {
+      id: nextJobId++,
+      version,
+      scope,
+      cores: planned.cores,
+      status: 'running',
+      totalFiles: planned.files.length,
+      doneFiles: 0,
+      totalBytes: planned.files.reduce((sum, file) => sum + file.size, 0),
+      doneBytes: 0,
+      error: null,
+      startedAt: new Date().toISOString(),
+      finishedAt: null,
+      controller: new AbortController(),
+    };
+    job = current;
+    current.done = run(current, planned);
+    return publicJob();
+  }
+
+  function cancel() {
+    if (!job || (job.status !== 'running')) return false;
+    job.controller.abort();
+    return true;
+  }
+
+  // For tests: resolves when the current job has finished.
+  function whenIdle() {
+    return job?.done || Promise.resolve();
+  }
+
+  return Object.freeze({ plan, start, cancel, status: publicJob, whenIdle, defaultCore });
+}
+
+module.exports = { InstallError, createRuntimeInstaller };

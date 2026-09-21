@@ -202,7 +202,43 @@ function createDataStore(archiveRoot) {
     return writeFile(area, relativePath, text);
   }
 
-  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText });
+  // Moves a file within one area (e.g. from a download folder into place).
+  // Both paths get the same checks as writes; the rename is atomic on the
+  // same filesystem and replaces an existing plain file.
+  function moveFile(area, fromPath, toPath) {
+    areaRoot(area);
+    const source = resolveTarget(area, fromPath, false);
+    if (!source || !lstatOrNull(source)?.isFile()) {
+      throw new DataStoreError('invalid-path', 'Source file does not exist');
+    }
+    const target = resolveTarget(area, toPath, true);
+    fs.renameSync(source, target);
+    return target;
+  }
+
+  // Deletes a directory tree inside an area. The directory itself and every
+  // entry are checked with lstat; symlinks are unlinked, never followed.
+  function removeDirectory(area, relativePath) {
+    const segments = parseRelativePath(relativePath);
+    const dir = ensureAreaRoot(area, false);
+    if (!dir) return false;
+    let current = dir;
+    for (const segment of segments) {
+      current = path.join(current, segment);
+      const stats = lstatOrNull(current);
+      if (!stats) return false;
+      if (stats.isSymbolicLink() || !stats.isDirectory()) {
+        throw new DataStoreError('unsafe-path', 'Not a plain directory');
+      }
+    }
+    if (!isPathContained(dir, current) || current === dir) {
+      throw new DataStoreError('invalid-path', 'Refusing to remove the area itself');
+    }
+    fs.rmSync(current, { recursive: true, force: true });
+    return true;
+  }
+
+  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeDirectory });
 }
 
 module.exports = {

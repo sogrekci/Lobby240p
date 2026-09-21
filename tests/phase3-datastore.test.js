@@ -152,3 +152,33 @@ test('data areas are never served as static files', async () => {
     assert.doesNotMatch(await response.text(), /secret=1/);
   }
 });
+
+test('moveFile moves within an area with the same checks; removeDirectory stays inside', (t) => {
+  const store = createDataStore(ARCHIVE);
+  store.writeText('runtime', 'downloads/job/cores/a.data', 'A');
+  store.writeText('runtime', 'emulatorjs/4.2.3/cores/a.data', 'old');
+  store.moveFile('runtime', 'downloads/job/cores/a.data', 'emulatorjs/4.2.3/cores/a.data');
+  assert.equal(store.readText('runtime', 'emulatorjs/4.2.3/cores/a.data'), 'A');
+  assert.equal(store.readText('runtime', 'downloads/job/cores/a.data'), null);
+
+  assert.throws(() => store.moveFile('runtime', 'downloads/job/missing', 'emulatorjs/x'), { code: 'invalid-path' });
+  assert.throws(() => store.moveFile('runtime', 'emulatorjs/4.2.3/cores/a.data', '../settings/evil'), { code: 'invalid-path' });
+
+  assert.equal(store.removeDirectory('runtime', 'downloads/job'), true);
+  assert.equal(fs.existsSync(path.join(ARCHIVE, 'runtime', 'downloads', 'job')), false);
+  assert.equal(store.removeDirectory('runtime', 'downloads/nothing'), false);
+  for (const bad of ['..', '../games', '', 'emulatorjs/4.2.3/cores/a.data']) {
+    assert.throws(() => store.removeDirectory('runtime', bad), JSON.stringify(bad));
+  }
+  assert.ok(fs.existsSync(path.join(ARCHIVE, 'games')));
+
+  if (symlinksAvailable) {
+    fs.mkdirSync(path.join(OUTSIDE, 'keep'), { recursive: true });
+    fs.writeFileSync(path.join(OUTSIDE, 'keep', 'file'), 'keep');
+    fs.symlinkSync(path.join(OUTSIDE, 'keep'), path.join(ARCHIVE, 'runtime', 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
+    assert.throws(() => store.removeDirectory('runtime', 'linked'), { code: 'unsafe-path' });
+    assert.equal(fs.readFileSync(path.join(OUTSIDE, 'keep', 'file'), 'utf8'), 'keep');
+  } else {
+    t.diagnostic('symlink part skipped');
+  }
+});

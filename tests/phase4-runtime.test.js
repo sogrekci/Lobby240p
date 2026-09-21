@@ -146,3 +146,27 @@ test('GET /api/runtime reports the reference, downloadable versions, installs an
   assert.ok(installed.issues.some((issue) => issue.startsWith('loader.js: wrong')));
   assert.equal((await get('/api/runtime', { method: 'POST' })).status, 405);
 });
+
+test('the install API validates requests without starting a download', async () => {
+  const status = await (await get('/api/runtime/install')).json();
+  assert.deepEqual(status, { job: null });
+
+  const post = (body) => get('/api/runtime/install', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal((await post({ version: '4.2.9', scope: 'all' })).status, 404);
+  assert.equal((await post({ version: 'stable', scope: 'all' })).status, 400);
+  assert.equal((await post({ version: '4.2.3', scope: 'some' })).status, 400);
+  assert.equal((await post({ version: '4.2.3', scope: 'mine', systems: 'nes' })).status, 400);
+  assert.equal((await post([])).status, 400);
+  assert.equal((await get('/api/runtime/install', { method: 'PUT' })).status, 405);
+
+  const cancel = await (await get('/api/runtime/install', { method: 'DELETE' })).json();
+  assert.equal(cancel.cancelled, false);
+
+  const runtime = await (await get('/api/runtime')).json();
+  const reference = runtime.downloadable.find((entry) => entry.version === '4.2.3');
+  assert.ok(reference.sharedBytes > 0);
+  assert.ok(reference.coreBytes.fceumm > 0);
+  assert.equal(reference.sharedBytes + Object.values(reference.coreBytes).reduce((a, b) => a + b, 0), reference.totalBytes);
+});

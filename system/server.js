@@ -27,6 +27,7 @@ const settingsSchema = require('./js/settingsSchema');
 const libraryState = require('./js/libraryState');
 const emulatorJsRuntime = require('./js/emulatorjsRuntime');
 const { createRuntimeInventory } = require('./runtimeInventory');
+const { createRuntimeInstaller } = require('./runtimeInstaller');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -57,6 +58,8 @@ const runtimeInventory = createRuntimeInventory({
   manifestDir: EMULATORJS_MANIFEST_DIR,
   dataStore,
 });
+const runtimeInstaller = createRuntimeInstaller({ inventory: runtimeInventory, dataStore });
+const MAX_INSTALL_BODY_BYTES = 16 * 1024;
 
 // The frontend currently checks ROMs in chunks of 300. These limits leave
 // ample headroom for normal use while bounding memory and synchronous stat
@@ -700,12 +703,38 @@ function getRuntime(req, res) {
   for (const version of downloadable) coreTables[version] = runtimeInventory.loadManifest(version).systems;
   sendJson(res, 200, {
     reference: emulatorJsRuntime.REFERENCE_VERSION,
-    downloadable: downloadable.map((version) => ({
-      version,
-      totalBytes: runtimeInventory.loadManifest(version).totalBytes,
-    })),
+    downloadable: downloadable.map((version) => {
+      // Sizes let the UI show what an install will download.
+      const manifest = runtimeInventory.loadManifest(version);
+      const coreBytes = {};
+      let sharedBytes = 0;
+      for (const file of manifest.files) {
+        if (file.core) coreBytes[file.core] = (coreBytes[file.core] || 0) + file.size;
+        else sharedBytes += file.size;
+      }
+      return { version, totalBytes: manifest.totalBytes, sharedBytes, coreBytes };
+    }),
     installed,
     coreTables,
+    job: runtimeInstaller.status(),
+  });
+}
+
+// Body: { version, scope: "mine" | "all", systems: [EmulatorJS system ids] }.
+// Answers 202 with the job; progress is read with GET /api/runtime/install.
+function startRuntimeInstall(req, res) {
+  readJsonBody(req, res, MAX_INSTALL_BODY_BYTES, '/api/runtime/install', (payload) => {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return sendJson(res, 400, { error: 'invalid request' });
+    }
+    try {
+      const job = runtimeInstaller.start({ version: payload.version, scope: payload.scope, systems: payload.systems });
+      sendJson(res, 202, { job });
+    } catch (error) {
+      if (!error.code) throw error;
+      const status = error.code === 'busy' ? 409 : error.code === 'unknown-version' ? 404 : 400;
+      sendJson(res, status, { error: error.message, code: error.code });
+    }
   });
 }
 
@@ -799,6 +828,13 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/exists') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return checkExists(req, res);
+    }
+
+    if (requestPath === '/api/runtime/install') {
+      if (req.method === 'GET') return sendJson(res, 200, { job: runtimeInstaller.status() });
+      if (req.method === 'POST') return startRuntimeInstall(req, res);
+      if (req.method === 'DELETE') return sendJson(res, 200, { cancelled: runtimeInstaller.cancel(), job: runtimeInstaller.status() });
+      return methodNotAllowed(res, ['GET', 'POST', 'DELETE']);
     }
 
     if (requestPath === '/api/runtime') {
@@ -923,6 +959,7 @@ module.exports = {
   RUNTIME_DIR,
   EMULATORJS_MANIFEST_DIR,
   runtimeInventory,
+  runtimeInstaller,
   OFFLINE_PLAYER_CSP,
   MAX_EXISTS_BODY_BYTES,
   MAX_EXISTS_PATHS,

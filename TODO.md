@@ -280,46 +280,83 @@ views and LIBRARY HEALTH) instead of opening a modal.
 ## Phase 4 — EmulatorJS runtime
 
 **Goal:** make the emulator runtime reproducible and fully usable offline
-without physically disconnecting, and let users install it with one click.
+without physically disconnecting, let users install it with one click, and let
+them run other EmulatorJS versions side by side.
 
 **Why:** the floating `stable` CDN can change under us; offline use currently
 requires a manual download; and without a consistent runtime, the Phase 5
 player cannot be tested reliably.
 
-- [ ] **Pinned version:** one constant/record of the EmulatorJS version
-  Lobby240p is tested against. CDN URLs use the versioned path instead of
-  `stable`. Verified 2026-09-21: `https://cdn.emulatorjs.org/4.2.3/data/`
-  works and sends CORP/CORS headers compatible with our COEP.
-- [ ] **Runtime source setting** `emulatorjs.source`:
-  - `auto` — pinned CDN first, then local (current behavior, pinned);
-  - `online` — CDN only;
-  - `offline` — local runtime only, no network request at all.
-- [ ] **Local runtime location:** `runtime/emulatorjs/<version>/` served
-  read-only at a stable URL. Keep supporting a manually installed
-  `system/emulators/data/` for backward compatibility (or migrate it — decide).
-- [ ] **One-click installer** (server-side, Node built-ins only):
-  - download the pinned version, show progress in the UI;
-  - verify checksums; a partial or failed download is never treated as
-    installed (download to a temp folder, rename on success);
-  - options: "only cores for my systems" or "everything";
-  - release artifact format verified 2026-09-21: GitHub releases ship a
-    `.7z` (not extractable with Node built-ins), so download the individual
-    files from the versioned CDN path instead (file list still to be
-    determined in Phase 4 design).
-- [ ] **Library Health — runtime section:** local runtime present? version?
-  matches the pinned version? For each detected system, is its core available
-  offline? Missing items link to the installer.
-- [ ] **Licensing:** a downloaded runtime is GPL-3.0; keep its license files
-  and document that Lobby240p does not redistribute it.
+### Decisions (agreed 2026-09-21)
+
+1. **Reference version 4.2.3** (latest stable; see `TESTING.md`). CDN URLs use
+   the versioned path `https://cdn.emulatorjs.org/<version>/data/`, never
+   `stable`.
+2. **`system/emulators/data/` is removed entirely** — no fallback, no Health
+   notice. Nothing was released with it and nobody uses it; `system/` stays
+   application code only. `.gitignore`, README and THIRD_PARTY_NOTICES follow.
+3. **Runtimes live only in `runtime/emulatorjs/<version>/`**; several versions
+   may sit side by side. Any folder containing `loader.js` is detected.
+4. **Our own manifests** (file list, sizes, SHA-256) are committed as data for
+   each downloadable version, produced by a dev-time tool from the versioned
+   CDN. The installer takes both the file list and verification from them.
+   GitHub releases are `.7z` (not extractable with Node built-ins), so files
+   are downloaded individually from the CDN.
+5. **Downloadable in the UI:** the 4.2 series (4.2.0, 4.2.1, 4.2.2, 4.2.3).
+   Anything else (4.3.0-pre, 4.1.1, 4.0.12, custom builds) is installed by
+   hand: extract the release's `data/` contents into
+   `runtime/emulatorjs/<version>/`; README and a UI hint explain how.
+   Minimum supported EmulatorJS is 4.x; 3.x is not supported. (CDN check
+   2026-09-21: 4.3.0-pre, 4.2.0–4.2.3, 4.1.1, 4.0.12 and 3.1.5 exist on the
+   versioned CDN; 4.1.0 and 4.0.0 do not.)
+6. **Setting `emulatorjs.version`**, global and per system (a system can stay
+   on an older version if a core regressed). Default: the reference version.
+   In online mode any CDN version works without downloading.
+7. **Setting `emulatorjs.source`:** `auto` (local runtime of the chosen
+   version if complete, else the versioned CDN), `online` (CDN only),
+   `offline` (local only, never a network request).
+8. **Labels** shown in SETTINGS and Health: `REFERENCE` (4.2.3, tested with
+   Lobby240p), `VERIFIED` (manifest matches, not tested with Lobby240p),
+   `UNVERIFIED` (manual install, no manifest), `INCOMPLETE` (manifest file
+   missing or wrong). A non-reference choice shows "UNTESTED WITH LOBBY240P".
+9. **"Only my systems"** installs each detected system's default core with its
+   `-thread` / `-legacy` variants and `reports/` JSON, plus the shared files.
+   Core files are named `cores/<core>[-thread][-legacy]-wasm.data` (4.2.3
+   source).
+10. **Offline with a missing core:** PLAY is disabled with a
+    `CORE NOT INSTALLED` badge that leads to the installer — no failed launch.
+11. **UI:** a Runtime part in SETTINGS (source, version, INSTALL VERSION with
+    progress) and a runtime section in Library Health.
+12. **No uninstall feature for now:** delete a version folder by hand; Health
+    shows the disk space each version uses.
+
+### Work items
+
+- [ ] Serve `runtime/` read-only at `/runtime/…` with the same containment,
+  symlink and header rules as static files.
+- [ ] Remove `system/emulators/data/` support from `player.js`, `.gitignore`,
+  README and THIRD_PARTY_NOTICES.
+- [ ] Dev-time manifest tool and committed manifests for 4.2.0–4.2.3.
+- [ ] Runtime discovery API: installed versions, completeness per manifest,
+  disk usage, cores available per detected system.
+- [ ] Installer (Node built-ins only): download to a temp folder inside
+  `runtime/`, verify every file, rename on success, report progress; a partial
+  or failed download is never treated as installed; "only my systems" or
+  "everything".
+- [ ] Player loader: source + version resolution per system; offline mode
+  makes no network request.
+- [ ] Settings `emulatorjs.source` and `emulatorjs.version` in the schema and
+  SETTINGS (version choices = installed + downloadable + CDN-known).
+- [ ] `CORE NOT INSTALLED` badge and PLAY gating in offline mode.
+- [ ] Library Health runtime section with labels and disk usage.
+- [ ] README: offline use, other versions, manual installation.
+- [ ] Licensing: a downloaded runtime is GPL-3.0; keep its license files and
+  document that Lobby240p does not redistribute it.
 
 **Acceptance:** with `offline` selected, a game launches with the network
-cable connected and zero requests to the CDN (checked in devtools); installer
-survives interruption; Health reflects runtime state accurately.
-
-**Open questions:** migrate or keep `system/emulators/data/`; checksum
-source (upstream-provided vs. our own recorded hashes); should removing old
-runtime versions be offered? (Pinned version decided: 4.2.3, see
-`TESTING.md`.)
+cable connected and zero requests to the CDN (checked in devtools); a second
+installed version can be selected per system; the installer survives
+interruption; Health reflects runtime state accurately.
 
 **Early probe (start of phase):** a local runtime served from `runtime/`
 loads under COEP in Chrome, Firefox and Safari, including one threaded core

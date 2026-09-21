@@ -45,6 +45,9 @@ const ROMS_DIR = path.join(GAMES_DIR, 'roms');
 // Writable data areas (settings/, saves/, runtime/) live beside games/. They
 // are never served as static files; access goes only through dataStore.
 const dataStore = createDataStore(DATA_ARCHIVE_ROOT);
+// Downloaded EmulatorJS runtimes are served read-only at /runtime/…; the
+// settings/ and saves/ areas are never served.
+const RUNTIME_DIR = dataStore.areaRoot('runtime');
 
 // The frontend currently checks ROMs in chunks of 300. These limits leave
 // ample headroom for normal use while bounding memory and synchronous stat
@@ -690,22 +693,19 @@ function putLibraryState(req, res) {
   });
 }
 
-function resolveStaticPath(requestPath) {
-  let root;
-  let relativeRequestPath;
-
-  if (requestPath === '/system' || requestPath.startsWith('/system/')) {
-    root = SYSTEM_DIR;
-    relativeRequestPath = requestPath.slice('/system'.length);
-  } else if (requestPath === '/games' || requestPath.startsWith('/games/')) {
-    root = GAMES_DIR;
-    relativeRequestPath = requestPath.slice('/games'.length);
-  } else {
-    return null;
+// URL prefix → directory for static serving. Everything else is not served.
+function staticRootFor(requestPath) {
+  for (const [prefix, root] of [['/system', SYSTEM_DIR], ['/games', GAMES_DIR], ['/runtime', RUNTIME_DIR]]) {
+    if (requestPath === prefix || requestPath.startsWith(`${prefix}/`)) return { prefix, root };
   }
+  return null;
+}
 
-  const target = safeJoin(root, relativeRequestPath);
-  if (!target || hasHiddenPathSegment(root, target)) return null;
+function resolveStaticPath(requestPath) {
+  const match = staticRootFor(requestPath);
+  if (!match) return null;
+  const target = safeJoin(match.root, requestPath.slice(match.prefix.length));
+  if (!target || hasHiddenPathSegment(match.root, target)) return null;
   return target;
 }
 
@@ -780,10 +780,7 @@ const server = http.createServer((req, res) => {
       return res.end('404 Not Found');
     }
 
-    const staticRoot = staticRequestPath === '/system' || staticRequestPath.startsWith('/system/')
-      ? SYSTEM_DIR
-      : GAMES_DIR;
-    serveStatic(req, res, filePath, staticRoot);
+    serveStatic(req, res, filePath, staticRootFor(staticRequestPath).root);
   } catch (err) {
     console.error('Request handling error (server keeps running):', err);
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
@@ -859,6 +856,7 @@ module.exports = {
   GAMES_DIR,
   ROMS_DIR,
   dataStore,
+  RUNTIME_DIR,
   MAX_EXISTS_BODY_BYTES,
   MAX_EXISTS_PATHS,
   SETTINGS_FILE,

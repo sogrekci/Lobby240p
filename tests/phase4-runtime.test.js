@@ -1,0 +1,97 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby240p-phase4-runtime-'));
+const ARCHIVE = path.join(TEMP_ROOT, 'archive');
+const OUTSIDE = path.join(TEMP_ROOT, 'outside');
+fs.mkdirSync(path.join(ARCHIVE, 'games', 'roms'), { recursive: true });
+fs.mkdirSync(OUTSIDE, { recursive: true });
+process.env.LOBBY240P_TEST_ARCHIVE_ROOT = ARCHIVE;
+
+const { server, HOST, RUNTIME_DIR } = require('../system/server');
+
+const VERSION_DIR = path.join(ARCHIVE, 'runtime', 'emulatorjs', '4.2.3');
+fs.mkdirSync(path.join(VERSION_DIR, 'cores'), { recursive: true });
+fs.writeFileSync(path.join(VERSION_DIR, 'loader.js'), '/* loader */');
+fs.writeFileSync(path.join(VERSION_DIR, 'cores', 'fceumm-wasm.data'), Buffer.alloc(1000, 7));
+fs.writeFileSync(path.join(VERSION_DIR, 'compression.wasm'), 'wasm');
+fs.mkdirSync(path.join(ARCHIVE, 'runtime', 'emulatorjs', '.install-4.2.2'), { recursive: true });
+fs.writeFileSync(path.join(ARCHIVE, 'runtime', 'emulatorjs', '.install-4.2.2', 'loader.js'), 'partial');
+fs.mkdirSync(path.join(ARCHIVE, 'settings'), { recursive: true });
+fs.writeFileSync(path.join(ARCHIVE, 'settings', 'lobby240p.conf'), 'secret=1');
+fs.writeFileSync(path.join(OUTSIDE, 'outside.js'), 'OUTSIDE');
+
+let baseUrl;
+test.before(async () => {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, HOST, resolve);
+  });
+  baseUrl = `http://${HOST}:${server.address().port}`;
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
+});
+
+const get = (urlPath, options = {}) => fetch(baseUrl + urlPath, { redirect: 'manual', ...options });
+
+test('the runtime area lives beside games/ in the data archive root', () => {
+  assert.equal(RUNTIME_DIR, path.join(ARCHIVE, 'runtime'));
+});
+
+test('runtime files are served read-only with the right types, HEAD and ranges', async () => {
+  const loader = await get('/runtime/emulatorjs/4.2.3/loader.js');
+  assert.equal(loader.status, 200);
+  assert.match(loader.headers.get('content-type'), /application\/javascript/);
+  assert.equal(await loader.text(), '/* loader */');
+
+  assert.equal((await get('/runtime/emulatorjs/4.2.3/compression.wasm')).headers.get('content-type'), 'application/wasm');
+
+  const head = await get('/runtime/emulatorjs/4.2.3/cores/fceumm-wasm.data', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), '1000');
+
+  const range = await get('/runtime/emulatorjs/4.2.3/cores/fceumm-wasm.data', { headers: { Range: 'bytes=0-9' } });
+  assert.equal(range.status, 206);
+  assert.equal((await range.arrayBuffer()).byteLength, 10);
+
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    assert.equal((await get('/runtime/emulatorjs/4.2.3/loader.js', { method })).status, 405, method);
+  }
+});
+
+test('hidden install folders, other data areas and traversal are not served', async () => {
+  for (const urlPath of [
+    '/runtime/emulatorjs/.install-4.2.2/loader.js',
+    '/runtime/../settings/lobby240p.conf',
+    '/runtime/%2e%2e/settings/lobby240p.conf',
+    '/settings/lobby240p.conf',
+    '/runtime/emulatorjs/4.2.3/missing.js',
+    '/runtime/',
+  ]) {
+    const response = await get(urlPath);
+    assert.equal(response.status, 404, urlPath);
+    assert.doesNotMatch(await response.text(), /secret=1|partial/);
+  }
+});
+
+test('a symlink inside runtime/ is not followed', async (t) => {
+  try {
+    fs.symlinkSync(path.join(OUTSIDE, 'outside.js'), path.join(VERSION_DIR, 'linked.js'), 'file');
+  } catch (error) {
+    if (['EPERM', 'EACCES', 'ENOSYS'].includes(error.code)) return t.skip('symlinks unavailable');
+    throw error;
+  }
+  const response = await get('/runtime/emulatorjs/4.2.3/linked.js');
+  assert.equal(response.status, 404);
+  assert.doesNotMatch(await response.text(), /OUTSIDE/);
+});

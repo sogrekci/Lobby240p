@@ -49,6 +49,14 @@ const state = {
   settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
   settingsMenu: null, // { level, context } while the SETTINGS view owns the sidebar
   settingsSaveChain: Promise.resolve(),
+  // Client copy of GET /api/runtime (see runtimeState.js).
+  runtime: {
+    loaded: false,
+    reference: LobbyEmulatorJsRuntime.REFERENCE_VERSION,
+    downloadable: [],
+    installed: [],
+    coreTables: {},
+  },
 };
 
 // RECENT was the first cross-system library view. Retain its read-only state
@@ -82,6 +90,7 @@ const el = {
   systemLogo: document.getElementById('es-system-logo'),
   systemLogoFallback: document.getElementById('es-system-logo-fallback'),
   biosBadge: document.getElementById('es-bios-badge'),
+  runtimeBadge: document.getElementById('es-runtime-badge'),
 
   gameMedia: document.getElementById('es-game-media'),
   gameVideo: document.getElementById('es-game-video'),

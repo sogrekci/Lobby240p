@@ -19,6 +19,11 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
   // in the UI so that awaiting does not lose user activation (popup
   // permission); this guard also blocks programmatic/stale handler calls.
   if (!isBiosReady(info, currentSystem.id)) return;
+  const runtime = resolveLaunchRuntime(currentSystem.id, info.core);
+  if (runtime.blocked) {
+    showStatus(runtime.blocked.message, { scope: 'system' });
+    return;
+  }
 
   suspendLauncher();
 
@@ -28,13 +33,11 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
     rom: game.romPath,
     name: game.name,
     gameId: String(gameId),
-    // Runtime selection; see player.js. Until runtime discovery lands, "auto"
-    // means the reference version from the CDN with the local runtime as
-    // fallback.
-    ejs: LobbyEmulatorJsRuntime.REFERENCE_VERSION,
-    runtime: 'cdn',
-    fallback: '1',
+    // Runtime selection (runtimeState.js); see player.js for the meaning.
+    ejs: runtime.version,
+    runtime: runtime.runtime,
   });
+  if (runtime.fallback) params.set('fallback', '1');
   // If the BIOS file does not exist (biosStatus === 'absent') the parameter is
   // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,
   // but an invalid/404 URL makes it report "Network Error" and hang forever

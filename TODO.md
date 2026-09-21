@@ -354,7 +354,8 @@ player cannot be tested reliably.
   `runtime/`, verify every file, rename on success, report progress; a partial
   or failed download is never treated as installed; "only my systems" or
   "everything".
-- [ ] Player loader: source + version resolution per system; offline mode
+- [x] Player loader: source + version resolution per system
+  (`system/js/runtimeState.js` → `ejs`/`runtime`/`fallback`); offline mode
   makes no network request.
 - [x] Network guard in the player: answer EmulatorJS's update check
   (`/stable/data/version.json`) locally in every mode; in offline mode also
@@ -364,9 +365,13 @@ player cannot be tested reliably.
   launch with zero external requests and no CSP violations. EmulatorJS menus
   are pinned to the interface language (`EJS_language`), which also avoids
   requests for missing OS-locale translation files.
-- [ ] Settings `emulatorjs.source` and `emulatorjs.version` in the schema and
-  SETTINGS (version choices = installed + downloadable + CDN-known).
-- [ ] `CORE NOT INSTALLED` badge and PLAY gating in offline mode.
+- [x] Settings `emulatorjs.source` (global) and `emulatorjs.version` (global +
+  system, new `version` type) in the schema and SETTINGS; version choices =
+  reference + downloadable + installed, shown with their state.
+- [x] `CORE NOT INSTALLED` badge and PLAY gating in offline mode, plus a
+  `NO CORE IN EMULATORJS <version>` block in every mode when the chosen
+  version lacks the system's core (e.g. DOS before 4.2.2). The badge opens
+  SETTINGS.
 - [ ] Library Health runtime section with labels and disk usage.
 - [ ] README: offline use, other versions, manual installation.
 - [ ] Licensing: a downloaded runtime is GPL-3.0; keep its license files and

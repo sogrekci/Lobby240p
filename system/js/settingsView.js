@@ -151,12 +151,14 @@ function settingChoices(definition, level) {
   let values = null;
   if (definition.type === 'boolean') values = [true, false];
   else if (definition.type === 'enum') values = [...definition.values];
+  else if (definition.type === 'version') values = versionChoices();
   if (!values) return null;
   return level === 'global' ? values : [null, ...values];
 }
 
 function formatSettingDisplay(definition, value) {
   if (definition.type === 'boolean') return value ? 'ON' : 'OFF';
+  if (definition.type === 'version') return `${value} · ${versionTag(value)}`;
   return String(value).toUpperCase();
 }
 
@@ -302,8 +304,8 @@ async function showSettingsMenu() {
   state.settingsMenu = { level: 'global', context };
   renderSettingsMenu(0);
 
-  // Pick up hand edits made since startup.
-  await loadSettings();
+  // Pick up hand edits and runtime changes made since startup.
+  await Promise.all([loadSettings(), loadRuntimeInfo()]);
   if (state.discoveryMode === 'settings' && generation === state.systemGeneration) {
     renderSettingsMenu(state.activeDiscoveryIndex);
   }
@@ -378,6 +380,7 @@ function saveSettingChange(scope, key, value) {
 
 function afterSettingsChanged(key) {
   if (state.discoveryMode === 'settings') renderSettingsMenu(state.activeDiscoveryIndex);
+  if (key.startsWith('emulatorjs.')) updatePlayAvailability();
   if (key === 'ui.fullscreenPrompt') cacheFullscreenPromptPreference();
   // Preview settings take effect immediately on the game still shown.
   if (key.startsWith('preview.') && state.activeGame && !state.playerOpen) {

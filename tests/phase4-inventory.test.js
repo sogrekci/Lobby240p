@@ -139,3 +139,15 @@ test('versions compare numerically with pre-releases before releases', () => {
   const sorted = ['4.2.3', '4.10.0', '4.3.0-pre', '4.2.10', '4.3.0'].sort(compareVersions);
   assert.deepEqual(sorted, ['4.2.3', '4.2.10', '4.3.0-pre', '4.3.0', '4.10.0']);
 });
+
+test('sharedComplete separates shared-file problems from partial cores', (t) => {
+  const { root, inventory, install } = setup();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const partialCore = { ...FILES };
+  delete partialCore['cores/fceumm-legacy-wasm.data'];
+  install('4.2.3', partialCore);
+  assert.equal(inventory.listInstalled()[0].sharedComplete, true);
+
+  fs.rmSync(path.join(root, 'runtime', 'emulatorjs', '4.2.3', 'emulator.min.js'));
+  assert.equal(inventory.listInstalled()[0].sharedComplete, false);
+});

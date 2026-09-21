@@ -7,19 +7,19 @@
 (function exposeSettingsSchema(root, factory) {
   'use strict';
 
-  const conf = typeof module === 'object' && module.exports
-    ? require('./settingsConf')
-    : root?.LobbySettingsConf;
-  const api = factory(conf);
+  const isNode = typeof module === 'object' && module.exports;
+  const conf = isNode ? require('./settingsConf') : root?.LobbySettingsConf;
+  const runtime = isNode ? require('./emulatorjsRuntime') : root?.LobbyEmulatorJsRuntime;
+  const api = factory(conf, runtime);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.LobbySettingsSchema = api;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function createSettingsSchemaApi(conf) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function createSettingsSchemaApi(conf, runtime) {
   'use strict';
 
   const LEVELS = Object.freeze(['global', 'system', 'game']);
   const CATEGORIES = Object.freeze(['display', 'player', 'runtime', 'general']);
 
-  // type: boolean | integer | enum | string
+  // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // levels: where the setting may be overridden
   // ejs: EmulatorJS mapping (added by the player phases); null when unused
   const DEFINITIONS = Object.freeze([
@@ -49,6 +49,25 @@
       category: 'display',
       label: 'Preview video sound',
       help: 'Play preview videos with sound.',
+    },
+    {
+      key: 'emulatorjs.source',
+      type: 'enum',
+      values: ['auto', 'online', 'offline'],
+      default: 'auto',
+      levels: ['global'],
+      category: 'runtime',
+      label: 'EmulatorJS source',
+      help: 'AUTO uses an installed runtime when it has the core, else the CDN. ONLINE always uses the CDN. OFFLINE never uses the network.',
+    },
+    {
+      key: 'emulatorjs.version',
+      type: 'version',
+      default: runtime.REFERENCE_VERSION,
+      levels: ['global', 'system'],
+      category: 'runtime',
+      label: 'EmulatorJS version',
+      help: `Version used to run games. ${runtime.REFERENCE_VERSION} is the one Lobby240p is tested with.`,
     },
     {
       key: 'ui.fullscreenPrompt',
@@ -106,6 +125,10 @@
         return definition.values.includes(value)
           ? { ok: true, value }
           : { ok: false, error: `expected one of: ${definition.values.join(', ')}` };
+      case 'version':
+        return runtime.isValidVersion(value)
+          ? { ok: true, value }
+          : { ok: false, error: 'expected an EmulatorJS 4.x version such as 4.2.3' };
       case 'string': {
         const maxLength = definition.maxLength || 256;
         if (value.length > maxLength) return { ok: false, error: `longer than ${maxLength} characters` };

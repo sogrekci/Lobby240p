@@ -241,6 +241,15 @@
   color: #ffd166; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,209,102,0.4);
   padding: 4px 8px; border-radius: 4px; pointer-events: none;
 }
+/* Runtime problem (e.g. core not installed in offline mode); opens SETTINGS. */
+.es-runtime-badge{
+  position: absolute; bottom: 10px; left: 10px; z-index: 5; cursor: pointer;
+  font-family: var(--display-font); font-size: 10px; letter-spacing: 0.5px;
+  color: #ffd166; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,209,102,0.4);
+  padding: 4px 8px; border-radius: 4px;
+}
+.es-runtime-badge:hover{ border-color: #ffd166; }
+.es-runtime-badge[hidden]{ display: none; }
 .es-system-logo{
   display: none; width: 70%; height: 70%;
   background-size: contain; background-position: center; background-repeat: no-repeat;

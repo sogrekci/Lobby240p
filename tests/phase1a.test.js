@@ -16,7 +16,7 @@ const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'settingsView.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -118,7 +118,7 @@ function createHarness(options = {}) {
   const ids = [
     'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
     'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn', 'es-never-played-btn',
-    'es-forgotten-btn', 'es-surprise-btn', 'es-health-btn', 'es-settings-btn', 'es-sidebar-list', 'es-system-logo', 'es-system-logo-fallback',
+    'es-forgotten-btn', 'es-surprise-btn', 'es-health-btn', 'es-settings-btn', 'es-sidebar-list', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
@@ -303,6 +303,10 @@ function createHarness(options = {}) {
   const fetchImpl = async (url, request = {}) => {
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
+    if (url === '/api/runtime') {
+      const payload = options.runtimeInfo || { reference: '4.2.3', downloadable: [], installed: [], coreTables: {} };
+      return { ok: true, status: 200, json: async () => payload };
+    }
     return baseFetch(url, request);
   };
   if (options.localStorage) window.localStorage = options.localStorage;
@@ -354,7 +358,7 @@ function createHarness(options = {}) {
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings,
-    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText,
+    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     activateSettingsRow, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
@@ -2185,4 +2189,116 @@ test('PLAY passes the EmulatorJS version and runtime selection to the player', a
   assert.equal(query.get('ejs'), EmulatorJsRuntime.REFERENCE_VERSION);
   assert.equal(query.get('runtime'), 'cdn');
   assert.equal(query.get('fallback'), '1');
+});
+
+// ---------- Phase 4: runtime selection ----------
+
+const RUNTIME_TABLE = { nes: ['fceumm', 'nestopia'], psp: ['ppsspp'], mame: ['mame2003_plus', 'mame2003'] };
+function runtimeInfo({ installed = [], tables = { '4.2.3': RUNTIME_TABLE, '4.2.1': RUNTIME_TABLE } } = {}) {
+  return {
+    reference: '4.2.3',
+    downloadable: Object.keys(tables).map((version) => ({ version, totalBytes: 1 })),
+    installed,
+    coreTables: tables,
+  };
+}
+const INSTALLED_423_NES = { version: '4.2.3', label: 'reference', bytes: 1, sharedComplete: true, cores: ['fceumm'], issues: [] };
+
+async function runtimeHarness({ settingsText = null, info = runtimeInfo(), systemId = 'nes', core = 'nes' } = {}) {
+  const selected = game('Game', { romPath: `/games/roms/${systemId}/Game.bin` });
+  const harness = createHarness({
+    settingsText,
+    runtimeInfo: info,
+    infoFor: (id) => ({ label: id, core, bios: null }),
+  });
+  await harness.api.loadSettings();
+  await harness.api.loadRuntimeInfo();
+  harness.api.state.systems = [{ id: systemId, hasGamelist: true, hasGames: true }];
+  harness.api.state.cache[systemId] = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  return harness;
+}
+
+function launchQuery(harness) {
+  harness.elements.get('es-play-btn').onclick?.();
+  const call = harness.openCalls.at(-1);
+  return call ? new URLSearchParams(call.url.split('?')[1]) : null;
+}
+
+test('auto uses an installed runtime that has the core, else the CDN, always with fallback', async () => {
+  let harness = await runtimeHarness({ info: runtimeInfo({ installed: [INSTALLED_423_NES] }) });
+  let query = launchQuery(harness);
+  assert.deepEqual([query.get('ejs'), query.get('runtime'), query.get('fallback')], ['4.2.3', 'local', '1']);
+
+  harness = await runtimeHarness({ info: runtimeInfo({ installed: [INSTALLED_423_NES] }), systemId: 'psp', core: 'psp' });
+  query = launchQuery(harness);
+  assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', '1']);
+});
+
+test('online always uses the CDN without fallback', async () => {
+  const harness = await runtimeHarness({
+    settingsText: 'global.emulatorjs.source=online\n',
+    info: runtimeInfo({ installed: [INSTALLED_423_NES] }),
+  });
+  const query = launchQuery(harness);
+  assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', null]);
+});
+
+test('offline launches only an installed core and otherwise blocks PLAY with a badge', async () => {
+  let harness = await runtimeHarness({
+    settingsText: 'global.emulatorjs.source=offline\n',
+    info: runtimeInfo({ installed: [INSTALLED_423_NES] }),
+  });
+  assert.equal(harness.elements.get('es-runtime-badge').hidden, true);
+  const query = launchQuery(harness);
+  assert.deepEqual([query.get('runtime'), query.get('fallback')], ['local', null]);
+
+  harness = await runtimeHarness({ settingsText: 'global.emulatorjs.source=offline\n', systemId: 'psp', core: 'psp',
+    info: runtimeInfo({ installed: [INSTALLED_423_NES] }) });
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  assert.equal(harness.elements.get('es-runtime-badge').hidden, false);
+  assert.match(harness.elements.get('es-runtime-badge').textContent, /CORE NOT INSTALLED/);
+  harness.api.launchGame(harness.api.state.activeGame, { label: 'psp', core: 'psp', bios: null });
+  assert.equal(harness.openCalls.length, 0);
+  assert.match(harness.elements.get('es-status-text').textContent, /INSTALL EMULATORJS 4\.2\.3/);
+
+  // An incomplete shared runtime is not ready either.
+  harness = await runtimeHarness({ settingsText: 'global.emulatorjs.source=offline\n',
+    info: runtimeInfo({ installed: [{ ...INSTALLED_423_NES, label: 'incomplete', sharedComplete: false }] }) });
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+});
+
+test('a per-system version is used, and a version without the core blocks PLAY in every mode', async () => {
+  let harness = await runtimeHarness({ settingsText: 'nes.emulatorjs.version=4.2.1\n' });
+  assert.equal(launchQuery(harness).get('ejs'), '4.2.1');
+
+  const tables = { '4.2.3': { ...RUNTIME_TABLE, dos: ['dosbox_pure'] }, '4.2.0': RUNTIME_TABLE };
+  harness = await runtimeHarness({ settingsText: 'dos.emulatorjs.version=4.2.0\n', systemId: 'dos', core: 'dos',
+    info: runtimeInfo({ tables }) });
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  assert.match(harness.elements.get('es-runtime-badge').textContent, /NO CORE IN EMULATORJS 4\.2\.0/);
+
+  // Core names are accepted as well as system keys (mame2003 → mame table).
+  harness = await runtimeHarness({ systemId: 'mame', core: 'mame2003' });
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+});
+
+test('the version row lists reference, downloadable and installed versions with their state', async () => {
+  const installed = [INSTALLED_423_NES, { version: '4.3.0-pre', label: 'unverified', bytes: 1, sharedComplete: true, cores: [], issues: [] }];
+  const harness = await runtimeHarness({ info: runtimeInfo({ installed }) });
+  await harness.api.showSettingsMenu();
+  const rows = settingsRowTexts(harness);
+  const versionRow = rows.findIndex((row) => row.startsWith('EMULATORJS VERSION'));
+  assert.match(rows[versionRow], /4\.2\.3 · REFERENCE/);
+
+  harness.api.state.activeDiscoveryIndex = versionRow;
+  // Choices run newest first: 4.3.0-pre, 4.2.3, 4.2.1.
+  harness.api.adjustActiveSetting(-1);
+  await harness.api.state.settingsSaveChain;
+  assert.match(settingsRowTexts(harness)[versionRow], /4\.3\.0-pre · UNVERIFIED/);
+  assert.match(harness.settingsServer.text, /^global\.emulatorjs\.version=4\.3\.0-pre$/m);
+  harness.api.adjustActiveSetting(-1); // wraps around to the oldest
+  await harness.api.state.settingsSaveChain;
+  assert.match(settingsRowTexts(harness)[versionRow], /4\.2\.1 · NOT INSTALLED/);
 });

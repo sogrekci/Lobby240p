@@ -170,7 +170,8 @@ function createRuntimeInventory({ runtimeDir, manifestDir, dataStore }) {
       const cores = [...new Set([...present.keys()]
         .map((file) => /^cores\/([a-z0-9_]+?)(?:-thread)?(?:-legacy)?-wasm\.data$/.exec(file)?.[1])
         .filter(Boolean))].sort();
-      return { version, label: 'unverified', bytes, cores, issues: [] };
+      // Without a manifest the shared files cannot be checked; loader.js exists.
+      return { version, label: 'unverified', bytes, sharedComplete: true, cores, issues: [] };
     }
 
     const results = verifyAgainstManifest(version, manifest, present);
@@ -179,6 +180,7 @@ function createRuntimeInventory({ runtimeDir, manifestDir, dataStore }) {
       const status = results.get(file.path);
       if (status !== 'ok') issues.push(`${file.path}: ${status}`);
     }
+    const sharedComplete = issues.length === 0;
     const cores = [];
     for (const core of manifest.cores) {
       const coreFiles = manifest.files.filter((entry) => entry.core === core);
@@ -193,7 +195,7 @@ function createRuntimeInventory({ runtimeDir, manifestDir, dataStore }) {
     const label = issues.length > 0
       ? 'incomplete'
       : version === runtimeApi.REFERENCE_VERSION ? 'reference' : 'verified';
-    return { version, label, bytes, cores, issues };
+    return { version, label, bytes, sharedComplete, cores, issues };
   }
 
   // Installed versions, newest first.

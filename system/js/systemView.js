@@ -14,7 +14,8 @@ function updatePlayAvailability() {
     return;
   }
   const info = getSystemInfo(currentSystem.id);
-  el.playBtn.disabled = !info.core || !isBiosReady(info, currentSystem.id);
+  const runtimeBlocked = info.core ? updateRuntimeBadge(currentSystem.id, info.core) : updateRuntimeBadge(null, null);
+  el.playBtn.disabled = !info.core || !isBiosReady(info, currentSystem.id) || !!runtimeBlocked;
 }
 
 async function init() {
@@ -33,6 +34,7 @@ async function init() {
   // alongside the library; failures fall back to defaults / this browser.
   const settingsReady = loadSettings({ report: true });
   const libraryStateReady = loadLibraryState();
+  const runtimeReady = loadRuntimeInfo();
 
   try {
     const response = await fetch('/api/systems');
@@ -52,6 +54,7 @@ async function init() {
     await loadSystemLabels(state.systems.map((system) => system.id));
     await settingsReady;
     await libraryStateReady;
+    await runtimeReady;
     if (initializationGeneration !== state.initializationGeneration) return;
 
     el.arrowLeft.disabled = false;

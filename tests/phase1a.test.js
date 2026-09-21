@@ -16,7 +16,7 @@ const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'playerHost.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -62,6 +62,7 @@ class FakeElement {
     this.id = id;
     this.tagName = tagName;
     this.style = {};
+    this.dataset = {};
     this.classList = new FakeClassList();
     this.children = [];
     this.listeners = {};
@@ -76,6 +77,10 @@ class FakeElement {
   set innerHTML(value) { this._innerHTML = value; this.children = []; }
   get innerHTML() { return this._innerHTML; }
   appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
+  replaceChildren(...children) {
+    this.children = [];
+    children.forEach((child) => this.appendChild(child));
+  }
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
@@ -122,10 +127,13 @@ function createHarness(options = {}) {
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
+    'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
+    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
-      id.includes('btn') || id.startsWith('arrow-') || id === 'es-status-action' || id === 'es-status-dismiss'
+      id.includes('btn') || id.startsWith('arrow-') || id === 'es-status-action' || id === 'es-status-dismiss' ||
+        /^es-player-(fullscreen|exit|dialog-)/.test(id)
         ? 'BUTTON'
         : 'DIV'
     );
@@ -136,6 +144,7 @@ function createHarness(options = {}) {
   elements.get('es-status-action').hidden = true;
   const video = new FakeVideo('es-game-video');
   elements.set('es-game-video', video);
+  const main = new FakeElement('', 'MAIN');
 
   const images = [];
   class FakeImage {
@@ -156,6 +165,8 @@ function createHarness(options = {}) {
     activeElement: null,
     hidden: false,
     getElementById(id) { return elements.get(id) || null; },
+    querySelector(selector) { return selector === '.es-main' ? main : null; },
+    fullscreenElement: null,
     createElement(tagName = 'div') { return new FakeElement('', String(tagName).toUpperCase()); },
     addEventListener(type, listener) { (documentListeners[type] ||= []).push(listener); },
   };
@@ -251,10 +262,16 @@ function createHarness(options = {}) {
     payload() {
       const model = SettingsConf.parseConf(this.text || '');
       const { entries, issues } = SettingsSchema.analyzeConf(model);
+      // Most launch tests predate the in-page player and exercise the popup;
+      // it stays their default unless a test chooses the player mode.
+      const playerMode = options.playerMode || 'popup';
+      const effectiveEntries = entries.some((entry) => entry.key === 'player.mode')
+        ? entries
+        : [...entries, { scope: { level: 'global', systemId: null, gamePath: null }, key: 'player.mode', value: playerMode }];
       return {
         exists: this.text !== null,
         readError: options.settingsReadError || null,
-        entries: entries.map((entry) => ({ ...entry.scope, key: entry.key, value: entry.value })),
+        entries: effectiveEntries.map((entry) => ({ ...entry.scope, key: entry.key, value: entry.value })),
         issues,
         global: SettingsSchema.resolveSettings(entries),
       };
@@ -335,12 +352,17 @@ function createHarness(options = {}) {
   };
   if (options.localStorage) window.localStorage = options.localStorage;
 
+  const animationFrames = [];
   const context = vm.createContext({
     console: options.console || console,
     document,
     window,
     setTimeout,
     clearTimeout,
+    navigator: options.navigator || {},
+    performance,
+    requestAnimationFrame: (callback) => { animationFrames.push(callback); return animationFrames.length; },
+    cancelAnimationFrame: () => {},
     LobbyGameIdentity: window.LobbyGameIdentity,
     ...(options.realLibraryState ? {} : { LobbyLibraryState: libraryState }),
     LobbyLibraryDiscovery: LibraryDiscovery,
@@ -368,6 +390,9 @@ function createHarness(options = {}) {
   for (const { name, source } of LAUNCHER_SOURCES) {
     vm.runInContext(source, context, { filename: name });
   }
+  // Tests that launch without loading settings see the same player mode.
+  vm.runInContext(`state.settings.entries = [{ scope: { level: 'global', systemId: null, gamePath: null },
+    key: 'player.mode', value: ${JSON.stringify(options.playerMode || 'popup')} }];`, context);
   vm.runInContext(`globalThis.__phase1a = {
     state, el, renderSystem, applySearch, moveGameSelection, selectGame,
     artworkCandidates, showGameImage, launchGame, loadSystemGames,
@@ -384,7 +409,8 @@ function createHarness(options = {}) {
     showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
     pollRuntimeInstall, activateSettingsRow,
-    activateSettingsRow, LobbyLibraryState: globalThis.LobbyLibraryState
+    activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
+    playerSession, pollPlayerPad, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -406,6 +432,8 @@ function createHarness(options = {}) {
     document,
     documentListeners,
     windowListeners,
+    main,
+    animationFrames,
     gamepadController,
     get gamepadActions() { return gamepadActions; },
   };
@@ -2397,4 +2425,191 @@ test('Library Health reports runtimes and which systems are ready for offline pl
   assert.match(text, /OFFLINE READY: 1 OF 3 SYSTEMS/);
   assert.match(text, /PSP: ppsspp NOT INSTALLED \(EMULATORJS 4\.2\.3\)/);
   assert.match(text, /DOS: NO CORE IN EMULATORJS 4\.2\.3/);
+});
+
+// ---------- Phase 5a: in-page player ----------
+
+async function inlinePlayerHarness(extra = {}) {
+  const selected = game('Game', { romPath: '/games/roms/nes/Game.nes' });
+  const harness = createHarness({ playerMode: 'inline', ...extra });
+  await harness.api.loadSettings();
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  return harness;
+}
+
+function playerIframe(harness) {
+  return harness.elements.get('es-player-screen').children[0] || null;
+}
+
+function standardPad(pressedIndexes) {
+  const buttons = Array.from({ length: 17 }, (_, index) => ({ pressed: pressedIndexes.includes(index), value: 0 }));
+  return { mapping: 'standard', buttons };
+}
+
+test('in-page PLAY opens the player iframe with presentation settings instead of a popup', async () => {
+  const harness = await inlinePlayerHarness({
+    settingsText: 'global.player.shader=crt-geom.glslp\nglobal.player.volume=70\nnes.player.frame=arcade\nglobal.player.layout=scene\n',
+  });
+  harness.elements.get('es-play-btn').click();
+
+  assert.equal(harness.openCalls.length, 0, 'no popup window');
+  const iframe = playerIframe(harness);
+  assert.ok(iframe, 'an iframe is mounted in the player screen');
+  assert.equal(iframe.getAttribute('allow'), 'fullscreen; gamepad; autoplay; screen-wake-lock');
+  const query = new URLSearchParams(iframe.src.split('?')[1]);
+  assert.equal(iframe.src.split('?')[0], 'player.html');
+  assert.equal(query.get('host'), 'inline');
+  assert.equal(query.get('shader'), 'crt-geom.glslp');
+  assert.equal(query.get('volume'), '70');
+  assert.equal(query.get('fullscreen'), null, 'fullscreen is requested by the host, not the player');
+
+  const player = harness.elements.get('es-player');
+  assert.equal(player.dataset.frame, 'arcade');
+  assert.equal(player.dataset.layout, 'scene');
+  assert.ok(harness.main.classList.contains('is-playing'));
+  assert.ok(harness.main.classList.contains('is-scene'));
+  assert.equal(harness.api.state.playerOpen, true);
+  assert.equal(harness.api.isLauncherInputBlocked(), true, 'the launcher ignores input while a game runs');
+  assert.deepEqual(harness.playHistoryCalls, [{ systemId: 'nes', romPath: '/games/roms/nes/Game.nes' }]);
+  assert.equal(harness.video.getAttribute('src'), null, 'the preview video is released');
+});
+
+test('popup mode keeps the popup launch and passes fullscreen to the player', async () => {
+  const harness = await inlinePlayerHarness({
+    settingsText: 'global.player.mode=popup\nglobal.player.fullscreenOnLaunch=true\n',
+  });
+  harness.elements.get('es-play-btn').click();
+  assert.equal(harness.openCalls.length, 1);
+  assert.equal(playerIframe(harness), null);
+  const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
+  assert.equal(query.get('host'), 'popup');
+  assert.equal(query.get('fullscreen'), '1');
+  assert.equal(query.get('shader'), 'none');
+  assert.equal(query.get('volume'), '50');
+});
+
+test('the exit dialog cancels back to the game or closes the player and resumes the launcher', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const dialog = harness.elements.get('es-player-dialog');
+
+  harness.elements.get('es-player-exit').click();
+  assert.ok(dialog.classList.contains('open'));
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'EXIT is preselected');
+  harness.elements.get('es-player-dialog-cancel').click();
+  assert.equal(dialog.classList.contains('open'), false);
+  assert.equal(harness.api.isInlinePlayerActive(), true, 'CANCEL keeps the game running');
+
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-exit').click();
+  assert.equal(harness.api.isInlinePlayerActive(), false);
+  assert.equal(playerIframe(harness), null, 'the iframe is removed, which stops EmulatorJS');
+  assert.equal(harness.main.classList.contains('is-playing'), false);
+  assert.equal(harness.api.state.playerOpen, false);
+  assert.equal(harness.api.isLauncherInputBlocked(), false);
+});
+
+test('dialog keys navigate and confirm while the game keeps every other key', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const keydown = (key) => {
+    // The host listens in the capture phase, so stopPropagation keeps a
+    // dialog key away from the launcher's own (bubble) handler.
+    const event = {
+      key, repeat: false, prevented: false, stopped: false,
+      preventDefault() { this.prevented = true; },
+      stopPropagation() { this.stopped = true; },
+    };
+    for (const listener of harness.documentListeners.keydown) {
+      listener(event);
+      if (event.stopped) break;
+    }
+    return event;
+  };
+
+  assert.equal(keydown('ArrowRight').prevented, false, 'game keys pass through while no dialog is open');
+  harness.api.requestPlayerExit();
+  assert.equal(keydown('ArrowRight').prevented, true);
+  assert.ok(harness.elements.get('es-player-dialog-cancel').classList.contains('selected'));
+  keydown('Enter');
+  assert.equal(harness.api.isInlinePlayerActive(), true, 'Enter on CANCEL returns to the game');
+
+  harness.api.requestPlayerExit();
+  keydown('Enter');
+  assert.equal(harness.api.isInlinePlayerActive(), false, 'Enter on EXIT closes the player');
+});
+
+test('holding Select+Start opens the exit dialog and the pad drives it', async () => {
+  let pad = standardPad([]);
+  const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [null, pad] } });
+  harness.elements.get('es-play-btn').click();
+  const dialog = harness.elements.get('es-player-dialog');
+
+  pad = standardPad([8, 9]);
+  harness.api.pollPlayerPad(1000);
+  harness.api.pollPlayerPad(2000);
+  assert.equal(dialog.classList.contains('open'), false, 'a short hold does nothing');
+  harness.api.pollPlayerPad(2600);
+  assert.ok(dialog.classList.contains('open'), 'a 1.5 s hold asks to exit');
+
+  pad = standardPad([]);
+  harness.api.pollPlayerPad(2700);
+  pad = standardPad([15]);
+  harness.api.pollPlayerPad(2800);
+  assert.ok(harness.elements.get('es-player-dialog-cancel').classList.contains('selected'));
+  pad = standardPad([1]);
+  harness.api.pollPlayerPad(2900);
+  assert.equal(dialog.classList.contains('open'), false, 'B closes the dialog');
+
+  pad = standardPad([8, 9]);
+  harness.api.pollPlayerPad(3000);
+  harness.api.pollPlayerPad(4600);
+  pad = standardPad([0]);
+  harness.api.pollPlayerPad(4700);
+  assert.equal(harness.api.isInlinePlayerActive(), false, 'A on EXIT closes the player');
+});
+
+test('play time is added only after the game started and ran long enough', async () => {
+  const added = [];
+  const harness = await inlinePlayerHarness();
+  harness.api.LobbyLibraryState.addPlayTime = (systemId, romPath, seconds) => added.push({ systemId, romPath, seconds });
+
+  harness.elements.get('es-play-btn').click();
+  harness.api.closeInlinePlayer();
+  assert.equal(added.length, 0, 'a game that never started is not timed');
+
+  harness.elements.get('es-play-btn').click();
+  harness.api.onPlayerEvent('started');
+  assert.ok(harness.api.playerSession.startedAt > 0, 'EJS_onGameStart starts the clock');
+  harness.api.playerSession.startedAt = Date.now() - 125000;
+  harness.api.closeInlinePlayer();
+  assert.deepEqual(added, [{ systemId: 'nes', romPath: '/games/roms/nes/Game.nes', seconds: 125 }]);
+
+  harness.elements.get('es-play-btn').click();
+  harness.api.playerSession.startedAt = Date.now() - 1000;
+  harness.api.closeInlinePlayer();
+  assert.equal(added.length, 1, 'sessions under 3 s are ignored');
+});
+
+test('the EmulatorJS state adapter is available only when gameManager provides both functions', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const iframe = playerIframe(harness);
+  assert.equal(harness.api.playerEmulatorAdapter(), null, 'no emulator yet');
+
+  const calls = [];
+  iframe.contentWindow = { EJS_emulator: { gameManager: { getState: () => new Uint8Array([1, 2]) } } };
+  assert.equal(harness.api.playerEmulatorAdapter(), null, 'loadState missing');
+
+  iframe.contentWindow.EJS_emulator.gameManager.loadState = (data) => calls.push(data);
+  const adapter = harness.api.playerEmulatorAdapter();
+  assert.deepEqual([...adapter.getState()], [1, 2]);
+  adapter.loadState('state');
+  assert.deepEqual(calls, ['state']);
+
+  harness.api.closeInlinePlayer();
+  assert.equal(harness.api.playerEmulatorAdapter(), null, 'nothing after exit');
 });

@@ -72,6 +72,8 @@
     if (hasHistory) {
       record.lastPlayed = value.lastPlayed;
       record.playCount = value.playCount;
+      // Total seconds in the in-page player (optional; popup play is not timed).
+      if (Number.isSafeInteger(value.playTime) && value.playTime > 0) record.playTime = value.playTime;
     }
     if (favorite) record.favorite = true;
 
@@ -140,8 +142,8 @@
   }
 
   // Merges two library states without losing play history or Favorites:
-  // per game the larger playCount and newer lastPlayed win and Favorite is
-  // kept when either side has it. The primary state's selection wins.
+  // per game the larger playCount, playTime and newer lastPlayed win and
+  // Favorite is kept when either side has it. The primary state's selection wins.
   function mergeStates(primary, secondary) {
     const a = normalizeStoredState(primary) || emptyState();
     const b = normalizeStoredState(secondary) || emptyState();
@@ -158,6 +160,8 @@
       if (lastPlayed >= 0) {
         merged.lastPlayed = lastPlayed;
         merged.playCount = playCount;
+        const playTime = Math.max(current.playTime || 0, other.playTime || 0);
+        if (playTime > 0) merged.playTime = playTime;
       }
       if (current.favorite === true || other.favorite === true) merged.favorite = true;
       games[key] = merged;
@@ -237,6 +241,7 @@
       const previous = current.games[key];
       const playCount = Math.min(Number.MAX_SAFE_INTEGER, (previous?.playCount || 0) + 1);
       const nextRecord = { systemId, romPath, lastPlayed: timestamp, playCount };
+      if (previous?.playTime > 0) nextRecord.playTime = previous.playTime;
       if (previous?.favorite === true) nextRecord.favorite = true;
       return save({
         ...current,
@@ -245,6 +250,18 @@
           [key]: nextRecord,
         },
       });
+    }
+
+    // Adds seconds of play to a game that already has play history (the
+    // launch recorded it). Games without history are left alone.
+    function addPlayTime(systemId, romPath, seconds) {
+      const key = createGameKey(systemId, romPath);
+      if (!key || !Number.isSafeInteger(seconds) || seconds <= 0) return false;
+      const current = load();
+      const previous = current.games[key];
+      if (!previous || !Number.isSafeInteger(previous.playCount)) return false;
+      const playTime = Math.min(Number.MAX_SAFE_INTEGER, (previous.playTime || 0) + seconds);
+      return save({ ...current, games: { ...current.games, [key]: { ...previous, playTime } } });
     }
 
     function getRecentGames(limit) {
@@ -300,7 +317,7 @@
     }
 
     return Object.freeze({
-      load, save, getSelection, setSelection, recordPlay, getRecentGames,
+      load, save, getSelection, setSelection, recordPlay, addPlayTime, getRecentGames,
       isFavorite, setFavorite, toggleFavorite, getFavoriteGames,
     });
   }
@@ -326,6 +343,7 @@
     getSelection: state.getSelection,
     setSelection: state.setSelection,
     recordPlay: state.recordPlay,
+    addPlayTime: state.addPlayTime,
     getRecentGames: state.getRecentGames,
     isFavorite: state.isFavorite,
     setFavorite: state.setFavorite,

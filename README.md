@@ -33,6 +33,9 @@ configuration.
   plain-video fallback if WebGL is unavailable.
 - Detects mapped BIOS files, distinguishes required and optional firmware, and
   never passes a missing BIOS URL to EmulatorJS.
+- Plays games inside the launcher page, in place of the game panel or as a
+  full-window scene, framed by a CRT TV or an arcade cabinet (see
+  [Playing](#playing)); a separate popup window remains an option.
 - Gives every launch a deterministic numeric `EJS_gameID` based on the resolved
   core and raw ROM path, keeping EmulatorJS saves/states/cache separated with
   extremely high probability.
@@ -45,8 +48,10 @@ with the folder. It contains only stable library identities and local usage
 state—never ROM data or absolute filesystem paths.
 
 - Remembers the last selected system and game.
-- Records a play only after the player popup is successfully created.
-- Tracks last-played time and aggregate play count.
+- Records a play only after the player opens (in the page, or a successfully
+  created popup).
+- Tracks last-played time, aggregate play count and total play time (in-page
+  player only; sessions under 3 seconds are ignored).
 - Supports persistent Favorites.
 - Provides cross-system discovery views for:
   - Recently Played (the 12 newest current games)
@@ -62,7 +67,7 @@ small historical records may remain in the file for future reconciliation.
 
 **SETTINGS → EXPORT LIBRARY DATA** saves this record as a JSON file, and
 **IMPORT LIBRARY DATA** merges such a file back in: nothing is removed, play
-counts keep the larger value and Favorites are combined. Data kept in browser
+counts and play times keep the larger value and Favorites are combined. Data kept in browser
 storage by older Lobby240p versions is merged into the file automatically on
 first start. If the file cannot be written, changes are kept in the browser
 temporarily and merged back later; a damaged file is reported and never
@@ -76,11 +81,13 @@ editing:
 
 - **GLOBAL** — all systems;
 - **SYSTEM** — only the current system; each value can also be **INHERIT**,
-  which falls back to the global value.
+  which falls back to the global value;
+- **GAME** — only the selected game, for the settings that support it.
 
 Available settings: CRT preview effect, preview autoplay, preview sound,
-EmulatorJS source and version (see [EmulatorJS](#emulatorjs)), the fullscreen
-prompt on the start screen, and interface language. Changes apply
+EmulatorJS source and version (see [EmulatorJS](#emulatorjs)), the player
+settings (see [Playing](#playing)), the fullscreen prompt on the start
+screen, and interface language. Changes apply
 immediately. The install rows for EmulatorJS runtimes and the library-data
 export/import rows are in SETTINGS too.
 
@@ -96,7 +103,8 @@ snes.preview.crt=true
 
 Comments must be on their own line (a `#` after a value is part of the
 value). A third scope, `<system>["<path inside the system folder>"].<setting>`,
-is reserved for per-game settings that arrive with later features. More
+sets a value for one game, e.g.
+`snes["Super Game (USA).sfc"].player.shader=crt-geom.glslp`. More
 specific lines win (game > system > global > built-in default). The file
 is created on the first change and lists every setting as a commented
 default. Lines Lobby240p does not understand are kept untouched, ignored, and
@@ -316,6 +324,35 @@ does not yet validate hashes or ZIP members, so a corrupt or incorrect BIOS can
 still fail inside the emulator. A missing required BIOS is reported but does
 not block PLAY, because some cores can start many games without it.
 
+## Playing
+
+PLAY opens the game inside Lobby240p. These settings (rows in SETTINGS, or
+lines in `settings/lobby240p.conf`) control how:
+
+| Setting | Values | Scope |
+| --- | --- | --- |
+| `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
+| `player.layout` | `panel` (replaces the game panel, default) · `scene` (the whole window becomes a dark room or arcade hall) | global, system |
+| `player.frame` | `crt-tv` (default) · `arcade` · `none` | global, system, game |
+| `player.shader` | `none` (default) or one of EmulatorJS's CRT shaders | global, system, game |
+| `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
+| `player.volume` | 0–100 in steps of 10 (default 50) | global |
+
+To leave a game: move the mouse and click **✕** in the corner, hold
+**Escape** for 1.5 seconds, or hold **Select+Start** on a standard gamepad
+for 1.5 seconds. A dialog asks **EXIT** or **CANCEL** (Left/Right or the
+D-pad choose, Enter/A confirms, Escape/B cancels). Exiting stops the emulator
+and returns to the launcher; unsaved progress is lost, so save in the
+EmulatorJS menu first. The **⛶** button switches the player to fullscreen.
+Fullscreen on launch works when PLAY is pressed with a mouse or keyboard;
+browsers refuse it for a gamepad press.
+
+In Safari the game may wait on a **PRESS START** screen: the browser only
+starts sound after a click or key press inside the game, so click it or press
+Enter once.
+
+The frames are project-created SVG prototypes in `system/img/frames/`.
+
 ## Controls
 
 ### Mouse and keyboard
@@ -346,13 +383,14 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
 frame-rate-speed navigation. Controller state resets around overlays, hidden
-tabs and the player lifecycle to avoid phantom actions. Browsers may not treat a
-polled gamepad press as trusted popup activation; when that happens Lobby240p
-asks for one keyboard/mouse press on PLAY instead of pretending the launch
-succeeded.
+tabs and the player lifecycle to avoid phantom actions. The in-page player
+starts from a gamepad without restrictions. In popup mode, browsers may not
+treat a polled gamepad press as trusted popup activation; when that happens
+Lobby240p asks for one keyboard/mouse press on PLAY instead of pretending the
+launch succeeded.
 
-Controller support here is only for the Lobby240p launcher. EmulatorJS owns
-controller mapping after a game opens.
+Controller support here is only for the Lobby240p launcher and the exit
+combination. EmulatorJS owns controller mapping after a game opens.
 
 ## EmulatorJS
 
@@ -439,7 +477,7 @@ automatically migrated to the current per-game IDs.
   WebGL/video behavior, SharedArrayBuffer support and individual EmulatorJS
   cores may differ. Treat them as best-effort until the desired cores are smoke
   tested there.
-- Popup permission is required for the separate player window.
+- Popup permission is required only for `player.mode=popup`.
 - Fullscreen requests can be declined; the launcher continues normally.
 - Lobby240p sends matching COOP/COEP headers on the launcher and player pages so
   cross-origin isolation and threaded cores can work. Opening HTML directly as
@@ -586,7 +624,10 @@ license/source obligations of EmulatorJS and its included cores.
   XML outside Lobby240p when convenient.
 - **PLAY is disabled:** wait for the BIOS check, confirm the system has a mapped
   core, and inspect the BIOS badge/Library Health report.
-- **Popup blocked:** allow popups for `127.0.0.1` and try PLAY again.
+- **Popup blocked** (`player.mode=popup`): allow popups for `127.0.0.1` and try
+  PLAY again, or switch SETTINGS → Player window to IN PAGE.
+- **Black screen in Safari:** click the game or press Enter once (see
+  [Playing](#playing)).
 - **EmulatorJS could not load:** check internet access, or install the runtime
   in SETTINGS and switch the source to AUTO or OFFLINE.
 - **CORE NOT INSTALLED:** the source is OFFLINE and this system's core is not

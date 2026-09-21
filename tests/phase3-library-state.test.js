@@ -171,3 +171,27 @@ test('library-state API bounds bodies and methods', async () => {
   assert.equal(response.status, 405);
   assert.equal(response.headers.get('allow'), 'GET, PUT');
 });
+
+test('play time accumulates on played games, survives launches and merges by maximum', () => {
+  const memory = new Map();
+  const storage = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => memory.set(key, value) };
+  const library = LibraryState.createLibraryState(storage);
+  const rom = '/games/roms/nes/Game.nes';
+
+  assert.equal(library.addPlayTime('nes', rom, 60), false, 'a game without play history is not timed');
+  library.recordPlay('nes', rom, 1000);
+  assert.equal(library.addPlayTime('nes', rom, 60), true);
+  assert.equal(library.addPlayTime('nes', rom, 0), false);
+  assert.equal(library.addPlayTime('nes', rom, 1.5), false);
+  library.addPlayTime('nes', rom, 40);
+  library.recordPlay('nes', rom, 2000);
+  const key = LibraryState.createGameKey('nes', rom);
+  assert.equal(library.load().games[key].playTime, 100);
+  assert.equal(library.load().games[key].playCount, 2);
+
+  const other = { version: 3, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 500, playCount: 1, playTime: 30 } } };
+  assert.equal(LibraryState.mergeStates(library.load(), other).games[key].playTime, 100);
+  assert.equal(LibraryState.mergeStates(other, { version: 3, selection: null, games: {} }).games[key].playTime, 30);
+  const invalid = { version: 3, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 1, playCount: 1, playTime: -5 } } };
+  assert.equal('playTime' in LibraryState.normalizeStoredState(invalid).games[key], false);
+});

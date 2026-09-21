@@ -450,6 +450,10 @@ play time; **5b** saves and Continue, briefly re-reviewed once 5a exists.
    button hidden — 4.2.3 has no `EJS_onExit`); a `✕` in the frame corner that
    appears on mouse movement; holding Escape or Select+Start for 1.5 s.
    The launcher listens to keys inside the same-origin iframe.
+   *Implementation note:* EmulatorJS 4.2.3 drops custom `EJS_Buttons`
+   entries (only its own buttons can be changed), so there is no toolbar
+   "← LOBBY" button yet; EmulatorJS's Exit button is hidden. Add the toolbar
+   button when a supported EmulatorJS version accepts custom buttons.
 5. **Exit confirmation:** always shown — SAVE & EXIT · EXIT · CANCEL. With
    `player.autosaveOnExit=true` (default **false**, global/system) it saves
    without asking (a short "SAVING…" is shown).
@@ -479,22 +483,29 @@ play time; **5b** saves and Continue, briefly re-reviewed once 5a exists.
 
 ### 5a work items
 
-- [ ] Iframe host in `panel` and `scene` layouts; launcher suspend/resume and
+- [x] Iframe host in `panel` and `scene` layouts; launcher suspend/resume and
   input handover (launcher input paused while playing).
-- [ ] `player.mode` popup kept as an option.
-- [ ] SVG frames (CRT TV, arcade cabinet) and the two scenes.
-- [ ] Fullscreen of the current layout; `player.fullscreenOnLaunch`.
-- [ ] Exit paths and the confirmation dialog (EXIT · CANCEL in 5a; SAVE &
+- [x] `player.mode` popup kept as an option.
+- [x] SVG frames (CRT TV, arcade cabinet) and the two scenes.
+- [x] Fullscreen of the current layout; `player.fullscreenOnLaunch`.
+- [x] Exit paths and the confirmation dialog (EXIT · CANCEL in 5a; SAVE &
   EXIT arrives with the save store in 5b); EmulatorJS adapter with feature
   detection.
-- [ ] `player.mode`, `player.layout`, `player.frame`, `player.shader`,
+- [x] `player.mode`, `player.layout`, `player.frame`, `player.shader`,
   `player.fullscreenOnLaunch`, `player.volume` in schema, SETTINGS and the
   player (`player.autosaveOnExit` moves to 5b with the save store).
-- [ ] "PRESS START" layer inside the player page, shown only when a Web Audio
+- [x] "PRESS START" layer inside the player page, shown only when a Web Audio
   test context in that page starts suspended (Safari); a click or key inside
   the iframe dismisses it and lets EmulatorJS start.
-- [ ] Play-time tracking: session duration stored as aggregate `playTime`
+- [x] Play-time tracking: session duration stored as aggregate `playTime`
   in library state.
+
+5a notes (done 2026-09-22): the frames have a fixed 4:3 screen and
+EmulatorJS letterboxes other aspect ratios inside it; integer scaling and
+per-system screen shapes (GBA, PSP) are left for the frame review. Play
+time is not shown in the UI yet (candidate for Phase 7). Remaining manual
+checks for the release gate: Safari PRESS START in the real launcher,
+Select+Start with a real pad, memory over repeated launches.
 
 ### 5b work items
 

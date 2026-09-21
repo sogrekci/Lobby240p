@@ -28,7 +28,7 @@ const state = {
   activeGame: null,
   systemGeneration: 0, // incremented on every system change; invalidates stale async results
   mediaGeneration: 0,  // incremented on every selection/teardown; invalidates stale media callbacks
-  playerOpen: false, // true while the player.html popup is open; stops visibilitychange from resuming early
+  playerOpen: false, // true while the player (popup or in-page) is open; stops visibilitychange from resuming early
   playerWindow: null,
   playerPollId: null,
   biosSystemId: null,
@@ -105,6 +105,16 @@ const el = {
   statusText: document.getElementById('es-status-text'),
   statusAction: document.getElementById('es-status-action'),
   statusDismiss: document.getElementById('es-status-dismiss'),
+
+  main: document.querySelector('.es-main'),
+  player: document.getElementById('es-player'),
+  playerScreen: document.getElementById('es-player-screen'),
+  playerHint: document.getElementById('es-player-hint'),
+  playerFullscreen: document.getElementById('es-player-fullscreen'),
+  playerExit: document.getElementById('es-player-exit'),
+  playerDialog: document.getElementById('es-player-dialog'),
+  playerDialogExit: document.getElementById('es-player-dialog-exit'),
+  playerDialogCancel: document.getElementById('es-player-dialog-cancel'),
 };
 
 const discoveryButtons = Object.freeze({

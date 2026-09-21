@@ -3,7 +3,8 @@
 // launcher scripts because it also starts the application.
 
 function isLauncherInputBlocked() {
-  return !!(document.getElementById('splash-screen') || document.getElementById('fullscreen-prompt'));
+  return isInlinePlayerActive() ||
+    !!(document.getElementById('splash-screen') || document.getElementById('fullscreen-prompt'));
 }
 
 function focusLauncherList() {

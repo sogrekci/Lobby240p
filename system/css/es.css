@@ -364,3 +364,103 @@
   .fs-btn-big{ height: 193px; font-size: 16px; }
   .fs-btn-small{ height: 55px; font-size: 9px; }
 }
+
+/* ---------- in-page player (js/playerHost.js) ---------- */
+/* Hidden by default; .es-main.is-playing swaps it in for the game panel.
+   (A class, not [hidden]: author display rules would override [hidden].) */
+.es-player{
+  display: none; position: relative; flex: 2 1 0; min-height: 0; overflow: hidden;
+  background: #07040b; border: 1px solid rgba(232, 121, 249, 0.15); border-radius: 8px;
+}
+.es-main.is-playing .es-game-panel{ display: none; }
+.es-main.is-playing .es-player{ display: block; }
+/* Scene layout fills the window. .es-main is a stacking context (z-index: 1),
+   so it is lifted above the sidebar while a scene is shown. */
+.es-main.is-scene{ z-index: 50; }
+.es-player[data-layout="scene"]{ position: fixed; inset: 0; z-index: 800; border: 0; border-radius: 0; }
+
+.es-player-stage{
+  position: absolute; inset: 0; box-sizing: border-box; padding: 14px;
+  display: flex; align-items: center; justify-content: center;
+  container-type: size;
+}
+/* The frame keeps its artwork's ratio and is as large as the stage allows. */
+.es-player-frame{
+  --frame-ratio: 1.25;
+  position: relative; aspect-ratio: var(--frame-ratio);
+  width: min(100cqw, 100cqh * var(--frame-ratio));
+  background: center / 100% 100% no-repeat;
+}
+.es-player[data-layout="scene"] .es-player-frame{ width: min(88cqw, 80cqh * var(--frame-ratio), 1200px); }
+.es-player-screen{ position: absolute; inset: 0; overflow: hidden; background: #000; }
+.es-player-screen iframe{ display: block; width: 100%; height: 100%; border: 0; }
+
+/* CRT TV: art 800x640, screen x100 y80 w600 h450 (img/frames/crt-tv.svg). */
+.es-player[data-frame="crt-tv"] .es-player-frame{ --frame-ratio: 1.25; background-image: url('../img/frames/crt-tv.svg'); }
+.es-player[data-frame="crt-tv"] .es-player-screen{ left: 12.5%; top: 12.5%; width: 75%; height: 70.3125%; border-radius: 4.3% / 5.8%; }
+.es-player[data-frame="crt-tv"] .es-player-screen::after{
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 28% 18%, rgba(255,255,255,0.08), transparent 50%),
+    radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.38));
+}
+/* Arcade cabinet: art 800x760, screen x110 y160 w580 h435 (img/frames/arcade.svg). */
+.es-player[data-frame="arcade"] .es-player-frame{ --frame-ratio: 1.0526; background-image: url('../img/frames/arcade.svg'); }
+.es-player[data-frame="arcade"] .es-player-screen{ left: 13.75%; top: 21.0526%; width: 72.5%; height: 57.2368%; border-radius: 1%; }
+/* No frame: a plain 4:3 screen. */
+.es-player[data-frame="none"] .es-player-frame{ --frame-ratio: 1.3333; }
+
+/* Scenes: a dark room for the TV, an arcade hall for the cabinet. */
+.es-player[data-layout="scene"]{ background: radial-gradient(ellipse at 50% 42%, #26143a 0%, #0c0614 55%, #030106 90%); }
+.es-player[data-layout="scene"][data-frame="crt-tv"]{
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(120, 80, 200, 0.28) 0%, transparent 42%),
+    linear-gradient(to bottom, #0f0819 0%, #0f0819 72%, #1a1024 72%, #07040b 100%);
+}
+.es-player[data-layout="scene"][data-frame="arcade"]{
+  background:
+    radial-gradient(circle at 8% 30%, rgba(255, 79, 216, 0.22), transparent 26%),
+    radial-gradient(circle at 92% 26%, rgba(34, 211, 238, 0.2), transparent 26%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 120px),
+    linear-gradient(to bottom, #0d0618 0%, #0d0618 76%, #1b0f2e 76%, #06030c 100%);
+}
+
+.es-player-hint{
+  position: absolute; left: 0; right: 0; bottom: 10px; margin: 0; text-align: center; pointer-events: none;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 8px; color: #cdb8e0; opacity: 0;
+  transition: opacity 0.6s;
+}
+.es-player-hint.visible{ opacity: 0.85; }
+.es-player-controls{
+  position: absolute; top: 10px; right: 10px; z-index: 3; display: flex; gap: 8px;
+  opacity: 0; transition: opacity 0.25s;
+}
+.es-player.show-controls .es-player-controls,
+.es-player-controls:focus-within{ opacity: 1; }
+.es-player-control{
+  width: 34px; height: 34px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(232, 121, 249, 0.5); background: rgba(10, 5, 18, 0.8); color: #fff;
+  font-size: 15px; line-height: 1;
+}
+.es-player-control:hover, .es-player-control:focus-visible{ border-color: var(--accent-glow); outline: 2px solid var(--accent-glow); outline-offset: 1px; }
+
+.es-player-dialog{
+  position: absolute; inset: 0; z-index: 4; display: none; align-items: center; justify-content: center;
+  background: rgba(5, 2, 10, 0.72);
+}
+.es-player-dialog.open{ display: flex; }
+.es-player-dialog-card{
+  min-width: 280px; padding: 22px 26px; text-align: center; border-radius: 8px;
+  border: 2px solid var(--accent-glow); background: #140a22; font-family: 'Press Start 2P', var(--body-font);
+}
+.es-player-dialog-card h2{ margin: 0 0 12px; font-size: 14px; color: #ffd166; }
+.es-player-dialog-card p{ margin: 0 0 18px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
+.es-player-dialog-actions{ display: flex; gap: 10px; justify-content: center; }
+.es-player-dialog-button{
+  min-width: 100px; padding: 10px 12px; cursor: pointer; border-radius: 4px;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: var(--card-ink);
+  border: 1px solid rgba(232, 121, 249, 0.4); background: rgba(255,255,255,0.08);
+}
+.es-player-dialog-button.selected, .es-player-dialog-button:focus-visible{
+  color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.25); outline: none;
+}

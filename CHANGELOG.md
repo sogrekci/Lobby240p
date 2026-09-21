@@ -9,8 +9,8 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
 
 - Local-first system and game browsing with EmulationStation-style gamelists
   and conservative filesystem fallback discovery.
-- Artwork/video previews, CRT treatment, BIOS status, and popup-based
-  EmulatorJS launching with stable per-game identity.
+- Artwork/video previews, CRT treatment, BIOS status, and EmulatorJS
+  launching with stable per-game identity.
 - Remembered selection, Recently Played, Favorites, play counts, Most Played,
   Never Played, Forgotten Games, and Surprise discovery.
 - Read-only Library Health diagnostics for ROM, media, BIOS, system and core
@@ -32,6 +32,13 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   `runtime/emulatorjs/<version>/` (my systems, all cores, or one system);
   manual installs of other 4.x versions; runtime labels, disk usage and
   offline readiness in Library Health.
+- In-page player: games run inside the launcher, in place of the game panel
+  or as a full-window scene, framed by a CRT TV or an arcade cabinet;
+  fullscreen button and fullscreen on launch; exit by ✕, holding Escape or
+  holding Select+Start, with an EXIT / CANCEL dialog; CRT shader and volume
+  settings; a PRESS START screen where Safari keeps sound suspended. The popup
+  window remains available as `player.mode=popup`.
+- Per-game settings (THIS GAME in SETTINGS) and total play time per game.
 
 ### Changed
 

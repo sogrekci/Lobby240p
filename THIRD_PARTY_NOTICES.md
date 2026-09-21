@@ -108,6 +108,14 @@ listed below.
   and several game-title names. They are recognizable cultural references in
   project-created art, not separately licensed assets or claims of affiliation.
 
+## Lobby240p player frames (project-created)
+
+- **Bundled files:** `system/img/frames/crt-tv.svg`, `system/img/frames/arcade.svg`
+- **Origin:** hand-written SVG drawn for Lobby240p (generic CRT television and
+  arcade cabinet shapes); covered by the root MIT License.
+- **Classification:** Lobby240p project assets, listed here only to make the
+  distribution inventory explicit. They use no third-party artwork or marks.
+
 ## ScreenScraper demo media
 
 - **Purpose:** five PNG images and five MP4 videos under `games/demo/` exercise

@@ -80,6 +80,31 @@
           </div>
         </div>
       </section>
+
+      <!-- In-page player: replaces the game panel (layout "panel") or fills
+           the window (layout "scene"). Managed by js/playerHost.js. -->
+      <section class="es-player" id="es-player" aria-label="Game" data-layout="panel" data-frame="crt-tv">
+        <div class="es-player-stage">
+          <div class="es-player-frame" id="es-player-frame">
+            <div class="es-player-screen" id="es-player-screen"></div>
+          </div>
+        </div>
+        <p class="es-player-hint" id="es-player-hint">HOLD ESC OR SELECT+START TO EXIT</p>
+        <div class="es-player-controls">
+          <button class="es-player-control" id="es-player-fullscreen" type="button" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+          <button class="es-player-control" id="es-player-exit" type="button" aria-label="Exit game" title="Exit game (or hold Esc / Select+Start)">✕</button>
+        </div>
+        <div class="es-player-dialog" id="es-player-dialog" role="dialog" aria-modal="true" aria-labelledby="es-player-dialog-title">
+          <div class="es-player-dialog-card">
+            <h2 id="es-player-dialog-title">EXIT GAME?</h2>
+            <p>UNSAVED PROGRESS WILL BE LOST.</p>
+            <div class="es-player-dialog-actions">
+              <button class="es-player-dialog-button" id="es-player-dialog-exit" type="button">EXIT</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-cancel" type="button">CANCEL</button>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -108,6 +133,7 @@
   <script src="js/discoveryViews.js"></script>
   <script src="js/settingsView.js"></script>
   <script src="js/runtimeState.js"></script>
+  <script src="js/playerHost.js"></script>
   <script src="js/launcher.js"></script>
   <script src="js/input.js"></script>
   <script src="js/splash.js"></script>

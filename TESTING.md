@@ -47,16 +47,27 @@ n/a.
    HEALTH, and BACK from each.
 6. SETTINGS: change a global and a per-system value, INHERIT, export library
    data, import it back; the changes survive a reload.
-7. PLAY opens the player; closing the player window restores the preview.
-8. Popup blocked: the status message appears and no play is recorded.
+7. PLAY opens the in-page player in the game panel (CRT TV frame); ✕,
+   holding Escape and EXIT return to the launcher and restore the preview;
+   CANCEL returns to the game.
+8. `player.layout=scene` with both frames, the ⛶ button, and
+   `player.fullscreenOnLaunch`; `player.shader` and `player.volume` apply.
+9. Safari: a PSP game shows PRESS START and starts after a click or Enter.
+10. `player.mode=popup`: PLAY opens the popup; closing it restores the
+    preview. Popup blocked: the status message appears and no play is
+    recorded.
+11. Repeated launch/exit (10×) of a heavy core does not grow memory.
 
 ### Gamepad (standard mapping)
 
 1. D-pad and left stick navigate; the stick does not drift.
 2. A = PLAY, B = BACK, X = SURPRISE, Y = FAVORITE; in SETTINGS, Left/Right
    and A change values.
-3. A gamepad PLAY either opens the player or shows the keyboard/mouse
-   confirmation message (browser-dependent), never a silent failure.
+3. A gamepad PLAY opens the in-page player; holding Select+Start opens the
+   exit dialog, D-pad chooses, A confirms, B cancels.
+4. In popup mode, a gamepad PLAY either opens the player or shows the
+   keyboard/mouse confirmation message (browser-dependent), never a silent
+   failure.
 
 ### Filesystem (Windows)
 
@@ -65,12 +76,12 @@ n/a.
 
 ## Browser matrix
 
-| Date | Browser + version | OS | Launcher | Gamepad | Popup launch | Notes |
-|---|---|---|---|---|---|---|
-| | Chrome | | | | | |
-| | Edge | | | | | |
-| | Firefox | | | | | |
-| | Safari | | | | | |
+| Date | Browser + version | OS | Launcher | Gamepad | In-page player | Popup launch | Notes |
+|---|---|---|---|---|---|---|---|
+| | Chrome | | | | | | |
+| | Edge | | | | | | |
+| | Firefox | | | | | | |
+| | Safari | | | | | | |
 
 ## Core matrix (EmulatorJS 4.2.3)
 

@@ -1,6 +1,9 @@
 # Changelog
 
-## [1.0.0] - Unreleased
+## [Unreleased]
+
+No version has been released yet. The first release will be **1.0.0**,
+covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
 
 ### Added
 
@@ -14,6 +17,15 @@
   mapping issues.
 - Mouse, keyboard and standard Gamepad API launcher navigation.
 - A zero-dependency Node test suite with deterministic, non-playable fixtures.
+- Writable data areas `settings/`, `saves/` and `runtime/`; Lobby240p never
+  writes anywhere else, and never to `games/`.
+- A Batocera-style settings file, `settings/lobby240p.conf`, with global,
+  per-system and per-game scopes, and a keyboard/gamepad SETTINGS menu. Preview
+  CRT effect, autoplay and sound, and the fullscreen prompt are configurable.
+- Favorites, play history and the last selection are stored in
+  `settings/library-state.json` instead of browser storage, with export and
+  merge-import in SETTINGS. Data from older browser storage is imported once.
+- Library Health reports ignored settings lines and library-data problems.
 
 ### Changed
 
@@ -24,6 +36,8 @@
   fallback are visible in the launcher/player instead of being console-only.
 - The public documentation now records the mixed-license asset boundary,
   system-logo lineage, demo-media provenance, and end-user packaging boundary.
+- All code comments, log lines and API errors are English.
+- The launcher script is split into seven ordered files for maintainability.
 
 ### Fixed
 
@@ -41,6 +55,8 @@
 - Lexical and physical path containment reject traversal and symlink escape.
 - Static methods, request sizes, byte ranges and API input shapes are bounded
   and validated.
+- `/api/exists` answers only for symlink-free paths under `games/`.
+- Every disk write is contained, symlink-free, size-bounded and atomic.
 
 ### Known limitations
 

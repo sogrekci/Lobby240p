@@ -10,7 +10,8 @@ zero-dependency Node.js server; no database; no build step; no account; and no
 Lobby240p telemetry. The folder can be renamed or moved without changing its
 configuration.
 
-> **Project status:** v1.0.0 release candidate. Lobby240p is intended for a
+> **Project status:** in development toward v1.0.0 (see `CHANGELOG.md`).
+> Lobby240p is intended for a
 > trusted local machine and a personal, legally obtained ROM/BIOS library. It
 > is not a ROM store, scraper, cloud service or universal emulator frontend.
 

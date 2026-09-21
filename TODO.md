@@ -1,8 +1,8 @@
 # Lobby240p Roadmap & TODO
 
-This document is the working roadmap for Lobby240p after the v1.0.0 release
-candidate (internal Phases 0–2G). It records the decisions already made, the
-planned phases in order, and what "done" means for each phase.
+This document is the working roadmap for Lobby240p after the internal
+Phases 0–2G. It records the decisions already made, the planned phases in
+order, and what "done" means for each phase.
 
 **Working agreement**
 
@@ -20,9 +20,21 @@ planned phases in order, and what "done" means for each phase.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done
 
+**Release plan (decided 2026-09-21):** no version has been released yet.
+
+| Version | Scope |
+|---|---|
+| **v1.0.0** | Phases 3–6: foundation, offline runtime, in-page player (CRT TV / cabinet), full BIOS verification |
+| **v1.x** | Phase 7 items, released individually as they land |
+| **v2.0.0** | Phase 8: LAN access and netplay (changes the security boundary and usage model) |
+
+Optional `v0.9.x` pre-release tags may mark milestones. Until v1.0.0,
+`CHANGELOG.md` collects everything under `[Unreleased]`, and file/API formats
+may still change without migration guarantees.
+
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, writable folders, settings, library state done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, R6, writable folders, settings, library state done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -103,9 +115,10 @@ The risk fixes are small and should land before new surface area is added.
   variant completeness, against current EmulatorJS docs. Record source URLs
   and the check date. (The full BIOS manifest is Phase 6; this is only a
   correctness pass on the current table.)
-- [ ] **R6 — Release hygiene.** Date the `1.0.0` entry in `CHANGELOG.md`, tag
-  `v1.0.0` on the commit that represents the release candidate, and from now
-  on commit per phase with meaningful messages.
+- [x] **R6 — Release hygiene.** Decided: v1.0.0 is released after Phase 6
+  (see release plan), so no tag now. `CHANGELOG.md` uses `[Unreleased]` and
+  records Phase 3 changes; README states the in-development status. Work is
+  committed per step with meaningful messages.
 - [ ] **R7 — Test the untested paths** and record results: Firefox and Safari
   (launcher + a few cores), gamepad-triggered launch, Windows junctions under
   `games/`. Fix what is cheap; document the rest as known limitations.

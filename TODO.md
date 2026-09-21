@@ -1,0 +1,483 @@
+# Lobby240p Roadmap & TODO
+
+This document is the working roadmap for Lobby240p after the v1.0.0 release
+candidate (internal Phases 0–2G). It records the decisions already made, the
+planned phases in order, and what "done" means for each phase.
+
+**Working agreement**
+
+- Phases are implemented strictly in order. A phase starts only after the
+  previous one is finished, tested and committed.
+- Every phase begins with a design discussion: *what* we build, *how* we build
+  it and *why*. The "Open questions" of a phase must be answered before
+  implementation starts, and the answers are recorded here.
+- Items marked **(verify)** depend on third-party behavior (mostly EmulatorJS)
+  that must be confirmed against upstream documentation or source before code
+  relies on it.
+- When a phase is complete, its checkboxes are ticked, its load-bearing
+  invariants are added to `PROJECT-DEVELOPMENT.md`, user-facing changes are
+  added to `README.md`/`CHANGELOG.md`, and the phase status below is updated.
+
+**Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done
+
+| Phase | Theme | Status |
+|---|---|---|
+| 3 | Foundation: risk fixes, writable folders, settings | Decisions agreed, ready to start |
+| 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
+| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
+| 6 | Full BIOS verification | Not started |
+| 7 | Library & personality features | Not started |
+| 8 | Multiplayer: LAN access, then netplay | Not started |
+
+---
+
+## Guiding principles and recorded decisions
+
+These carry over from `PROJECT-DEVELOPMENT.md` §2 unless explicitly changed
+here.
+
+1. **Zero npm dependencies, no build step.** Still in force. Anything that
+   would need a dependency (for example a netplay server) must be optional and
+   isolated, or implemented with Node built-ins only.
+2. **Local-first, single user.** Still in force. The server binds to
+   `127.0.0.1` by default. LAN access (Phase 8) is opt-in, off by default and
+   authenticated.
+3. **Filesystem is the source of truth for the library.** Still in force. ROMs,
+   `gamelist.xml`, media and BIOS files are **never** written, renamed, moved
+   or deleted by Lobby240p.
+4. **Changed (2026-09-21): Lobby240p may write to disk, but only inside
+   dedicated writable folders at the project root:**
+
+   | Folder | Contents |
+   |---|---|
+   | `settings/` | `lobby240p.conf` (user settings), `library-state.json` (favorites, play history, selection) |
+   | `saves/` | Exported/backed-up EmulatorJS saves and states |
+   | `runtime/` | Downloaded EmulatorJS distributions (`runtime/emulatorjs/<version>/`) |
+
+   Every write goes through one small server-side helper that (a) accepts only
+   these roots, (b) applies the existing lexical + no-symlink containment
+   rules, (c) writes atomically (temp file + rename) and (d) bounds sizes.
+   The contents of these folders are git-ignored; each folder ships only a
+   short `README.md`.
+5. **Batocera-style configuration.** Settings live in a hand-editable
+   `key=value` file with global → system → game overrides (Phase 3).
+6. **Thin, documented EmulatorJS integration.** Only documented `EJS_*`
+   options and hooks are used. No coupling to EmulatorJS internals.
+7. **Preserve the identity.** Pixel type, CRT feel, carousel layout, splash
+   and playful copy stay. New UI must match them and be fully keyboard- and
+   gamepad-navigable.
+
+---
+
+## Phase 3 — Foundation
+
+**Goal:** close every known risk from the September 2026 analysis and build
+the infrastructure later phases depend on: writable folders and a settings
+system with a settings menu.
+
+**Why first:** every later phase adds settings (runtime source, player frame,
+shaders, sort order…) and several need to write files. Building these once,
+with validation and tests, avoids each feature inventing its own persistence.
+The risk fixes are small and should land before new surface area is added.
+
+### 3.1 Risk fixes
+
+- [ ] **R1 — Narrow `/api/exists`.** It currently resolves paths against the
+  whole archive root with no symlink check (`/README.md`, `/system/server.js`
+  and `/.git/config` all return `true`). Accept only `/games/...` paths,
+  apply `isPathSymlinkFree` against `GAMES_DIR`, reject hidden segments like
+  the static server does. Add regression tests.
+- [ ] **R2 — Split `system/js/es.js`** (~1,700 lines) along real boundaries,
+  for example: data loading/cache, list & search view, media/preview,
+  discovery & diagnostics views, launch/player lifecycle, input/navigation.
+  Preserve `systemGeneration` / `mediaGeneration` ownership exactly; no
+  behavior change. Keep plain `<script>` loading (no bundler).
+- [ ] **R3 — Unify language.** Translate Turkish code comments and server
+  error/log strings to English. UI copy is already English. (Turkish UI
+  becomes an i18n option in Phase 7.)
+- [ ] **R4 — Pin EmulatorJS** (design here, implementation in Phase 4): decide
+  the pinned version and record it in one place. Build a per-core smoke-test
+  matrix template (core × browser × CDN/local × result).
+- [ ] **R5 — Re-verify BIOS entries** in `BIOS_MAP`, especially PSX and 3DO
+  variant completeness, against current EmulatorJS docs. Record source URLs
+  and the check date. (The full BIOS manifest is Phase 6; this is only a
+  correctness pass on the current table.)
+- [ ] **R6 — Release hygiene.** Date the `1.0.0` entry in `CHANGELOG.md`, tag
+  `v1.0.0` on the commit that represents the release candidate, and from now
+  on commit per phase with meaningful messages.
+- [ ] **R7 — Test the untested paths** and record results: Firefox and Safari
+  (launcher + a few cores), gamepad-triggered launch, Windows junctions under
+  `games/`. Fix what is cheap; document the rest as known limitations.
+
+### 3.2 Writable folders
+
+- [ ] Create `settings/`, `saves/`, `runtime/` with a `README.md` each;
+  update `.gitignore` to ignore everything else inside them.
+- [ ] Server helper `writeDataFile(root, relativePath, content)` with
+  containment, no-symlink check, size limit and atomic temp-file + rename.
+- [ ] The static server does **not** expose `settings/` or `saves/` over HTTP;
+  they are reachable only through dedicated APIs. (`runtime/` is served
+  read-only for EmulatorJS files — Phase 4.)
+- [ ] Tests: traversal, symlinks, oversize writes, interrupted writes leave the
+  previous file intact.
+
+### 3.3 Settings system
+
+**File:** `settings/lobby240p.conf`, created from defaults on first run.
+
+```ini
+# Global
+global.emulatorjs.source=auto
+global.player.mode=inline
+global.player.frame=crt-tv
+global.player.shader=crt-easymode
+global.preview.crt=true
+global.preview.autoplay=true
+
+# Per system (folder ID)
+psx.player.frame=none
+arcade.player.frame=arcade
+
+# Per game (raw ROM path relative to the system folder)
+snes["Chrono Trigger.sfc"].player.shader=none
+```
+
+- [ ] **Format parser/serializer** (Node + browser, zero dependency): comments
+  and blank lines preserved on rewrite where practical; unknown keys and
+  invalid values are ignored at runtime and reported in Library Health.
+- [ ] **Resolution order:** game → system → global → schema default. The
+  resolver returns the effective value *and* its source level.
+- [ ] **Shared schema module** `system/js/settingsSchema.js` (UMD like
+  `systemDefinitions.js`). Each entry defines: key, type, allowed values,
+  default, allowed levels (global/system/game), category, label/help text,
+  and an optional EmulatorJS mapping. The schema drives server validation,
+  menu generation and player parameter mapping — adding a setting means adding
+  one schema entry.
+- [ ] **API:** `GET /api/settings` (raw entries + resolved view),
+  `PUT /api/settings` (validated against the schema, atomic write). Bounded
+  request size, JSON only, method checks, tests.
+- [ ] **Failure model:** a missing, unreadable or malformed conf never blocks
+  startup; defaults apply and a status/Health warning is shown.
+- [ ] **Library state migration:** move `lobby240p_library_state` from
+  `localStorage` to `settings/library-state.json` (schema v4). One-time
+  import of existing browser data; `localStorage` stays as a fallback cache
+  only. Add export/import buttons in the menu.
+- [ ] The fullscreen "Never Lecture Me Again!" flag moves into settings too.
+
+**Settings available in Phase 3** (only for features that already exist):
+
+| Key | Values | Levels |
+|---|---|---|
+| `preview.crt` | `true`/`false` | global, system |
+| `preview.autoplay` | `true`/`false` | global, system |
+| `preview.audio` | `true`/`false` | global |
+| `ui.fullscreenPrompt` | `true`/`false` | global |
+| `ui.language` | `en` (more in Phase 7) | global |
+
+Later phases add their own keys (runtime source, player mode/frame/shader…).
+
+### 3.4 Settings menu
+
+- [ ] `⚙ SETTINGS` entry in the sidebar actions; opens a panel in the existing
+  retro style. Keyboard, mouse and gamepad navigable; focus is trapped while
+  open and restored on close.
+- [ ] Tabs: **GLOBAL / THIS SYSTEM / THIS GAME** (the game tab is available
+  when a game is selected).
+- [ ] Every control shows the effective value and where it comes from
+  (e.g. "CRT TV — from system"), and can be reset to inherit.
+- [ ] Menu is generated from the schema; categories: Display, Player,
+  Runtime, General.
+- [ ] Changes apply immediately where safe (preview CRT/autoplay) and are
+  persisted through `PUT /api/settings`.
+
+### Acceptance criteria
+
+- All R1–R7 items closed or explicitly documented as limitations.
+- All existing tests pass; new tests cover writes, settings parsing,
+  resolution, validation, API and state migration.
+- Deleting `settings/` entirely returns the app to defaults without errors.
+- `es.js` split produces no behavior change (manual smoke test of every
+  discovery mode, search, Surprise, Health, launch, gamepad).
+
+### Decisions (agreed 2026-09-21)
+
+1. **`es.js` split** into plain, ordered `<script>` files (no bundler, no
+   behavior change):
+   - `appState.js` — shared state, generation tokens, status surface;
+   - `libraryData.js` — loading, cache, existence checks, scan fallback;
+   - `listView.js` — sidebar list, search, selection rendering;
+   - `mediaPreview.js` — artwork, video, CRT attach/detach;
+   - `discoveryViews.js` — discovery modes and Library Health;
+   - `launcher.js` — launch, player lifecycle, suspend/resume;
+   - `input.js` — keyboard and gamepad wiring.
+   The split should keep "current system" an abstraction that can later be a
+   virtual collection (see Phase 7.1), not only a folder.
+2. **Per-game keys** use Batocera syntax: `snes["Chrono Trigger.sfc"].key=value`,
+   path relative to the system folder; `"` and `\` inside the name are
+   backslash-escaped. No hashes (the file must stay hand-editable).
+3. **Library state:** `settings/library-state.json` is the single source of
+   truth. `localStorage` is used only for the one-time import of existing
+   browser data and as a temporary fallback when the server cannot write.
+4. **Browser support:** current Chrome and Edge are fully supported; current
+   Firefox and Safari are tested but labelled best-effort.
+5. **Pinned EmulatorJS version:** 4.2.3 (the tested version). Phase 3 records
+   the decision and the smoke-test matrix template; Phase 4 implements pinning.
+6. **Implementation order:** R1 + R3 → R2 → writable folders → settings
+   infrastructure → settings menu → library-state migration → R5, R6, R7.
+   One commit per step; the full test suite runs after every step.
+
+---
+
+## Phase 4 — EmulatorJS runtime
+
+**Goal:** make the emulator runtime reproducible and fully usable offline
+without physically disconnecting, and let users install it with one click.
+
+**Why:** the floating `stable` CDN can change under us; offline use currently
+requires a manual download; and without a consistent runtime, the Phase 5
+player cannot be tested reliably.
+
+- [ ] **Pinned version:** one constant/record of the EmulatorJS version
+  Lobby240p is tested against. CDN URLs use the versioned path instead of
+  `stable` **(verify)** the versioned CDN URL scheme.
+- [ ] **Runtime source setting** `emulatorjs.source`:
+  - `auto` — pinned CDN first, then local (current behavior, pinned);
+  - `online` — CDN only;
+  - `offline` — local runtime only, no network request at all.
+- [ ] **Local runtime location:** `runtime/emulatorjs/<version>/` served
+  read-only at a stable URL. Keep supporting a manually installed
+  `system/emulators/data/` for backward compatibility (or migrate it — decide).
+- [ ] **One-click installer** (server-side, Node built-ins only):
+  - download the pinned version, show progress in the UI;
+  - verify checksums; a partial or failed download is never treated as
+    installed (download to a temp folder, rename on success);
+  - options: "only cores for my systems" or "everything";
+  - determine the release artifact format **(verify)**: if it is `.7z`
+    (not extractable with Node built-ins), download the individual files from
+    the versioned CDN path using the release's file list instead.
+- [ ] **Library Health — runtime section:** local runtime present? version?
+  matches the pinned version? For each detected system, is its core available
+  offline? Missing items link to the installer.
+- [ ] **Licensing:** a downloaded runtime is GPL-3.0; keep its license files
+  and document that Lobby240p does not redistribute it.
+
+**Acceptance:** with `offline` selected, a game launches with the network
+cable connected and zero requests to the CDN (checked in devtools); installer
+survives interruption; Health reflects runtime state accurately.
+
+**Open questions:** which version to pin; migrate or keep
+`system/emulators/data/`; checksum source (upstream-provided vs. our own
+recorded hashes); should removing old runtime versions be offered?
+
+---
+
+## Phase 5 — In-page player
+
+**Goal:** launch games inside the launcher page instead of a popup, framed in
+a CRT TV or an arcade cabinet, with optional fullscreen and configurable
+shaders; move save safety onto disk.
+
+**Why:** popups break couch/gamepad use (browsers may block a
+gamepad-triggered `window.open`), feel dated, and prevent a TV-like
+experience. Saves living only in browser storage are one "clear site data"
+away from being lost.
+
+### 5.1 Player host
+
+- [ ] Host `player.html` in a same-origin **iframe** inside the launcher
+  instead of running EmulatorJS in `index.html`. Reasons: EmulatorJS expects
+  one instance per page; removing the iframe fully tears down WASM memory,
+  audio and loops; existing `player.js` logic (loader, game ID, BIOS rule)
+  is reused; COOP/COEP and `SharedArrayBuffer` keep working **(verify)** the
+  iframe needs no extra `allow` attributes for fullscreen/gamepad/threads.
+- [ ] `player.mode` setting: `inline` (default) or `popup` (kept for
+  multi-monitor use).
+- [ ] Launcher suspend/resume lifecycle reused (preview, CRT loop, gamepad
+  input paused while playing).
+
+### 5.2 Frames and display
+
+- [ ] `player.frame`: `none` | `crt-tv` | `arcade` (global/system/game).
+  Frames are project-created SVG/PNG bezels (no third-party artwork) with a
+  defined screen cut-out the iframe is fitted into, keeping aspect ratio.
+- [ ] Fullscreen options: framed fullscreen or game-only fullscreen;
+  `player.fullscreenOnLaunch` setting.
+- [ ] `player.shader`: default shader passed through documented EmulatorJS
+  options **(verify)** option names and available shader IDs. The launcher's
+  WebGL CRT filter is **not** reused for live gameplay (it cannot access the
+  emulator frame); optional light CSS vignette/glass overlay only.
+
+### 5.3 Exiting and input
+
+- [ ] Clear exit paths: on-screen `✕ EXIT` control, gamepad combo
+  (e.g. Select+Start held), keyboard (long-press Escape) — without stealing
+  keys games need.
+- [ ] Focus handling between launcher and iframe; gamepad ownership handed to
+  EmulatorJS while playing and returned on exit.
+
+### 5.4 Play time, Continue and saves
+
+- [ ] **Play-time tracking:** session duration from launch to exit stored as
+  aggregate `playTime` in library state.
+- [ ] **Continue:** research documented EmulatorJS save-state hooks
+  **(verify)**; if supported, auto-save a state on exit and offer
+  `▶ CONTINUE`. If not reliably supported, document and drop.
+- [ ] **Save backup to `saves/`:** export/import EmulatorJS saves/states per
+  game into `saves/<systemId>/<game>/` using documented hooks **(verify)**.
+- [ ] Settings keys added: `player.mode`, `player.frame`,
+  `player.fullscreenOnLaunch`, `player.shader`, `player.volume`, and others
+  confirmed during design.
+
+**Acceptance:** gamepad-only launch → play → exit → launcher works without a
+popup; frames scale correctly at common resolutions; memory is released after
+exit (verified over repeated launches); saves survive clearing browser data
+when backup is enabled.
+
+**Open questions:** exact exit gestures; bezel art style and who draws it;
+whether Continue is in scope after research; per-game settings access from
+inside the player.
+
+---
+
+## Phase 6 — Full BIOS verification
+
+**Goal:** Library Health tells the user exactly which BIOS files are missing
+or wrong, including files inside ZIP archives.
+
+**Why:** today Lobby240p only checks that `psx.zip` exists. Users need to know
+*which* region file is missing, and whether a file is corrupt.
+
+- [ ] **BIOS manifest** (data file, not code): for each system — expected
+  file names, required/optional, region/hardware notes, known MD5 where
+  EmulatorJS docs provide it, source URL and verification date. Replaces
+  `BIOS_MAP`.
+- [ ] **ZIP inspection without dependencies:** read the ZIP central directory
+  with `fs` to list member names and sizes (no extraction needed).
+- [ ] **Optional deep check:** MD5 of files and ZIP members (inflate with the
+  built-in `zlib`). Diagnostic only, on demand, never blocks launching.
+- [ ] **Report:** per system, per file: present / missing / wrong hash /
+  unreadable; hints for common mistakes (case mismatch, wrong folder, wrong
+  extension, file inside a nested folder in the ZIP).
+- [ ] BIOS URL rule is unchanged: only an existing BIOS is passed to
+  EmulatorJS.
+
+**Acceptance:** fixtures cover present/missing/partial ZIPs, wrong hashes,
+case mismatches and corrupt archives; no library file is ever modified.
+
+**Open questions:** where MD5 values come from when docs do not list them;
+whether to support multiple accepted hashes per file.
+
+---
+
+## Phase 7 — Library & personality
+
+**Goal:** make large libraries easy to browse and strengthen the "personal
+arcade" feel.
+
+### 7.1 Virtual system cards (auto collections)
+
+Like Batocera / RetroPie / ES-DE, special "system" cards appear in the system
+carousel next to the real systems, so collections are browsed with the same
+arrows, list and PLAY flow as any console.
+
+- [ ] **Cards and logos** (logos/metadata already bundled under
+  `system/themes/default/systems_data/`):
+
+  | Card | Logo / metadata | Content |
+  |---|---|---|
+  | All Games | `auto-allgames` | every playable game across systems |
+  | Favorites | `auto-favorites` | favorite games |
+  | Last Played | `auto-lastplayed` | recently played, newest first |
+  | Never Played | `auto-neverplayed` | playable games never launched |
+  | Most Played | — (project-drawn logo or text fallback) | by play count/time |
+  | Forgotten | — (project-drawn logo or text fallback) | played, idle 90+ days |
+  | Genre collections (optional) | `auto-platform`, `auto-shooter`, `auto-fight`, … | games grouped by `<genre>` |
+  | Custom collections | `custom-collections` | user collections (see below) |
+
+- [ ] **Reserved IDs:** virtual cards use IDs that cannot collide with real
+  folders (e.g. an `auto-` / `custom-` namespace); a real `games/roms/` folder
+  with a reserved name is reported in Library Health and not shadowed silently.
+- [ ] **Per-game system context:** a collection mixes systems, so the core,
+  BIOS check, game ID and per-system settings are resolved from each game's
+  own system, not from the card. The list shows the source system (small
+  label or logo) next to each game.
+- [ ] **Reuse, don't duplicate:** cards reuse the existing Phase 2E derivation
+  (`libraryDiscovery.js`) and lazy loading rules; generation ownership stays
+  the single async authority. The current sidebar discovery buttons are
+  either replaced by the cards or kept as shortcuts (decide in design).
+- [ ] **Settings:** `collections.show.<name>` (which cards appear),
+  `collections.position` (start or end of the carousel), and whether empty
+  collections are hidden.
+- [ ] **Startup cost:** All Games / Never Played need every system loaded;
+  load lazily only when such a card is opened, as Never Played does today.
+
+### 7.2 Library
+
+- [ ] Sorting: name, year, rating, last played, play count, play time.
+- [ ] Filters: genre, players, developer/publisher, year range, favorites.
+- [ ] Global search across all systems.
+- [ ] A–Z jump (keyboard and gamepad).
+- [ ] 1G1R grouping: group region/revision variants (`(USA)`, `(Europe)`,
+  `(Rev 1)`) into one row with a variant picker; preferred region setting.
+- [ ] Custom collections stored in `settings/`.
+- [ ] Extra media per ES-DE conventions: manuals (PDF), screenshots, fanart,
+  box back.
+- [ ] Recently added (based on file mtime; document its limits).
+
+### 7.3 Personality & UX
+
+- [ ] Attract mode: after idle time, cycle random preview videos with the CRT
+  effect; any input exits.
+- [ ] UI sounds (navigation, launch "coin" sound) and optional background
+  music, with volume/mute settings.
+- [ ] Statistics screen: total play time, most played systems, this month.
+- [ ] Grid (box wall) view as an alternative to the list.
+- [ ] On-screen keyboard for gamepad search.
+- [ ] i18n: English and Turkish UI strings.
+- [ ] Keyboard/gamepad shortcut help overlay.
+
+**Open questions:** which items are must-have vs. optional; whether virtual cards replace the sidebar discovery buttons; which genre collections to offer; list
+virtualization if grid/large libraries need it.
+
+---
+
+## Phase 8 — Multiplayer
+
+### 8.1 LAN access (TODO, opt-in)
+
+- [ ] `server.lan` setting, **off by default**. When enabled, bind to the LAN
+  interface in addition to loopback.
+- [ ] Access token/pairing (e.g. a code shown on the host screen); LAN clients
+  are read-only for settings unless paired as admin.
+- [ ] Clear on-screen indicator while LAN access is active.
+- [ ] Responsive/touch layout for tablets and TVs.
+- [ ] Security review before release (the static boundary was designed for
+  loopback only).
+
+### 8.2 Netplay (research → prototype)
+
+- [ ] Research EmulatorJS netplay **(verify)**: it appears to require a
+  separate signaling server (`EJS_netplayServer`, reportedly socket.io based)
+  with WebRTC between players.
+- [ ] Choose an approach that respects the zero-dependency rule:
+  (a) run the upstream netplay server as a separate optional component,
+  (b) implement the minimal protocol with Node built-ins,
+  (c) use a public server (conflicts with local-first; last resort).
+- [ ] Order: netplay inside the LAN first, internet play only if it can be
+  done safely.
+- [ ] Guardrails: both players need the same ROM (hash check, Phase 6
+  tooling) and the same pinned core version (Phase 4); document per-core
+  netplay compatibility.
+
+**Open questions:** approach (a/b/c); whether internet play is in scope.
+
+---
+
+## Explicitly out of scope
+
+- Built-in online scraping of metadata/media (a separate optional CLI tool
+  may be considered later).
+- Accounts, cloud sync, telemetry, social feeds, stores, ROM/BIOS downloads.
+- RetroArch-scale configuration breadth.
+- Electron/Tauri or any framework/bundler migration.
+- Writing to library content (`games/`) under any circumstances.

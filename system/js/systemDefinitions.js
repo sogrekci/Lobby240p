@@ -28,7 +28,9 @@
     }
   }
 
-  define(['nes', 'famicom', 'fds'], 'nes', 'nes', 'nes');
+  define(['nes', 'famicom'], 'nes', 'nes', 'nes');
+  // Famicom Disk System games cannot boot without disksys.rom.
+  define(['fds'], 'nes', 'nes', 'fds');
   define(['snes', 'sfc'], 'snes', 'snes', 'snes');
   define(['gb', 'gbc'], 'gb', 'gb', 'gb');
   define(['gba'], 'gba', 'gba', 'gba');
@@ -41,7 +43,7 @@
   define(['mastersystem', 'segams'], 'segaMS', 'segaMs', 'mastersystem');
   define(['gamegear', 'segagg'], 'segaGG', 'segaGg', 'gamegear');
   define(['segacd'], 'segaCD', 'disc', 'segacd');
-  define(['segasaturn', 'saturn'], 'segaSaturn', 'disc');
+  define(['segasaturn', 'saturn'], 'segaSaturn', 'disc', 'segasaturn');
 
   define(['atari2600'], 'atari2600', 'atari2600');
   define(['atari5200', 'a5200'], 'a5200', 'atari5200');

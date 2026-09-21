@@ -1,0 +1,96 @@
+# Testing Lobby240p
+
+Lobby240p has a zero-dependency automated suite and a short manual smoke test
+for the parts that need a real browser, real emulator cores or a real
+controller. Record every manual run in the tables below.
+
+## Automated tests
+
+```sh
+node --test tests/*.test.js
+```
+
+The tests use deterministic, non-playable fixtures under `tests/fixtures/` and
+temporary directories; they never touch the personal `games/` library or the
+`settings/`, `saves/` and `runtime/` folders.
+
+## EmulatorJS reference version
+
+Lobby240p is tested against one EmulatorJS release at a time. Change this
+table (and re-run the core matrix) whenever the reference version changes.
+
+| Item | Value |
+|---|---|
+| Reference version | **4.2.3** (latest stable; `v4.3.0-pre` exists as a pre-release) |
+| Versioned CDN path | `https://cdn.emulatorjs.org/4.2.3/data/` (verified 2026-09-21) |
+| Floating CDN path currently used | `https://cdn.emulatorjs.org/stable/data/` (reported 4.2.3 on 2026-09-21); switching to the versioned path is Phase 4 |
+| CDN isolation headers | `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *` on both paths, so the CDN works under Lobby240p's COEP `require-corp` |
+| Release artifact | `4.2.3.7z` on GitHub releases (7-Zip, not extractable with Node built-ins) |
+| BIOS archives | 4.2.3 `emulator.js` (`downloadGameFile`) decompresses a BIOS archive and writes each member by base name next to the core, unless `EJS_dontExtractBIOS` is set |
+
+## Manual smoke test
+
+Run against `node system/server.js` with a small legal library (or the demo
+library for launcher-only checks). Mark each item ✅, ❌ (with a note) or
+n/a.
+
+### Launcher
+
+1. Splash, fullscreen prompt (both buttons, "Never Lecture Me Again!" survives
+   a reload), entering the launcher.
+2. System arrows and Left/Right, including fast repeated presses.
+3. Up/Down game selection, `/` search, Escape behavior.
+4. Preview: video plays once and falls back to art; CRT effect visible; art
+   fallback for a game without video.
+5. RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE, LIBRARY
+   HEALTH, and BACK from each.
+6. SETTINGS: change a global and a per-system value, INHERIT, export library
+   data, import it back; the changes survive a reload.
+7. PLAY opens the player; closing the player window restores the preview.
+8. Popup blocked: the status message appears and no play is recorded.
+
+### Gamepad (standard mapping)
+
+1. D-pad and left stick navigate; the stick does not drift.
+2. A = PLAY, B = BACK, X = SURPRISE, Y = FAVORITE; in SETTINGS, Left/Right
+   and A change values.
+3. A gamepad PLAY either opens the player or shows the keyboard/mouse
+   confirmation message (browser-dependent), never a silent failure.
+
+### Filesystem (Windows)
+
+1. A directory junction under `games/roms/` is not scanned or served.
+2. The project folder can be renamed and still starts.
+
+## Browser matrix
+
+| Date | Browser + version | OS | Launcher | Gamepad | Popup launch | Notes |
+|---|---|---|---|---|---|---|
+| | Chrome | | | | | |
+| | Edge | | | | | |
+| | Firefox | | | | | |
+| | Safari | | | | | |
+
+## Core matrix (EmulatorJS 4.2.3)
+
+Test one legal game per core, through the CDN and through a local runtime.
+"Boots" means the game reaches its title screen; note BIOS used, if any.
+
+| System | Core | BIOS | CDN | Local | Browser | Date | Notes |
+|---|---|---|---|---|---|---|---|
+| nes | fceumm | — | | | | | |
+| snes | snes9x | — | | | | | |
+| gb / gbc | gambatte | optional | | | | | |
+| gba | mgba | optional | | | | | |
+| megadrive | genesis_plus_gx | optional | | | | | |
+| mastersystem | smsplus | optional | | | | | |
+| gamegear | genesis_plus_gx | optional | | | | | |
+| segacd | genesis_plus_gx | required | | | | | |
+| psx | pcsx_rearmed | required | | | | | |
+| n64 | mupen64plus_next | — | | | | | |
+| nds | melonds | required | | | | | |
+| psp | ppsspp (threads) | — | | | | | |
+| arcade | fbneo | — | | | | | |
+| atari2600 | stella2014 | — | | | | | |
+| atari5200 | a5200 | — | | | | | |
+| lynx | handy | required | | | | | |

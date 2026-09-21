@@ -34,7 +34,7 @@ may still change without migration guarantees.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1–R3, R6, writable folders, settings, library state done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (only R7 remaining) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -108,13 +108,16 @@ The risk fixes are small and should land before new surface area is added.
   error/log strings to English. UI copy is already English. (Turkish UI
   becomes an i18n option in Phase 7.) The vendored `CRTFilterWebGL.js`
   keeps its upstream Spanish comments: vendor files are not edited.
-- [ ] **R4 — Pin EmulatorJS** (design here, implementation in Phase 4): decide
-  the pinned version and record it in one place. Build a per-core smoke-test
-  matrix template (core × browser × CDN/local × result).
-- [ ] **R5 — Re-verify BIOS entries** in `BIOS_MAP`, especially PSX and 3DO
-  variant completeness, against current EmulatorJS docs. Record source URLs
-  and the check date. (The full BIOS manifest is Phase 6; this is only a
-  correctness pass on the current table.)
+- [x] **R4 — Pin EmulatorJS** (design here, implementation in Phase 4):
+  reference version 4.2.3 recorded in `TESTING.md` with the verified CDN,
+  header and release-format facts, plus the per-core and browser test
+  matrices.
+- [x] **R5 — Re-verify BIOS entries** (2026-09-21, EmulatorJS docs + 4.2.3
+  source): each entry now lists the documented `contents`; PSX has seven
+  variants (`scph1001.bin` confirmed), 3DO ten; `fds` now requires
+  `nes.zip` (`disksys.rom`); Saturn gained optional `saturn_bios.bin`; ZIP
+  extraction of `EJS_biosUrl` confirmed in the 4.2.3 source (it is not in the
+  options docs). README BIOS table updated; `tests/phase3-bios.test.js`.
 - [x] **R6 — Release hygiene.** Decided: v1.0.0 is released after Phase 6
   (see release plan), so no tag now. `CHANGELOG.md` uses `[Unreleased]` and
   records Phase 3 changes; README states the in-development status. Work is
@@ -275,7 +278,8 @@ player cannot be tested reliably.
 
 - [ ] **Pinned version:** one constant/record of the EmulatorJS version
   Lobby240p is tested against. CDN URLs use the versioned path instead of
-  `stable` **(verify)** the versioned CDN URL scheme.
+  `stable`. Verified 2026-09-21: `https://cdn.emulatorjs.org/4.2.3/data/`
+  works and sends CORP/CORS headers compatible with our COEP.
 - [ ] **Runtime source setting** `emulatorjs.source`:
   - `auto` — pinned CDN first, then local (current behavior, pinned);
   - `online` — CDN only;
@@ -288,9 +292,10 @@ player cannot be tested reliably.
   - verify checksums; a partial or failed download is never treated as
     installed (download to a temp folder, rename on success);
   - options: "only cores for my systems" or "everything";
-  - determine the release artifact format **(verify)**: if it is `.7z`
-    (not extractable with Node built-ins), download the individual files from
-    the versioned CDN path using the release's file list instead.
+  - release artifact format verified 2026-09-21: GitHub releases ship a
+    `.7z` (not extractable with Node built-ins), so download the individual
+    files from the versioned CDN path instead (file list still to be
+    determined in Phase 4 design).
 - [ ] **Library Health — runtime section:** local runtime present? version?
   matches the pinned version? For each detected system, is its core available
   offline? Missing items link to the installer.

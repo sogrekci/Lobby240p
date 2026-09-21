@@ -228,31 +228,37 @@ does not appear several times.
 
 ## BIOS files
 
-Put BIOS files directly in `games/bios/`. Filename matching is exact.
+Put BIOS files directly in `games/bios/`. Filename matching is exact. Where a
+system has several BIOS variants (regions or hardware models), Lobby240p
+expects one ZIP containing them; EmulatorJS extracts it and the core picks the
+file it needs.
 
-| System identity | Expected file | Status |
-|---|---|---|
-| `psx` / `ps1` | `psx.zip` | required |
-| `3do` | `3do.zip` | required |
-| `segacd` | `segacd.zip` | required |
-| `amiga` | `amiga.zip` | required |
-| `nds` | `nds.zip` | required |
-| `lynx` / `atarilynx` | `lynxboot.img` | required |
-| `coleco` / `colecovision` | `colecovision.rom` | required |
-| `mastersystem` / `segams` | `mastersystem.zip` | optional |
-| `atari7800` | `7800 BIOS (U).rom` | optional |
-| `megadrive` / `genesis` / `segamd` | `bios_MD.bin` | optional |
-| `gamegear` / `segagg` | `bios.gg` | optional |
-| `c64` | `c64.zip` | optional |
-| `c128` | `c128.zip` | optional |
-| `gb` / `gbc` / `gba` | `gb.zip` | optional |
-| `nes` / `famicom` / `fds` | `nes.zip` | optional |
-| `snes` / `sfc` | `snes.zip` | optional |
+| System identity | Expected file | Status | Files inside the ZIP (EmulatorJS names) |
+|---|---|---|---|
+| `psx` / `ps1` | `psx.zip` | required | `scph5500.bin`, `scph5501.bin`, `scph5502.bin`, `PSXONPSP660.bin`, `scph101.bin`, `scph7001.bin`, `scph1001.bin` |
+| `3do` | `3do.zip` | required | `panafz1.bin`, `panafz10.bin`, `panafz10-norsa.bin`, `panafz10e-anvil.bin`, `panafz10e-anvil-norsa.bin`, `panafz1j.bin`, `panafz1j-norsa.bin`, `goldstar.bin`, `sanyotry.bin`, `3do_arcade_saot.bin` |
+| `segacd` | `segacd.zip` | required | `bios_CD_E.bin`, `bios_CD_U.bin`, `bios_CD_J.bin` |
+| `amiga` | `amiga.zip` | required | the `amiga-os-*.rom` Kickstart files listed on the EmulatorJS Amiga page |
+| `nds` | `nds.zip` | required | `bios7.bin`, `bios9.bin`, `firmware.bin` (plus optional `dsi_*` files) |
+| `fds` | `nes.zip` | required | `disksys.rom` (and optionally `gamegenie.nes`) |
+| `lynx` / `atarilynx` | `lynxboot.img` | required | — |
+| `coleco` / `colecovision` | `colecovision.rom` | required | — |
+| `mastersystem` / `segams` | `mastersystem.zip` | optional | `bios_E.sms`, `bios_U.sms`, `bios_J.sms` |
+| `atari7800` | `7800 BIOS (U).rom` | optional | — |
+| `megadrive` / `genesis` / `segamd` | `bios_MD.bin` | optional | — |
+| `gamegear` / `segagg` | `bios.gg` | optional | — |
+| `segasaturn` / `saturn` | `saturn_bios.bin` | optional | — |
+| `c64` | `c64.zip` | optional | `JiffyDOS_C64.bin`, `JiffyDOS_1541-II.bin`, `JiffyDOS_1571_repl310654.bin`, `JiffyDOS_1581.bin` |
+| `c128` | `c128.zip` | optional | `JiffyDOS_C128.bin` plus the four C64 JiffyDOS files |
+| `gb` / `gbc` / `gba` | `gb.zip` | optional | `gb_bios.bin`, `gbc_bios.bin`, `gba_bios.bin`, `sgb_bios.bin` |
+| `nes` / `famicom` | `nes.zip` | optional | `disksys.rom`, `gamegenie.nes` |
+| `snes` / `sfc` | `snes.zip` | optional | `BS-X.bin`, `STBIOS.bin` |
 
-ZIP files are intended to contain the region/hardware BIOS variants required by
-the corresponding EmulatorJS core. Lobby240p checks only for the expected
-file's existence; it does not validate hashes or archive members. A corrupt or
-incorrect BIOS can still fail inside the emulator.
+The list was verified against the EmulatorJS system documentation on
+2026-09-21. Lobby240p currently checks only that the expected file exists; it
+does not yet validate hashes or ZIP members, so a corrupt or incorrect BIOS can
+still fail inside the emulator. A missing required BIOS is reported but does
+not block PLAY, because some cores can start many games without it.
 
 ## Controls
 
@@ -452,8 +458,8 @@ expected. `tests/` should therefore **not** be added to `.gitignore`.
 ### Packaging boundary
 
 - **Source repository:** application source, startup scripts, tests/fixtures,
-  demo content, README, `CHANGELOG.md`, root license, third-party notices,
-  provenance manifests and license copies.
+  `TESTING.md`, `TODO.md`, demo content, README, `CHANGELOG.md`, root license,
+  third-party notices, provenance manifests and license copies.
 - **End-user convenience package:** `start.sh`, `start.bat`, `system/`,
   `games/`, `README.md`, `CHANGELOG.md`, `LICENSE`,
   `THIRD_PARTY_NOTICES.md`, `SYSTEM_ASSET_PROVENANCE.md`,

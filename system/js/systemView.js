@@ -1,0 +1,393 @@
+// System view: startup, system carousel rendering, the sidebar game list and
+// search, theme logo, BIOS status badge and PLAY availability.
+
+function isBiosReady(info, systemId) {
+  if (!info.bios) return true;
+  return state.biosSystemId === systemId &&
+    (state.biosStatus === 'present' || state.biosStatus === 'absent');
+}
+
+function updatePlayAvailability() {
+  const currentSystem = state.systems[state.currentIndex];
+  if (!currentSystem || !state.activeGame?.romPath) {
+    el.playBtn.disabled = true;
+    return;
+  }
+  const info = getSystemInfo(currentSystem.id);
+  el.playBtn.disabled = !info.core || !isBiosReady(info, currentSystem.id);
+}
+
+async function init() {
+  if (state.initializing) return;
+  state.initializing = true;
+  const initializationGeneration = ++state.initializationGeneration;
+
+  hideStatus();
+  el.arrowLeft.disabled = true;
+  el.arrowRight.disabled = true;
+  el.searchInput.disabled = true;
+  el.sidebarTitle.textContent = 'LOADING';
+  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Reading the library…</p>';
+  clearGamePanel();
+
+  try {
+    const response = await fetch('/api/systems');
+    const all = validateSystemsPayload(await readJsonResponse(response, 'Library request'));
+    if (initializationGeneration !== state.initializationGeneration) return;
+
+    state.detectedSystems = all;
+    state.systems = all.filter((system) => system.hasGames);
+    if (state.systems.length === 0) {
+      el.sidebarTitle.textContent = '0 GAMES';
+      el.sidebarList.innerHTML = '<p class="es-sidebar-hint">The ROM shelves are empty.</p>';
+      return;
+    }
+
+    // Theme metadata is optional; loadSystemLabels silently falls back to the
+    // default label on its own.
+    await loadSystemLabels(state.systems.map((system) => system.id));
+    if (initializationGeneration !== state.initializationGeneration) return;
+
+    el.arrowLeft.disabled = false;
+    el.arrowRight.disabled = false;
+
+    const savedSelection = LobbyLibraryState.getSelection();
+    const savedSystemIndex = savedSelection
+      ? state.systems.findIndex((system) => system.id === savedSelection.systemId)
+      : -1;
+    const initialIndex = savedSystemIndex >= 0 ? savedSystemIndex : 0;
+    renderSystem(initialIndex, {
+      restoreRomPath: savedSystemIndex >= 0 ? savedSelection.romPath : null,
+    });
+  } catch (error) {
+    if (initializationGeneration !== state.initializationGeneration) return;
+    state.systems = [];
+    state.detectedSystems = [];
+    state.activeGames = [];
+    state.filteredGames = [];
+    ++state.systemGeneration;
+    el.sidebarTitle.textContent = 'NO SIGNAL';
+    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Lobby240p could not read the library.</p>';
+    showStatus('LIBRARY LOAD FAILED — CHECK THE SERVER, THEN TRY AGAIN.', {
+      actionLabel: 'RETRY',
+      onAction: init,
+      scope: 'application',
+    });
+    console.error('Library initialization failed:', error);
+  } finally {
+    if (initializationGeneration === state.initializationGeneration) state.initializing = false;
+  }
+}
+
+function stepSystem(delta) {
+  const len = state.systems.length;
+  if (len === 0) return;
+  renderSystem((state.currentIndex + delta + len) % len);
+}
+
+function setActiveListRow(index) {
+  let activeId = null;
+  Array.from(el.sidebarList.children).forEach((row, rowIndex) => {
+    if (row.getAttribute('role') !== 'option') return;
+    const active = rowIndex === index;
+    row.classList.toggle('active', active);
+    row.setAttribute('aria-selected', active ? 'true' : 'false');
+    if (active) activeId = row.id;
+  });
+  if (activeId) el.sidebarList.setAttribute('aria-activedescendant', activeId);
+  else el.sidebarList.removeAttribute('aria-activedescendant');
+}
+
+function createGameRow(text, index, mode, onActivate) {
+  const row = document.createElement('div');
+  row.className = mode === 'game' ? 'es-game-row' : 'es-game-row es-discovery-row';
+  row.id = `es-${mode}-option-${state.systemGeneration}-${index}`;
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
+  row.setAttribute('tabindex', '-1');
+  row.textContent = text;
+  // Long titles remain available to pointer users when the deliberately
+  // single-line retro list truncates them with an ellipsis.
+  row.title = text;
+  row.addEventListener('click', onActivate);
+  return row;
+}
+
+function moveGameSelection(delta) {
+  if (state.discoveryMode) {
+    if (state.discoveryEntries.length === 0) return;
+    const currentIdx = state.activeDiscoveryIndex < 0 ? 0 : state.activeDiscoveryIndex;
+    const nextIdx = Math.max(0, Math.min(state.discoveryEntries.length - 1, currentIdx + delta));
+    state.activeDiscoveryIndex = nextIdx;
+    setActiveListRow(nextIdx);
+    el.sidebarList.children[nextIdx]?.scrollIntoView({ block: 'nearest' });
+    updateDiscoveryFavoriteButton();
+    return;
+  }
+  if (state.filteredGames.length === 0) return;
+  const currentIdx = state.filteredGames.indexOf(state.activeGame);
+  const nextIdx = Math.max(0, Math.min(state.filteredGames.length - 1, currentIdx + delta));
+  if (nextIdx === currentIdx) return;
+  selectGame(state.filteredGames[nextIdx], state.systemGeneration);
+  const row = el.sidebarList.children[nextIdx];
+  if (row) row.scrollIntoView({ block: 'nearest' });
+}
+
+function renderSystem(index, options = {}) {
+  setDiscoveryModeActive(null);
+  state.currentIndex = index;
+  const sys = state.systems[index];
+  const info = getSystemInfo(sys.id);
+  const generation = ++state.systemGeneration;
+
+  hideStatus('system');
+  hideStatus('bios');
+  hideStatus('discovery');
+
+  // As soon as a new system starts loading, the previous system's games are
+  // no longer interactive, so search/keyboard can never pair the new core
+  // with an old ROM.
+  state.activeGames = [];
+  state.filteredGames = [];
+  state.activeLoadSource = null;
+  state.activeEmptyMessage = 'No games found for this system.';
+
+  // Reset to placeholders; overwritten if the logo loads.
+  el.systemLogo.style.backgroundImage = '';
+  el.systemLogo.classList.remove('visible');
+  el.systemLogo.setAttribute('aria-label', info.label);
+  el.systemLogoFallback.textContent = info.label;
+  el.systemLogoFallback.classList.remove('hidden');
+
+  el.sidebarTitle.textContent = 'LOADING';
+  el.sidebarList.setAttribute('role', 'listbox');
+  el.sidebarList.setAttribute('aria-label', 'Games');
+  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Loading games…</p>';
+  el.sidebarList.removeAttribute('aria-activedescendant');
+  el.searchInput.value = '';
+  el.searchInput.disabled = true;
+  clearGamePanel();
+  const restore = options.restoreRomPath ? {
+    romPath: options.restoreRomPath,
+    mediaGeneration: state.mediaGeneration,
+  } : null;
+
+  // Store the folder/system ID, never the EmulatorJS core. During startup
+  // restoration retain the saved raw ROM identity until this generation's
+  // game list can reconcile it; ordinary system changes clear the old ROM.
+  LobbyLibraryState.setSelection(sys.id, restore?.romPath || null);
+
+  state.biosSystemId = sys.id;
+  state.biosStatus = info.bios ? 'checking' : 'not-needed';
+  el.biosBadge.hidden = true;
+  if (info.bios) {
+    el.biosBadge.textContent = 'BIOS CHECK…';
+    el.biosBadge.hidden = false;
+  }
+  if (info.bios) checkBiosAvailability(sys.id, info, generation);
+
+  applyThemeAssets(sys.id, info, generation);
+
+  loadSystemGames(sys.id).then((entry) => {
+    if (!ownsSystemGeneration(generation, sys.id)) return;
+    displaySystemEntry(sys, entry, generation, restore);
+  }).catch((error) => {
+    if (!ownsSystemGeneration(generation, sys.id)) return;
+    displaySystemLoadFailure(sys, {
+      kind: 'unexpected',
+      message: 'SYSTEM LOAD CRASHED — TRY THE FOLDER SCAN.',
+      cause: error,
+      canScan: true,
+    }, generation, restore);
+  });
+}
+
+function displaySystemEntry(sys, entry, generation, restore = null) {
+  if (!ownsSystemGeneration(generation, sys.id)) return;
+  if (entry.error) {
+    displaySystemLoadFailure(sys, entry.error, generation, restore);
+    return;
+  }
+
+  const games = entry.games;
+  state.activeGames = games;
+  state.activeLoadSource = entry.source;
+  el.searchInput.disabled = false;
+  el.sidebarTitle.textContent = `${games.length} GAMES`;
+
+  const info = getSystemInfo(sys.id);
+  if (!info.core) {
+    state.activeEmptyMessage = 'This system has no supported EmulatorJS core.';
+    showStatus('CORE NOT SUPPORTED — BROWSING WORKS, BUT PLAY IS DISABLED.', { scope: 'system' });
+  } else if (entry.source === 'gamelist') {
+    state.activeEmptyMessage = 'Gamelist loaded — no games found.';
+  } else if (entry.source === 'scan-fallback') {
+    state.activeEmptyMessage = 'Folder scan complete — no games found.';
+    showStatus('USING FOLDER SCAN — GAMELIST METADATA WAS SKIPPED.', { scope: 'system' });
+  } else {
+    state.activeEmptyMessage = 'No gamelist — folder scan found no games.';
+    showStatus('NO GAMELIST — USING FILESYSTEM SCAN.', { scope: 'system' });
+  }
+
+  const restoreRomPath = restore && restore.mediaGeneration === state.mediaGeneration
+    ? restore.romPath
+    : null;
+  applySearch('', restoreRomPath);
+}
+
+function displaySystemLoadFailure(sys, error, generation, restore = null) {
+  if (!ownsSystemGeneration(generation, sys.id)) return;
+  state.activeGames = [];
+  state.filteredGames = [];
+  state.activeLoadSource = 'error';
+  el.searchInput.disabled = true;
+  el.sidebarTitle.textContent = 'LOAD ERROR';
+  el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${escapeHtml(error.message)}</p>`;
+  clearGamePanel();
+
+  const options = { scope: 'system' };
+  if (error.canScan) {
+    options.actionLabel = 'SCAN FOLDER';
+    options.onAction = () => scanSystemFallback(sys.id, generation, restore?.romPath || null);
+  }
+  showStatus(error.message, options);
+  if (error.cause) console.error(`System load failed (${error.kind}):`, error.cause);
+}
+
+async function scanSystemFallback(systemId, generation, restoreRomPath = null) {
+  if (!ownsSystemGeneration(generation, systemId)) return;
+  showStatus('SCANNING THE FOLDER — METADATA WILL BE SKIPPED.', { scope: 'system' });
+  el.sidebarTitle.textContent = 'SCANNING';
+  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Checking the filesystem…</p>';
+
+  try {
+    const scan = await requestSystemScan(systemId);
+    const games = scan.games;
+    if (!ownsSystemGeneration(generation, systemId)) return;
+    const entry = { games, source: 'scan-fallback', error: null, scanDiagnostics: scan.diagnostics };
+    state.cache[systemId] = entry;
+    const restore = restoreRomPath
+      ? { romPath: restoreRomPath, mediaGeneration: state.mediaGeneration }
+      : null;
+    displaySystemEntry({ id: systemId }, entry, generation, restore);
+  } catch (error) {
+    if (!ownsSystemGeneration(generation, systemId)) return;
+    displaySystemLoadFailure({ id: systemId }, {
+      kind: 'scan',
+      message: 'FOLDER SCAN FAILED — CHECK THE ROM FOLDER AND TRY AGAIN.',
+      cause: error,
+      canScan: false,
+    }, generation);
+  }
+}
+
+function applySearch(query, preferredRomPath = null) {
+  if (state.discoveryMode) return;
+  const generation = state.systemGeneration;
+  const q = query.trim().toLowerCase();
+  state.filteredGames = q
+    ? state.activeGames.filter((g) => g.name.toLowerCase().includes(q))
+    : state.activeGames;
+
+  el.sidebarList.innerHTML = '';
+  if (state.activeGames.length === 0) {
+    el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${escapeHtml(state.activeEmptyMessage)}</p>`;
+    clearGamePanel();
+    return;
+  }
+  if (state.filteredGames.length === 0) {
+    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">No matching games.</p>';
+    clearGamePanel();
+    return;
+  }
+
+  state.filteredGames.forEach((game, index) => {
+    el.sidebarList.appendChild(createGameRow(game.name, index, 'game', () => selectGame(game, generation)));
+  });
+
+  // Keep the selection if the selected game is still listed after searching;
+  // otherwise (or on first load) select the first result.
+  const stillVisible = state.activeGame && state.filteredGames.includes(state.activeGame);
+  const preferredGame = preferredRomPath
+    ? state.filteredGames.find((game) => game.romPath === preferredRomPath)
+    : null;
+  selectGame(stillVisible ? state.activeGame : (preferredGame || state.filteredGames[0]), generation);
+}
+
+el.searchInput.addEventListener('input', (e) => applySearch(e.target.value));
+
+// Uses themes/default/systems_data/logo/<systemId>.svg when present;
+// otherwise (404) the system name stays as plain text.
+function applyThemeAssets(systemId, info, generation) {
+  const stillCurrent = () => ownsSystemGeneration(generation, systemId);
+
+  // The logo uses background-image instead of <img> because some SVGs have
+  // percentage width/height without a viewBox fallback and would render at
+  // zero size as an <img>.
+  const logo = new Image();
+  logo.onload = () => {
+    if (!stillCurrent()) return;
+    el.systemLogoFallback.classList.add('hidden');
+    el.systemLogo.style.backgroundImage = `url("${logo.src}")`;
+    el.systemLogo.classList.add('visible');
+  };
+  logo.src = `${THEME_DATA_BASE}/logo/${systemId}.svg`;
+}
+
+// Checks whether the system needs a BIOS and, if so, whether the file really
+// exists under games/bios/ (via the existing /api/exists endpoint). Based on
+// the result it shows/hides the small warning badge and lets launchGame()
+// decide whether to send the bios parameter.
+async function checkBiosAvailability(systemId, info, generation) {
+  const biosPath = `/games/bios/${info.bios.file}`;
+  let available = false;
+  let checkFailed = false;
+  try {
+    const res = await fetch('/api/exists', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: [biosPath] }),
+    });
+    const result = await readJsonResponse(res, 'BIOS check');
+    if (!result || typeof result !== 'object' || Array.isArray(result) || typeof result[biosPath] !== 'boolean') {
+      throw createLoadError('shape', 'BIOS check returned an unexpected response');
+    }
+    available = result[biosPath] === true;
+  } catch (e) {
+    checkFailed = true;
+    available = false; // if the check fails, be cautious and do not send it
+    if (ownsSystemGeneration(generation, systemId)) {
+      if (state.statusScope !== 'system' && state.statusScope !== 'application') {
+        showStatus('BIOS CHECK FAILED — BIOS WILL BE OMITTED FOR SAFETY.', { scope: 'bios' });
+      }
+      console.error('BIOS availability check failed:', e);
+    }
+  }
+
+  if (!ownsSystemGeneration(generation, systemId)) return available;
+
+  state.biosStatus = available ? 'present' : 'absent';
+  if (checkFailed) {
+    el.biosBadge.textContent = '⚠ BIOS CHECK FAILED';
+  } else if (!available) {
+    el.biosBadge.textContent = info.bios.required
+      ? '⚠ REQUIRED BIOS MISSING'
+      : '⚠ OPTIONAL BIOS MISSING';
+  }
+  el.biosBadge.hidden = available;
+  updatePlayAvailability();
+  return available;
+}
+
+function clearGamePanel() {
+  state.activeGame = null;
+  if (!state.discoveryMode) setActiveListRow(-1);
+  resetGameMedia();
+  el.gameTitle.textContent = 'Select a game from the list';
+  el.gameTitle.removeAttribute('title');
+  el.gameDesc.textContent = '';
+  el.gameMeta.innerHTML = '';
+  el.playBtn.disabled = true;
+  el.playBtn.onclick = null;
+  setFavoriteButtonState(false, true);
+}

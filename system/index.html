@@ -95,7 +95,14 @@
   <script src="js/libraryDiscovery.js"></script>
   <script src="js/libraryDiagnostics.js"></script>
   <script src="js/gamepadNavigation.js"></script>
-  <script src="js/es.js"></script>
+  <!-- Launcher scripts share one global scope and must stay in this order. -->
+  <script src="js/appState.js"></script>
+  <script src="js/libraryData.js"></script>
+  <script src="js/systemView.js"></script>
+  <script src="js/gamePanel.js"></script>
+  <script src="js/discoveryViews.js"></script>
+  <script src="js/launcher.js"></script>
+  <script src="js/input.js"></script>
   <script src="js/splash.js"></script>
   <script type="module" src="js/crtVideoEffect.js"></script>
 </body>

@@ -76,7 +76,7 @@ test('EmulatorJS game IDs are stable, distinct, numeric, and root-independent', 
 
 test('launcher passes gameId and player assigns it before loader startup', () => {
   const jsDir = path.resolve(__dirname, '..', 'system', 'js');
-  const launcherSource = fs.readFileSync(path.join(jsDir, 'es.js'), 'utf8');
+  const launcherSource = fs.readFileSync(path.join(jsDir, 'launcher.js'), 'utf8');
   const playerSource = fs.readFileSync(path.join(jsDir, 'player.js'), 'utf8');
 
   assert.match(launcherSource, /LobbyGameIdentity\.createGameId\(info\.core, game\.romPath\)/);

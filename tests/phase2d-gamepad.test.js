@@ -9,9 +9,9 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 test('browser loads the controller adapter before the launcher authority', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
   assert.ok(html.indexOf('js/libraryDiscovery.js') >= 0);
-  assert.ok(html.indexOf('js/libraryDiscovery.js') < html.indexOf('js/es.js'));
+  assert.ok(html.indexOf('js/libraryDiscovery.js') < html.indexOf('js/appState.js'));
   assert.ok(html.indexOf('js/gamepadNavigation.js') >= 0);
-  assert.ok(html.indexOf('js/gamepadNavigation.js') < html.indexOf('js/es.js'));
+  assert.ok(html.indexOf('js/gamepadNavigation.js') < html.indexOf('js/appState.js'));
 });
 
 function pad({ buttons = {}, axes = [0, 0], index = 0, mapping = 'standard', connected = true } = {}) {

@@ -17,8 +17,8 @@
 // The bundled library lives at system/js/vendor/CRTFilterWebGL.js.
 //
 // This file is an ES module, loaded by index.html via
-// <script type="module" src="js/crtVideoEffect.js">. es.js (a classic,
-// non-module script) talks to it through
+// <script type="module" src="js/crtVideoEffect.js">. The launcher (classic,
+// non-module scripts) talks to it through
 // window.CRTVideoEffect.attach(videoEl) / .detach().
 
 import { CRTFilterWebGL } from './vendor/CRTFilterWebGL.js';

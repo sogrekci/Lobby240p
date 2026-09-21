@@ -22,7 +22,7 @@ planned phases in order, and what "done" means for each phase.
 
 | Phase | Theme | Status |
 |---|---|---|
-| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1, R3 done) |
+| 3 | Foundation: risk fixes, writable folders, settings | In progress (R1, R2, R3 done) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Not started |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Not started |
 | 6 | Full BIOS verification | Not started |
@@ -87,7 +87,7 @@ The risk fixes are small and should land before new surface area is added.
   and `/.git/config` all return `true`). Accept only `/games/...` paths,
   apply `isPathSymlinkFree` against `GAMES_DIR`, reject hidden segments like
   the static server does. Add regression tests.
-- [ ] **R2 — Split `system/js/es.js`** (~1,700 lines) along real boundaries,
+- [x] **R2 — Split `system/js/es.js`** (~1,700 lines) along real boundaries,
   for example: data loading/cache, list & search view, media/preview,
   discovery & diagnostics views, launch/player lifecycle, input/navigation.
   Preserve `systemGeneration` / `mediaGeneration` ownership exactly; no
@@ -204,13 +204,19 @@ Later phases add their own keys (runtime source, player mode/frame/shader…).
 
 1. **`es.js` split** into plain, ordered `<script>` files (no bundler, no
    behavior change):
-   - `appState.js` — shared state, generation tokens, status surface;
+   - `appState.js` — constants, shared state, DOM references, status
+     surface, generation-ownership checks;
    - `libraryData.js` — loading, cache, existence checks, scan fallback;
-   - `listView.js` — sidebar list, search, selection rendering;
-   - `mediaPreview.js` — artwork, video, CRT attach/detach;
-   - `discoveryViews.js` — discovery modes and Library Health;
+   - `systemView.js` — startup, system rendering, sidebar list and search,
+     theme logo, BIOS badge, PLAY availability;
+   - `gamePanel.js` — selected game, preview media (artwork, video, CRT
+     attach), metadata chips, Favorite button;
+   - `discoveryViews.js` — discovery modes, Surprise and Library Health;
    - `launcher.js` — launch, player lifecycle, suspend/resume;
-   - `input.js` — keyboard and gamepad wiring.
+   - `input.js` — keyboard and gamepad wiring, application bootstrap.
+   (Implemented; `listView.js`/`mediaPreview.js` were renamed to
+   `systemView.js`/`gamePanel.js` because they own more than a list and
+   media.)
    The split should keep "current system" an abstraction that can later be a
    virtual collection (see Phase 7.1), not only a folder.
 2. **Per-game keys** use Batocera syntax: `snes["Chrono Trigger.sfc"].key=value`,

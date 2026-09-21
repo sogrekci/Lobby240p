@@ -8,8 +8,21 @@ const vm = require('node:vm');
 const LibraryDiscovery = require('../system/js/libraryDiscovery');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 
-const ES_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'es.js'), 'utf8')
-  .replace(/\ninit\(\);\s*$/, '');
+// The launcher is a set of ordered classic scripts sharing one global scope.
+// Each file is evaluated as its own script, exactly like separate <script>
+// tags, so a top-level reference to a later file fails here as in a browser.
+const LAUNCHER_SCRIPTS = Object.freeze([
+  'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
+  'discoveryViews.js', 'launcher.js', 'input.js',
+]);
+const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
+  const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
+  // The harness drives startup itself, so the final bootstrap call is removed.
+  return {
+    name,
+    source: index === LAUNCHER_SCRIPTS.length - 1 ? source.replace(/\ninit\(\);\s*$/, '\n') : source,
+  };
+});
 const PARSER_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'gamelistParser.js'), 'utf8');
 const INDEX_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
 const QUIET_CONSOLE = { log() {}, warn() {}, error() {} };
@@ -258,7 +271,10 @@ function createHarness(options = {}) {
     clearInterval(handle) { if (handle) handle.cleared = true; },
   });
 
-  vm.runInContext(`${ES_SOURCE}\n;globalThis.__phase1a = {
+  for (const { name, source } of LAUNCHER_SOURCES) {
+    vm.runInContext(source, context, { filename: name });
+  }
+  vm.runInContext(`globalThis.__phase1a = {
     state, el, renderSystem, applySearch, moveGameSelection, selectGame,
     artworkCandidates, showGameImage, launchGame, loadSystemGames,
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
@@ -1766,4 +1782,19 @@ test('leaving Library Health invalidates late diagnostics and restores normal ge
   assert.equal(harness.elements.get('es-sidebar-list').getAttribute('role'), 'listbox');
   assert.equal(harness.api.state.activeGame.name, 'Current');
   assert.doesNotMatch(collectElementText(harness.elements.get('es-sidebar-list')), /LIBRARY HEALTH|MISSING ROMS/);
+});
+
+test('index.html loads the launcher scripts in dependency order after their helpers', () => {
+  const scripts = [...INDEX_SOURCE.matchAll(/<script(?: type="module")? src="js\/([^"]+)"><\/script>/g)]
+    .map((match) => match[1]);
+  const launcherScripts = scripts.filter((name) => LAUNCHER_SCRIPTS.includes(name));
+  assert.deepEqual(launcherScripts, [...LAUNCHER_SCRIPTS]);
+  assert.equal(scripts.includes('es.js'), false);
+
+  const firstLauncher = scripts.indexOf(LAUNCHER_SCRIPTS[0]);
+  for (const helper of ['systemDefinitions.js', 'systemMap.js', 'gamelistParser.js', 'gameIdentity.js',
+    'libraryState.js', 'libraryDiscovery.js', 'libraryDiagnostics.js', 'gamepadNavigation.js']) {
+    assert.ok(scripts.indexOf(helper) >= 0 && scripts.indexOf(helper) < firstLauncher, helper);
+  }
+  assert.ok(scripts.indexOf(LAUNCHER_SCRIPTS.at(-1)) < scripts.indexOf('splash.js'));
 });

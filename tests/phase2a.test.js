@@ -143,5 +143,5 @@ test('unchanged selections do not cause redundant writes', () => {
 test('launcher loads the library-state helper before the main application', () => {
   const indexHtml = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
   assert.ok(indexHtml.indexOf('js/libraryState.js') >= 0);
-  assert.ok(indexHtml.indexOf('js/libraryState.js') < indexHtml.indexOf('js/es.js'));
+  assert.ok(indexHtml.indexOf('js/libraryState.js') < indexHtml.indexOf('js/appState.js'));
 });

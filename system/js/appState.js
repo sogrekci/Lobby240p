@@ -1,0 +1,164 @@
+// Launcher shared state (loaded first of the launcher scripts).
+// Owns constants, the single mutable `state` object, DOM element references,
+// the status surface, and the generation-ownership checks every async path
+// uses. The launcher is split into plain, ordered classic <script> files that
+// share one global scope; top-level code in a file may only rely on
+// declarations from itself or from files loaded before it (see index.html).
+
+const EXISTS_CHUNK = 300;
+const THEME_DATA_BASE = 'themes/default/systems_data';
+const RECENT_GAME_LIMIT = 12;
+const DISCOVERY_MODES = Object.freeze({
+  recent: { label: 'RECENT', ariaLabel: 'Recently played games' },
+  favorites: { label: 'FAVORITES', ariaLabel: 'Favorite games' },
+  'most-played': { label: 'MOST PLAYED', ariaLabel: 'Most played games' },
+  'never-played': { label: 'NEVER PLAYED', ariaLabel: 'Never played games' },
+  forgotten: { label: 'FORGOTTEN', ariaLabel: 'Forgotten games' },
+  diagnostics: { label: 'LIBRARY HEALTH', ariaLabel: 'Library health report' },
+});
+
+const state = {
+  systems: [],       // [{id, hasGamelist}]
+  detectedSystems: [], // /api/systems result, including empty and unsupported systems
+  currentIndex: 0,
+  cache: {},         // { [systemId]: Promise<{games}> | {games} }
+  activeGames: [],   // ALL games of the current system (independent of search)
+  filteredGames: [], // games currently listed, filtered by the search box
+  activeGame: null,
+  systemGeneration: 0, // incremented on every system change; invalidates stale async results
+  mediaGeneration: 0,  // incremented on every selection/teardown; invalidates stale media callbacks
+  playerOpen: false, // true while the player.html popup is open; stops visibilitychange from resuming early
+  playerWindow: null,
+  playerPollId: null,
+  biosSystemId: null,
+  biosStatus: 'unknown', // unknown/checking/present/absent/not-needed
+  initializationGeneration: 0,
+  initializing: false,
+  statusGeneration: 0,
+  statusScope: null,
+  activeLoadSource: null,
+  activeEmptyMessage: 'No games found for this system.',
+  discoveryMode: null,
+  discoveryEntries: [],
+  activeDiscoveryIndex: -1,
+  activationSource: null,
+  gamepadNavigation: null,
+};
+
+// RECENT was the first cross-system library view. Retain its read-only state
+// names for the focused regression harness while one discovery owner now backs
+// every mode.
+Object.defineProperties(state, {
+  recentMode: { get() { return this.discoveryMode === 'recent'; } },
+  recentEntries: { get() { return this.discoveryEntries; } },
+  activeRecentIndex: {
+    get() { return this.activeDiscoveryIndex; },
+    set(value) { this.activeDiscoveryIndex = value; },
+  },
+});
+
+const el = {
+  arrowLeft: document.getElementById('arrow-left'),
+  arrowRight: document.getElementById('arrow-right'),
+
+  sidebarTitle: document.getElementById('es-sidebar-title'),
+  searchInput: document.getElementById('es-search-input'),
+  recentBtn: document.getElementById('es-recent-btn'),
+  favoritesBtn: document.getElementById('es-favorites-btn'),
+  mostPlayedBtn: document.getElementById('es-most-played-btn'),
+  neverPlayedBtn: document.getElementById('es-never-played-btn'),
+  forgottenBtn: document.getElementById('es-forgotten-btn'),
+  healthBtn: document.getElementById('es-health-btn'),
+  surpriseBtn: document.getElementById('es-surprise-btn'),
+  sidebarList: document.getElementById('es-sidebar-list'),
+
+  systemLogo: document.getElementById('es-system-logo'),
+  systemLogoFallback: document.getElementById('es-system-logo-fallback'),
+  biosBadge: document.getElementById('es-bios-badge'),
+
+  gameMedia: document.getElementById('es-game-media'),
+  gameVideo: document.getElementById('es-game-video'),
+  gameTitle: document.getElementById('es-game-title'),
+  gameDesc: document.getElementById('es-game-desc'),
+  gameMeta: document.getElementById('es-game-meta'),
+  playBtn: document.getElementById('es-play-btn'),
+  favoriteBtn: document.getElementById('es-favorite-btn'),
+
+  status: document.getElementById('es-status'),
+  statusText: document.getElementById('es-status-text'),
+  statusAction: document.getElementById('es-status-action'),
+  statusDismiss: document.getElementById('es-status-dismiss'),
+};
+
+const discoveryButtons = Object.freeze({
+  recent: el.recentBtn,
+  favorites: el.favoritesBtn,
+  'most-played': el.mostPlayedBtn,
+  'never-played': el.neverPlayedBtn,
+  forgotten: el.forgottenBtn,
+  diagnostics: el.healthBtn,
+});
+
+function hideStatus(scope = null) {
+  if (scope && state.statusScope !== scope) return;
+  ++state.statusGeneration;
+  state.statusScope = null;
+  el.status.hidden = true;
+  el.statusText.textContent = '';
+  el.statusAction.hidden = true;
+  el.statusAction.textContent = '';
+  el.statusAction.onclick = null;
+}
+
+function showStatus(message, options = {}) {
+  const generation = ++state.statusGeneration;
+  const { actionLabel = '', onAction = null, scope = 'global' } = options;
+  state.statusScope = scope;
+  el.statusText.textContent = message;
+  el.status.hidden = false;
+  el.statusAction.hidden = !actionLabel || typeof onAction !== 'function';
+  el.statusAction.textContent = actionLabel;
+  el.statusAction.onclick = typeof onAction === 'function' ? () => {
+    if (generation !== state.statusGeneration) return;
+    el.statusAction.hidden = true;
+    Promise.resolve(onAction()).catch((error) => {
+      console.error('Status action failed:', error);
+    });
+  } : null;
+}
+
+el.statusDismiss.addEventListener('click', () => hideStatus());
+
+function createLoadError(kind, message, cause = null) {
+  const error = new Error(message);
+  error.kind = kind;
+  if (cause) error.cause = cause;
+  return error;
+}
+
+async function readJsonResponse(response, label) {
+  if (!response || response.ok !== true) {
+    const status = response && Number.isFinite(response.status) ? ` (HTTP ${response.status})` : '';
+    throw createLoadError('http', `${label} failed${status}`);
+  }
+  try {
+    return await response.json();
+  } catch (error) {
+    throw createLoadError('json', `${label} returned malformed JSON`, error);
+  }
+}
+
+function ownsSystemGeneration(generation, systemId) {
+  const currentSystem = state.systems[state.currentIndex];
+  return generation === state.systemGeneration && currentSystem?.id === systemId;
+}
+
+function ownsMediaGeneration(generation, game) {
+  return generation === state.mediaGeneration && state.activeGame === game;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}

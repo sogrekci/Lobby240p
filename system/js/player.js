@@ -1,5 +1,5 @@
 // Standalone player window logic. Reads game info from the URL query
-// string (set by es.js's launchGame) and boots EmulatorJS full-bleed.
+// string (set by launchGame in launcher.js) and boots EmulatorJS full-bleed.
 
 const params = new URLSearchParams(window.location.search);
 const rom = params.get('rom');

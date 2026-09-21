@@ -1,6 +1,7 @@
 // Standard Gamepad API adapter for Lobby240p's launcher. This module only
-// translates controller state into semantic callbacks; es.js remains the sole
-// owner of systems, games, RECENT, BIOS, popup, and persistence state.
+// translates controller state into semantic callbacks; the launcher scripts
+// remain the sole owner of systems, games, discovery, BIOS, popup, and
+// persistence state.
 (function initGamepadNavigationModule(root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;

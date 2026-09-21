@@ -1,5 +1,5 @@
 // Entry splash screen: disappears on click and reveals the launcher beneath
-// it. Deliberately independent of es.js.
+// it. Deliberately independent of the launcher scripts.
 
 document.getElementById('splash-screen').addEventListener('click', function onSplashClick() {
   const splash = document.getElementById('splash-screen');

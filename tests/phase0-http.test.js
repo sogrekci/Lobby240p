@@ -39,7 +39,8 @@ test('static serving exposes required assets but not repository files or dotfile
   const allowed = [
     '/system/index.html',
     '/system/css/es.css',
-    '/system/js/es.js',
+    '/system/js/appState.js',
+    '/system/js/input.js',
     '/system/js/gameIdentity.js',
     '/system/js/gamepadNavigation.js',
     '/system/js/libraryDiscovery.js',

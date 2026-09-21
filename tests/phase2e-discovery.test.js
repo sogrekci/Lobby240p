@@ -20,7 +20,7 @@ test('launcher exposes compact native controls for every discovery mode', () => 
   ]) {
     assert.match(html, new RegExp(`<button[^>]+id="${id}"[^>]+aria-pressed="false"`));
   }
-  assert.ok(html.indexOf('js/libraryDiscovery.js') < html.indexOf('js/es.js'));
+  assert.ok(html.indexOf('js/libraryDiscovery.js') < html.indexOf('js/appState.js'));
 });
 
 test('Favorites are derived from aggregate records with deterministic identities', () => {

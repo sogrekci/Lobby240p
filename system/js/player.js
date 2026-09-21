@@ -17,14 +17,24 @@ function encodeUrlPath(rawPath) {
   return rawPath.split('/').map(encodeURIComponent).join('/');
 }
 
-const CDN_BASE = 'https://cdn.emulatorjs.org/stable/data/';
-const LOCAL_BASE = './emulators/data/'; // system/emulators/data/; relative, independent of the root folder name
+// Runtime selection (resolved by the launcher from the emulatorjs.* settings):
+//   ejs=<version>       EmulatorJS version (default: the reference version)
+//   runtime=local|cdn   where to load it from first (default: cdn)
+//   fallback=1          if the first source fails, try the other one
+// Offline mode is runtime=local without fallback; the server then also sends
+// a Content-Security-Policy that keeps every request on this machine.
+const runtimeApi = window.LobbyEmulatorJsRuntime;
+const ejsVersion = params.get('ejs') || runtimeApi.REFERENCE_VERSION;
+const firstSource = params.get('runtime') === 'local' ? 'local' : 'cdn';
+const allowFallback = params.get('fallback') === '1';
 const LOAD_TIMEOUT_MS = 4000;
+const SOURCE_LABELS = { local: 'LOCAL RUNTIME', cdn: 'CDN' };
 const loader = {
   state: 'idle', // idle/loading-cdn/loading-local/loaded/failed
   attempt: 0,
   activeScript: null,
-  failures: { cdn: null, local: null },
+  plan: [],
+  failures: {},
 };
 
 function showLoadError(title, detail) {
@@ -34,13 +44,31 @@ function showLoadError(title, detail) {
   surface.style.display = 'flex';
 }
 
+// EmulatorJS 4.2.3 asks the CDN for its latest version whenever the page runs
+// on localhost/127.0.0.1. Lobby240p manages versions itself, so that single
+// request is answered here and never reaches the network.
+function installNetworkGuard() {
+  const originalFetch = window.fetch;
+  if (typeof originalFetch !== 'function') return;
+  window.fetch = function guardedFetch(input, init) {
+    const url = typeof input === 'string' ? input : input?.url;
+    if (url === runtimeApi.UPDATE_CHECK_URL) {
+      return Promise.resolve(new Response(null, { status: 404, statusText: 'Update check disabled by Lobby240p' }));
+    }
+    return originalFetch.call(this, input, init);
+  };
+}
+
 if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   showLoadError(
     'MISSING LAUNCH DATA',
     'CLOSE THIS WINDOW AND USE THE PLAY BUTTON IN LOBBY240P.'
   );
+} else if (!runtimeApi.isValidVersion(ejsVersion)) {
+  showLoadError('UNSUPPORTED EMULATORJS VERSION', `"${ejsVersion}" IS NOT A SUPPORTED EMULATORJS 4.X VERSION.`);
 } else {
   document.title = `Lobby240p — ${name}`;
+  installNetworkGuard();
 
   // EmulatorJS globals — see https://emulatorjs.org for full options.
   window.EJS_player = '#game';
@@ -49,30 +77,41 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   window.EJS_gameName = name;
   window.EJS_gameID = gameId;
   window.EJS_startOnLoaded = true;
+  // EmulatorJS menus follow Lobby240p's interface language (English for now;
+  // ui.language will be passed through when more languages exist) instead of
+  // guessing from the OS locale, which requests missing translation files.
+  window.EJS_language = 'en-US';
+  window.EJS_disableAutoLang = false;
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
 
   // The PSP (ppsspp) core requires EJS_threads = true, which needs
   // SharedArrayBuffer. server.js always serves player.html with COOP/COEP
-  // headers, so this works for both CDN and local/offline loading.
+  // headers, so this works for both CDN and local loading.
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
 
   loadEmulatorJS();
 }
 
-// Tries the CDN first (the lightest path when online). If it cannot load
-// within the timeout or fails with a network error, it automatically falls
-// back to the local/offline copy (system/emulators/data/). As long as the
-// user has copied the EmulatorJS files there, games keep working without an
-// internet connection.
-function loadEmulatorJS() {
-  if (loader.state !== 'idle') return;
-  startLoaderAttempt('cdn', CDN_BASE);
+function sourceBase(source) {
+  return source === 'local' ? runtimeApi.localDataUrl(ejsVersion) : runtimeApi.cdnDataUrl(ejsVersion);
 }
 
-function startLoaderAttempt(source, base) {
+// Loads the chosen source; with fallback allowed, a failure or timeout moves
+// on to the other source exactly once.
+function loadEmulatorJS() {
+  if (loader.state !== 'idle') return;
+  const other = firstSource === 'local' ? 'cdn' : 'local';
+  loader.plan = allowFallback ? [firstSource, other] : [firstSource];
+  startLoaderAttempt(0);
+}
+
+
+function startLoaderAttempt(planIndex) {
   if (loader.state === 'loaded' || loader.state === 'failed') return;
 
+  const source = loader.plan[planIndex];
+  const base = sourceBase(source);
   const expectedState = `loading-${source}`;
   const attempt = ++loader.attempt;
   loader.state = expectedState;
@@ -99,20 +138,21 @@ function startLoaderAttempt(source, base) {
 
     loader.activeScript = null;
     loader.failures[source] = reason;
-    if (source === 'cdn') {
-      console.warn('EmulatorJS CDN failed; trying the local copy.');
-      startLoaderAttempt('local', LOCAL_BASE);
+    if (planIndex + 1 < loader.plan.length) {
+      console.warn(`EmulatorJS ${SOURCE_LABELS[source]} failed; trying ${SOURCE_LABELS[loader.plan[planIndex + 1]]}.`);
+      startLoaderAttempt(planIndex + 1);
       return;
     }
 
     loader.state = 'failed';
-    const cdnReason = loader.failures.cdn || 'unknown failure';
-    const localReason = loader.failures.local || reason;
-    showLoadError(
-      'EMULATORJS COULD NOT LOAD',
-      `CDN: ${cdnReason}. LOCAL: ${localReason}. CHECK YOUR CONNECTION OR INSTALL THE OFFLINE EMULATORJS DATA FILES.`
-    );
-    console.error('EmulatorJS loader failed from both CDN and local sources.');
+    const detail = loader.plan
+      .map((planned) => `${SOURCE_LABELS[planned]} ${ejsVersion}: ${loader.failures[planned] || 'not tried'}`)
+      .join('. ');
+    const advice = loader.plan.includes('local') && !loader.plan.includes('cdn')
+      ? 'INSTALL THIS EMULATORJS VERSION IN SETTINGS OR SWITCH THE RUNTIME TO AUTO/ONLINE.'
+      : 'CHECK YOUR CONNECTION OR INSTALL EMULATORJS FOR OFFLINE USE IN SETTINGS.';
+    showLoadError('EMULATORJS COULD NOT LOAD', `${detail}. ${advice}`);
+    console.error('EmulatorJS loader failed from every allowed source.');
   };
 
   const timer = setTimeout(() => fail('timed out'), LOAD_TIMEOUT_MS);

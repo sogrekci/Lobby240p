@@ -28,6 +28,12 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
     rom: game.romPath,
     name: game.name,
     gameId: String(gameId),
+    // Runtime selection; see player.js. Until runtime discovery lands, "auto"
+    // means the reference version from the CDN with the local runtime as
+    // fallback.
+    ejs: LobbyEmulatorJsRuntime.REFERENCE_VERSION,
+    runtime: 'cdn',
+    fallback: '1',
   });
   // If the BIOS file does not exist (biosStatus === 'absent') the parameter is
   // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,

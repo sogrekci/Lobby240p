@@ -16,9 +16,6 @@ Thumbs.db
 !/games/bios/readme.txt
 /games/roms/**/*
 
-# Optional user-installed EmulatorJS runtime (downloaded separately).
-/system/emulators/data/
-
 # Writable data areas: only their README files are tracked. Everything
 # Lobby240p writes here (settings, saves, downloaded runtimes) stays local.
 /settings/*

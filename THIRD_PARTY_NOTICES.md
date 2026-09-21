@@ -9,15 +9,14 @@ listed below.
 ## EmulatorJS
 
 - **Purpose:** browser emulation runtime loaded by `system/js/player.js`.
-- **Bundled here:** no. Lobby240p loads the floating
-  `https://cdn.emulatorjs.org/stable/data/` distribution by default. Users may
-  supply a compatible offline distribution at `system/emulators/data/`.
+- **Bundled here:** no. Lobby240p loads a specific version from the
+  versioned CDN path (`https://cdn.emulatorjs.org/<version>/data/`, reference
+  version 4.2.3). Users may install a runtime for offline use under
+  `runtime/emulatorjs/<version>/`; that folder is not part of the repository.
 - **Project:** <https://github.com/EmulatorJS/EmulatorJS>
 - **License reported by upstream:** GNU General Public License v3.0.
-- **Release-documentation reference:** on 2026-08-15,
-  `https://cdn.emulatorjs.org/stable/data/version.json` reported version 4.2.3.
-  Lobby240p v1 was tested against that response. The `stable` URL is floating
-  and Lobby240p does not pin that version.
+- **Reference version:** 4.2.3, verified on the versioned CDN on 2026-09-21
+  (see `TESTING.md`).
 - **Distribution note:** a user-supplied local copy is not part of the current
   repository inventory and must retain the notices/source availability required
   by the particular EmulatorJS distribution and its included cores.

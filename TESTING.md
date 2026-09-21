@@ -23,7 +23,7 @@ table (and re-run the core matrix) whenever the reference version changes.
 |---|---|
 | Reference version | **4.2.3** (latest stable; `v4.3.0-pre` exists as a pre-release) |
 | Versioned CDN path | `https://cdn.emulatorjs.org/4.2.3/data/` (verified 2026-09-21) |
-| Floating CDN path currently used | `https://cdn.emulatorjs.org/stable/data/` (reported 4.2.3 on 2026-09-21); switching to the versioned path is Phase 4 |
+| Update check | EmulatorJS 4.2.3 fetches `https://cdn.emulatorjs.org/stable/data/version.json` on localhost; `player.js` answers it locally (no network request) |
 | CDN isolation headers | `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *` on both paths, so the CDN works under Lobby240p's COEP `require-corp` |
 | Release artifact | `4.2.3.7z` on GitHub releases (7-Zip, not extractable with Node built-ins) |
 | BIOS archives | 4.2.3 `emulator.js` (`downloadGameFile`) decompresses a BIOS archive and writes each member by base name next to the core, unless `EJS_dontExtractBIOS` is set |

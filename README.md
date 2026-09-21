@@ -354,34 +354,34 @@ controller mapping after a game opens.
 
 ## EmulatorJS
 
-Lobby240p does not bundle the EmulatorJS runtime. On PLAY, `player.js`:
+Lobby240p does not bundle the EmulatorJS runtime. It is tested against
+EmulatorJS **4.2.3** (the reference version, see [`TESTING.md`](TESTING.md))
+and always loads a specific version — never the floating `stable` channel.
+On PLAY, `player.js`:
 
-1. tries `https://cdn.emulatorjs.org/stable/data/loader.js`;
-2. after an error or four-second timeout, tries
-   `system/emulators/data/loader.js`; and
+1. loads `https://cdn.emulatorjs.org/4.2.3/data/loader.js`;
+2. after an error or four-second timeout, tries the local copy at
+   `runtime/emulatorjs/4.2.3/loader.js`; and
 3. displays an explicit player error if neither loader is usable.
 
-For offline use, obtain a compatible EmulatorJS `data/` distribution from the
-[official project](https://github.com/EmulatorJS/EmulatorJS) and place its
-contents at:
+For offline use, place the contents of the official EmulatorJS 4.2.3 release's
+`data/` folder ([releases](https://github.com/EmulatorJS/EmulatorJS/releases))
+at:
 
 ```text
-system/emulators/data/
+runtime/emulatorjs/4.2.3/
 ├── loader.js
 └── ...the rest of that same EmulatorJS data release
 ```
 
-Use one internally consistent EmulatorJS release; do not mix `loader.js`, core,
-WASM and asset files from different versions. The default `stable` channel is a
-floating third-party dependency, so release testing should record the actual
-EmulatorJS build/date used.
+Use one internally consistent release; do not mix `loader.js`, core, WASM and
+asset files from different versions. A one-click installer, an offline mode
+and a per-system version choice are being added (roadmap Phase 4).
 
-Lobby240p v1 was tested against EmulatorJS **4.2.3** as served by the official
-stable CDN on **2026-08-15**. The `stable` channel is floating and may change
-independently of Lobby240p; this is a dated compatibility reference, not a pin.
-For reproducible and offline launches, install one complete EmulatorJS `data/`
-release locally as described above and keep its loader, core, WASM and support
-files together.
+EmulatorJS normally checks the CDN for updates whenever it runs on
+`localhost`/`127.0.0.1`; Lobby240p answers that check locally, so a local
+runtime makes no request to the CDN. EmulatorJS menus use Lobby240p's
+interface language (English).
 
 EmulatorJS stores its own settings, cache, saves and save states in browser
 storage. Lobby240p does not inspect or migrate that data. Older Lobby240p usage
@@ -525,8 +525,8 @@ expected. `tests/` should therefore **not** be added to `.gitignore`.
   convenience package; ordinary GitHub source archives correctly retain them.
 - **Internal only:** `PROJECT-DEVELOPMENT.md`, the audit/review reports, OS
   debris, personal ROM/BIOS/media/save files, anything Lobby240p wrote to
-  `settings/`, `saves/` or `runtime/`, a user-installed
-  `system/emulators/data/` runtime and local development artifacts.
+  `settings/`, `saves/` or `runtime/` (including downloaded EmulatorJS
+  runtimes) and local development artifacts.
 
 An offline EmulatorJS distribution is not part of the default package. If a
 release later bundles one, it needs a separate versioned inventory and the

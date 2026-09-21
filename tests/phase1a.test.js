@@ -9,6 +9,7 @@ const LibraryDiscovery = require('../system/js/libraryDiscovery');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 const SettingsConf = require('../system/js/settingsConf');
 const SettingsSchema = require('../system/js/settingsSchema');
+const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
 // Each file is evaluated as its own script, exactly like separate <script>
@@ -318,6 +319,7 @@ function createHarness(options = {}) {
     LobbyLibraryDiagnostics: LibraryDiagnostics,
     LobbySettingsConf: SettingsConf,
     LobbySettingsSchema: SettingsSchema,
+    LobbyEmulatorJsRuntime: EmulatorJsRuntime,
     Image: FakeImage,
     URLSearchParams,
     Promise,
@@ -1863,7 +1865,7 @@ test('index.html loads the launcher scripts in dependency order after their help
   const firstLauncher = scripts.indexOf(LAUNCHER_SCRIPTS[0]);
   for (const helper of ['systemDefinitions.js', 'systemMap.js', 'gamelistParser.js', 'gameIdentity.js',
     'libraryState.js', 'libraryDiscovery.js', 'libraryDiagnostics.js', 'gamepadNavigation.js',
-    'settingsConf.js', 'settingsSchema.js']) {
+    'emulatorjsRuntime.js', 'settingsConf.js', 'settingsSchema.js']) {
     assert.ok(scripts.indexOf(helper) >= 0 && scripts.indexOf(helper) < firstLauncher, helper);
   }
   assert.ok(scripts.indexOf(LAUNCHER_SCRIPTS.at(-1)) < scripts.indexOf('splash.js'));
@@ -2167,4 +2169,20 @@ test('opening SETTINGS from a discovery view disables the stale Favorite button'
   await harness.api.showSettingsMenu();
   assert.equal(harness.api.state.activeGame, null);
   assert.equal(harness.elements.get('es-favorite-btn').disabled, true);
+});
+
+test('PLAY passes the EmulatorJS version and runtime selection to the player', async () => {
+  const selected = game('Game', { romPath: '/games/roms/nes/Game.nes' });
+  const harness = createHarness();
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  harness.elements.get('es-play-btn').click();
+
+  assert.equal(harness.openCalls.length, 1);
+  const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
+  assert.equal(query.get('ejs'), EmulatorJsRuntime.REFERENCE_VERSION);
+  assert.equal(query.get('runtime'), 'cdn');
+  assert.equal(query.get('fallback'), '1');
 });

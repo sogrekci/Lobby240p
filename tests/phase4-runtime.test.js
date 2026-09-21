@@ -95,3 +95,33 @@ test('a symlink inside runtime/ is not followed', async (t) => {
   assert.equal(response.status, 404);
   assert.doesNotMatch(await response.text(), /OUTSIDE/);
 });
+
+test('the offline player is served with a CSP that keeps requests on this machine', async () => {
+  const { OFFLINE_PLAYER_CSP } = require('../system/server');
+  const offline = await get('/system/player.html?rom=x&runtime=local&ejs=4.2.3');
+  assert.equal(offline.status, 200);
+  assert.equal(offline.headers.get('content-security-policy'), OFFLINE_PLAYER_CSP);
+  assert.equal(offline.headers.get('cross-origin-embedder-policy'), 'require-corp');
+  assert.doesNotMatch(OFFLINE_PLAYER_CSP, /https?:|\*/);
+  assert.match(OFFLINE_PLAYER_CSP, /connect-src 'self' blob: data:/);
+
+  for (const urlPath of [
+    '/system/player.html?rom=x&runtime=local&fallback=1',
+    '/system/player.html?rom=x&runtime=cdn',
+    '/system/player.html',
+    '/system/index.html?runtime=local',
+  ]) {
+    const response = await get(urlPath);
+    assert.equal(response.headers.get('content-security-policy'), null, urlPath);
+  }
+});
+
+test('the runtime helper builds only versioned 4.x URLs', () => {
+  const runtime = require('../system/js/emulatorjsRuntime');
+  assert.equal(runtime.cdnDataUrl('4.2.3'), 'https://cdn.emulatorjs.org/4.2.3/data/');
+  assert.equal(runtime.localDataUrl('4.3.0-pre'), '/runtime/emulatorjs/4.3.0-pre/');
+  for (const bad of ['stable', 'latest', '3.1.5', '4.2', '4.2.3/../x', '', null]) {
+    assert.equal(runtime.isValidVersion(bad), false, String(bad));
+    assert.throws(() => runtime.cdnDataUrl(bad));
+  }
+});

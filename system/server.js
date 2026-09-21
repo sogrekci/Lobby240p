@@ -367,6 +367,24 @@ function pipeFile(req, res, filePath, options = undefined) {
   stream.pipe(res);
 }
 
+// Everything EmulatorJS needs comes from this origin, blob: or data: URLs.
+// Its cores use WebAssembly and generated code, hence the eval allowances.
+const OFFLINE_PLAYER_CSP = [
+  "default-src 'self' blob: data:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
+  "style-src 'self' 'unsafe-inline' blob:",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob: data:",
+  "font-src 'self' blob: data:",
+  "connect-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+].join('; ');
+
+function isOfflinePlayerRequest(url) {
+  const query = new URLSearchParams(String(url || '').split('?')[1] || '');
+  return query.get('runtime') === 'local' && query.get('fallback') !== '1';
+}
+
 function serveStatic(req, res, filePath, staticRoot) {
   if (!isPathSymlinkFree(staticRoot, filePath)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -402,6 +420,11 @@ function serveStatic(req, res, filePath, staticRoot) {
       const crossOriginHeaders = (isPlayerPage || isIndexPage)
         ? { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }
         : {};
+      // Offline mode (runtime=local without fallback): the browser itself then
+      // blocks every request that would leave this machine.
+      if (isPlayerPage && isOfflinePlayerRequest(req.url)) {
+        crossOriginHeaders['Content-Security-Policy'] = OFFLINE_PLAYER_CSP;
+      }
       const staticHeaders = {
         'Content-Type': mime,
         'Accept-Ranges': 'bytes',
@@ -857,6 +880,7 @@ module.exports = {
   ROMS_DIR,
   dataStore,
   RUNTIME_DIR,
+  OFFLINE_PLAYER_CSP,
   MAX_EXISTS_BODY_BYTES,
   MAX_EXISTS_PATHS,
   SETTINGS_FILE,

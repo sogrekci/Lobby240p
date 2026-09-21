@@ -11,7 +11,13 @@ const PLAYER_SOURCE = fs.readFileSync(
   'utf8'
 );
 
-function createPlayerHarness() {
+const RuntimeApi = require('../system/js/emulatorjsRuntime');
+
+const DEFAULT_SEARCH = '?rom=%2Fgames%2Froms%2Fnes%2FGame.zip&core=nes&name=Game&gameId=12345';
+const CDN_423 = 'https://cdn.emulatorjs.org/4.2.3/data/';
+const LOCAL_423 = '/runtime/emulatorjs/4.2.3/';
+
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1') {
   const elements = new Map([
     ['game', { style: {} }],
     ['load-error', { style: { display: 'none' } }],
@@ -20,6 +26,7 @@ function createPlayerHarness() {
   ]);
   const scripts = [];
   const timers = [];
+  const networkFetches = [];
 
   const document = {
     title: '',
@@ -40,8 +47,11 @@ function createPlayerHarness() {
     },
   };
   const window = {
-    location: {
-      search: '?rom=%2Fgames%2Froms%2Fnes%2FGame.zip&core=nes&name=Game&gameId=12345',
+    location: { search: DEFAULT_SEARCH + extraQuery },
+    LobbyEmulatorJsRuntime: RuntimeApi,
+    fetch: async (url) => {
+      networkFetches.push(url);
+      return new Response('{}', { status: 200 });
     },
   };
   const quietConsole = { log() {}, warn() {}, error() {} };
@@ -52,6 +62,8 @@ function createPlayerHarness() {
     console: quietConsole,
     URLSearchParams,
     Number,
+    Promise,
+    Response,
     encodeURIComponent,
     setTimeout(callback) {
       const timer = { callback, cleared: false };
@@ -62,13 +74,15 @@ function createPlayerHarness() {
   });
 
   vm.runInContext(`${PLAYER_SOURCE}\n;globalThis.__phase1bPlayer = { loader, loadEmulatorJS };`, context);
-  return { loader: context.__phase1bPlayer.loader, elements, scripts, timers, window };
+  return { loader: context.__phase1bPlayer.loader, elements, scripts, timers, window, networkFetches };
 }
 
 test('EmulatorJS loader accepts a successful CDN attempt as authoritative', () => {
   const harness = createPlayerHarness();
   assert.equal(harness.loader.state, 'loading-cdn');
   assert.equal(harness.scripts.length, 1);
+  assert.equal(harness.scripts[0].src, `${CDN_423}loader.js`);
+  assert.equal(harness.window.EJS_pathtodata, CDN_423);
 
   harness.scripts[0].onload();
 
@@ -83,7 +97,8 @@ test('EmulatorJS loader falls back from CDN failure to one local attempt', () =>
   harness.scripts[0].onerror();
   assert.equal(harness.loader.state, 'loading-local');
   assert.equal(harness.scripts.length, 2);
-  assert.equal(harness.window.EJS_pathtodata, './emulators/data/');
+  assert.equal(harness.window.EJS_pathtodata, LOCAL_423);
+  assert.equal(harness.scripts[1].src, `${LOCAL_423}loader.js`);
 
   harness.scripts[1].onload();
   assert.equal(harness.loader.state, 'loaded');
@@ -98,8 +113,8 @@ test('both EmulatorJS loader failures produce a visible diagnostic', () => {
   assert.equal(harness.loader.state, 'failed');
   assert.equal(harness.elements.get('load-error').style.display, 'flex');
   assert.match(harness.elements.get('load-error-title').textContent, /COULD NOT LOAD/);
-  assert.match(harness.elements.get('load-error-detail').textContent, /CDN:/);
-  assert.match(harness.elements.get('load-error-detail').textContent, /LOCAL:/);
+  assert.match(harness.elements.get('load-error-detail').textContent, /CDN 4\.2\.3: request failed/);
+  assert.match(harness.elements.get('load-error-detail').textContent, /LOCAL RUNTIME 4\.2\.3: request failed/);
 });
 
 test('late CDN completion after timeout cannot supersede the local loader', () => {
@@ -119,4 +134,49 @@ test('late CDN completion after timeout cannot supersede the local loader', () =
   lateCdnOnload();
   assert.equal(harness.loader.state, 'loaded');
   assert.equal(harness.scripts.length, 2);
+});
+
+test('offline mode loads only the local runtime of the chosen version and never falls back', () => {
+  const harness = createPlayerHarness('&runtime=local&ejs=4.2.1');
+  assert.equal(harness.scripts[0].src, '/runtime/emulatorjs/4.2.1/loader.js');
+  harness.scripts[0].onerror();
+
+  assert.equal(harness.loader.state, 'failed');
+  assert.equal(harness.scripts.length, 1);
+  assert.match(harness.elements.get('load-error-detail').textContent, /LOCAL RUNTIME 4\.2\.1: request failed/);
+  assert.match(harness.elements.get('load-error-detail').textContent, /INSTALL THIS EMULATORJS VERSION/);
+  assert.doesNotMatch(harness.elements.get('load-error-detail').textContent, /CDN/);
+});
+
+test('without runtime parameters the player uses the reference version from the CDN only', () => {
+  const harness = createPlayerHarness('');
+  assert.equal(harness.scripts[0].src, `${CDN_423}loader.js`);
+  harness.scripts[0].onerror();
+  assert.equal(harness.loader.state, 'failed');
+  assert.equal(harness.scripts.length, 1);
+});
+
+test('an unsupported EmulatorJS version is refused before any script loads', () => {
+  for (const version of ['3.1.5', 'stable', '../../evil', '4.2']) {
+    const harness = createPlayerHarness(`&ejs=${encodeURIComponent(version)}`);
+    assert.equal(harness.scripts.length, 0, version);
+    assert.match(harness.elements.get('load-error-title').textContent, /UNSUPPORTED EMULATORJS VERSION/, version);
+  }
+});
+
+test('the EmulatorJS update check is answered locally; other requests pass through', async () => {
+  const harness = createPlayerHarness();
+  const answer = await harness.window.fetch(RuntimeApi.UPDATE_CHECK_URL);
+  assert.equal(answer.ok, false);
+  assert.deepEqual(harness.networkFetches, []);
+
+  await harness.window.fetch('/runtime/emulatorjs/4.2.3/cores/reports/fceumm.json');
+  await harness.window.fetch({ url: 'https://cdn.emulatorjs.org/4.2.3/data/emulator.min.js' });
+  assert.equal(harness.networkFetches.length, 2);
+});
+
+test('EmulatorJS menus use the interface language instead of the OS locale', () => {
+  const harness = createPlayerHarness();
+  assert.equal(harness.window.EJS_language, 'en-US');
+  assert.equal(harness.window.EJS_disableAutoLang, false);
 });

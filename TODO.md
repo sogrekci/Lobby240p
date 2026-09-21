@@ -399,11 +399,27 @@ or wrong, including files inside ZIP archives.
 - [ ] **Report:** per system, per file: present / missing / wrong hash /
   unreadable; hints for common mistakes (case mismatch, wrong folder, wrong
   extension, file inside a nested folder in the ZIP).
+- [ ] **Two-level BIOS report** (agreed 2026-09-21) so users are not warned
+  about systems they do not play:
+  - **Your library** (shown by default): only systems that have playable
+    games — empty system folders do not count (today they do). Ordered
+    missing-required, missing-optional, then present; missing required BIOS
+    is the headline warning.
+  - **All systems** (collapsed to one summary line, e.g. "ALL SYSTEMS: 5 OF
+    18 BIOS FILES PRESENT ▸"): every BIOS file Lobby240p knows, de-duplicated
+    by file (`gb.zip` serves gb/gbc/gba, `nes.zip` serves nes/famicom/fds),
+    with the systems each file serves and its status. Useful when preparing a
+    library or adding a system. The expander must be keyboard- and
+    gamepad-operable.
+  - Both levels use the same per-file detail (ZIP members, hashes) once the
+    items above exist, e.g. "psx.zip: 5 of 7 variants, scph1001.bin missing".
 - [ ] BIOS URL rule is unchanged: only an existing BIOS is passed to
   EmulatorJS.
 
 **Acceptance:** fixtures cover present/missing/partial ZIPs, wrong hashes,
-case mismatches and corrupt archives; no library file is ever modified.
+case mismatches and corrupt archives; the library level ignores empty and
+unsupported systems; the all-systems level lists each BIOS file once; no
+library file is ever modified.
 
 **Open questions:** where MD5 values come from when docs do not list them;
 whether to support multiple accepted hashes per file.

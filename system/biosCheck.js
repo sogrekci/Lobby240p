@@ -119,12 +119,15 @@ function createBiosChecker({ gamesDir, manifest }) {
         hints.push(`${displayName} contains "${member.caseVariant}"; the emulator looks for "${member.name}" (capitals matter) — rename it inside the archive.`);
       }
     }
-    // Unexpected members whose MD5 matches a known file: right BIOS, wrong name.
+    // Unexpected members whose MD5 matches a known file that is otherwise
+    // missing: right BIOS, wrong name. (A second copy of a file that is
+    // already present under its expected name needs no hint.)
+    const missingNames = new Set(members.filter((member) => member.status === 'missing').map((member) => member.name));
     for (const zipMember of files) {
       if (used.has(zipMember)) continue;
       const result = hashOf(zipMember);
       if (!result.md5) continue;
-      const match = entry.members.find((member) => member.md5.includes(result.md5));
+      const match = entry.members.find((member) => missingNames.has(member.name) && member.md5.includes(result.md5));
       if (match) {
         hints.push(`${displayName} contains "${zipMember.baseName}", which is ${match.name} under another name — rename it to "${match.name}".`);
       }
@@ -153,7 +156,9 @@ function createBiosChecker({ gamesDir, manifest }) {
       if (found.length === 0) {
         incomplete = true;
         notes.push(`no ${need.label} (needs one of ${need.oneOf.join(', ')})`);
-      } else if (found.length < need.oneOf.length) {
+      } else if (need.reportMissing && found.length < need.oneOf.length) {
+        // Groups where each file matters (regions); for others (Amiga
+        // Kickstarts, 3DO models) one file is enough.
         partial = true;
         const missing = need.oneOf.filter((name) => !present.has(name));
         const notesByName = new Map(entry.members.map((member) => [member.name, member.missingNote]));
@@ -161,13 +166,19 @@ function createBiosChecker({ gamesDir, manifest }) {
         notes.push(`${found.length} of ${need.oneOf.length} ${need.label}${details.length ? ` (${details.join('; ')})` : ''}`);
       }
     }
+    // An unknown version of a file the system needs is a warning; of an
+    // extra file (e.g. a fallback PS1 BIOS next to all region files) a note.
+    const needed = new Set(needs.flatMap((need) => (typeof need === 'string' ? [need] : need.oneOf)));
     const unknown = fileResult.members.filter((member) => member.status === 'unknown-version').map((member) => member.name);
-    if (unknown.length) notes.push(`unknown version: ${unknown.join(', ')}`);
+    const unknownNeeded = needs.length === 0 ? unknown : unknown.filter((name) => needed.has(name));
+    if (unknown.length) {
+      notes.push(`unknown version: ${unknown.map((name) => (needs.length && !needed.has(name) ? `${name} (not needed)` : name)).join(', ')}`);
+    }
     const unreadableMembers = fileResult.members.filter((member) => member.status === 'unreadable').map((member) => member.name);
     if (unreadableMembers.length) notes.push(`could not be checked: ${unreadableMembers.join(', ')}`);
     const status = incomplete ? 'incomplete'
       : partial ? 'partial'
-        : unknown.length ? 'unknown-version'
+        : unknownNeeded.length ? 'unknown-version'
           : 'present';
     return { status, notes };
   }

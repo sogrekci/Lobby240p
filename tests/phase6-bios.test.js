@@ -74,9 +74,10 @@ const MANIFEST = {
   files: [
     {
       file: 'psx.zip', kind: 'zip', source: 'test', systems: {
-        psx: { required: true, needs: [{ oneOf: ['scph5500.bin', 'scph5501.bin', 'scph5502.bin'], label: 'region BIOS files' }] },
+        psx: { required: true, needs: [{ oneOf: ['scph5500.bin', 'scph5501.bin', 'scph5502.bin'], label: 'region BIOS files', reportMissing: true }] },
       },
       members: [
+        { name: 'scph1001.bin', note: 'fallback', md5: [md5('scph1001 v2.0')] },
         { name: 'scph5500.bin', note: 'JP', missingNote: 'JP missing — Japanese games may not start', md5: [md5(DATA.jp)] },
         { name: 'scph5501.bin', note: 'US', missingNote: 'US missing — American games may not start', md5: [md5(DATA.us)] },
         { name: 'scph5502.bin', note: 'EU', missingNote: 'EU missing — European games may not start', md5: [md5(DATA.eu)] },
@@ -103,8 +104,11 @@ const MANIFEST = {
       members: [{ name: 'disksys.rom', note: 'FDS', md5: [md5('disksys')] }],
     },
     {
-      file: 'amiga.zip', kind: 'zip', source: 'test', systems: { amiga: { required: true, needs: [{ oneOf: ['amiga-os-130.rom'], label: 'Kickstart ROMs' }] } },
-      members: [{ name: 'amiga-os-130.rom', aliases: ['kick34005.A500'], note: 'KS 1.3', md5: [md5('ks13')] }],
+      file: 'amiga.zip', kind: 'zip', source: 'test', systems: { amiga: { required: true, needs: [{ oneOf: ['amiga-os-130.rom', 'amiga-os-310-a1200.rom'], label: 'Kickstart ROMs' }] } },
+      members: [
+        { name: 'amiga-os-130.rom', aliases: ['kick34005.A500'], note: 'KS 1.3', md5: [md5('ks13')] },
+        { name: 'amiga-os-310-a1200.rom', aliases: ['kick40068.A1200'], note: 'KS 3.1', md5: [md5('ks31')] },
+      ],
     },
   ],
 };
@@ -164,6 +168,11 @@ test('the bundled BIOS manifest is complete and consistent', () => {
   assert.deepEqual([...biosKeys].sort(), [...seenSystems].sort(), 'every system BIOS key has a manifest entry and vice versa');
   const psx = manifest.files.find((entry) => entry.file === 'psx.zip');
   assert.deepEqual(psx.members.find((member) => member.name === 'scph5501.bin').md5, ['490f666e1afb15b7362b406ed1cea246']);
+  const psp = psx.members.find((member) => member.name === 'psxonpsp660.bin');
+  assert.deepEqual(psp.aliases, ['PSXONPSP660.bin'], 'pcsx_rearmed looks for the lower-case name; the EmulatorJS page spells it in capitals');
+  const megadrive = manifest.files.find((entry) => entry.file === 'bios_MD.bin');
+  assert.deepEqual(megadrive.members[0].md5, ['45e298905a08f9cfb38fd504cd6dbc84', 'd3293ebaaa7f4eb2a6766b68a0fb4609']);
+  assert.match(megadrive.alsoFrom, /libretro-database/);
   assert.deepEqual(Object.keys(manifest.files.find((entry) => entry.file === 'gb.zip').systems), ['gb', 'gba']);
 });
 
@@ -290,6 +299,15 @@ test('aliases count, unreadable archives are reported and results are cached unt
     assert.equal(report.systems.nds.status, 'unreadable');
     assert.ok(report.hints.some((hint) => /lynxboot\.img is in games\/roms\/lynx\/ — BIOS files belong in games\/bios\//.test(hint.message)));
 
+    // The same ROM under both accepted names (user report 2026-09-22): no rename hint.
+    fs.writeFileSync(path.join(lib.games, 'bios', 'amiga.zip'), createZip([
+      { name: 'kick34005.A500', data: Buffer.from('ks13') },
+      { name: 'amiga-os-130.rom', data: Buffer.from('ks13') },
+    ]));
+    report = checker.check();
+    assert.equal(report.systems.amiga.status, 'present');
+    assert.equal(report.hints.some((hint) => hint.file === 'amiga.zip'), false, 'no hint for a duplicate');
+
     fs.writeFileSync(path.join(lib.games, 'bios', 'amiga.zip'), createZip([{ name: 'amiga-os-130.rom', data: Buffer.from('other') }]));
     const future = new Date(Date.now() + 5000);
     fs.utimesSync(path.join(lib.games, 'bios', 'amiga.zip'), future, future);
@@ -330,6 +348,27 @@ test('/api/bios reports the library read-only, per system on request', async () 
     assert.ok(psx.hints.some((hint) => /scph5501\.bin is loose/.test(hint.message)));
     assert.deepEqual([unknown.system, unknown.file, unknown.hints], [null, null, []]);
     assert.equal(postStatus, 405);
+  } finally {
+    lib.cleanup();
+  }
+});
+
+test('one Kickstart is enough, and an unknown extra file is a note, not a warning', () => {
+  const lib = makeLibrary({
+    'bios/amiga.zip': createZip([{ name: 'kick34005.A500', data: Buffer.from('ks13') }]),
+    'bios/psx.zip': createZip([
+      { name: 'scph5500.bin', data: DATA.jp },
+      { name: 'scph5501.bin', data: DATA.us },
+      { name: 'scph5502.bin', data: DATA.eu },
+      { name: 'scph1001.bin', data: Buffer.from('scph1001 v2.2') },
+    ]),
+  });
+  try {
+    const report = createBiosChecker({ gamesDir: lib.games, manifest: MANIFEST }).check();
+    assert.equal(report.systems.amiga.status, 'present', 'no "1 of 2" for model groups');
+    assert.deepEqual(report.systems.amiga.notes, []);
+    assert.equal(report.systems.psx.status, 'present', 'all region files are fine');
+    assert.deepEqual(report.systems.psx.notes, ['unknown version: scph1001.bin (not needed)']);
   } finally {
     lib.cleanup();
   }

@@ -691,7 +691,14 @@ have none and are checked for presence only. Only a readable BIOS file is
 passed to EmulatorJS (a damaged one is not), under its real name when only
 its capitals differ. The all-systems list shows each file's status per
 system (nes.zip can be fine for NES and incomplete for the Disk System).
-Real-browser check with real BIOS files pending with the user.
+User check with a full BIOS set (2026-09-22) led to four fixes: no rename
+hint for a second copy of a file already present under its name; the
+PlayStation core (pcsx_rearmed) looks for lower-case `psxonpsp660.bin`
+(the EmulatorJS page spells it in capitals — both accepted); further
+accepted MD5s from the libretro BIOS database (`alsoFrom`; e.g. the common
+`bios_MD.bin`); "N of M" only for region groups (`reportMissing`), one
+Amiga Kickstart / 3DO BIOS is enough; an unknown version of a file the
+system does not need is a note, not a warning.
 
 ---
 

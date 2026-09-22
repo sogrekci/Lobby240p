@@ -340,7 +340,8 @@ file it needs.
 
 The list lives in `system/data/bios.json`, taken from the EmulatorJS system
 pages on 2026-09-22 (file names, notes and MD5 checksums; each entry links its
-source). Lobby240p reads ZIP contents and checks every file against the
+source), with further accepted checksums from the libretro BIOS database
+where EmulatorJS lists only one. Lobby240p reads ZIP contents and checks every file against the
 documented checksums (a file may have several accepted checksums):
 
 - **Missing / incomplete:** the file, or a member a system needs, is absent

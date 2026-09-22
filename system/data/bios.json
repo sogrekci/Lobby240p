@@ -1,7 +1,7 @@
 {
   "version": 1,
   "verified": "2026-09-22",
-  "about": "BIOS files Lobby240p checks in games/bios/. Names, notes and MD5 values from the EmulatorJS system pages (source per file). Required levels are Lobby240p decisions. Generated from those pages; edit with care.",
+  "about": "BIOS files Lobby240p checks in games/bios/. Names, notes and MD5 values from the EmulatorJS system pages (source per file); where alsoFrom is set, further accepted MD5 values come from the libretro BIOS database. psxonpsp660.bin uses the lower-case name the PlayStation core (pcsx_rearmed) looks for. Required levels are Lobby240p decisions.",
   "files": [
     {
       "file": "psx.zip",
@@ -17,7 +17,8 @@
                 "scph5501.bin",
                 "scph5502.bin"
               ],
-              "label": "region BIOS files"
+              "label": "region BIOS files",
+              "reportMissing": true
             }
           ]
         }
@@ -48,10 +49,13 @@
           ]
         },
         {
-          "name": "PSXONPSP660.bin",
+          "name": "psxonpsp660.bin",
           "note": "Extracted from a PSP",
           "md5": [
             "c53ca5908936d412331790f4426c6c33"
+          ],
+          "aliases": [
+            "PSXONPSP660.bin"
           ]
         },
         {
@@ -190,7 +194,8 @@
                 "bios_CD_U.bin",
                 "bios_CD_J.bin"
               ],
-              "label": "region BIOS files"
+              "label": "region BIOS files",
+              "reportMissing": true
             }
           ]
         }
@@ -478,6 +483,7 @@
       "file": "bios_MD.bin",
       "kind": "file",
       "source": "https://emulatorjs.org/docs/systems/sega-mega-drive",
+      "alsoFrom": "https://github.com/libretro/libretro-database/blob/master/dat/System.dat",
       "systems": {
         "megadrive": {
           "required": false,
@@ -491,7 +497,8 @@
           "name": "bios_MD.bin",
           "note": "MegaDrive TMSS startup ROM",
           "md5": [
-            "45e298905a08f9cfb38fd504cd6dbc84"
+            "45e298905a08f9cfb38fd504cd6dbc84",
+            "d3293ebaaa7f4eb2a6766b68a0fb4609"
           ]
         }
       ]
@@ -544,6 +551,7 @@
       "file": "nds.zip",
       "kind": "zip",
       "source": "https://emulatorjs.org/docs/systems/nintendo-ds",
+      "alsoFrom": "https://github.com/libretro/libretro-database/blob/master/dat/System.dat",
       "systems": {
         "nds": {
           "required": true,
@@ -573,18 +581,23 @@
           "name": "firmware.bin",
           "note": "NDS Firmware - Required",
           "md5": [
-            "145eaef5bd3037cbc247c213bb3da1b3"
+            "145eaef5bd3037cbc247c213bb3da1b3",
+            "e45033d9b0fa6b0de071292bba7c9d13"
           ]
         },
         {
           "name": "dsi_bios7.bin",
           "note": "DSi ARM7 BIOS - Optional",
-          "md5": []
+          "md5": [
+            "559dae4ea78eb9d67702c56c1d791e81"
+          ]
         },
         {
           "name": "dsi_bios9.bin",
           "note": "DSi ARM9 BIOS - Optional",
-          "md5": []
+          "md5": [
+            "87b665fce118f76251271c3732532777"
+          ]
         },
         {
           "name": "dsi_firmware.bin",

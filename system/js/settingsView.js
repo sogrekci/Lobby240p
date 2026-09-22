@@ -407,7 +407,7 @@ function appendSettingsDiagnostics(root) {
   const lines = [];
   if (readError) lines.push(readError.toUpperCase(), 'DEFAULTS ARE ACTIVE');
   else if (!exists) lines.push('NO SETTINGS FILE YET — DEFAULTS ARE ACTIVE');
-  else lines.push(issues.length === 0 ? 'settings/lobby240p.conf IS VALID' : `${issues.length} IGNORED LINES IN settings/lobby240p.conf`);
+  else lines.push(issues.length === 0 ? 'settings/lobby240p.conf IS VALID' : `${issues.length} IGNORED ${issues.length === 1 ? 'LINE' : 'LINES'} IN settings/lobby240p.conf`);
   if (libraryStateSync.readError) {
     lines.push(`LIBRARY DATA: ${libraryStateSync.readError.toUpperCase()} — CHANGES ARE KEPT IN THIS BROWSER`);
   } else if (libraryStateSync.mode === 'local') {

@@ -295,6 +295,11 @@ function scrollDiagnostics(delta) {
   el.sidebarList.scrollBy?.({ top: delta * 80, behavior: 'smooth' });
 }
 
+// "1 GAME", "2 GAMES": count + noun, singular for one.
+function countOf(count, singular, plural = `${singular}S`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 function appendDiagnosticSection(root, heading, lines, details = []) {
   const section = document.createElement('section');
   section.className = 'es-diagnostic-section';
@@ -327,23 +332,23 @@ function renderDiagnosticsReport(report, generation) {
     `${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE`,
   ], report.systems.errorSystems.map((system) => `${system.label}: ${system.message}`));
   appendDiagnosticSection(root, 'ROM CHECK', [
-    `${report.roms.playableGames} PLAYABLE GAMES`,
-    `${report.roms.ignoredFiles} IGNORED FILES · ${report.roms.unsupportedFiles} UNSUPPORTED FILES`,
+    countOf(report.roms.playableGames, 'PLAYABLE GAME'),
+    `${countOf(report.roms.ignoredFiles, 'IGNORED FILE')} · ${countOf(report.roms.unsupportedFiles, 'UNSUPPORTED FILE')}`,
   ]);
   appendDiagnosticSection(root, 'MISSING ROMS', [
-    report.missingRoms.total === 0 ? 'NO BROKEN GAMELIST ROM REFERENCES' : `${report.missingRoms.total} MISSING GAMELIST ENTRIES`,
+    report.missingRoms.total === 0 ? 'NO BROKEN GAMELIST ROM REFERENCES' : countOf(report.missingRoms.total, 'MISSING GAMELIST ENTRY', 'MISSING GAMELIST ENTRIES'),
   ], report.missingRoms.systems.map((system) => `${system.label}: ${system.count} MISSING`));
   const brokenMediaRefs = Object.values(report.media.missingReferences).reduce((sum, value) => sum + value, 0);
   appendDiagnosticSection(root, 'MEDIA', [
-    `${report.media.gamesWithoutArtwork} GAMES WITHOUT PREVIEW ART`,
-    `${report.media.gamesWithoutVideo} GAMES WITHOUT VIDEO · ${brokenMediaRefs} BROKEN MEDIA REFERENCES`,
+    `${countOf(report.media.gamesWithoutArtwork, 'GAME')} WITHOUT PREVIEW ART`,
+    `${countOf(report.media.gamesWithoutVideo, 'GAME')} WITHOUT VIDEO · ${countOf(brokenMediaRefs, 'BROKEN MEDIA REFERENCE')}`,
   ], brokenMediaRefs === 0 ? [] : [
     `IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`,
     `MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`,
   ]);
   appendBiosDiagnostics(root, report.bios);
   appendDiagnosticSection(root, 'UNSUPPORTED', [
-    report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${report.unsupported.length} SYSTEMS CANNOT LAUNCH`,
+    report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`,
   ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
   appendRuntimeDiagnostics(root);
   appendSettingsDiagnostics(root);

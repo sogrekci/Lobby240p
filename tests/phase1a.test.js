@@ -1910,9 +1910,9 @@ test('Library Health lazily derives ROM, media, BIOS, and system status without 
   assert.match(reportText, /2 PLAYABLE/);
   assert.match(reportText, /2 PLAYABLE GAMES/);
   assert.match(reportText, /3 IGNORED FILES · 2 UNSUPPORTED FILES/);
-  assert.match(reportText, /1 MISSING GAMELIST ENTRIES/);
-  assert.match(reportText, /1 GAMES WITHOUT PREVIEW ART/);
-  assert.match(reportText, /2 GAMES WITHOUT VIDEO · 1 BROKEN MEDIA REFERENCES/);
+  assert.match(reportText, /1 MISSING GAMELIST ENTRY\b/);
+  assert.match(reportText, /1 GAME WITHOUT PREVIEW ART/);
+  assert.match(reportText, /2 GAMES WITHOUT VIDEO · 1 BROKEN MEDIA REFERENCE\b/);
   assert.match(reportText, /BIOS · YOUR LIBRARY/);
   assert.match(reportText, /NES · nes\.zip: OPTIONAL BIOS MISSING/);
   assert.match(reportText, /ALL SYSTEMS: 1 OF 2 BIOS FILES PRESENT · SHOW/);
@@ -2119,7 +2119,7 @@ test('ignored settings lines are reported at startup and in Library Health', asy
   await harness.api.showLibraryDiagnostics();
   const reportText = collectElementText(harness.elements.get('es-sidebar-list'));
   assert.match(reportText, /SETTINGS/);
-  assert.match(reportText, /1 IGNORED LINES IN settings\/lobby240p\.conf/);
+  assert.match(reportText, /1 IGNORED LINE IN settings\/lobby240p\.conf/);
   assert.match(reportText, /LINE 1: Unknown setting "made\.up"/);
 });
 

@@ -527,7 +527,9 @@ Select+Start with a real pad, memory over repeated launches.
 - Safari preview sound (probe 2026-09-23): AAC audio behaves as designed
   (muted until the first interaction). Videos whose audio is MP3 inside MP4
   (demo 1, 4, 5; common in scraped media) play silently in Safari — a
-  library media issue, handled separately.
+  library media issue: README documents the FFmpeg audio conversion (user
+  decision 2026-09-23: no Library Health check). The bundled demo videos are
+  converted when they are replaced before the release (release gate).
 - [x] Mouse-free launcher: L1/R1 · PageUp/PageDown step through ALL →
   RECENT → FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN; Start · M
   SETTINGS; Select · H LIBRARY HEALTH; X · R Surprise; Y · F Favorite.
@@ -734,6 +736,11 @@ on 2026-09-21).
 - [ ] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
   runtime, including a threaded core (PSP) and BIOS-dependent systems.
 - [ ] Windows: directory junctions under `games/`, renamed project folder.
+- [ ] Replace the demo videos and images in `games/demo/` (user decision
+  2026-09-23). Every new demo video must use AAC audio (Safari cannot play
+  MP3-in-MP4 sound; the current `1.mp4`, `4.mp4`, `5.mp4` are MP3): convert
+  with the README FFmpeg command and update `THIRD_PARTY_NOTICES.md` /
+  README demo provenance for the new media.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.
 - [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.

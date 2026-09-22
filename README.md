@@ -290,6 +290,23 @@ launch entries; raw tracks such as `.bin`, `.img` and `.sub` are sidecars. An
 M3U hides uniquely matched disc entries that it references so a multi-disc game
 does not appear several times.
 
+### Preview video formats
+
+Preview videos are played by the browser itself, so the browser must support
+their format. MP4 with H.264 video and AAC audio works everywhere. Some
+scraped videos store their audio as MP3 inside MP4; Chrome, Edge and Firefox
+play that sound, but **Safari plays these videos silently**. To fix such a
+video for Safari, convert only its audio to AAC with
+[FFmpeg](https://ffmpeg.org/) (the picture is copied unchanged, so this is
+quick and lossless for the video):
+
+```bash
+ffmpeg -i Game.mp4 -c:v copy -c:a aac -b:a 128k Game-aac.mp4
+```
+
+Check the result, then replace the original file. Lobby240p never changes
+files under `games/`, so this is done by you, outside Lobby240p.
+
 ## BIOS files
 
 Put BIOS files directly in `games/bios/`. Filename matching is exact. Where a
@@ -650,7 +667,9 @@ license/source obligations of EmulatorJS and its included cores.
   [Playing](#playing)).
 - **Preview video is silent:** with preview sound on, the browser may start
   the video muted until you interact; "CLICK FOR SOUND" appears, and the next
-  click or key press turns the sound on.
+  click or key press turns the sound on. If a video stays silent only in
+  Safari, its audio is probably MP3 inside MP4; see
+  [Preview video formats](#preview-video-formats).
 - **EmulatorJS could not load:** check internet access, or install the runtime
   in SETTINGS and switch the source to AUTO or OFFLINE.
 - **CORE NOT INSTALLED:** the source is OFFLINE and this system's core is not

@@ -47,12 +47,22 @@ function framesJobActive() {
   return state.frames.job?.status === 'running';
 }
 
-// { frame, url } for a system whose picture is installed, else null.
+function frameUrl(file) {
+  return `/runtime/frames/${state.frames.pack.id}/${encodeURIComponent(file)}`;
+}
+
+// { frame, url, tvFrame, tvUrl } for a system whose picture is installed,
+// else null. player.consoleTv picks the television: one shared frame's TV
+// for every system, or each system's own. A shared TV whose picture is not
+// installed falls back to the system's own.
 function installedConsoleFrame(systemId) {
   if (!state.frames.loaded) return null;
   const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);
   if (!frame || !state.frames.installed.includes(frame.file)) return null;
-  return { frame, url: `/runtime/frames/${state.frames.pack.id}/${encodeURIComponent(frame.file)}` };
+  const choice = effectiveSetting('player.consoleTv', systemId) || 'nes';
+  const tvFrame = choice === 'own' ? null : LobbyConsoleFrames.tvFrameFor(state.frames.manifest, choice);
+  const shared = tvFrame && tvFrame.key !== frame.key && state.frames.installed.includes(tvFrame.file) ? tvFrame : null;
+  return { frame, url: frameUrl(frame.file), tvFrame: shared, tvUrl: shared ? frameUrl(shared.file) : null };
 }
 
 function framesPackCredit() {

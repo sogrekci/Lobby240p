@@ -60,42 +60,58 @@
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   }
 
-  // Returns { canvas, screen, layers: [{ kind, src, dest, mirror, mask }] }
+  // Returns { canvas, screen, layers: [{ kind, image, src, dest, mirror, mask }] }
   // with every box in image pixels; the canvas is the union of the scaled TV
-  // and the rest of the picture.
-  function layout(frame) {
-    const scale = Number.isFinite(frame.scale) && frame.scale > 0 ? frame.scale : DEFAULT_SCALE;
-    const [tx, ty, tw, th] = frame.tv;
-    const anchorX = tx + tw / 2;
-    const anchorY = ty + th;
-    const place = ([x, y, w, h]) => [anchorX + (x - anchorX) * scale, anchorY + (y - anchorY) * scale, w * scale, h * scale];
+  // and the rest of the picture. `image` says which picture a layer shows:
+  // 'frame', or 'tv' when the TV comes from another frame (options.tvFrame,
+  // e.g. the NES TV for every system). A borrowed TV keeps its own size (its
+  // frame's scale), stands where the frame's own TV stood (bottom centres
+  // aligned) and is never smaller than the own TV, which it replaces.
+  function layout(frame, { tvFrame = null } = {}) {
+    const source = tvFrame && tvFrame !== frame ? tvFrame : frame;
+    const borrowed = source !== frame;
+    const scaleOf = (entry) => (Number.isFinite(entry.scale) && entry.scale > 0 ? entry.scale : DEFAULT_SCALE);
+    const [tx, ty, tw, th] = source.tv;
+    const [fx, fy, fw, fh] = frame.tv;
+    const scale = borrowed ? Math.max(scaleOf(source), fw / tw, fh / th) : scaleOf(frame);
+    const fromX = tx + tw / 2;
+    const fromY = ty + th;
+    const toX = fx + fw / 2;
+    const toY = fy + fh;
+    const place = ([x, y, w, h]) => [toX + (x - fromX) * scale, toY + (y - fromY) * scale, w * scale, h * scale];
+    const image = borrowed ? 'tv' : 'frame';
     // An occluder is a polygon, or { points, patch: [x, y] } when the
     // mirrored side of the TV is covered too and the hole is filled from
     // another place instead.
-    const occluders = (Array.isArray(frame.occluders) ? frame.occluders : [])
-      .map((entry) => (Array.isArray(entry) ? { points: entry, patch: null } : entry));
-    const polygons = occluders.map((entry) => entry.points);
-    const tvDest = place(frame.tv);
+    const occludersOf = (entry) => (Array.isArray(entry.occluders) ? entry.occluders : [])
+      .map((item) => (Array.isArray(item) ? { points: item, patch: null } : item));
+    const sourceOccluders = occludersOf(source);
+    const sourcePolygons = sourceOccluders.map((entry) => entry.points);
+    const tvDest = place(source.tv);
 
     const layers = [];
-    for (const { points, patch } of occluders) {
-      const hole = intersect(bbox(points), frame.tv);
+    for (const { points, patch } of sourceOccluders) {
+      const hole = intersect(bbox(points), source.tv);
       if (!hole) continue;
       if (patch) {
-        layers.push({ kind: 'patch', src: [patch[0], patch[1], hole[2], hole[3]], dest: place(hole), mirror: false, mask: null });
+        layers.push({ kind: 'patch', image, src: [patch[0], patch[1], hole[2], hole[3]], dest: place(hole), mirror: false, mask: null });
         continue;
       }
       // The same band on the opposite side of the TV, mirrored.
       const mirroredX = tx + tx + tw - (hole[0] + hole[2]);
-      layers.push({ kind: 'patch', src: [mirroredX, hole[1], hole[2], hole[3]], dest: place(hole), mirror: true, mask: null });
+      layers.push({ kind: 'patch', image, src: [mirroredX, hole[1], hole[2], hole[3]], dest: place(hole), mirror: true, mask: null });
     }
-    layers.push({ kind: 'tv', src: [...frame.tv], dest: tvDest, mirror: false, mask: polygons.length ? maskUrl(frame.tv, { holes: polygons }) : null });
+    layers.push({
+      kind: 'tv', image, src: [...source.tv], dest: tvDest, mirror: false,
+      mask: sourcePolygons.length ? maskUrl(source.tv, { holes: sourcePolygons }) : null,
+    });
     layers.push({
       kind: 'front',
+      image: 'frame',
       src: [...frame.content],
       dest: [...frame.content],
       mirror: false,
-      mask: maskUrl(frame.content, { holes: [rectPoints(frame.tv)], shapes: polygons }),
+      mask: maskUrl(frame.content, { holes: [rectPoints(frame.tv)], shapes: occludersOf(frame).map((entry) => entry.points) }),
     });
 
     const boxes = [tvDest, frame.content];
@@ -103,7 +119,15 @@
     const y0 = Math.min(...boxes.map((b) => b[1]));
     const x1 = Math.max(...boxes.map((b) => b[0] + b[2]));
     const y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
-    return { canvas: [x0, y0, x1 - x0, y1 - y0], screen: place(frame.screen), layers };
+    return { canvas: [x0, y0, x1 - x0, y1 - y0], screen: place(source.screen), layers };
+  }
+
+  // The frame whose TV a shared-TV choice uses. `tvAlias` points a choice at
+  // another picture of the same television with less standing in front of it
+  // (what is in front is cut out of a borrowed TV and would be exposed).
+  function tvFrameFor(manifest, choice) {
+    const alias = manifest?.tvAlias?.[choice] || choice;
+    return frameFor(manifest, alias);
   }
 
   // The frame for a Lobby240p folder ID, or null.
@@ -115,5 +139,5 @@
     return null;
   }
 
-  return Object.freeze({ DEFAULT_SCALE, layout, frameFor, maskUrl });
+  return Object.freeze({ DEFAULT_SCALE, layout, frameFor, tvFrameFor, maskUrl });
 }));

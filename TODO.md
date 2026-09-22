@@ -837,6 +837,9 @@ on 2026-09-21).
   - [x] Group A, 19 TV consoles: nes, famicom, fds, snes, sfc, n64,
     megadrive, genesis, sega32x, mastersystem, segacd, saturn, psx, 3do,
     pcengine, pcfx, atari2600, atari5200, atari7800.
+  - [x] One shared TV for every system (`player.consoleTv`, default the NES
+    television, taken from the Famicom picture where nothing covers it),
+    after the user found some TVs too small.
   - [ ] Group B handhelds: gb, gbc, gba, gamegear, ngp, psp, lynx.
   - [ ] NDS: try a top-screen crop.
   - Not planned: jaguar, colecovision, wonderswan, wonderswancolor (user

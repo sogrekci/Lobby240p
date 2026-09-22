@@ -48,6 +48,48 @@ test('every console frame names a pinned file and fits its picture', () => {
   }
 });
 
+test('a shared TV comes from a picture of the same television with a clear front', () => {
+  for (const [choice, source] of Object.entries(MANIFEST.tvAlias || {})) {
+    const chosen = ConsoleFrames.frameFor(MANIFEST, choice);
+    const used = ConsoleFrames.tvFrameFor(MANIFEST, choice);
+    assert.equal(used.key, source, choice);
+    // The same television, so the shared TV stands exactly where it does in
+    // the frame the setting names.
+    assert.deepEqual(used.tv, chosen.tv, choice);
+    // What stands in front of a borrowed TV is cut out of it, so the source
+    // must be the less covered picture of the two.
+    const covered = (frame) => (frame.occluders || []).reduce((sum, entry) => {
+      const points = Array.isArray(entry) ? entry : entry.points;
+      const xs = points.map(([x]) => x);
+      const ys = points.map(([, y]) => y);
+      return sum + (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    }, 0);
+    assert.ok(covered(used) < covered(chosen), choice);
+  }
+  assert.equal(ConsoleFrames.tvFrameFor(MANIFEST, 'mastersystem').key, 'mastersystem');
+});
+
+test('a borrowed TV replaces the frame\'s own TV without leaving it uncovered', () => {
+  const own = { tv: [100, 100, 200, 100], screen: [120, 110, 160, 80], content: [0, 100, 400, 200], occluders: [[[150, 180], [250, 180], [250, 260]]] };
+  const source = { tv: [500, 500, 100, 80], screen: [510, 510, 80, 60], content: [400, 480, 400, 200] };
+  const { screen, layers } = ConsoleFrames.layout(own, { tvFrame: source });
+  const tv = layers.find((layer) => layer.kind === 'tv');
+  assert.equal(tv.image, 'tv', 'the TV layer shows the other picture');
+  assert.deepEqual(tv.src, source.tv);
+  // Scale 2 covers the own TV (200/100 wide, 100/80 tall); bottom centres meet.
+  assert.deepEqual(tv.dest, [100, 40, 200, 160]);
+  assert.deepEqual(screen, [120, 60, 160, 120]);
+  const front = layers.at(-1);
+  assert.equal(front.image, 'frame');
+  // The own TV is still cut away, and what stood in front of it is added back.
+  assert.match(decodeURIComponent(front.mask), /ZM100,0L300,0L300,100L100,100Z/);
+  assert.match(decodeURIComponent(front.mask), /<polygon fill='#fff' points='150,80 250,80 250,160'\/>/);
+
+  // A borrowed TV that is already large enough keeps its own scale.
+  const big = ConsoleFrames.layout(own, { tvFrame: { ...source, tv: [500, 500, 400, 300] } });
+  assert.equal(big.layers.find((layer) => layer.kind === 'tv').dest[2], 400 * 1.7);
+});
+
 test('frameFor finds a frame by key or by one of its folder IDs', () => {
   assert.equal(ConsoleFrames.frameFor(MANIFEST, 'nes').key, 'nes');
   assert.equal(ConsoleFrames.frameFor(MANIFEST, 'segamd').key, 'megadrive');
@@ -94,6 +136,11 @@ test('every manifest frame lays out with the screen inside the canvas', () => {
   for (const [key, frame] of Object.entries(MANIFEST.frames)) {
     const { canvas, screen, layers } = ConsoleFrames.layout(frame);
     assert.ok(inside(screen, canvas), key);
+    // With the shared NES TV every system shows the same, covering TV.
+    const shared = ConsoleFrames.layout(frame, { tvFrame: ConsoleFrames.tvFrameFor(MANIFEST, 'nes') });
+    const tv = shared.layers.find((layer) => layer.kind === 'tv');
+    assert.ok(inside(shared.screen, shared.canvas), `${key} (shared TV)`);
+    assert.ok(tv.dest[2] >= frame.tv[2] && tv.dest[3] >= frame.tv[3], `${key}: the shared TV covers the own TV`);
     assert.equal(layers.filter((layer) => layer.kind === 'tv').length, 1, key);
     assert.equal(layers.at(-1).kind, 'front', key);
   }

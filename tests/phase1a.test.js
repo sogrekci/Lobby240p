@@ -2580,6 +2580,18 @@ test('CONSOLE + TV draws the installed picture in layers around the game, else t
   assert.equal(screen.style.left, '');
   assert.equal(frame.style['--frame-ratio'], undefined);
 
+  // With the shared TV picture installed too, the TV comes from it and the
+  // console still comes from the system's own picture (player.consoleTv).
+  harness.framesServer.installed = ['nes.png', 'famicom.png'];
+  await harness.api.loadFrameInfo();
+  harness.elements.get('es-play-btn').click();
+  const sources = frame.children.filter((child) => child !== screen).map((layer) => layer.style.backgroundImage);
+  assert.deepEqual(sources, [
+    'url("/runtime/frames/ckau/famicom.png")', 'url("/runtime/frames/ckau/famicom.png")',
+    'url("/runtime/frames/ckau/nes.png")',
+  ]);
+  harness.api.closeInlinePlayer();
+
   // A system without an installed picture uses the CRT TV.
   harness.framesServer.installed = [];
   await harness.api.loadFrameInfo();

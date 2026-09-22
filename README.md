@@ -375,6 +375,7 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
 | `player.layout` | `scene` (the whole window becomes a dark room or arcade hall, default) · `panel` (replaces the game panel) | global, system |
 | `player.frame` | `console` (console + TV, default) · `crt-tv` · `arcade` · `none` | global, system, game |
+| `player.consoleTv` | `nes` (the NES television for every system, default) · `mastersystem` · `own` (each system's own) | global, system |
 | `player.shader` | `none` (default) or one of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
@@ -404,7 +405,13 @@ Enter once.
 `console` draws a photo of the system's console, pads and a TV around the
 game, with the TV enlarged behind the console (the picture is drawn in layers
 by `system/js/consoleFrames.js`; geometry in `system/data/frames.json`). The
-pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
+By default every system shows the same television, the one from the NES
+picture (`player.consoleTv`), so the screen is the same size everywhere and no
+brand names are on show; the console and its pads always come from the
+system's own picture. `own` gives each system the television it was
+photographed with.
+
+The pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
 downloads them (about 30 MB, checked against pinned SHA-256 checksums) into
 `runtime/frames/`. They are Ckau's ckau-book theme art under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) —

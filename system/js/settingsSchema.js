@@ -100,6 +100,17 @@
       help: 'The frame drawn around the game screen. CONSOLE + TV shows the system\'s console in front of a TV once the console frames are installed (SETTINGS); other systems use the CRT TV.',
     },
     {
+      key: 'player.consoleTv',
+      type: 'enum',
+      values: ['nes', 'mastersystem', 'own'],
+      labels: { nes: 'NES TV', mastersystem: 'MASTER SYSTEM TV', own: 'EACH SYSTEM\'S OWN TV' },
+      default: 'nes',
+      levels: ['global', 'system'],
+      category: 'player',
+      label: 'Console frame TV',
+      help: 'Which television the CONSOLE + TV frame uses. One TV for every system keeps the size of the screen the same everywhere; the console and its pads always come from the system\'s own picture.',
+    },
+    {
       key: 'player.shader',
       type: 'enum',
       values: Object.keys(SHADER_LABELS),

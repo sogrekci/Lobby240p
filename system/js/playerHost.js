@@ -80,9 +80,9 @@ function showPlayerControls() {
 // CONSOLE + TV: the installed picture drawn as layers (consoleFrames.js)
 // behind and in front of the screen. Boxes are placed as percentages of the
 // layered canvas, whose ratio becomes the frame's.
-function applyConsoleFrame({ frame, url }) {
+function applyConsoleFrame({ frame, url, tvFrame, tvUrl }) {
   const [imageWidth, imageHeight] = state.frames.manifest.imageSize;
-  const { canvas, screen, layers } = LobbyConsoleFrames.layout(frame);
+  const { canvas, screen, layers } = LobbyConsoleFrames.layout(frame, { tvFrame });
   const [kx, ky, kw, kh] = canvas;
   const percent = (value) => `${Math.round(value * 1e6) / 1e4}%`;
   const place = (node, [x, y, w, h]) => Object.assign(node.style, {
@@ -95,7 +95,7 @@ function applyConsoleFrame({ frame, url }) {
     node.className = `es-frame-layer es-frame-layer-${layer.kind}`;
     place(node, layer.dest);
     Object.assign(node.style, {
-      backgroundImage: `url("${url}")`,
+      backgroundImage: `url("${layer.image === 'tv' ? tvUrl : url}")`,
       backgroundSize: `${percent(imageWidth / sw)} ${percent(imageHeight / sh)}`,
       backgroundPosition: `${percent(sx / (imageWidth - sw))} ${percent(sy / (imageHeight - sh))}`,
     });

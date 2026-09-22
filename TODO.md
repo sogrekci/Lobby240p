@@ -658,8 +658,32 @@ case mismatches and corrupt archives; the library level ignores empty and
 unsupported systems; the all-systems level lists each BIOS file once; no
 library file is ever modified.
 
-**Open questions:** where MD5 values come from when docs do not list them;
-whether to support multiple accepted hashes per file.
+### Decisions (agreed 2026-09-22)
+
+1. **Manifest:** `system/data/bios.json` (browser + server) replaces
+   `BIOS_MAP`: per BIOS file the systems it serves, members with
+   requirement level, region/hardware note, accepted MD5s with source.
+2. **MD5 sources:** the emulatorjs.org system pages first, then the libretro
+   documentation of the core EmulatorJS uses; each hash records its source
+   URL and date; files without a documented hash are checked for presence
+   only.
+3. **Several accepted MD5s per file.** A hash matching none is reported as
+   UNKNOWN VERSION (a warning), never as broken.
+4. **"One of" groups:** e.g. PSX region files — reported like "2 of 3 region
+   files (EU missing — European games may not start)".
+5. **ZIP and MD5 checks** with Node built-ins only (central directory, stored
+   and deflate members), nothing extracted or written, `games/` untouched.
+   Hashes are always computed (small files), cached by size + mtime. 7z/RAR
+   and other methods: CONTENTS NOT CHECKED.
+6. **Hints:** loose member files in `games/bios/` ("put it inside
+   psx.zip"), wrong folder (`games/bios/<sub>/`, `games/roms/<system>/`),
+   case mismatch, double extension, members under another name found by
+   MD5.
+7. **Two-level report** as agreed 2026-09-21 (library systems with
+   playable games only; all-systems summary line, expandable with
+   Enter/A).
+8. **Launcher badge** shows BIOS INCOMPLETE / UNKNOWN BIOS VERSION; PLAY is
+   never blocked; only an existing BIOS file is passed to EmulatorJS.
 
 ---
 

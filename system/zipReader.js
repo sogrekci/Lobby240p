@@ -1,0 +1,153 @@
+'use strict';
+
+// Minimal read-only ZIP reader for BIOS checks (Phase 6), Node built-ins
+// only. It lists members from the central directory and hashes a member's
+// uncompressed bytes (stored or deflate). Nothing is extracted or written.
+// Not supported, reported as such: ZIP64, encrypted members, compression
+// methods other than stored/deflate, multi-disk archives.
+
+const crypto = require('crypto');
+const fs = require('fs');
+const zlib = require('zlib');
+
+const EOCD_SIGNATURE = 0x06054b50;
+const CENTRAL_SIGNATURE = 0x02014b50;
+const LOCAL_SIGNATURE = 0x04034b50;
+const EOCD_MIN_SIZE = 22;
+const MAX_COMMENT = 0xffff;
+const METHOD_STORED = 0;
+const METHOD_DEFLATE = 8;
+
+class ZipError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'ZipError';
+    this.code = code;
+  }
+}
+
+function readAt(fd, position, length) {
+  const buffer = Buffer.alloc(length);
+  let offset = 0;
+  while (offset < length) {
+    const read = fs.readSync(fd, buffer, offset, length - offset, position + offset);
+    if (read === 0) break;
+    offset += read;
+  }
+  return offset === length ? buffer : buffer.subarray(0, offset);
+}
+
+function findEndOfCentralDirectory(fd, fileSize) {
+  const tailLength = Math.min(fileSize, EOCD_MIN_SIZE + MAX_COMMENT);
+  const tail = readAt(fd, fileSize - tailLength, tailLength);
+  for (let i = tail.length - EOCD_MIN_SIZE; i >= 0; i--) {
+    if (tail.readUInt32LE(i) === EOCD_SIGNATURE) {
+      return {
+        disk: tail.readUInt16LE(i + 4),
+        centralDisk: tail.readUInt16LE(i + 6),
+        entries: tail.readUInt16LE(i + 10),
+        size: tail.readUInt32LE(i + 12),
+        offset: tail.readUInt32LE(i + 16),
+      };
+    }
+  }
+  throw new ZipError('not-zip', 'No ZIP end of central directory found');
+}
+
+// Member names as the core will see them: EmulatorJS writes archive members
+// by base name, so folders inside the archive do not matter.
+function baseName(name) {
+  const parts = name.split('/');
+  return parts[parts.length - 1];
+}
+
+// Lists the archive: [{ name, baseName, path, method, compressedSize, size,
+// crc32, localOffset, encrypted, directory }].
+function listZip(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const { size: fileSize } = fs.fstatSync(fd);
+    if (fileSize < EOCD_MIN_SIZE) throw new ZipError('not-zip', 'File too small to be a ZIP');
+    const eocd = findEndOfCentralDirectory(fd, fileSize);
+    if (eocd.disk !== 0 || eocd.centralDisk !== 0) throw new ZipError('unsupported', 'Multi-disk ZIP');
+    if (eocd.entries === 0xffff || eocd.offset === 0xffffffff || eocd.size === 0xffffffff) {
+      throw new ZipError('unsupported', 'ZIP64 archive');
+    }
+    if (eocd.offset + eocd.size > fileSize) throw new ZipError('corrupt', 'Central directory outside the file');
+    const directory = readAt(fd, eocd.offset, eocd.size);
+    const members = [];
+    let pos = 0;
+    for (let i = 0; i < eocd.entries; i++) {
+      if (pos + 46 > directory.length || directory.readUInt32LE(pos) !== CENTRAL_SIGNATURE) {
+        throw new ZipError('corrupt', 'Damaged central directory');
+      }
+      const flags = directory.readUInt16LE(pos + 8);
+      const method = directory.readUInt16LE(pos + 10);
+      const crc32 = directory.readUInt32LE(pos + 16);
+      const compressedSize = directory.readUInt32LE(pos + 20);
+      const size = directory.readUInt32LE(pos + 24);
+      const nameLength = directory.readUInt16LE(pos + 28);
+      const extraLength = directory.readUInt16LE(pos + 30);
+      const commentLength = directory.readUInt16LE(pos + 32);
+      const localOffset = directory.readUInt32LE(pos + 42);
+      const rawName = directory.subarray(pos + 46, pos + 46 + nameLength);
+      // Bit 11: UTF-8 names; otherwise CP437, read as latin1 (BIOS names are ASCII).
+      const name = rawName.toString(flags & 0x800 ? 'utf8' : 'latin1').replace(/\\/g, '/');
+      members.push({
+        name,
+        baseName: baseName(name),
+        method,
+        compressedSize,
+        size,
+        crc32,
+        localOffset,
+        encrypted: (flags & 0x1) !== 0,
+        directory: name.endsWith('/'),
+      });
+      pos += 46 + nameLength + extraLength + commentLength;
+    }
+    return members;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+// MD5 (hex) of one member's uncompressed bytes.
+function hashZipMember(filePath, member, { maxBytes = Infinity } = {}) {
+  if (member.encrypted) throw new ZipError('unsupported', 'Encrypted member');
+  if (member.method !== METHOD_STORED && member.method !== METHOD_DEFLATE) {
+    throw new ZipError('unsupported', `Compression method ${member.method}`);
+  }
+  if (member.size > maxBytes || member.compressedSize > maxBytes) {
+    throw new ZipError('too-large', 'Member too large to check');
+  }
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const header = readAt(fd, member.localOffset, 30);
+    if (header.length < 30 || header.readUInt32LE(0) !== LOCAL_SIGNATURE) {
+      throw new ZipError('corrupt', 'Damaged local header');
+    }
+    const dataOffset = member.localOffset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+    const compressed = readAt(fd, dataOffset, member.compressedSize);
+    if (compressed.length !== member.compressedSize) throw new ZipError('corrupt', 'Truncated member');
+    let data;
+    try {
+      data = member.method === METHOD_STORED ? compressed : zlib.inflateRawSync(compressed);
+    } catch (error) {
+      throw new ZipError('corrupt', 'Member could not be decompressed');
+    }
+    if (data.length !== member.size) throw new ZipError('corrupt', 'Member size mismatch');
+    if (zlib.crc32 && zlib.crc32(data) >>> 0 !== member.crc32 >>> 0) {
+      throw new ZipError('corrupt', 'Member CRC mismatch');
+    }
+    return crypto.createHash('md5').update(data).digest('hex');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function hashFile(filePath) {
+  return crypto.createHash('md5').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+module.exports = { ZipError, listZip, hashZipMember, hashFile };

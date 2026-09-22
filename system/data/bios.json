@@ -1,0 +1,801 @@
+{
+  "version": 1,
+  "verified": "2026-09-22",
+  "about": "BIOS files Lobby240p checks in games/bios/. Names, notes and MD5 values from the EmulatorJS system pages (source per file). Required levels are Lobby240p decisions. Generated from those pages; edit with care.",
+  "files": [
+    {
+      "file": "psx.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/playstation",
+      "systems": {
+        "psx": {
+          "required": true,
+          "needs": [
+            {
+              "oneOf": [
+                "scph5500.bin",
+                "scph5501.bin",
+                "scph5502.bin"
+              ],
+              "label": "region BIOS files"
+            }
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "scph5500.bin",
+          "note": "PS1 JP BIOS - Required for JP games",
+          "missingNote": "JP missing — Japanese games may not start",
+          "md5": [
+            "8dd7d5296a650fac7319bce665a6a53c"
+          ]
+        },
+        {
+          "name": "scph5501.bin",
+          "note": "PS1 US BIOS - Required for US games",
+          "missingNote": "US missing — American games may not start",
+          "md5": [
+            "490f666e1afb15b7362b406ed1cea246"
+          ]
+        },
+        {
+          "name": "scph5502.bin",
+          "note": "PS1 EU BIOS - Required for EU games",
+          "missingNote": "EU missing — European games may not start",
+          "md5": [
+            "32736f17079d0b2b7024407c39bd3050"
+          ]
+        },
+        {
+          "name": "PSXONPSP660.bin",
+          "note": "Extracted from a PSP",
+          "md5": [
+            "c53ca5908936d412331790f4426c6c33"
+          ]
+        },
+        {
+          "name": "scph101.bin",
+          "note": "Version 4.4 03/24/00 A",
+          "md5": [
+            "6e3735ff4c7dc899ee98981385f6f3d0"
+          ]
+        },
+        {
+          "name": "scph7001.bin",
+          "note": "Version 4.1 12/16/97 A",
+          "md5": [
+            "1e68c231d0896b7eadcad1d7d8e76129"
+          ]
+        },
+        {
+          "name": "scph1001.bin",
+          "note": "Version 2.0 05/07/95 A",
+          "md5": [
+            "924e392ed05558ffdb115408c263dccf"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "3do.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/3do",
+      "systems": {
+        "3do": {
+          "required": true,
+          "needs": [
+            {
+              "oneOf": [
+                "panafz1.bin",
+                "panafz10.bin",
+                "panafz10-norsa.bin",
+                "panafz10e-anvil.bin",
+                "panafz10e-anvil-norsa.bin",
+                "panafz1j.bin",
+                "panafz1j-norsa.bin",
+                "goldstar.bin",
+                "sanyotry.bin",
+                "3do_arcade_saot.bin"
+              ],
+              "label": "3DO BIOS files"
+            }
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "panafz1.bin",
+          "note": "Panasonic FZ-1",
+          "md5": [
+            "f47264dd47fe30f73ab3c010015c155b"
+          ]
+        },
+        {
+          "name": "panafz10.bin",
+          "note": "Panasonic FZ-10",
+          "md5": [
+            "51f2f43ae2f3508a14d9f56597e2d3ce"
+          ]
+        },
+        {
+          "name": "panafz10-norsa.bin",
+          "note": "Panasonic FZ-10 RSA Patch",
+          "md5": [
+            "1477bda80dc33731a65468c1f5bcbee9"
+          ]
+        },
+        {
+          "name": "panafz10e-anvil.bin",
+          "note": "Panasonic FZ-10-E Anvil",
+          "md5": [
+            "a48e6746bd7edec0f40cff078f0bb19f"
+          ]
+        },
+        {
+          "name": "panafz10e-anvil-norsa.bin",
+          "note": "Panasonic FZ-10-E Anvil RSA Patch",
+          "md5": [
+            "cf11bbb5a16d7af9875cca9de9a15e09"
+          ]
+        },
+        {
+          "name": "panafz1j.bin",
+          "note": "Panasonic FZ-1J",
+          "md5": [
+            "a496cfdded3da562759be3561317b605"
+          ]
+        },
+        {
+          "name": "panafz1j-norsa.bin",
+          "note": "Panasonic FZ-1J RSA Patch",
+          "md5": [
+            "f6c71de7470d16abe4f71b1444883dc8"
+          ]
+        },
+        {
+          "name": "goldstar.bin",
+          "note": "Goldstar GDO-101M",
+          "md5": [
+            "8639fd5e549bd6238cfee79e3e749114"
+          ]
+        },
+        {
+          "name": "sanyotry.bin",
+          "note": "Sanyo IMP-21J TRY",
+          "md5": [
+            "35fa1a1ebaaeea286dc5cd15487c13ea"
+          ]
+        },
+        {
+          "name": "3do_arcade_saot.bin",
+          "note": "Shootout At Old Tucson",
+          "md5": [
+            "8970fc987ab89a7f64da9f8a8c4333ff"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "segacd.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/sega-cd",
+      "systems": {
+        "segacd": {
+          "required": true,
+          "needs": [
+            {
+              "oneOf": [
+                "bios_CD_E.bin",
+                "bios_CD_U.bin",
+                "bios_CD_J.bin"
+              ],
+              "label": "region BIOS files"
+            }
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "bios_CD_E.bin",
+          "note": "MegaCD EU BIOS - Required",
+          "missingNote": "EU missing — European games may not start",
+          "md5": [
+            "e66fa1dc5820d254611fdcdba0662372"
+          ]
+        },
+        {
+          "name": "bios_CD_U.bin",
+          "note": "SegaCD US BIOS - Required",
+          "missingNote": "US missing — American games may not start",
+          "md5": [
+            "2efd74e3232ff260e371b99f84024f7f"
+          ]
+        },
+        {
+          "name": "bios_CD_J.bin",
+          "note": "MegaCD JP BIOS - Required",
+          "missingNote": "JP missing — Japanese games may not start",
+          "md5": [
+            "278a9397d192149e84e820ac621a8edd"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "mastersystem.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/sega-master-system",
+      "systems": {
+        "mastersystem": {
+          "required": false,
+          "needs": []
+        }
+      },
+      "members": [
+        {
+          "name": "bios_E.sms",
+          "note": "MasterSystem EU BIOS",
+          "md5": [
+            "840481177270d5642a14ca71ee72844c"
+          ]
+        },
+        {
+          "name": "bios_U.sms",
+          "note": "MasterSystem US BIOS",
+          "md5": [
+            "840481177270d5642a14ca71ee72844c"
+          ]
+        },
+        {
+          "name": "bios_J.sms",
+          "note": "MasterSystem JP BIOS",
+          "md5": [
+            "24a519c53f67b00640d0048ef7089105"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "amiga.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/commodore-amiga",
+      "systems": {
+        "amiga": {
+          "required": true,
+          "needs": [
+            {
+              "oneOf": [
+                "amiga-os-120.rom",
+                "amiga-os-130.rom",
+                "amiga-os-204.rom",
+                "amiga-os-205-a600.rom",
+                "amiga-os-310-a600.rom",
+                "amiga-os-300-a1200.rom",
+                "amiga-os-310-a1200.rom",
+                "amiga-os-300-a4000.rom",
+                "amiga-os-310-a4000.rom",
+                "amiga-os-130-cdtv-ext.rom",
+                "amiga-os-310-cd32.rom",
+                "amiga-os-310-cd32-ext.rom"
+              ],
+              "label": "Kickstart ROMs"
+            }
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "amiga-os-120.rom",
+          "note": "Kickstart v1.2 rev 33.180",
+          "aliases": [
+            "kick33180.A500"
+          ],
+          "md5": [
+            "85ad74194e87c08904327de1a9443b7a"
+          ]
+        },
+        {
+          "name": "amiga-os-130.rom",
+          "note": "Kickstart v1.3 rev 34.005",
+          "aliases": [
+            "kick34005.A500"
+          ],
+          "md5": [
+            "82a21c1890cae844b3df741f2762d48d"
+          ]
+        },
+        {
+          "name": "amiga-os-204.rom",
+          "note": "Kickstart v2.04 rev 37.175",
+          "aliases": [
+            "kick37175.A500"
+          ],
+          "md5": [
+            "dc10d7bdd1b6f450773dfb558477c230"
+          ]
+        },
+        {
+          "name": "amiga-os-205-a600.rom",
+          "note": "Kickstart v2.05 rev 37.350",
+          "aliases": [
+            "kick37350.A600"
+          ],
+          "md5": [
+            "465646c9b6729f77eea5314d1f057951"
+          ]
+        },
+        {
+          "name": "amiga-os-310-a600.rom",
+          "note": "Kickstart v3.1 rev 40.063",
+          "aliases": [
+            "kick40063.A600"
+          ],
+          "md5": [
+            "e40a5dfb3d017ba8779faba30cbd1c8e"
+          ]
+        },
+        {
+          "name": "amiga-os-300-a1200.rom",
+          "note": "Kickstart v3.0 rev 39.106",
+          "aliases": [
+            "kick39106.A1200"
+          ],
+          "md5": [
+            "b7cc148386aa631136f510cd29e42fc3"
+          ]
+        },
+        {
+          "name": "amiga-os-310-a1200.rom",
+          "note": "Kickstart v3.1 rev 40.068",
+          "aliases": [
+            "kick40068.A1200"
+          ],
+          "md5": [
+            "646773759326fbac3b2311fd8c8793ee"
+          ]
+        },
+        {
+          "name": "amiga-os-300-a4000.rom",
+          "note": "Kickstart v3.0 rev 39.106",
+          "aliases": [
+            "kick39106.A4000"
+          ],
+          "md5": [
+            "9b8bdd5a3fd32c2a5a6f5b1aefc799a5"
+          ]
+        },
+        {
+          "name": "amiga-os-310-a4000.rom",
+          "note": "Kickstart v3.1 rev 40.068",
+          "aliases": [
+            "kick40068.A4000"
+          ],
+          "md5": [
+            "9bdedde6a4f33555b4a270c8ca53297d"
+          ]
+        },
+        {
+          "name": "amiga-os-130-cdtv-ext.rom",
+          "note": "CDTV extended ROM v1.00",
+          "aliases": [
+            "kick34005.CDTV"
+          ],
+          "md5": [
+            "89da1838a24460e4b93f4f0c5d92d48d"
+          ]
+        },
+        {
+          "name": "amiga-os-310-cd32.rom",
+          "note": "CD32 Kickstart v3.1 rev 40.060 (or combined with the extended ROM)",
+          "aliases": [
+            "kick40060.CD32"
+          ],
+          "md5": [
+            "5f8924d013dd57a89cf349f4cdedc6b1",
+            "f2f241bf094168cfb9e7805dc2856433"
+          ]
+        },
+        {
+          "name": "amiga-os-310-cd32-ext.rom",
+          "note": "CD32 extended ROM rev 40.060",
+          "aliases": [
+            "kick40060.CD32.ext"
+          ],
+          "md5": [
+            "bb72565701b1b6faece07d68ea5da639"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "7800 BIOS (U).rom",
+      "kind": "file",
+      "source": "https://emulatorjs.org/docs/systems/atari-7800",
+      "systems": {
+        "atari7800": {
+          "required": false,
+          "needs": [
+            "7800 BIOS (U).rom"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "7800 BIOS (U).rom",
+          "note": "7800 BIOS - Optional",
+          "md5": [
+            "0763f1ffb006ddbe32e52d497ee848ae"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "lynxboot.img",
+      "kind": "file",
+      "source": "https://emulatorjs.org/docs/systems/atari-lynx",
+      "systems": {
+        "lynx": {
+          "required": true,
+          "needs": [
+            "lynxboot.img"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "lynxboot.img",
+          "note": "Lynx Boot Image - Required",
+          "md5": [
+            "fcd403db69f54290b51035d82f835e7b"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "colecovision.rom",
+      "kind": "file",
+      "source": "https://emulatorjs.org/docs/systems/colecovision",
+      "systems": {
+        "coleco": {
+          "required": true,
+          "needs": [
+            "colecovision.rom"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "colecovision.rom",
+          "note": "ColecoVision BIOS - Required",
+          "md5": [
+            "2c66f5911e5b42b8ebe113403548eee7"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "bios_MD.bin",
+      "kind": "file",
+      "source": "https://emulatorjs.org/docs/systems/sega-mega-drive",
+      "systems": {
+        "megadrive": {
+          "required": false,
+          "needs": [
+            "bios_MD.bin"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "bios_MD.bin",
+          "note": "MegaDrive TMSS startup ROM",
+          "md5": [
+            "45e298905a08f9cfb38fd504cd6dbc84"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "bios.gg",
+      "kind": "file",
+      "source": "https://emulatorjs.org/docs/systems/sega-game-gear",
+      "systems": {
+        "gamegear": {
+          "required": false,
+          "needs": [
+            "bios.gg"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "bios.gg",
+          "note": "GameGear BIOS (bootrom) - Optional",
+          "md5": [
+            "672e104c3be3a238301aceffc3b23fd6"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "saturn_bios.bin",
+      "kind": "file",
+      "source": "https://emulatorjs.org/docs/systems/sega-saturn",
+      "systems": {
+        "segasaturn": {
+          "required": false,
+          "needs": [
+            "saturn_bios.bin"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "saturn_bios.bin",
+          "note": "Saturn BIOS",
+          "md5": [
+            "af5828fdff51384f99b3c4926be27762"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "nds.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/nintendo-ds",
+      "systems": {
+        "nds": {
+          "required": true,
+          "needs": [
+            "bios7.bin",
+            "bios9.bin",
+            "firmware.bin"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "bios7.bin",
+          "note": "NDS ARM7 BIOS - Required",
+          "md5": [
+            "df692a80a5b1bc90728bc3dfc76cd948"
+          ]
+        },
+        {
+          "name": "bios9.bin",
+          "note": "NDS ARM9 BIOS - Required",
+          "md5": [
+            "a392174eb3e572fed6447e956bde4b25"
+          ]
+        },
+        {
+          "name": "firmware.bin",
+          "note": "NDS Firmware - Required",
+          "md5": [
+            "145eaef5bd3037cbc247c213bb3da1b3"
+          ]
+        },
+        {
+          "name": "dsi_bios7.bin",
+          "note": "DSi ARM7 BIOS - Optional",
+          "md5": []
+        },
+        {
+          "name": "dsi_bios9.bin",
+          "note": "DSi ARM9 BIOS - Optional",
+          "md5": []
+        },
+        {
+          "name": "dsi_firmware.bin",
+          "note": "DSi Firmware - Optional",
+          "md5": []
+        },
+        {
+          "name": "dsi_nand.bin",
+          "note": "DSi NAND - Optional",
+          "md5": []
+        },
+        {
+          "name": "dsi_sd_card.bin",
+          "note": "DSi SD Card - Optional",
+          "md5": []
+        }
+      ]
+    },
+    {
+      "file": "c64.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/commodore-64",
+      "systems": {
+        "c64": {
+          "required": false,
+          "needs": []
+        }
+      },
+      "members": [
+        {
+          "name": "JiffyDOS_C64.bin",
+          "note": "JiffyDOS C64 Kernal",
+          "md5": [
+            "be09394f0576cf81fa8bacf634daf9a2"
+          ]
+        },
+        {
+          "name": "JiffyDOS_1541-II.bin",
+          "note": "JiffyDOS 1541 drive BIOS",
+          "md5": [
+            "1b1e985ea5325a1f46eb7fd9681707bf"
+          ]
+        },
+        {
+          "name": "JiffyDOS_1571_repl310654.bin",
+          "note": "JiffyDOS 1571 drive BIOS",
+          "md5": [
+            "41c6cc528e9515ffd0ed9b180f8467c0"
+          ]
+        },
+        {
+          "name": "JiffyDOS_1581.bin",
+          "note": "JiffyDOS 1581 drive BIOS",
+          "md5": [
+            "20b6885c6dc2d42c38754a365b043d71"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "c128.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/commodore-128",
+      "systems": {
+        "c128": {
+          "required": false,
+          "needs": []
+        }
+      },
+      "members": [
+        {
+          "name": "JiffyDOS_C128.bin",
+          "note": "JiffyDOS C128 Kernal",
+          "md5": [
+            "cbbd1bbcb5e4fd8046b6030ab71fc021"
+          ]
+        },
+        {
+          "name": "JiffyDOS_C64.bin",
+          "note": "JiffyDOS C64 Kernal",
+          "md5": [
+            "be09394f0576cf81fa8bacf634daf9a2"
+          ]
+        },
+        {
+          "name": "JiffyDOS_1541-II.bin",
+          "note": "JiffyDOS 1541 drive BIOS",
+          "md5": [
+            "1b1e985ea5325a1f46eb7fd9681707bf"
+          ]
+        },
+        {
+          "name": "JiffyDOS_1571_repl310654.bin",
+          "note": "JiffyDOS 1571 drive BIOS",
+          "md5": [
+            "41c6cc528e9515ffd0ed9b180f8467c0"
+          ]
+        },
+        {
+          "name": "JiffyDOS_1581.bin",
+          "note": "JiffyDOS 1581 drive BIOS",
+          "md5": [
+            "20b6885c6dc2d42c38754a365b043d71"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "gb.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/nintendo-game-boy-advance",
+      "systems": {
+        "gb": {
+          "required": false,
+          "needs": []
+        },
+        "gba": {
+          "required": false,
+          "needs": []
+        }
+      },
+      "members": [
+        {
+          "name": "gb_bios.bin",
+          "note": "Game Boy BIOS - Optional",
+          "md5": [
+            "32fbbd84168d3482956eb3c5051637f5"
+          ]
+        },
+        {
+          "name": "gbc_bios.bin",
+          "note": "Game Boy Color BIOS - Optional",
+          "md5": [
+            "dbfce9db9deaa2567f6a84fde55f9680"
+          ]
+        },
+        {
+          "name": "gba_bios.bin",
+          "note": "Game Boy Advance BIOS - Optional",
+          "md5": [
+            "a860e8c0b6d573d191e4ec7db1b1e4f6"
+          ]
+        },
+        {
+          "name": "sgb_bios.bin",
+          "note": "Super Game Boy BIOS - Optional",
+          "md5": [
+            "d574d4f9c12f305074798f54c091a8b4"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "nes.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/nes-famicom",
+      "systems": {
+        "nes": {
+          "required": false,
+          "needs": []
+        },
+        "fds": {
+          "required": true,
+          "needs": [
+            "disksys.rom"
+          ]
+        }
+      },
+      "members": [
+        {
+          "name": "disksys.rom",
+          "note": "Family Computer Disk System BIOS - Required for Famicom Disk System emulation",
+          "md5": [
+            "ca30b50f880eb660a320674ed365ef7a"
+          ]
+        },
+        {
+          "name": "gamegenie.nes",
+          "note": "Game Genie add-on cartridge - Required for Game Genei Add-on emulation (Only supported on the fceumm core)",
+          "md5": [
+            "7f98d77d7a094ad7d069b74bd553ec98"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "snes.zip",
+      "kind": "zip",
+      "source": "https://emulatorjs.org/docs/systems/snes",
+      "systems": {
+        "snes": {
+          "required": false,
+          "needs": []
+        }
+      },
+      "members": [
+        {
+          "name": "BS-X.bin",
+          "note": "BS-X - Sore wa Namae o Nusumareta Machi no Monogatari (Japan) (Rev 1) - Optional",
+          "md5": [
+            "fed4d8242cfbed61343d53d48432aced"
+          ]
+        },
+        {
+          "name": "STBIOS.bin",
+          "note": "Sufami Turbo (Japan) - Optional",
+          "md5": [
+            "d3a44ba7d42a74d3ac58cb9c14c6a5ca"
+          ]
+        }
+      ]
+    }
+  ]
+}

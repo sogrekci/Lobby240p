@@ -1,0 +1,105 @@
+// Help bar: a thin strip at the bottom of the window listing the controls of
+// the current screen (start screen, launcher, views, SETTINGS, game, exit
+// dialog), with keyboard or gamepad names depending on the last input used.
+// ui.helpBar=false hides it. The context is derived from the DOM and state,
+// so no screen has to report its changes: a cheap timer re-checks it and the
+// DOM is only touched when the text changes.
+
+const HELP_BAR_REFRESH_MS = 250;
+
+const HELP_BAR_TEXT = Object.freeze({
+  prompt: {
+    keyboard: [['↑↓', 'CHOOSE'], ['ENTER', 'CONFIRM']],
+    gamepad: [['↑↓', 'CHOOSE'], ['A', 'CONFIRM']],
+  },
+  splash: {
+    keyboard: [['ENTER', 'START']],
+    gamepad: [['A', 'START']],
+  },
+  launcher: {
+    keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY'], ['F', 'FAVORITE'], ['R', 'SURPRISE'],
+      ['PGUP/PGDN', 'VIEWS'], ['/', 'SEARCH'], ['H', 'HEALTH'], ['M', 'SETTINGS']],
+    gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY'], ['Y', 'FAVORITE'], ['X', 'SURPRISE'],
+      ['L1/R1', 'VIEWS'], ['SELECT', 'HEALTH'], ['START', 'SETTINGS']],
+  },
+  view: {
+    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO'], ['PGUP/PGDN', 'VIEWS'], ['ESC', 'BACK']],
+    gamepad: [['↑↓', 'SELECT'], ['A', 'GO'], ['L1/R1', 'VIEWS'], ['B', 'BACK']],
+  },
+  settings: {
+    keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['ESC', 'BACK']],
+    gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE'], ['B', 'BACK']],
+  },
+  player: {
+    keyboard: [['ESC', 'HOLD TO EXIT GAME']],
+    gamepad: [['SELECT+START', 'HOLD TO EXIT GAME']],
+  },
+  dialog: {
+    keyboard: [['←→', 'CHOOSE'], ['ENTER', 'CONFIRM'], ['ESC', 'CANCEL']],
+    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM'], ['B', 'CANCEL']],
+  },
+});
+
+const helpBar = {
+  element: document.getElementById('help-bar'),
+  device: 'keyboard',
+  rendered: '',
+};
+
+function noteInputDevice(device) {
+  if (device !== 'keyboard' && device !== 'gamepad') return;
+  helpBar.device = device;
+}
+
+function helpBarContext() {
+  const prompt = document.getElementById('fullscreen-prompt');
+  if (prompt && !prompt.classList.contains('pending')) return 'prompt';
+  if (document.getElementById('splash-screen')) return 'splash';
+  if (isInlinePlayerActive()) {
+    if (playerSession.dialogOpen) return 'dialog';
+    // In fullscreen (or the window-filling fallback) the game gets every pixel.
+    return isPlayerFullscreen() ? null : 'player';
+  }
+  if (state.discoveryMode === 'settings') return 'settings';
+  if (state.discoveryMode) return 'view';
+  return 'launcher';
+}
+
+function helpBarEnabled() {
+  return !state.settings.loaded || effectiveSetting('ui.helpBar') !== false;
+}
+
+function renderHelpBar() {
+  if (!helpBar.element) return;
+  const context = helpBarEnabled() ? helpBarContext() : null;
+  const items = context ? HELP_BAR_TEXT[context][helpBar.device] : [];
+  const key = `${context}|${helpBar.device}`;
+  if (key === helpBar.rendered) return;
+  helpBar.rendered = key;
+
+  const fragment = document.createDocumentFragment();
+  for (const [keys, action] of items) {
+    const item = document.createElement('span');
+    item.className = 'help-bar-item';
+    // Each key is its own label; gamepad face buttons are drawn as badges
+    // (the pixel font has no circled letters).
+    for (const key of keys.split(' ')) {
+      const keyLabel = document.createElement('b');
+      keyLabel.textContent = key;
+      if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';
+      item.append(keyLabel, ' ');
+    }
+    item.append(action);
+    fragment.append(item);
+  }
+  helpBar.element.replaceChildren(fragment);
+  helpBar.element.hidden = items.length === 0;
+  document.body.classList.toggle('has-help-bar', helpBarEnabled());
+}
+
+window.LobbyHelpBar = Object.freeze({ noteInputDevice, refresh: renderHelpBar });
+document.addEventListener('keydown', () => noteInputDevice('keyboard'), true);
+if (helpBar.element) {
+  setInterval(renderHelpBar, HELP_BAR_REFRESH_MS);
+  renderHelpBar();
+}

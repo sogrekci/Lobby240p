@@ -63,6 +63,13 @@
 .fs-btn-big{ flex: none; height: 310px; font-size: 25px; line-height: 1.7; }
 .fs-btn-small{ flex: none; height: 90px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 
+.fs-gamepad-note{
+  position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 1002; margin: 0;
+  width: min(560px, calc(100vw - 32px)); padding: 12px 14px; box-sizing: border-box; border-radius: 6px;
+  background: rgba(15, 6, 28, 0.96); border: 2px solid #ffd166; color: #fff4cf;
+  font-size: 9px; line-height: 1.8; text-align: center;
+}
+.fs-gamepad-note[hidden]{ display: none; }
 .fs-dont-ask{
   position: fixed; right: 24px; bottom: 24px; z-index: 1002;
   display: flex; align-items: center; gap: 8px;
@@ -70,9 +77,28 @@
 }
 .fs-dont-ask input{ width: 16px; height: 16px; cursor: pointer; }
 
+/* Controls help bar (js/helpBar.js); the launcher leaves room for it. */
+.es-body{ --help-bar-height: 0px; }
+.es-body.has-help-bar{ --help-bar-height: 26px; }
+.help-bar{
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100; height: 26px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: safe center; gap: 18px; padding: 0 12px;
+  overflow: hidden; white-space: nowrap;
+  background: rgba(8, 3, 16, 0.92); border-top: 1px solid rgba(232, 121, 249, 0.25);
+  font-family: 'Press Start 2P', var(--body-font); font-size: 8px; color: var(--card-ink-muted);
+}
+.help-bar[hidden]{ display: none; }
+.help-bar-item b{ color: #fff; font-weight: normal; }
+.help-bar-item b.help-bar-button{
+  display: inline-block; width: 14px; height: 14px; line-height: 14px; text-align: center;
+  border-radius: 50%; background: rgba(232, 121, 249, 0.3); border: 1px solid var(--accent-glow); font-size: 7px;
+}
+.es-body.has-help-bar .fs-dont-ask{ bottom: 42px; }
+@media (max-width: 900px){ .help-bar{ gap: 10px; font-size: 7px; } }
+
 #app-view{
   position: relative;
-  height: 100vh; width: 100vw;
+  height: calc(100vh - var(--help-bar-height)); width: 100vw;
   background: linear-gradient(155deg, var(--card-red-dark) 0%, #120822 100%);
   display: flex;
   box-sizing: border-box;
@@ -195,7 +221,7 @@
    errors share the same visual language; there is no separate modal/toast
    system. */
 .es-status{
-  position: fixed; right: 28px; bottom: 28px; z-index: 900;
+  position: fixed; right: 28px; bottom: calc(28px + var(--help-bar-height)); z-index: 900;
   max-width: min(410px, calc(100vw - 56px)); box-sizing: border-box;
   display: flex; align-items: center; gap: 12px;
   color: #fff4cf; background: rgba(15, 6, 28, 0.96);
@@ -476,9 +502,12 @@
   font-family: 'Press Start 2P', var(--body-font); font-size: 7px; color: var(--card-ink-muted);
   border: 1px solid transparent; background: none;
 }
-.es-player-dialog-toggle::before{ content: '☐ '; }
+.es-player-dialog-toggle::before{
+  content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: -1px;
+  border: 1px solid currentColor; border-radius: 1px;
+}
 .es-player-dialog-toggle[aria-checked="true"]{ color: var(--card-ink); }
-.es-player-dialog-toggle[aria-checked="true"]::before{ content: '☑ '; }
+.es-player-dialog-toggle[aria-checked="true"]::before{ background: var(--accent-glow); border-color: var(--accent-glow); }
 .es-player-dialog-toggle.selected, .es-player-dialog-toggle:focus-visible{ border-color: var(--accent-glow); outline: none; }
 .es-player-dialog-button.selected, .es-player-dialog-button:focus-visible{
   color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.25); outline: none;

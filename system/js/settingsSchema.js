@@ -169,6 +169,15 @@
       help: 'Offer fullscreen on the start screen.',
     },
     {
+      key: 'ui.helpBar',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'general',
+      label: 'Controls help bar',
+      help: 'Show the keys and gamepad buttons of the current screen at the bottom.',
+    },
+    {
       key: 'ui.language',
       type: 'enum',
       values: ['en'],

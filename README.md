@@ -368,8 +368,20 @@ The frames are project-created SVG prototypes in `system/img/frames/`.
   the search field owns focus.
 - Press **Escape** to clear search, return focus to the game list, or leave a
   discovery/health/settings view.
+- **PageUp/PageDown** step through the library views: all games → RECENT →
+  FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN.
+- **M** opens or closes SETTINGS, **H** LIBRARY HEALTH, **F** toggles
+  Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
+  search and together with Ctrl/Cmd/Alt, and avoid the keys games commonly
+  use (A S D Z X C).
 - In **SETTINGS**, Up/Down select a row and Left/Right or Enter change it.
+- On the start screen, **Enter** or **Space** enters; in the fullscreen
+  question Up/Down choose and Enter confirms.
 - All library actions and PLAY remain ordinary focusable buttons.
+
+A thin help bar at the bottom lists the controls of the current screen, with
+keyboard or gamepad names depending on what you used last. Turn it off with
+SETTINGS → Controls help bar (`ui.helpBar=false`).
 
 ### Standard gamepads
 
@@ -383,6 +395,11 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **B / Circle** (button 1): back from discovery/health/settings mode
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
+- **L1 / R1** (buttons 4, 5): previous/next library view
+- **Select** (button 8): LIBRARY HEALTH; **Start** (button 9): SETTINGS
+- On the start screen: Up/Down choose, **A** confirms or enters. Browsers do
+  not let a gamepad switch to fullscreen; press Enter, click, or use the
+  browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
 frame-rate-speed navigation. Controller state resets around overlays, hidden

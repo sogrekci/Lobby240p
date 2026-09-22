@@ -507,6 +507,28 @@ time is not shown in the UI yet (candidate for Phase 7). Remaining manual
 checks for the release gate: Safari PRESS START in the real launcher,
 Select+Start with a real pad, memory over repeated launches.
 
+**5a follow-up (user test, 2026-09-23)** — done:
+
+- [x] Escape hold: the exit dialog ignores key repeat (it closed itself).
+  In fullscreen the first Escape leaves fullscreen (browser rule).
+- [x] Safari ⛶ after GO FULLSCREEN: no nested fullscreen request; the player
+  fills the window instead (also when a gamepad launch cannot go fullscreen).
+- [x] Safari silent preview: muted fallback shows CLICK FOR SOUND and
+  unmutes at the next click or key press.
+- [x] Informational status messages hide after 5 s (no gamelist, installs,
+  export/import); messages with an action stay.
+- [x] DON'T ASK AGAIN in the exit dialog → `player.confirmExit=false`.
+- [x] Start screen: gamepad Up/Down/A; Enter or Space enters; the fullscreen
+  prompt is skipped when the window is already fullscreen; a gamepad A on GO
+  FULLSCREEN explains that fullscreen needs a key, click or browser menu.
+- [x] Mouse-free launcher: L1/R1 · PageUp/PageDown step through ALL →
+  RECENT → FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN; Start · M
+  SETTINGS; Select · H LIBRARY HEALTH; X · R Surprise; Y · F Favorite.
+  Letter keys avoid A S D Z X C and are ignored with Ctrl/Cmd/Alt and while
+  typing in search.
+- [x] Controls help bar at the bottom (`ui.helpBar`, default on), per screen,
+  keyboard or gamepad labels after the last input used.
+
 ### 5b work items
 
 - [ ] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation);
@@ -624,6 +646,9 @@ arrows, list and PLAY flow as any console.
   (`libraryDiscovery.js`) and lazy loading rules; generation ownership stays
   the single async authority. The current sidebar discovery buttons are
   either replaced by the cards or kept as shortcuts (decide in design).
+  Decided (2026-09-23): the FAVORITES sidebar button is removed once the
+  Favorites card exists; drop it from the L1/R1 · PageUp/PageDown view cycle
+  (`VIEW_CYCLE` in `input.js`) and the help bar at the same time.
 - [ ] **Settings:** `collections.show.<name>` (which cards appear),
   `collections.position` (start or end of the carousel), and whether empty
   collections are hidden.

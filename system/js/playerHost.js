@@ -111,7 +111,9 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'panel', frame = 'c
   // gamepad-triggered launch falls back to filling the window.
   if (fullscreen) enterPlayerFullscreen();
 
-  el.playerHint.classList.add('visible');
+  // The help bar lists the exit keys already; the in-frame hint is for users
+  // who turned it off.
+  el.playerHint.classList.toggle('visible', !helpBarEnabled());
   clearTimeout(playerSession.hintTimer);
   playerSession.hintTimer = setTimeout(() => el.playerHint.classList.remove('visible'), PLAYER_HINT_MS);
   startPlayerPadPolling();
@@ -133,6 +135,7 @@ function attachPlayerFrameListeners(iframe) {
 
 function onPlayerKeydown(event) {
   if (!playerSession.active) return;
+  window.LobbyHelpBar?.noteInputDevice('keyboard');
   if (playerSession.dialogOpen) {
     handlePlayerDialogKey(event);
     return;
@@ -168,6 +171,7 @@ function pollPlayerPad(now) {
   const pad = [...(navigator.getGamepads() || [])].find((candidate) => candidate && candidate.mapping === 'standard');
   if (!pad) return;
   const pressed = pad.buttons.map((button) => button.pressed === true || Number(button.value) >= 0.5);
+  if (pressed.some(Boolean)) window.LobbyHelpBar?.noteInputDevice('gamepad');
   const previous = playerSession.padPrevious;
   const edge = (index) => pressed[index] && !previous[index];
   playerSession.padPrevious = pressed;

@@ -168,3 +168,20 @@ test('suspend and resume prevent a held primary button from becoming a phantom a
   frames.shift()(3);
   assert.equal(calls, 2);
 });
+
+test('shoulder, Select and Start buttons map to views, health and settings', () => {
+  const calls = [];
+  const processor = GamepadNavigation.createInputProcessor({
+    onPreviousView: () => calls.push('previous-view'),
+    onNextView: () => calls.push('next-view'),
+    onHealth: () => calls.push('health'),
+    onSettings: () => calls.push('settings'),
+  });
+  processor.update(pad(), 0);
+  processor.update(pad({ buttons: { 4: true } }), 1);
+  processor.update(pad({ buttons: { 4: true, 5: true } }), 2);
+  processor.update(pad(), 3);
+  processor.update(pad({ buttons: { 8: true } }), 4);
+  processor.update(pad({ buttons: { 9: true } }), 5);
+  assert.deepEqual(calls, ['previous-view', 'next-view', 'health', 'settings']);
+});

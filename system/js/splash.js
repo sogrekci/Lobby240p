@@ -66,10 +66,20 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
     buttons[selectedIndex].focus({ preventScroll: true });
   }
 
+  // Fullscreen through the API, or the browser's own fullscreen (F11,
+  // Ctrl+Cmd+F), which the Fullscreen API does not report.
+  function alreadyFullscreen() {
+    if (document.fullscreenElement) return true;
+    try {
+      if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
+    } catch (e) {}
+    return window.innerWidth >= screen.width && window.innerHeight >= screen.height;
+  }
+
   promptEnabled().then((enabled) => {
     // If the user already entered the launcher while the setting was loading,
     // the prompt is no longer relevant.
-    if (!enabled || !document.getElementById('splash-screen')) {
+    if (!enabled || !document.getElementById('splash-screen') || alreadyFullscreen()) {
       removeOverlay();
       return;
     }
@@ -94,6 +104,32 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
     dismiss();
   });
 
+  // Browsers do not treat a gamepad press as user activation, so gamepad A on
+  // GO FULLSCREEN cannot switch to fullscreen. The first press explains the
+  // alternatives; a second A continues without fullscreen.
+  const gamepadNote = document.getElementById('fs-gamepad-note');
+  function activateFromGamepad() {
+    if (selectedIndex === 0 && gamepadNote.hidden) {
+      gamepadNote.hidden = false;
+      return;
+    }
+    if (selectedIndex === 0) {
+      skipBtn.click();
+      return;
+    }
+    buttons[selectedIndex].click();
+  }
+
+  window.LobbyStartScreen = Object.freeze({
+    promptActive: () => document.body.contains(overlay) && !overlay.classList.contains('pending') &&
+      !overlay.classList.contains('hidden'),
+    move() {
+      selectedIndex = selectedIndex === 0 ? 1 : 0;
+      updateSelection();
+    },
+    activate: activateFromGamepad,
+  });
+
   skipBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     dismiss();
@@ -113,15 +149,51 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   });
 })();
 
-// While the splash is visible, Enter enters the app just like a click.
-// If the fullscreen prompt is still on screen it takes priority (the listener
-// above owns the keyboard until the overlay is dismissed).
+// While the splash is visible, Enter or Space enters the app just like a
+// click. If the fullscreen prompt is still on screen it takes priority (the
+// listener above owns the keyboard until the overlay is dismissed).
 document.addEventListener('keydown', (e) => {
   const prompt = document.getElementById('fullscreen-prompt');
   const splash = document.getElementById('splash-screen');
   if (prompt || !splash) return;
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
     splash.click();
   }
 });
+
+// Gamepad on the start screen (the launcher's own gamepad navigation is
+// blocked until the splash is gone): D-pad/stick Up/Down choose in the
+// fullscreen prompt, A confirms or enters. Polling stops once the splash is
+// removed.
+(function startScreenGamepad() {
+  if (typeof navigator.getGamepads !== 'function') return;
+  let previous = null; // null until the pad was seen once: a held button does not count
+  function poll() {
+    const splash = document.getElementById('splash-screen');
+    if (!splash) return;
+    const pad = [...(navigator.getGamepads() || [])].find((candidate) => candidate && candidate.mapping === 'standard');
+    if (pad) {
+      const axis = Number(pad.axes?.[1]) || 0;
+      const current = {
+        a: pad.buttons[0]?.pressed === true,
+        up: pad.buttons[12]?.pressed === true || axis <= -0.55,
+        down: pad.buttons[13]?.pressed === true || axis >= 0.55,
+      };
+      if (previous) {
+        const edge = (name) => current[name] && !previous[name];
+        if (edge('a') || edge('up') || edge('down')) window.LobbyHelpBar?.noteInputDevice('gamepad');
+        const prompt = window.LobbyStartScreen;
+        if (prompt?.promptActive()) {
+          if (edge('up') || edge('down')) prompt.move();
+          if (edge('a')) prompt.activate();
+        } else if (edge('a') && !document.getElementById('fullscreen-prompt')) {
+          splash.click();
+        }
+      }
+      previous = current;
+    }
+    requestAnimationFrame(poll);
+  }
+  requestAnimationFrame(poll);
+}());

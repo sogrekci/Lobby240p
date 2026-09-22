@@ -223,7 +223,7 @@ function displaySystemEntry(sys, entry, generation, restore = null) {
   state.activeGames = games;
   state.activeLoadSource = entry.source;
   el.searchInput.disabled = false;
-  el.sidebarTitle.textContent = `${games.length} GAMES`;
+  el.sidebarTitle.textContent = `${games.length} ${games.length === 1 ? 'GAME' : 'GAMES'}`;
 
   const info = getSystemInfo(sys.id);
   if (!info.core) {

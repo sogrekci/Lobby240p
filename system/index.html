@@ -18,11 +18,16 @@
       <button class="fs-btn fs-btn-big" id="fs-go-fullscreen">GO FULLSCREEN<br>DO IT PROPERLY!</button>
       <button class="fs-btn fs-btn-small" id="fs-skip">SURE. GUARD THE TASKBAR, HERO!</button>
     </div>
+    <p class="fs-gamepad-note" id="fs-gamepad-note" hidden>A GAMEPAD CANNOT SWITCH TO FULLSCREEN.
+      PRESS ENTER, CLICK, OR USE THE BROWSER'S FULLSCREEN (F11 / CTRL+CMD+F).
+      BUTTON A CONTINUES WITHOUT IT.</p>
     <label class="fs-dont-ask">
       <input type="checkbox" id="fs-dont-ask-checkbox" tabindex="-1">
       Never Lecture Me Again!
     </label>
   </div>
+
+  <div class="help-bar" id="help-bar" aria-label="Controls" hidden></div>
 
   <div id="app-view" lang="en">
     <!-- Left legend: dynamic game-count title + search + the current system's game list -->
@@ -137,6 +142,7 @@
   <script src="js/settingsView.js"></script>
   <script src="js/runtimeState.js"></script>
   <script src="js/playerHost.js"></script>
+  <script src="js/helpBar.js"></script>
   <script src="js/launcher.js"></script>
   <script src="js/input.js"></script>
   <script src="js/splash.js"></script>

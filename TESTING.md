@@ -57,6 +57,12 @@ n/a.
     preview. Popup blocked: the status message appears and no play is
     recorded.
 11. Repeated launch/exit (10×) of a heavy core does not grow memory.
+12. Hold Escape 1.5 s in a windowed game: the exit dialog opens and stays.
+    Safari after GO FULLSCREEN: ⛶ fills the window.
+13. Preview sound on in Safari: CLICK FOR SOUND appears; a click or key turns
+    the sound on.
+14. Without a mouse: PageUp/PageDown, M, H, F, R; the help bar matches each
+    screen; DON'T ASK AGAIN skips the next exit question.
 
 ### Gamepad (standard mapping)
 
@@ -65,7 +71,10 @@ n/a.
    and A change values.
 3. A gamepad PLAY opens the in-page player; holding Select+Start opens the
    exit dialog, D-pad chooses, A confirms, B cancels.
-4. In popup mode, a gamepad PLAY either opens the player or shows the
+4. Start screen with a gamepad only: Up/Down and A in the fullscreen
+   question, A enters; L1/R1, Start and Select in the launcher; the help bar
+   switches to gamepad labels.
+5. In popup mode, a gamepad PLAY either opens the player or shows the
    keyboard/mouse confirmation message (browser-dependent), never a silent
    failure.
 

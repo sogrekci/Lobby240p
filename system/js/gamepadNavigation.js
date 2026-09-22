@@ -25,6 +25,10 @@
     back: { button: 1, action: 'onBack' },
     surprise: { button: 2, action: 'onSurprise' },
     favorite: { button: 3, action: 'onFavorite' },
+    previousView: { button: 4, action: 'onPreviousView' },
+    nextView: { button: 5, action: 'onNextView' },
+    health: { button: 8, action: 'onHealth' },
+    settings: { button: 9, action: 'onSettings' },
   };
 
   function isPressed(button) {

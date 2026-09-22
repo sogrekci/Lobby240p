@@ -16,7 +16,7 @@ const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'playerHost.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -410,7 +410,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
     pollRuntimeInstall, activateSettingsRow,
     activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
-    playerSession, pollPlayerPad, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -1003,7 +1003,7 @@ test('initial library failures are visible and retry reuses the normal initializ
   await flushAsync(10);
   assert.equal(systemsCalls, 2);
   assert.equal(harness.api.state.activeGame.name, 'Recovered');
-  assert.equal(harness.elements.get('es-sidebar-title').textContent, '1 GAMES');
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, '1 GAME');
 });
 
 test('malformed and unexpected initial system responses produce the retry state', async () => {
@@ -2731,4 +2731,63 @@ test("DON'T ASK AGAIN saves player.confirmExit=false and later exits skip the di
   harness.api.requestPlayerExit();
   assert.equal(harness.api.isInlinePlayerActive(), false, 'the next exit request leaves at once');
   assert.equal(harness.elements.get('es-player-dialog').classList.contains('open'), false);
+});
+
+test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise without a mouse', async () => {
+  const harness = await inlinePlayerHarness();
+  const key = (keyName, extra = {}) => {
+    let prevented = false;
+    harness.api.handleLauncherKeydown({ key: keyName, preventDefault() { prevented = true; }, ...extra });
+    return prevented;
+  };
+
+  assert.equal(key('PageDown'), true);
+  assert.equal(harness.api.state.discoveryMode, 'recent');
+  key('PageDown');
+  assert.equal(harness.api.state.discoveryMode, 'favorites');
+  key('PageUp');
+  key('PageUp');
+  assert.equal(harness.api.state.discoveryMode, null, 'the cycle includes the normal game list');
+  key('PageUp');
+  assert.equal(harness.api.state.discoveryMode, 'forgotten', 'the cycle wraps');
+  key('Escape');
+
+  key('M');
+  assert.equal(harness.api.state.discoveryMode, 'settings');
+  key('m');
+  assert.equal(harness.api.state.discoveryMode, null, 'M closes SETTINGS again');
+  key('h');
+  assert.equal(harness.api.state.discoveryMode, 'diagnostics');
+  key('Escape');
+  await flushAsync();
+
+  key('f');
+  assert.deepEqual(harness.favoriteCalls.map((call) => call.favorite), [true]);
+  assert.equal(key('r', { metaKey: true }), false, 'Cmd+R stays a browser shortcut');
+  assert.equal(key('f', { ctrlKey: true }), false);
+  assert.equal(harness.favoriteCalls.length, 1);
+
+  harness.document.activeElement = harness.elements.get('es-search-input');
+  assert.equal(key('m'), false, 'letters type into search');
+  assert.equal(harness.api.state.discoveryMode, null);
+});
+
+test('the help bar context follows the screen', async () => {
+  const harness = await inlinePlayerHarness();
+  assert.equal(harness.api.helpBarContext(), 'launcher');
+  harness.api.stepDiscoveryView(1);
+  assert.equal(harness.api.helpBarContext(), 'view');
+  harness.api.showSettingsMenu();
+  assert.equal(harness.api.helpBarContext(), 'settings');
+  harness.api.backNavigation();
+  await flushAsync();
+  assert.equal(harness.api.helpBarContext(), 'launcher');
+
+  harness.elements.get('es-play-btn').click();
+  assert.equal(harness.api.helpBarContext(), 'player');
+  harness.api.requestPlayerExit();
+  assert.equal(harness.api.helpBarContext(), 'dialog');
+  harness.elements.get('es-player-dialog-cancel').click();
+  harness.api.togglePlayerFullscreen();
+  assert.equal(harness.api.helpBarContext(), null, 'hidden while the game is fullscreen');
 });

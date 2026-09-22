@@ -39,6 +39,11 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   settings; a PRESS START screen where Safari keeps sound suspended. The popup
   window remains available as `player.mode=popup`.
 - Per-game settings (THIS GAME in SETTINGS) and total play time per game.
+- Mouse-free control: gamepad and keyboard on the start screen, shortcuts
+  for library views, SETTINGS, LIBRARY HEALTH, Favorite and Surprise
+  (L1/R1, Start, Select; PageUp/PageDown, M, H, F, R), and a controls help
+  bar at the bottom of the screen.
+- DON'T ASK AGAIN for the game exit question (`player.confirmExit`).
 
 ### Changed
 

@@ -75,7 +75,10 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
   if (saves) {
     window.location.href = `http://127.0.0.1:8080/system/player.html${window.location.search}`;
     window.LobbySavesClient = require('../system/js/savesClient');
-    window.LobbyPlayerSaves = { install: (options) => saves.push(options) };
+    window.LobbyPlayerSaves = {
+      install: (options) => saves.push(options),
+      continueFrom: (stateId) => saves.push({ continueFrom: stateId }),
+    };
   }
   if (hostEvents) {
     window.parent = { LobbyPlayerHost: { onPlayerEvent: (event) => hostEvents.push(event) } };
@@ -260,18 +263,19 @@ test('PRESS START appears only when audio starts suspended and a click or Enter 
   assert.deepEqual(harness.windowListeners.pointerdown, []);
 });
 
-test('the player installs disk saves and loads a chosen state through EJS_loadStateURL', () => {
-  const installs = [];
-  const harness = createPlayerHarness('&system=nes&keep=7&state=0000000002000-aaaa', { saves: installs });
-  assert.deepEqual(JSON.parse(JSON.stringify(installs)), [{ systemId: 'nes', romPath: '/games/roms/nes/Game.zip', name: 'Game', keep: '7' }]);
-  const url = new URL(harness.window.EJS_loadStateURL);
-  assert.equal(url.origin, 'http://127.0.0.1:8080');
-  assert.equal(url.pathname, '/api/saves/state');
-  assert.deepEqual([url.searchParams.get('system'), url.searchParams.get('rom'), url.searchParams.get('id')],
-    ['nes', '/games/roms/nes/Game.zip', '0000000002000-aaaa']);
+test('the player installs disk saves and continues from a chosen state', () => {
+  const calls = [];
+  const harness = createPlayerHarness('&system=nes&keep=7&state=0000000002000-aaaa', { saves: calls });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    { systemId: 'nes', romPath: '/games/roms/nes/Game.zip', name: 'Game', keep: '7' },
+    { continueFrom: '0000000002000-aaaa' },
+  ]);
+  assert.equal(harness.window.EJS_loadStateURL, undefined, 'EmulatorJS would load it too early');
 
-  const bogus = createPlayerHarness('&system=nes&state=../../settings', { saves: [] });
-  assert.equal(bogus.window.EJS_loadStateURL, undefined, 'only valid save ids are passed on');
-  const noSystem = createPlayerHarness('&state=autosave', { saves: [] });
-  assert.equal(noSystem.window.EJS_loadStateURL, undefined);
+  const bogus = [];
+  createPlayerHarness('&system=nes&state=../../settings', { saves: bogus });
+  assert.equal(bogus.some((call) => call.continueFrom), false, 'only valid save ids are used');
+  const noSystem = [];
+  createPlayerHarness('&state=autosave', { saves: noSystem });
+  assert.equal(noSystem.length, 0);
 });

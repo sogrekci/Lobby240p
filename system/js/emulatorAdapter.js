@@ -8,6 +8,7 @@
 //   screenshot takeScreenshot(source, format, upscale)      pictures in the save list
 //              (4.2.3 hands EJS_onSaveState an undefined screenshot)
 //   pause      pause() / play()                             game halted under menus
+//   frames     gameManager.getFrameNum()                     CONTINUE waits for running frames
 //   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
@@ -41,6 +42,7 @@
         state: isFunction(gm?.getState) && isFunction(gm?.loadState),
         screenshot: isFunction(ejs?.takeScreenshot),
         pause: isFunction(ejs?.pause) && isFunction(ejs?.play),
+        frames: isFunction(gm?.getFrameNum),
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
       };
@@ -84,6 +86,17 @@
       if (capabilities().pause) emulator().play();
     }
 
+    // Frames the core has run, or null when unknown.
+    function frameCount() {
+      if (!capabilities().frames) return null;
+      try {
+        const frames = Number(manager().getFrameNum());
+        return Number.isFinite(frames) ? frames : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
     function saveFileName() {
       if (!capabilities().saveFile) return '';
       try {
@@ -110,7 +123,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

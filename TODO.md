@@ -544,7 +544,11 @@ EmulatorJS 4.2.3 findings: in-game Save State hands `EJS_onSaveState` the
 state but its screenshot is always undefined (`takeScreenshot` resolves
 `{blob, format}`, the caller reads `screenshot`); `EJS_onLoadState`,
 `EJS_onSaveSave` and `EJS_onLoadSave` replace the menu's browser-storage /
-download / file-picker behavior; `EJS_loadStateURL` loads a state at start.
+download / file-picker behavior; `EJS_loadStateURL` loads a state at start
+— but only 10 ms after the game starts, before the first frame, which PSP
+ignores (probe 2026-09-22: a load at frame 12 works; `load_state` returns 0
+on success). CONTINUE therefore downloads the state while the game boots and
+loads it through the adapter once the core has run 30 frames.
 
 1. **Folder:** `saves/<system>/<ROM file name>--<8 hex>/`; the hex is the
    start of SHA-256(system + raw ROM path), so equal names never collide.
@@ -555,7 +559,7 @@ download / file-picker behavior; `EJS_loadStateURL` loads a state at start.
 3. **In game:** Save State → disk with a short "STATE SAVED"; Load State →
    an overlay list inside the player (screenshot, date, MANUAL/AUTO),
    keyboard/gamepad navigable, loaded through the adapter (hidden without it).
-4. **Launcher:** `▶ CONTINUE` (newest save, `EJS_loadStateURL`) and
+4. **Launcher:** `▶ CONTINUE` (newest save, loaded once the game runs) and
    `LOAD STATE…` (sidebar list); both also work in popup mode.
 5. **Exit:** SAVE & EXIT in the dialog; `player.autosaveOnExit` (default
    false, global/system) saves to the one autosave slot on exit, also when

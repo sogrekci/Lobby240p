@@ -73,6 +73,7 @@ function fakeEmulator() {
       getState: () => new Uint8Array([4, 2]),
       loadState: (bytes) => calls.push(['load', [...bytes]]),
       getSaveFilePath: () => '/data/saves/game.srm',
+      getFrameNum: () => emulator.frames ?? 42,
       loadSaveFiles: () => calls.push('loadSaveFiles'),
       FS: {
         analyzePath: (p) => ({ exists: files.has(p) }),
@@ -86,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, saveFile: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -96,7 +97,9 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, saveFile: true });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true });
+  assert.equal(adapter.frameCount(), 42);
+  assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
   adapter.loadState(new Uint8Array([1]));
   const shot = await adapter.screenshot();
@@ -143,6 +146,7 @@ function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states =
   const windowListeners = {};
   const requests = [];
   const frames = [];
+  const intervals = [];
   let pad = null;
   const serverStates = [...states];
   const fetchImpl = async (url, init = {}) => {
@@ -167,6 +171,8 @@ function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states =
     URLSearchParams, Response, Blob, Uint8Array, ArrayBuffer, Date, Promise, Error, Number, String, Object,
     setTimeout: () => 0,
     clearTimeout: () => {},
+    setInterval: (callback) => { const handle = { callback, cleared: false }; intervals.push(handle); return handle; },
+    clearInterval: (handle) => { if (handle) handle.cleared = true; },
     fetch: fetchImpl,
     document: {
       getElementById: (id) => nodes.get(id) || null,
@@ -200,6 +206,9 @@ function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states =
   };
   return {
     context, nodes, requests, key, runFrames,
+    async tick() {
+      for (const handle of intervals.filter((entry) => !entry.cleared)) await handle.callback();
+    },
     setPad(buttons) { pad = { mapping: 'standard', buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.includes(i) })) }; },
     toast: () => nodes.get('player-toast').textContent,
     rows: () => nodes.get('states-list').children,
@@ -302,4 +311,26 @@ test('save files are exported to disk and the newest one is imported', async () 
   harness = createPlayerSavesHarness({ emulator: fakeEmulator().emulator });
   await harness.context.EJS_onLoadSave();
   assert.equal(harness.toast(), 'NO EXPORTED SAVE FILE FOR THIS GAME');
+});
+
+test('CONTINUE downloads the state at once and loads it after the core ran 30 frames', async () => {
+  const fake = fakeEmulator();
+  fake.emulator.frames = 0;
+  fake.emulator.started = true;
+  const harness = createPlayerSavesHarness({ emulator: fake.emulator });
+  const done = harness.context.LobbyPlayerSaves.continueFrom('autosave');
+  await flush();
+  assert.ok(harness.requests.some((request) => request.url.includes('id=autosave')), 'downloaded while the game boots');
+  await harness.tick();
+  fake.emulator.frames = 12;
+  await harness.tick();
+  assert.equal(fake.calls.some((call) => call[0] === 'load'), false, 'too early for some cores');
+  fake.emulator.frames = 30;
+  await harness.tick();
+  assert.equal(await done, true);
+  assert.deepEqual(fake.calls.find((call) => call[0] === 'load'), ['load', [8, 'autosave'.length]]);
+  assert.equal(harness.toast(), 'CONTINUED FROM SAVE');
+  const loads = fake.calls.filter((call) => call[0] === 'load').length;
+  await harness.tick();
+  assert.equal(fake.calls.filter((call) => call[0] === 'load').length, loads, 'loaded once');
 });

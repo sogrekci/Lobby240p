@@ -215,6 +215,55 @@
     root.focus?.();
   }
 
+  // ---------- CONTINUE / start from a save ----------
+
+  // EmulatorJS's own EJS_loadStateURL loads 10 ms after the game starts,
+  // before the first frame; PSP ignores a state that early (measured
+  // 2026-09-22: a load at frame 12 works). So the state is downloaded while
+  // the game boots and loaded once the core has run START_FRAMES frames
+  // (in Safari frames only run after PRESS START). Without a frame counter
+  // it waits START_FALLBACK_MS after the game started.
+  const START_FRAMES = 30;
+  const START_FALLBACK_MS = 1000;
+  const START_TIMEOUT_MS = 120000;
+  const START_POLL_MS = 100;
+
+  function continueFrom(stateId) {
+    if (!game) return Promise.resolve(false);
+    const download = client.readState(game, stateId);
+    download.catch(() => {}); // reported below
+    const startedAt = Date.now();
+    let runningSince = null;
+    return new Promise((resolve) => {
+      const timer = setInterval(async () => {
+        const ejs = root.EJS_emulator;
+        const frames = adapter.frameCount();
+        if (ejs?.started && runningSince === null) runningSince = Date.now();
+        const ready = adapter.capabilities().state && (frames !== null
+          ? frames >= START_FRAMES
+          : runningSince !== null && Date.now() - runningSince >= START_FALLBACK_MS);
+        if (!ready) {
+          if (Date.now() - startedAt > START_TIMEOUT_MS) {
+            clearInterval(timer);
+            toast('THE SAVE COULD NOT BE LOADED — THE GAME STARTED FROM THE BEGINNING');
+            resolve(false);
+          }
+          return;
+        }
+        clearInterval(timer);
+        try {
+          adapter.loadState(await download);
+          toast('CONTINUED FROM SAVE');
+          resolve(true);
+        } catch (error) {
+          console.error('Continue failed:', error);
+          toast('THE SAVE COULD NOT BE LOADED — THE GAME STARTED FROM THE BEGINNING');
+          resolve(false);
+        }
+      }, START_POLL_MS);
+    });
+  }
+
   // ---------- EmulatorJS menu hooks ----------
 
   function install({ systemId, romPath, name = '', keep = null }) {
@@ -265,6 +314,7 @@
   root.LobbyPlayerSaves = Object.freeze({
     install,
     saveState,
+    continueFrom,
     openStates,
     closeStates,
     toast,

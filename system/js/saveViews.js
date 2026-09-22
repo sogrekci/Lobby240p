@@ -2,8 +2,8 @@
 // game from its newest save (manual or autosave), SAVES opens the game's
 // save list in the sidebar (L / R2). In the list Enter/A starts from the
 // chosen save, Delete/X twice deletes it, Escape/B goes back. Starting from a
-// save passes its id to the player, which hands it to EmulatorJS through the
-// documented EJS_loadStateURL, so this also works in popup mode.
+// save passes its id to the player, which loads it once the game runs
+// (playerSaves.js continueFrom), so this also works in popup mode.
 
 const savesClient = LobbySavesClient.create((...args) => fetch(...args));
 const SAVE_DELETE_KEYS = Object.freeze(['Delete', 'Backspace', 'x', 'X']);

@@ -497,6 +497,7 @@
   font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: var(--card-ink);
   border: 1px solid rgba(232, 121, 249, 0.4); background: rgba(255,255,255,0.08);
 }
+.es-player-dialog-button[hidden], .es-player-dialog-toggle[hidden]{ display: none; }
 .es-player-dialog-toggle{
   display: block; margin: 16px auto 0; padding: 6px 8px; cursor: pointer; border-radius: 4px;
   font-family: 'Press Start 2P', var(--body-font); font-size: 7px; color: var(--card-ink-muted);

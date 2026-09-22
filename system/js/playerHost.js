@@ -29,6 +29,7 @@ const playerSession = {
   padPrevious: [],
   padFrame: null,
   dialogOpen: false,
+  dialogMode: null,
   dialogIndex: 0,
   controlsTimer: null,
   hintTimer: null,
@@ -100,6 +101,7 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'panel', frame = 'c
     padHoldSince: null,
     padPrevious: [],
     dialogOpen: false,
+    dialogMode: null,
   });
 
   // The Fullscreen API works when PLAY was a click or key press; a
@@ -193,33 +195,107 @@ function pollPlayerPad(now) {
 
 // ---------- exit dialog ----------
 
-// Dialog items in navigation order: Left/Up and Right/Down step through them.
+// Dialog modes: 'confirm' (SAVE & EXIT · EXIT · CANCEL · DON'T ASK AGAIN),
+// 'saving' (no buttons) and 'failed' (EXIT without saving · CANCEL).
+// Items in navigation order, visible ones only: Left/Up and Right/Down step.
 function playerDialogButtons() {
-  return [el.playerDialogExit, el.playerDialogCancel, el.playerDialogDontAsk];
+  return [el.playerDialogSave, el.playerDialogExit, el.playerDialogCancel, el.playerDialogDontAsk]
+    .filter((button) => !button.hidden);
 }
 
 function setDontAskAgain(checked) {
   el.playerDialogDontAsk.setAttribute('aria-checked', checked ? 'true' : 'false');
 }
 
-function requestPlayerExit() {
-  if (!playerSession.active || playerSession.dialogOpen) return;
-  if (effectiveSetting('player.confirmExit', playerSession.systemId, playerSession.romPath) === false) {
-    closeInlinePlayer();
-    return;
+function playerSetting(key) {
+  return effectiveSetting(key, playerSession.systemId, playerSession.romPath);
+}
+
+// The player page's save API (playerSaves.js) when states can be read.
+function playerSaves() {
+  if (!playerEmulatorAdapter()) return null;
+  try {
+    return playerSession.iframe.contentWindow.LobbyPlayerSaves || null;
+  } catch (error) {
+    return null;
   }
-  playerSession.dialogOpen = true;
-  playerSession.dialogIndex = 0;
-  setDontAskAgain(false);
+}
+
+function autosaveOnExit() {
+  return playerSetting('player.autosaveOnExit') === true && !!playerSaves();
+}
+
+function showPlayerDialog(mode) {
+  playerSession.dialogMode = mode;
+  const canSave = !!playerSaves();
+  const texts = {
+    confirm: ['EXIT GAME?', autosaveOnExit() ? 'EXIT UPDATES THE AUTOSAVE.' : 'UNSAVED PROGRESS WILL BE LOST.'],
+    saving: ['SAVING…', 'PLEASE WAIT.'],
+    failed: ['SAVE FAILED', 'EXIT WITHOUT SAVING?'],
+  };
+  [el.playerDialogTitle.textContent, el.playerDialogText.textContent] = texts[mode];
+  el.playerDialogSave.hidden = mode !== 'confirm' || !canSave;
+  el.playerDialogExit.hidden = mode === 'saving';
+  el.playerDialogCancel.hidden = mode === 'saving';
+  el.playerDialogDontAsk.hidden = mode !== 'confirm';
+  if (!playerSession.dialogOpen) {
+    playerSession.dialogOpen = true;
+    // The game stands still behind the dialog (when EmulatorJS allows it).
+    if (mode === 'confirm') playerEmulatorAdapter()?.pause();
+  }
   el.playerDialog.classList.add('open');
+  playerSession.dialogIndex = 0;
   updatePlayerDialogSelection();
 }
 
-function confirmPlayerExit() {
-  if (el.playerDialogDontAsk.getAttribute('aria-checked') === 'true') {
+function requestPlayerExit() {
+  if (!playerSession.active || playerSession.dialogOpen) return;
+  if (playerSetting('player.confirmExit') === false) {
+    if (autosaveOnExit()) exitWithSave('autosave');
+    else closeInlinePlayer();
+    return;
+  }
+  setDontAskAgain(false);
+  showPlayerDialog('confirm');
+}
+
+function rememberDontAsk() {
+  if (el.playerDialogDontAsk.getAttribute('aria-checked') === 'true' && !el.playerDialogDontAsk.hidden) {
     saveSettingChange({ level: 'global', systemId: null, gamePath: null }, 'player.confirmExit', false);
   }
-  closeInlinePlayer();
+}
+
+// Saves (manual state or the autosave slot) and closes the player; when the
+// save fails the dialog offers EXIT without saving or CANCEL.
+async function exitWithSave(kind) {
+  const saves = playerSaves();
+  if (!saves || playerSession.dialogMode === 'saving') return;
+  showPlayerDialog('saving');
+  // Some cores (PSP) write states between frames, so the game must run.
+  playerEmulatorAdapter()?.resume();
+  let saved = false;
+  try {
+    await saves.saveState(kind);
+    saved = true;
+  } catch (error) {
+    console.error('Save on exit failed:', error);
+  }
+  if (!playerSession.active) return;
+  if (saved) closeInlinePlayer();
+  else showPlayerDialog('failed');
+}
+
+function confirmPlayerExit() {
+  if (playerSession.dialogMode === 'saving') return;
+  rememberDontAsk();
+  if (playerSession.dialogMode === 'confirm' && autosaveOnExit()) exitWithSave('autosave');
+  else closeInlinePlayer();
+}
+
+function saveAndExit() {
+  if (playerSession.dialogMode !== 'confirm') return;
+  rememberDontAsk();
+  exitWithSave('manual');
 }
 
 function updatePlayerDialogSelection() {
@@ -231,6 +307,7 @@ function updatePlayerDialogSelection() {
 
 function movePlayerDialogSelection(delta) {
   const count = playerDialogButtons().length;
+  if (count === 0) return;
   playerSession.dialogIndex = (playerSession.dialogIndex + delta + count) % count;
   updatePlayerDialogSelection();
 }
@@ -240,16 +317,18 @@ function activatePlayerDialogSelection() {
 }
 
 function closePlayerDialog() {
-  if (!playerSession.dialogOpen) return;
+  if (!playerSession.dialogOpen || playerSession.dialogMode === 'saving') return;
   playerSession.dialogOpen = false;
+  playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
+  playerEmulatorAdapter()?.resume();
   focusPlayerFrame();
 }
 
 function handlePlayerDialogKey(event) {
   // Auto-repeat of a key held while the dialog opened (the Escape hold that
-  // opened it) must not act on the dialog.
-  if (event.repeat) {
+  // opened it) must not act on the dialog; nothing acts while saving.
+  if (event.repeat || playerSession.dialogMode === 'saving') {
     event.preventDefault?.();
     event.stopPropagation?.();
     return;
@@ -317,6 +396,7 @@ function closeInlinePlayer() {
   const { startedAt, systemId, romPath } = playerSession;
   playerSession.active = false;
   playerSession.dialogOpen = false;
+  playerSession.dialogMode = null;
   clearTimeout(playerSession.escapeTimer);
   clearTimeout(playerSession.controlsTimer);
   clearTimeout(playerSession.hintTimer);
@@ -340,6 +420,7 @@ function closeInlinePlayer() {
 
 el.playerExit.addEventListener('click', () => requestPlayerExit());
 el.playerFullscreen.addEventListener('click', togglePlayerFullscreen);
+el.playerDialogSave.addEventListener('click', saveAndExit);
 el.playerDialogExit.addEventListener('click', confirmPlayerExit);
 el.playerDialogDontAsk.addEventListener('click', () => {
   setDontAskAgain(el.playerDialogDontAsk.getAttribute('aria-checked') !== 'true');

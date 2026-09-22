@@ -132,6 +132,15 @@
       help: 'Starting volume of games, 0-100.',
     },
     {
+      key: 'player.autosaveOnExit',
+      type: 'boolean',
+      default: false,
+      levels: ['global', 'system'],
+      category: 'player',
+      label: 'Autosave on exit',
+      help: 'Leaving a game saves it to its autosave slot (CONTINUE starts from the newest save).',
+    },
+    {
       key: 'player.confirmExit',
       type: 'boolean',
       default: true,

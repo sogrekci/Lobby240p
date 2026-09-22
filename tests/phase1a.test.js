@@ -130,6 +130,7 @@ function createHarness(options = {}) {
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
+    'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -2792,4 +2793,100 @@ test('the help bar context follows the screen', async () => {
   harness.elements.get('es-player-dialog-cancel').click();
   harness.api.togglePlayerFullscreen();
   assert.equal(harness.api.helpBarContext(), null, 'hidden while the game is fullscreen');
+});
+
+// ---------- Phase 5b: save on exit ----------
+
+function attachFakeSaves(harness, { fail = false } = {}) {
+  const calls = [];
+  const emulator = {
+    pause: () => calls.push('pause'),
+    play: () => calls.push('play'),
+    gameManager: { getState: () => new Uint8Array([1]), loadState: () => {} },
+  };
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  playerIframe(harness).contentWindow = {
+    LobbyPlayerSaves: {
+      adapter: EmulatorAdapter.create(() => emulator),
+      saveState: async (kind) => {
+        calls.push(`save:${kind}`);
+        await pending;
+        if (fail) throw new Error('disk full');
+      },
+    },
+  };
+  return { calls, release };
+}
+
+test('SAVE & EXIT saves a manual state, shows SAVING… and then closes the player', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const saves = attachFakeSaves(harness);
+  harness.api.requestPlayerExit();
+  const save = harness.elements.get('es-player-dialog-save');
+  assert.equal(save.hidden, false, 'offered when the adapter can read states');
+  assert.ok(save.classList.contains('selected'), 'SAVE & EXIT is preselected');
+  assert.ok(saves.calls.includes('pause'), 'the game stands still behind the dialog');
+
+  save.click();
+  assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVING…');
+  assert.equal(harness.elements.get('es-player-dialog-exit').hidden, true);
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-cancel').click();
+  assert.equal(harness.api.isInlinePlayerActive(), true, 'nothing interrupts a save');
+  assert.equal(saves.calls.at(-2), 'play', 'the game runs while it is saved');
+  assert.equal(saves.calls.at(-1), 'save:manual');
+  saves.release();
+  await flushAsync();
+  assert.equal(harness.api.isInlinePlayerActive(), false);
+});
+
+test('without the adapter the dialog has no SAVE & EXIT', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  harness.api.requestPlayerExit();
+  assert.equal(harness.elements.get('es-player-dialog-save').hidden, true);
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'));
+  harness.elements.get('es-player-dialog-cancel').click();
+});
+
+test('player.autosaveOnExit saves the autosave slot on EXIT and without a dialog', async () => {
+  let harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\n' });
+  harness.elements.get('es-play-btn').click();
+  let saves = attachFakeSaves(harness);
+  harness.api.requestPlayerExit();
+  assert.equal(harness.elements.get('es-player-dialog-text').textContent, 'EXIT UPDATES THE AUTOSAVE.');
+  harness.elements.get('es-player-dialog-exit').click();
+  saves.release();
+  await flushAsync();
+  assert.ok(saves.calls.includes('save:autosave'));
+  assert.equal(harness.api.isInlinePlayerActive(), false);
+
+  harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\nglobal.player.confirmExit=false\n' });
+  harness.elements.get('es-play-btn').click();
+  saves = attachFakeSaves(harness);
+  harness.api.requestPlayerExit();
+  assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVING…', 'no question, only SAVING…');
+  saves.release();
+  await flushAsync();
+  assert.deepEqual(saves.calls.filter((call) => call.startsWith('save:')), ['save:autosave']);
+  assert.equal(harness.api.isInlinePlayerActive(), false);
+});
+
+test('a failed save keeps the game and offers EXIT without saving', async () => {
+  const harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\n' });
+  harness.elements.get('es-play-btn').click();
+  const saves = attachFakeSaves(harness, { fail: true });
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-save').click();
+  saves.release();
+  await flushAsync();
+  assert.equal(harness.api.isInlinePlayerActive(), true);
+  assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVE FAILED');
+  assert.equal(harness.elements.get('es-player-dialog-save').hidden, true);
+  assert.equal(harness.elements.get('es-player-dialog-dont-ask').hidden, true);
+  harness.elements.get('es-player-dialog-exit').click();
+  assert.equal(harness.api.isInlinePlayerActive(), false, 'EXIT now leaves without another save');
+  assert.equal(saves.calls.filter((call) => call.startsWith('save:')).length, 1);
 });

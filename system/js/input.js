@@ -18,6 +18,10 @@ function activateCurrentAction(source = 'keyboard') {
     activateSettingsRow();
     return;
   }
+  if (state.discoveryMode === 'states') {
+    activateSaveStateRow();
+    return;
+  }
   if (state.discoveryMode) {
     const entry = state.discoveryEntries[state.activeDiscoveryIndex];
     if (entry) navigateToDiscoveryGame(entry.record);
@@ -83,6 +87,7 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   r: surpriseShortcut,
   h: () => toggleDiscoveryView('diagnostics'),
   m: () => toggleDiscoveryView('settings'),
+  l: () => showSaveStates(),
 });
 
 el.arrowLeft.addEventListener('click', () => stepSystem(-1));
@@ -116,6 +121,13 @@ function handleLauncherKeydown(e) {
   if (e.key === '/' && !inSearch) {
     e.preventDefault();
     el.searchInput.focus();
+    return;
+  }
+
+  // In the SAVES list Delete / Backspace / X delete (after a second press).
+  if (state.discoveryMode === 'states' && SAVE_DELETE_KEYS.includes(e.key) && !inSearch) {
+    e.preventDefault();
+    deleteSaveStateRow();
     return;
   }
 
@@ -160,7 +172,12 @@ function initializeGamepadNavigation() {
       onPrimary: () => { focusLauncherList(); activateCurrentAction('gamepad'); },
       onBack: () => { if (backNavigation()) focusLauncherList(); },
       onFavorite: () => { focusLauncherList(); toggleFavoriteShortcut(); },
-      onSurprise: () => { focusLauncherList(); surpriseShortcut(); },
+      onSurprise: () => {
+        focusLauncherList();
+        if (state.discoveryMode === 'states') deleteSaveStateRow();
+        else surpriseShortcut();
+      },
+      onSaves: () => { focusLauncherList(); showSaveStates(); },
       onPreviousView: () => { focusLauncherList(); stepDiscoveryView(-1); },
       onNextView: () => { focusLauncherList(); stepDiscoveryView(1); },
       onHealth: () => { focusLauncherList(); toggleDiscoveryView('diagnostics'); },

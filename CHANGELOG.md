@@ -44,6 +44,10 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   (L1/R1, Start, Select; PageUp/PageDown, M, H, F, R), and a controls help
   bar at the bottom of the screen.
 - DON'T ASK AGAIN for the game exit question (`player.confirmExit`).
+- Save states on disk under `saves/` (compressed, with screenshots): in-game
+  Save State / Load State list, SAVE & EXIT, optional autosave on exit
+  (`player.autosaveOnExit`), ▶ CONTINUE and a SAVES list in the launcher,
+  `saves.keepStates` rotation, and save file export/import.
 
 ### Changed
 

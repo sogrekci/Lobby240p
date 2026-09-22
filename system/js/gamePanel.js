@@ -219,6 +219,7 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
 
   el.playBtn.onclick = () => launchGame(game, info, systemGeneration);
   updatePlayAvailability();
+  refreshSaveButtons(game);
 }
 
 function metaChip(label, valueHtml) {

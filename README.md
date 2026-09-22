@@ -128,8 +128,8 @@ Diagnostics never renames, moves, repairs, hashes or deletes library files.
 ### Where Lobby240p writes
 
 Lobby240p never writes to `games/`. It writes only to three folders beside it:
-`settings/` (settings and library data), `saves/` (reserved for save backups)
-and `runtime/` (downloaded EmulatorJS runtimes). Each write is
+`settings/` (settings and library data), `saves/` (save states and exported
+save files) and `runtime/` (downloaded EmulatorJS runtimes). Each write is
 atomic, so an interrupted save keeps the previous file. Deleting `settings/`
 resets Lobby240p to its defaults.
 
@@ -355,15 +355,18 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
 | `player.confirmExit` | `true` (ask EXIT / CANCEL, default) · `false` (leave at once) | global |
+| `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
+| `saves.keepStates` | 1–50 manual save states kept per game (default 10) | global |
 
 To leave a game: move the mouse and click **✕** in the corner, hold
 **Escape** for 1.5 seconds, or hold **Select+Start** on a standard gamepad
-for 1.5 seconds. A dialog asks **EXIT** or **CANCEL** (arrow keys or the
-D-pad choose, Enter/A confirms, Escape/B cancels); ticking **DON'T ASK
-AGAIN** before EXIT turns the question off (`player.confirmExit`, back on in
-SETTINGS). Exiting stops the emulator
-and returns to the launcher; unsaved progress is lost, so save in the
-EmulatorJS menu first. The **⛶** button switches the player to fullscreen.
+for 1.5 seconds. A dialog asks **SAVE & EXIT**, **EXIT** or **CANCEL**
+(arrow keys or the D-pad choose, Enter/A confirms, Escape/B cancels); the
+game is paused meanwhile. SAVE & EXIT stores a save state first; with
+`player.autosaveOnExit` EXIT updates the game's autosave slot instead of
+losing progress. Ticking **DON'T ASK AGAIN** before leaving turns the
+question off (`player.confirmExit`, back on in SETTINGS). Exiting stops the
+emulator and returns to the launcher. The **⛶** button switches the player to fullscreen.
 Fullscreen on launch works when PLAY is pressed with a mouse or keyboard;
 browsers refuse it for a gamepad press.
 
@@ -387,8 +390,8 @@ The frames are project-created SVG prototypes in `system/img/frames/`.
   discovery/health/settings view.
 - **PageUp/PageDown** step through the library views: all games → RECENT →
   FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN.
-- **M** opens or closes SETTINGS, **H** LIBRARY HEALTH, **F** toggles
-  Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
+- **M** opens or closes SETTINGS, **H** LIBRARY HEALTH, **L** the selected
+  game's SAVES, **F** toggles Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
   search and together with Ctrl/Cmd/Alt, and avoid the keys games commonly
   use (A S D Z X C).
 - In **SETTINGS**, Up/Down select a row and Left/Right or Enter change it.
@@ -413,6 +416,7 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
 - **L1 / R1** (buttons 4, 5): previous/next library view
+- **R2** (button 7): the selected game's SAVES (in SAVES, **X** deletes)
 - **Select** (button 8): LIBRARY HEALTH; **Start** (button 9): SETTINGS
 - On the start screen: Up/Down choose, **A** confirms or enters. Browsers do
   not let a gamepad switch to fullscreen; press Enter, click, or use the
@@ -500,10 +504,29 @@ uses and which systems are ready for offline play.
 
 ### Saves
 
-EmulatorJS stores its own settings, cache, saves and save states in browser
-storage. Lobby240p does not inspect or migrate that data. Older Lobby240p usage
-that stored everything under EmulatorJS's historical default ID `1` is not
-automatically migrated to the current per-game IDs.
+Save states are kept on disk in `saves/` (see `saves/README.md` for the
+layout), so they survive clearing browser data and move with the folder:
+
+- In game, the EmulatorJS menu's **Save State** writes a state with a
+  screenshot ("STATE SAVED"). **Load State** opens a list of the game's
+  states (newest first, with screenshot and time): Up/Down or the D-pad
+  choose, Enter/A loads, Delete/X twice deletes, Escape/B closes.
+- In the launcher, **▶ CONTINUE** starts the selected game from its newest
+  state (manual or autosave). **SAVES** (key **L**, gamepad **R2**) lists the
+  states in the sidebar to start from any of them or delete them.
+- Up to `saves.keepStates` manual states are kept per game (oldest removed);
+  the autosave is one extra slot, overwritten on each exit.
+- **Export Save File** copies the game's battery save (SRAM) into the game's
+  `sav/` folder (last five kept); **Import Save File** loads the newest one.
+  EmulatorJS still keeps its working battery saves and its own settings in
+  browser storage.
+
+States are compressed (a PSP state is about 40 MB before compression).
+Loading states in game, screenshots and importing save files use EmulatorJS
+functions that are not part of its documented options; Lobby240p checks for
+them first and says so when an EmulatorJS version lacks them. Older Lobby240p
+usage that stored everything under EmulatorJS's historical default ID `1` is
+not automatically migrated to the current per-game IDs.
 
 ## Browser notes
 

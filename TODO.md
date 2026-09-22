@@ -507,7 +507,7 @@ time is not shown in the UI yet (candidate for Phase 7). Remaining manual
 checks for the release gate: Safari PRESS START in the real launcher,
 Select+Start with a real pad, memory over repeated launches.
 
-**5a follow-up (user test, 2026-09-23)** — done:
+**5a follow-up (user test, 2026-09-22)** — done:
 
 - [x] Escape hold: the exit dialog ignores key repeat (it closed itself).
   In fullscreen the first Escape leaves fullscreen (browser rule).
@@ -521,14 +521,14 @@ Select+Start with a real pad, memory over repeated launches.
 - [x] Start screen: gamepad Up/Down/A; Enter or Space enters; the fullscreen
   prompt is skipped when the window is already fullscreen; a gamepad A on GO
   FULLSCREEN explains that fullscreen needs a key, click or browser menu.
-  Safari's native fullscreen (measured 2026-09-23) keeps the toolbar and the
+  Safari's native fullscreen (measured 2026-09-22) keeps the toolbar and the
   notch strip: detected as full screen width and within 48 px of its height;
   entering fullscreen while the question is shown dismisses it.
-- Safari preview sound (probe 2026-09-23): AAC audio behaves as designed
+- Safari preview sound (probe 2026-09-22): AAC audio behaves as designed
   (muted until the first interaction). Videos whose audio is MP3 inside MP4
   (demo 1, 4, 5; common in scraped media) play silently in Safari — a
   library media issue: README documents the FFmpeg audio conversion (user
-  decision 2026-09-23: no Library Health check). The bundled demo videos are
+  decision 2026-09-22: no Library Health check). The bundled demo videos are
   converted when they are replaced before the release (release gate).
 - [x] Mouse-free launcher: L1/R1 · PageUp/PageDown step through ALL →
   RECENT → FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN; Start · M
@@ -538,7 +538,7 @@ Select+Start with a real pad, memory over repeated launches.
 - [x] Controls help bar at the bottom (`ui.helpBar`, default on), per screen,
   keyboard or gamepad labels after the last input used.
 
-### 5b decisions (agreed 2026-09-23)
+### 5b decisions (agreed 2026-09-22)
 
 EmulatorJS 4.2.3 findings: in-game Save State hands `EJS_onSaveState` the
 state but its screenshot is always undefined (`takeScreenshot` resolves
@@ -569,13 +569,21 @@ download / file-picker behavior; `EJS_loadStateURL` loads a state at start.
 
 ### 5b work items
 
-- [ ] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation);
+- [x] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation);
   store states compressed (gzip, Node built-in): a PSP state is ~40 MB raw.
-- [ ] SAVE & EXIT in the exit dialog and `player.autosaveOnExit` (default
+- [x] SAVE & EXIT in the exit dialog and `player.autosaveOnExit` (default
   false, one autosave slot) through the adapter.
-- [ ] In-game save states to disk (`EJS_onSaveState`), SAV exports.
-- [ ] `▶ CONTINUE` and `LOAD STATE…` list with screenshots.
-- [ ] In-game Load State through the adapter.
+- [x] In-game save states to disk (`EJS_onSaveState`), SAV exports.
+- [x] `▶ CONTINUE` and the SAVES list (launcher sidebar) with screenshots.
+- [x] In-game Load State through the adapter.
+
+5b notes (implemented 2026-09-22): the adapter also covers pause/play (the
+game stands still under the exit dialog and the Load State overlay) and
+save-file import (`getSaveFilePath`, `FS`, `loadSaveFiles`), all
+feature-detected in `emulatorAdapter.js`. The launcher button is named SAVES
+(key L, gamepad R2). Real-browser check of in-game Save/Load State, SAVE &
+EXIT and CONTINUE pending with the user (the in-app test browser pauses
+rendering while its pane is hidden).
 
 **Acceptance:** gamepad-only launch → play → exit → launcher works without a
 popup; frames scale correctly at common resolutions; memory is released after
@@ -682,7 +690,7 @@ arrows, list and PLAY flow as any console.
   (`libraryDiscovery.js`) and lazy loading rules; generation ownership stays
   the single async authority. The current sidebar discovery buttons are
   either replaced by the cards or kept as shortcuts (decide in design).
-  Decided (2026-09-23): the FAVORITES sidebar button is removed once the
+  Decided (2026-09-22): the FAVORITES sidebar button is removed once the
   Favorites card exists; drop it from the L1/R1 · PageUp/PageDown view cycle
   (`VIEW_CYCLE` in `input.js`) and the help bar at the same time.
 - [ ] **Settings:** `collections.show.<name>` (which cards appear),
@@ -764,7 +772,7 @@ on 2026-09-21).
   runtime, including a threaded core (PSP) and BIOS-dependent systems.
 - [ ] Windows: directory junctions under `games/`, renamed project folder.
 - [ ] Replace the demo videos and images in `games/demo/` (user decision
-  2026-09-23). Every new demo video must use AAC audio (Safari cannot play
+  2026-09-22). Every new demo video must use AAC audio (Safari cannot play
   MP3-in-MP4 sound; the current `1.mp4`, `4.mp4`, `5.mp4` are MP3): convert
   with the README FFmpeg command and update `THIRD_PARTY_NOTICES.md` /
   README demo provenance for the new media.

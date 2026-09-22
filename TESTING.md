@@ -63,6 +63,12 @@ n/a.
     the sound on.
 14. Without a mouse: PageUp/PageDown, M, H, F, R; the help bar matches each
     screen; DON'T ASK AGAIN skips the next exit question.
+15. Saves (a light core and PSP): in-game Save State shows STATE SAVED and
+    appears with a screenshot in Load State; loading works; SAVE & EXIT;
+    `player.autosaveOnExit` on EXIT and with DON'T ASK AGAIN; CONTINUE and
+    the SAVES list (L / R2) start from the chosen state, also in popup mode;
+    deleting needs a second press; Export/Import Save File round-trips;
+    saves survive clearing browser data.
 
 ### Gamepad (standard mapping)
 

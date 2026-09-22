@@ -16,6 +16,7 @@ function updatePlayAvailability() {
   const info = getSystemInfo(currentSystem.id);
   const runtimeBlocked = info.core ? updateRuntimeBadge(currentSystem.id, info.core) : updateRuntimeBadge(null, null);
   el.playBtn.disabled = !info.core || !isBiosReady(info, currentSystem.id) || !!runtimeBlocked;
+  renderSaveButtons();
 }
 
 async function init() {
@@ -132,6 +133,7 @@ function moveGameSelection(delta) {
     el.sidebarList.children[nextIdx]?.scrollIntoView({ block: 'nearest' });
     updateDiscoveryFavoriteButton();
     if (state.discoveryMode === 'settings') updateSettingsHint();
+    if (state.discoveryMode === 'states') onSaveStatesSelectionMoved();
     return;
   }
   if (state.filteredGames.length === 0) return;
@@ -391,6 +393,8 @@ async function checkBiosAvailability(systemId, info, generation) {
 
 function clearGamePanel() {
   state.activeGame = null;
+  state.saves = { game: null, states: [] };
+  renderSaveButtons();
   if (!state.discoveryMode) setActiveListRow(-1);
   resetGameMedia();
   el.gameTitle.textContent = 'Select a game from the list';

@@ -18,13 +18,17 @@ const HELP_BAR_TEXT = Object.freeze({
   },
   launcher: {
     keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY'], ['F', 'FAVORITE'], ['R', 'SURPRISE'],
-      ['PGUP/PGDN', 'VIEWS'], ['/', 'SEARCH'], ['H', 'HEALTH'], ['M', 'SETTINGS']],
+      ['PGUP/PGDN', 'VIEWS'], ['L', 'SAVES'], ['/', 'SEARCH'], ['H', 'HEALTH'], ['M', 'SETTINGS']],
     gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY'], ['Y', 'FAVORITE'], ['X', 'SURPRISE'],
-      ['L1/R1', 'VIEWS'], ['SELECT', 'HEALTH'], ['START', 'SETTINGS']],
+      ['L1/R1', 'VIEWS'], ['R2', 'SAVES'], ['SELECT', 'HEALTH'], ['START', 'SETTINGS']],
   },
   view: {
     keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO'], ['PGUP/PGDN', 'VIEWS'], ['ESC', 'BACK']],
     gamepad: [['↑↓', 'SELECT'], ['A', 'GO'], ['L1/R1', 'VIEWS'], ['B', 'BACK']],
+  },
+  states: {
+    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
+    gamepad: [['↑↓', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
   },
   settings: {
     keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['ESC', 'BACK']],
@@ -61,6 +65,7 @@ function helpBarContext() {
     return isPlayerFullscreen() ? null : 'player';
   }
   if (state.discoveryMode === 'settings') return 'settings';
+  if (state.discoveryMode === 'states') return 'states';
   if (state.discoveryMode) return 'view';
   return 'launcher';
 }

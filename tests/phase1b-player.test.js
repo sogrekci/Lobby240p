@@ -17,7 +17,7 @@ const DEFAULT_SEARCH = '?rom=%2Fgames%2Froms%2Fnes%2FGame.zip&core=nes&name=Game
 const CDN_423 = 'https://cdn.emulatorjs.org/4.2.3/data/';
 const LOCAL_423 = '/runtime/emulatorjs/4.2.3/';
 
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null } = {}) {
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null } = {}) {
   const classes = new Set();
   const elements = new Map([
     ['game', { style: {} }],
@@ -72,6 +72,11 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
       close() { audio.closed = true; }
     };
   }
+  if (saves) {
+    window.location.href = `http://127.0.0.1:8080/system/player.html${window.location.search}`;
+    window.LobbySavesClient = require('../system/js/savesClient');
+    window.LobbyPlayerSaves = { install: (options) => saves.push(options) };
+  }
   if (hostEvents) {
     window.parent = { LobbyPlayerHost: { onPlayerEvent: (event) => hostEvents.push(event) } };
   }
@@ -82,6 +87,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     document,
     console: quietConsole,
     URLSearchParams,
+    URL,
     Number,
     Promise,
     Response,
@@ -252,4 +258,20 @@ test('PRESS START appears only when audio starts suspended and a click or Enter 
   assert.deepEqual(events, ['press-start', 'audio-unlocked']);
   assert.deepEqual(harness.windowListeners.keydown, []);
   assert.deepEqual(harness.windowListeners.pointerdown, []);
+});
+
+test('the player installs disk saves and loads a chosen state through EJS_loadStateURL', () => {
+  const installs = [];
+  const harness = createPlayerHarness('&system=nes&keep=7&state=0000000002000-aaaa', { saves: installs });
+  assert.deepEqual(JSON.parse(JSON.stringify(installs)), [{ systemId: 'nes', romPath: '/games/roms/nes/Game.zip', name: 'Game', keep: '7' }]);
+  const url = new URL(harness.window.EJS_loadStateURL);
+  assert.equal(url.origin, 'http://127.0.0.1:8080');
+  assert.equal(url.pathname, '/api/saves/state');
+  assert.deepEqual([url.searchParams.get('system'), url.searchParams.get('rom'), url.searchParams.get('id')],
+    ['nes', '/games/roms/nes/Game.zip', '0000000002000-aaaa']);
+
+  const bogus = createPlayerHarness('&system=nes&state=../../settings', { saves: [] });
+  assert.equal(bogus.window.EJS_loadStateURL, undefined, 'only valid save ids are passed on');
+  const noSystem = createPlayerHarness('&state=autosave', { saves: [] });
+  assert.equal(noSystem.window.EJS_loadStateURL, undefined);
 });

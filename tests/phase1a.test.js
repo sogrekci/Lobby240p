@@ -11,13 +11,14 @@ const SettingsConf = require('../system/js/settingsConf');
 const SettingsSchema = require('../system/js/settingsSchema');
 const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 const EmulatorAdapter = require('../system/js/emulatorAdapter');
+const SavesClient = require('../system/js/savesClient');
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'saveViews.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -131,6 +132,7 @@ function createHarness(options = {}) {
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
+    'es-continue-btn', 'es-saves-btn',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -326,7 +328,23 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
+  // In-memory /api/saves: states per "system|rom" key.
+  const savesServer = {
+    states: options.saveStates || {},
+    requests: [],
+    handle(url, request) {
+      const params = new URLSearchParams(url.split('?')[1]);
+      const key = `${params.get('system')}|${params.get('rom')}`;
+      this.requests.push({ url, method: request.method || 'GET' });
+      if ((request.method || 'GET') === 'DELETE') {
+        this.states[key] = (this.states[key] || []).filter((entry) => entry.id !== params.get('id'));
+      }
+      const payload = { states: this.states[key] || [], savs: [] };
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  };
   const fetchImpl = async (url, request = {}) => {
+    if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/runtime') {
@@ -372,6 +390,7 @@ function createHarness(options = {}) {
     LobbySettingsConf: SettingsConf,
     LobbySettingsSchema: SettingsSchema,
     LobbyEmulatorJsRuntime: EmulatorJsRuntime,
+    LobbySavesClient: SavesClient,
     Image: FakeImage,
     URLSearchParams,
     Promise,
@@ -412,12 +431,13 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
     pollRuntimeInstall, activateSettingsRow,
     activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
-    playerSession, pollPlayerPad, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, showSaveStates, deleteSaveStateRow, refreshSaveButtons, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
     api: context.__phase1a,
     settingsServer,
+    savesServer,
     libraryStateServer,
     runtimeServer,
     elements,
@@ -2889,4 +2909,77 @@ test('a failed save keeps the game and offers EXIT without saving', async () => 
   harness.elements.get('es-player-dialog-exit').click();
   assert.equal(harness.api.isInlinePlayerActive(), false, 'EXIT now leaves without another save');
   assert.equal(saves.calls.filter((call) => call.startsWith('save:')).length, 1);
+});
+
+// ---------- Phase 5b: CONTINUE and the SAVES list ----------
+
+const SAVED_ROM = '/games/roms/nes/Game.nes';
+const SAVED_STATES = [
+  { id: 'autosave', kind: 'autosave', savedAt: 3000, screenshot: 'png' },
+  { id: '0000000002000-aaaa', kind: 'manual', savedAt: 2000, screenshot: null },
+];
+
+test('CONTINUE appears for a game with saves and starts from the newest one', async () => {
+  const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
+  await flushAsync();
+  const continueBtn = harness.elements.get('es-continue-btn');
+  assert.equal(continueBtn.hidden, false);
+  assert.equal(harness.elements.get('es-saves-btn').hidden, false);
+  continueBtn.click();
+  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.equal(query.get('state'), 'autosave');
+  assert.equal(query.get('system'), 'nes');
+  assert.deepEqual(harness.playHistoryCalls.length, 1, 'CONTINUE counts as a play');
+});
+
+test('a game without saves shows no CONTINUE and PLAY starts fresh', async () => {
+  const harness = await inlinePlayerHarness();
+  await flushAsync();
+  assert.equal(harness.elements.get('es-continue-btn').hidden, true);
+  assert.equal(harness.elements.get('es-saves-btn').hidden, false, 'SAVES can still show the empty list');
+  harness.elements.get('es-play-btn').click();
+  assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).has('state'), false);
+});
+
+test('the SAVES list starts from the chosen save and deletes after a second press', async () => {
+  const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
+  await flushAsync();
+  const key = (keyName) => harness.api.handleLauncherKeydown({ key: keyName, preventDefault() {} });
+
+  key('l');
+  await flushAsync();
+  assert.equal(harness.api.state.discoveryMode, 'states');
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, 'SAVES · 2');
+  assert.equal(harness.api.helpBarContext(), 'states');
+  const list = harness.elements.get('es-sidebar-list');
+  assert.equal(list.children[0].children[0].tagName, 'IMG', 'screenshot thumbnail');
+  assert.match(collectElementText(list.children[0]), /AUTOSAVE · /);
+
+  key('ArrowDown');
+  key('Delete');
+  assert.match(collectElementText(list.children[1]), /DEL \/ X AGAIN TO DELETE/);
+  assert.equal(harness.savesServer.requests.some((request) => request.method === 'DELETE'), false);
+  key('ArrowUp');
+  assert.doesNotMatch(collectElementText(list.children[1]), /AGAIN/, 'moving cancels the delete');
+  key('ArrowDown');
+  key('x');
+  key('x');
+  await flushAsync();
+  const deleted = harness.savesServer.requests.filter((request) => request.method === 'DELETE');
+  assert.equal(deleted.length, 1);
+  assert.match(deleted[0].url, /id=0000000002000-aaaa/);
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, 'SAVES · 1');
+
+  key('Enter');
+  assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
+});
+
+test('a slower save list for a previous game cannot change the current buttons', async () => {
+  const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
+  await flushAsync();
+  const pending = harness.api.refreshSaveButtons({ romPath: '/games/roms/nes/Other.nes' });
+  harness.api.refreshSaveButtons(harness.api.state.activeGame);
+  await pending;
+  await flushAsync();
+  assert.equal(harness.elements.get('es-continue-btn').hidden, false);
 });

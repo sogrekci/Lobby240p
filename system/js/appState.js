@@ -16,6 +16,7 @@ const DISCOVERY_MODES = Object.freeze({
   forgotten: { label: 'FORGOTTEN', ariaLabel: 'Forgotten games' },
   diagnostics: { label: 'LIBRARY HEALTH', ariaLabel: 'Library health report' },
   settings: { label: 'SETTINGS', ariaLabel: 'Settings' },
+  states: { label: 'SAVES', ariaLabel: 'Saved states of the selected game' },
 });
 
 const state = {
@@ -49,6 +50,8 @@ const state = {
   // the settingsSchema shape: { scope: { level, systemId, gamePath }, key, value }.
   settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
   settingsMenu: null, // { level, context } while the SETTINGS view owns the sidebar
+  saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
+  savesView: null, // { confirmDelete } while the SAVES view owns the sidebar
   settingsSaveChain: Promise.resolve(),
   // Client copy of GET /api/runtime (see runtimeState.js).
   runtime: {
@@ -102,6 +105,8 @@ const el = {
   gameMeta: document.getElementById('es-game-meta'),
   playBtn: document.getElementById('es-play-btn'),
   favoriteBtn: document.getElementById('es-favorite-btn'),
+  continueBtn: document.getElementById('es-continue-btn'),
+  savesBtn: document.getElementById('es-saves-btn'),
 
   status: document.getElementById('es-status'),
   statusText: document.getElementById('es-status-text'),

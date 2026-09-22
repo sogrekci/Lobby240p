@@ -361,9 +361,35 @@
   color: #ffd166; border-color: #ffd166; background: rgba(255, 209, 102, 0.12);
 }
 .es-favorite-btn:disabled{ opacity: 0.45; cursor: default; }
+/* Save states (js/saveViews.js): CONTINUE next to PLAY, SAVES next to FAV. */
+.es-continue-btn{
+  flex: 1 1 auto; min-width: 0; border: 2px solid #e879f9; border-radius: 6px; cursor: pointer;
+  color: #fff; background: rgba(232, 121, 249, 0.14); padding: 14px 10px;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 11px; letter-spacing: 1px;
+}
+.es-continue-btn:hover:not(:disabled){ background: rgba(232, 121, 249, 0.28); }
+.es-saves-btn{
+  flex: 0 0 92px; border: 1px solid rgba(232, 121, 249, 0.45); border-radius: 6px; cursor: pointer;
+  color: var(--card-ink-muted); background: rgba(0,0,0,0.28);
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px;
+}
+.es-saves-btn:hover:not(:disabled){ color: #fff; border-color: #e879f9; }
+.es-continue-btn:disabled, .es-saves-btn:disabled{ opacity: 0.45; cursor: default; }
+.es-game-actions.has-saves{ flex-wrap: wrap; }
+.es-game-actions.has-saves > button{ flex: 1 1 calc(50% - 4px); white-space: nowrap; }
+.es-game-actions.has-saves .es-play-btn,
+.es-game-actions.has-saves .es-continue-btn{ padding: 12px 8px; font-size: 11px; }
+.es-game-actions.has-saves .es-saves-btn,
+.es-game-actions.has-saves .es-favorite-btn{ padding: 9px 8px; }
+.es-continue-btn[hidden], .es-saves-btn[hidden]{ display: none; }
+.es-state-row{ display: flex; align-items: center; gap: 12px; padding: 8px 10px; font-size: 11px; }
+.es-state-shot{ flex: none; width: 64px; height: 48px; object-fit: contain; background: #000; border-radius: 3px; }
+.es-state-label{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .es-library-btn:focus-visible,
 .es-play-btn:focus-visible,
 .es-favorite-btn:focus-visible,
+.es-continue-btn:focus-visible,
+.es-saves-btn:focus-visible,
 .es-arrow:focus-visible,
 .es-status-action:focus-visible,
 .es-status-dismiss:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }

@@ -7,7 +7,8 @@ function clearPlayerPoll() {
   state.playerPollId = null;
 }
 
-function launchGame(game, info, systemGeneration = state.systemGeneration) {
+// stateId: start from this save state (CONTINUE / the SAVES list).
+function launchGame(game, info, systemGeneration = state.systemGeneration, { stateId = null } = {}) {
   const currentSystem = state.systems[state.currentIndex];
   if (!game.romPath || state.activeGame !== game || !currentSystem) return;
   if (!ownsSystemGeneration(systemGeneration, currentSystem.id)) return;
@@ -39,6 +40,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
     runtime: runtime.runtime,
   });
   if (runtime.fallback) params.set('fallback', '1');
+  if (stateId) params.set('state', stateId);
   // If the BIOS file does not exist (biosStatus === 'absent') the parameter is
   // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,
   // but an invalid/404 URL makes it report "Network Error" and hang forever

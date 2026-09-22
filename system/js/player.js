@@ -111,6 +111,13 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   if (systemId && window.LobbyPlayerSaves) {
     window.LobbyPlayerSaves.install({ systemId, romPath: rom, name, keep: keepStates });
   }
+  // CONTINUE / the SAVES list: EmulatorJS downloads the state and loads it
+  // once the game has started (documented EJS_loadStateURL).
+  const stateId = params.get('state');
+  if (systemId && stateId && /^(autosave|\d{13}-[0-9a-f]{4})$/.test(stateId) && window.LobbySavesClient) {
+    const stateUrl = window.LobbySavesClient.create().stateUrl({ systemId, romPath: rom }, stateId);
+    window.EJS_loadStateURL = new URL(stateUrl, window.location.href).href;
+  }
 
   // The PSP (ppsspp) core requires EJS_threads = true, which needs
   // SharedArrayBuffer. server.js always serves player.html with COOP/COEP

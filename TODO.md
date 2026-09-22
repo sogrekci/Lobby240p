@@ -823,11 +823,10 @@ on 2026-09-21).
 - [ ] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
   runtime, including a threaded core (PSP) and BIOS-dependent systems.
 - [ ] Windows: directory junctions under `games/`, renamed project folder.
-- [ ] Replace the demo videos and images in `games/demo/` (user decision
-  2026-09-22). Every new demo video must use AAC audio (Safari cannot play
-  MP3-in-MP4 sound; the current `1.mp4`, `4.mp4`, `5.mp4` are MP3): convert
-  with the README FFmpeg command and update `THIRD_PARTY_NOTICES.md` /
-  README demo provenance for the new media.
+- [x] Demo media: **kept as they are** (user decision 2026-09-22, after
+  reviewing open-licensed homebrew alternatives that did not look right).
+  Known limitation to record: in Safari the MP3-audio demo videos
+  (`1.mp4`, `4.mp4`, `5.mp4`) play silently.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.
 - [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.

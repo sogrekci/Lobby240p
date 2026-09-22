@@ -1,0 +1,312 @@
+'use strict';
+
+// Save states and exported save files on disk, under saves/ (Phase 5b).
+//
+// One folder per game: saves/<system>/<ROM file name>--<8 hex>/, where the
+// hex is the start of SHA-256(system + NUL + raw ROM path), so two games with
+// the same file name never share a folder. A renamed or moved ROM starts a
+// new folder; the old one is left alone.
+//
+//   index.json               system, ROM path, name, states[], savs[]
+//   states/<id>.state.gz     gzip-compressed EmulatorJS state
+//   states/<id>.<png|jpg|webp> screenshot (optional)
+//   sav/<id>.sav             exported save file (SRAM)
+//
+// Times are the server's clock. Manual states are rotated to `keep`
+// (oldest removed); the autosave is a single slot with the id "autosave".
+// Files are written before the index and removed after it, so the index
+// never lists a missing file. Operations on one game are serialized.
+
+const crypto = require('crypto');
+const path = require('path');
+const zlib = require('zlib');
+const { promisify } = require('util');
+const libraryState = require('./js/libraryState');
+
+const gzip = promisify(zlib.gzip);
+const gunzip = promisify(zlib.gunzip);
+
+const INDEX_VERSION = 1;
+const DEFAULT_KEEP_STATES = 10;
+const MAX_KEEP_STATES = 50;
+const KEEP_SAVS = 5;
+const AUTOSAVE_ID = 'autosave';
+const ENTRY_ID = /^(autosave|\d{13}-[0-9a-f]{4})$/;
+const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
+const MAX_SLUG_LENGTH = 60;
+const MAX_NAME_LENGTH = 200;
+const SCREENSHOT_TYPES = Object.freeze({ png: 'png', jpeg: 'jpg', webp: 'webp' });
+const SCREENSHOT_MIME = Object.freeze({ png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' });
+
+class SaveStoreError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'SaveStoreError';
+    this.code = code;
+  }
+}
+
+function gameHash(systemId, romPath) {
+  return crypto.createHash('sha256').update(`${systemId}\0${romPath}`).digest('hex').slice(0, 8);
+}
+
+// A readable, portable folder name from the ROM file name: only safe
+// characters, no leading/trailing dots or spaces (Windows), bounded length.
+function gameSlug(romPath) {
+  const base = path.posix.parse(romPath.split('/').pop() || '').name;
+  const slug = base
+    .replace(/[^A-Za-z0-9 ._()[\]&',!+-]/g, '_')
+    .replace(/\s+/g, ' ')
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/^[\s.]+|[\s.]+$/g, '');
+  return slug || 'game';
+}
+
+function validateGame(systemId, romPath) {
+  if (typeof systemId !== 'string' || !SAFE_SYSTEM_ID.test(systemId) ||
+      !libraryState.createGameKey(systemId, romPath)) {
+    throw new SaveStoreError('invalid-game', 'Invalid system or ROM path');
+  }
+}
+
+function gameFolder(systemId, romPath) {
+  validateGame(systemId, romPath);
+  return `${systemId}/${gameSlug(romPath)}--${gameHash(systemId, romPath)}`;
+}
+
+function validateId(id) {
+  if (typeof id !== 'string' || !ENTRY_ID.test(id)) throw new SaveStoreError('invalid-id', 'Invalid save id');
+}
+
+function clampKeep(value) {
+  const number = Number(value);
+  if (!Number.isInteger(number)) return DEFAULT_KEEP_STATES;
+  return Math.min(MAX_KEEP_STATES, Math.max(1, number));
+}
+
+function cleanName(value) {
+  return typeof value === 'string' ? value.replace(/[\0-\x1f]/g, '').slice(0, MAX_NAME_LENGTH) : '';
+}
+
+function normalizeStateEntry(entry) {
+  if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !ENTRY_ID.test(entry.id)) return null;
+  const kind = entry.id === AUTOSAVE_ID ? 'autosave' : 'manual';
+  if (!Number.isSafeInteger(entry.savedAt) || entry.savedAt < 0) return null;
+  return {
+    id: entry.id,
+    kind,
+    savedAt: entry.savedAt,
+    bytes: Number.isSafeInteger(entry.bytes) ? entry.bytes : 0,
+    screenshot: Object.hasOwn(SCREENSHOT_TYPES, entry.screenshot) ? entry.screenshot : null,
+  };
+}
+
+function normalizeSavEntry(entry) {
+  if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !ENTRY_ID.test(entry.id) ||
+      entry.id === AUTOSAVE_ID || !Number.isSafeInteger(entry.savedAt)) return null;
+  return {
+    id: entry.id,
+    savedAt: entry.savedAt,
+    bytes: Number.isSafeInteger(entry.bytes) ? entry.bytes : 0,
+    fileName: cleanName(entry.fileName),
+  };
+}
+
+const newestFirst = (a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1);
+
+function createSaveStore({ dataStore, now = () => Date.now() }) {
+  const queues = new Map();
+  let lastTime = 0;
+
+  // Strictly increasing save times, so "newest" is never a tie.
+  function nextTime() {
+    lastTime = Math.max(now(), lastTime + 1);
+    return lastTime;
+  }
+
+  // Runs fn after every earlier operation on the same game folder.
+  function serialized(folder, fn) {
+    const previous = queues.get(folder) || Promise.resolve();
+    const run = previous.catch(() => {}).then(fn);
+    const tail = run.catch(() => {});
+    queues.set(folder, tail);
+    tail.then(() => { if (queues.get(folder) === tail) queues.delete(folder); });
+    return run;
+  }
+
+  function readIndex(folder) {
+    const text = dataStore.readText('saves', `${folder}/index.json`);
+    if (text === null) return null;
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      throw new SaveStoreError('damaged-index', 'The save index is not valid JSON');
+    }
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== INDEX_VERSION ||
+        !Array.isArray(parsed.states) || !Array.isArray(parsed.savs)) {
+      throw new SaveStoreError('damaged-index', 'The save index has an unsupported format');
+    }
+    return {
+      version: INDEX_VERSION,
+      systemId: parsed.systemId,
+      romPath: parsed.romPath,
+      name: cleanName(parsed.name),
+      states: parsed.states.map(normalizeStateEntry).filter(Boolean).sort(newestFirst),
+      savs: parsed.savs.map(normalizeSavEntry).filter(Boolean).sort(newestFirst),
+    };
+  }
+
+  function writeIndex(folder, index) {
+    dataStore.writeText('saves', `${folder}/index.json`, `${JSON.stringify(index, null, 2)}\n`);
+  }
+
+  function emptyIndex(systemId, romPath, name) {
+    return { version: INDEX_VERSION, systemId, romPath, name: cleanName(name), states: [], savs: [] };
+  }
+
+  function statePaths(folder, entry) {
+    return {
+      state: `${folder}/states/${entry.id}.state.gz`,
+      screenshot: entry.screenshot ? `${folder}/states/${entry.id}.${SCREENSHOT_TYPES[entry.screenshot]}` : null,
+    };
+  }
+
+  function removeStateFiles(folder, entry) {
+    const paths = statePaths(folder, entry);
+    dataStore.removeFile('saves', paths.state);
+    if (paths.screenshot) dataStore.removeFile('saves', paths.screenshot);
+  }
+
+  function entryId(savedAt) {
+    return `${String(savedAt).padStart(13, '0')}-${crypto.randomBytes(2).toString('hex')}`;
+  }
+
+  function list(systemId, romPath) {
+    const folder = gameFolder(systemId, romPath);
+    const index = readIndex(folder);
+    return { folder, states: index?.states || [], savs: index?.savs || [] };
+  }
+
+  function saveState(systemId, romPath, { kind = 'manual', name = '', state, screenshot = null, screenshotType = null, keep } = {}) {
+    const folder = gameFolder(systemId, romPath);
+    if (!Buffer.isBuffer(state) || state.length === 0) throw new SaveStoreError('invalid-content', 'Empty state');
+    if (kind !== 'manual' && kind !== 'autosave') throw new SaveStoreError('invalid-kind', 'Invalid save kind');
+    if (screenshot && !Object.hasOwn(SCREENSHOT_TYPES, screenshotType)) {
+      throw new SaveStoreError('invalid-content', 'Unsupported screenshot type');
+    }
+    return serialized(folder, async () => {
+      const compressed = await gzip(state, { level: 6 });
+      const index = readIndex(folder) || emptyIndex(systemId, romPath, name);
+      if (name) index.name = cleanName(name);
+      const savedAt = nextTime();
+      const entry = {
+        id: kind === 'autosave' ? AUTOSAVE_ID : entryId(savedAt),
+        kind,
+        savedAt,
+        bytes: state.length,
+        screenshot: screenshot && screenshot.length > 0 ? screenshotType : null,
+      };
+      const previousAutosave = index.states.find((item) => item.id === entry.id);
+      const paths = statePaths(folder, entry);
+      dataStore.writeFile('saves', paths.state, compressed);
+      if (paths.screenshot) dataStore.writeFile('saves', paths.screenshot, screenshot);
+
+      const states = [entry, ...index.states.filter((item) => item.id !== entry.id)].sort(newestFirst);
+      const manual = states.filter((item) => item.kind === 'manual');
+      const dropped = manual.slice(clampKeep(keep));
+      index.states = states.filter((item) => !dropped.includes(item));
+      writeIndex(folder, index);
+
+      for (const item of dropped) removeStateFiles(folder, item);
+      // An overwritten autosave may have had a screenshot of another type.
+      if (previousAutosave?.screenshot && previousAutosave.screenshot !== entry.screenshot) {
+        dataStore.removeFile('saves', statePaths(folder, previousAutosave).screenshot);
+      }
+      return { entry, states: index.states };
+    });
+  }
+
+  function findState(folder, id) {
+    validateId(id);
+    const entry = readIndex(folder)?.states.find((item) => item.id === id);
+    if (!entry) throw new SaveStoreError('not-found', 'Save state not found');
+    return entry;
+  }
+
+  async function readState(systemId, romPath, id) {
+    const folder = gameFolder(systemId, romPath);
+    const entry = findState(folder, id);
+    const compressed = dataStore.readFile('saves', statePaths(folder, entry).state);
+    if (!compressed) throw new SaveStoreError('not-found', 'Save state file is missing');
+    return gunzip(compressed);
+  }
+
+  function readScreenshot(systemId, romPath, id) {
+    const folder = gameFolder(systemId, romPath);
+    const entry = findState(folder, id);
+    const file = statePaths(folder, entry).screenshot;
+    const data = file ? dataStore.readFile('saves', file) : null;
+    if (!data) throw new SaveStoreError('not-found', 'Screenshot not found');
+    return { data, mime: SCREENSHOT_MIME[entry.screenshot] };
+  }
+
+  function deleteState(systemId, romPath, id) {
+    const folder = gameFolder(systemId, romPath);
+    validateId(id);
+    return serialized(folder, async () => {
+      const index = readIndex(folder);
+      const entry = index?.states.find((item) => item.id === id);
+      if (!entry) throw new SaveStoreError('not-found', 'Save state not found');
+      index.states = index.states.filter((item) => item !== entry);
+      writeIndex(folder, index);
+      removeStateFiles(folder, entry);
+      return { states: index.states };
+    });
+  }
+
+  function saveSav(systemId, romPath, { data, fileName = '', name = '' } = {}) {
+    const folder = gameFolder(systemId, romPath);
+    if (!Buffer.isBuffer(data) || data.length === 0) throw new SaveStoreError('invalid-content', 'Empty save file');
+    return serialized(folder, async () => {
+      const index = readIndex(folder) || emptyIndex(systemId, romPath, name);
+      if (name) index.name = cleanName(name);
+      const savedAt = nextTime();
+      const entry = { id: entryId(savedAt), savedAt, bytes: data.length, fileName: cleanName(fileName) };
+      dataStore.writeFile('saves', `${folder}/sav/${entry.id}.sav`, data);
+      const savs = [entry, ...index.savs].sort(newestFirst);
+      const dropped = savs.slice(KEEP_SAVS);
+      index.savs = savs.slice(0, KEEP_SAVS);
+      writeIndex(folder, index);
+      for (const item of dropped) dataStore.removeFile('saves', `${folder}/sav/${item.id}.sav`);
+      return { entry, savs: index.savs };
+    });
+  }
+
+  // The newest exported save file, or the one with `id`.
+  function readSav(systemId, romPath, id = null) {
+    const folder = gameFolder(systemId, romPath);
+    if (id !== null) validateId(id);
+    const savs = readIndex(folder)?.savs || [];
+    const entry = id === null ? savs[0] : savs.find((item) => item.id === id);
+    if (!entry) throw new SaveStoreError('not-found', 'Save file not found');
+    const data = dataStore.readFile('saves', `${folder}/sav/${entry.id}.sav`);
+    if (!data) throw new SaveStoreError('not-found', 'Save file is missing');
+    return { entry, data };
+  }
+
+  return Object.freeze({ list, saveState, readState, readScreenshot, deleteState, saveSav, readSav });
+}
+
+module.exports = {
+  AUTOSAVE_ID,
+  DEFAULT_KEEP_STATES,
+  MAX_KEEP_STATES,
+  KEEP_SAVS,
+  SCREENSHOT_TYPES,
+  SaveStoreError,
+  createSaveStore,
+  gameFolder,
+  gameHash,
+  gameSlug,
+};

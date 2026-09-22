@@ -28,6 +28,7 @@ const libraryState = require('./js/libraryState');
 const emulatorJsRuntime = require('./js/emulatorjsRuntime');
 const { createRuntimeInventory } = require('./runtimeInventory');
 const { createRuntimeInstaller } = require('./runtimeInstaller');
+const { createSaveStore, SaveStoreError } = require('./saveStore');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -70,6 +71,12 @@ const MAX_EXISTS_PATHS = 2000;
 const SETTINGS_FILE = 'lobby240p.conf';
 const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
+
+const saveStore = createSaveStore({ dataStore });
+// A raw PSP state is ~40 MB; it is gzip-compressed before it is written.
+const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
+const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
+const MAX_SAV_BODY_BYTES = 16 * 1024 * 1024;
 
 const LIBRARY_STATE_FILE = 'library-state.json';
 // Favorites and play history for many thousands of games fit well below this.
@@ -579,6 +586,43 @@ function readJsonBody(req, res, maxBytes, label, onPayload) {
   });
 }
 
+// Reads a bounded binary request body and calls onBody(buffer). Oversized and
+// failed requests are answered here.
+function readBinaryBody(req, res, maxBytes, label, onBody) {
+  const declaredLength = Number(req.headers['content-length']);
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    sendJson(res, 413, { error: 'request body too large' }, { Connection: 'close' });
+    req.resume();
+    return;
+  }
+  let bodyBytes = 0;
+  let rejected = false;
+  const chunks = [];
+  req.on('aborted', () => { rejected = true; chunks.length = 0; });
+  req.on('data', (chunk) => {
+    if (rejected) return;
+    bodyBytes += chunk.length;
+    if (bodyBytes > maxBytes) {
+      rejected = true;
+      chunks.length = 0;
+      sendJson(res, 413, { error: 'request body too large' }, { Connection: 'close' });
+      return;
+    }
+    chunks.push(chunk);
+  });
+  req.on('end', () => {
+    if (rejected) return;
+    Promise.resolve()
+      .then(() => onBody(Buffer.concat(chunks, bodyBytes)))
+      .catch((error) => sendSaveError(res, error, label));
+  });
+  req.on('error', (err) => {
+    if (rejected || res.writableEnded || res.destroyed) return;
+    console.error(`${label} request error:`, err);
+    sendJson(res, 400, { error: 'request could not be read' });
+  });
+}
+
 function checkExists(req, res) {
   readJsonBody(req, res, MAX_EXISTS_BODY_BYTES, '/api/exists', (payload) => {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.paths)) {
@@ -781,6 +825,95 @@ function putLibraryState(req, res) {
   });
 }
 
+// ---------- save states and save files (saves/, saveStore.js) ----------
+
+const SAVE_ERROR_STATUS = Object.freeze({
+  'invalid-game': 400, 'invalid-id': 400, 'invalid-kind': 400, 'invalid-content': 400,
+  'not-found': 404, 'damaged-index': 409, 'unsafe-path': 409, 'too-large': 413,
+});
+
+function sendSaveError(res, error, label) {
+  const status = SAVE_ERROR_STATUS[error?.code];
+  if (!status || status === 409) console.error(`${label} error:`, error);
+  if (res.headersSent || res.writableEnded) return;
+  sendJson(res, status || 500, {
+    error: error instanceof SaveStoreError || status ? error.message : 'save data could not be processed',
+    code: error?.code || 'server-error',
+  });
+}
+
+function sendBinary(res, data, contentType) {
+  res.writeHead(200, { 'Content-Type': contentType, 'Content-Length': data.length, 'Cache-Control': 'no-store' });
+  res.end(data);
+}
+
+// Query: system, rom (raw /games/… path), plus id / kind / keep / name.
+function handleSaves(req, res, requestPath) {
+  const params = new URLSearchParams(req.url.split('?')[1] || '');
+  const systemId = params.get('system') || '';
+  const romPath = params.get('rom') || '';
+  const id = params.get('id');
+  const label = `${req.method} ${requestPath}`;
+  const run = (fn) => Promise.resolve().then(fn).catch((error) => sendSaveError(res, error, label));
+  // Writes are accepted only for a game that exists in the library.
+  const requireGame = () => {
+    if (!libraryFileExists(romPath)) throw new SaveStoreError('not-found', 'Game not found in the library');
+  };
+
+  if (requestPath === '/api/saves') {
+    if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+    return run(() => sendJson(res, 200, saveStore.list(systemId, romPath)));
+  }
+
+  if (requestPath === '/api/saves/state') {
+    if (req.method === 'GET') return run(async () => sendBinary(res, await saveStore.readState(systemId, romPath, id), 'application/octet-stream'));
+    if (req.method === 'DELETE') return run(async () => sendJson(res, 200, await saveStore.deleteState(systemId, romPath, id)));
+    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST', 'DELETE']);
+    // Body: the screenshot bytes (X-Screenshot-Bytes, X-Screenshot-Type)
+    // followed by the state bytes.
+    const screenshotBytes = Number(req.headers['x-screenshot-bytes'] || 0);
+    if (!Number.isSafeInteger(screenshotBytes) || screenshotBytes < 0 || screenshotBytes > MAX_SCREENSHOT_BYTES) {
+      req.resume();
+      return sendJson(res, 400, { error: 'invalid screenshot size', code: 'invalid-content' });
+    }
+    return readBinaryBody(req, res, MAX_STATE_BODY_BYTES + screenshotBytes, label, async (body) => {
+      requireGame();
+      if (body.length <= screenshotBytes) throw new SaveStoreError('invalid-content', 'Empty state');
+      const result = await saveStore.saveState(systemId, romPath, {
+        kind: params.get('kind') || 'manual',
+        name: params.get('name') || '',
+        keep: params.get('keep'),
+        screenshot: screenshotBytes > 0 ? body.subarray(0, screenshotBytes) : null,
+        screenshotType: screenshotBytes > 0 ? String(req.headers['x-screenshot-type'] || '') : null,
+        state: body.subarray(screenshotBytes),
+      });
+      sendJson(res, 200, result);
+    });
+  }
+
+  if (requestPath === '/api/saves/screenshot') {
+    if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+    return run(() => {
+      const { data, mime } = saveStore.readScreenshot(systemId, romPath, id);
+      sendBinary(res, data, mime);
+    });
+  }
+
+  if (requestPath === '/api/saves/sav') {
+    if (req.method === 'GET') return run(() => sendBinary(res, saveStore.readSav(systemId, romPath, id).data, 'application/octet-stream'));
+    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST']);
+    return readBinaryBody(req, res, MAX_SAV_BODY_BYTES, label, async (body) => {
+      requireGame();
+      sendJson(res, 200, await saveStore.saveSav(systemId, romPath, {
+        data: body, fileName: params.get('file') || '', name: params.get('name') || '',
+      }));
+    });
+  }
+
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+  return res.end('404 Not Found');
+}
+
 // URL prefix → directory for static serving. Everything else is not served.
 function staticRootFor(requestPath) {
   for (const [prefix, root] of [['/system', SYSTEM_DIR], ['/games', GAMES_DIR], ['/runtime', RUNTIME_DIR]]) {
@@ -852,6 +985,10 @@ const server = http.createServer((req, res) => {
       if (req.method === 'GET') return getSettings(req, res);
       if (req.method === 'PUT') return putSettings(req, res);
       return methodNotAllowed(res, ['GET', 'PUT']);
+    }
+
+    if (requestPath === '/api/saves' || requestPath.startsWith('/api/saves/')) {
+      return handleSaves(req, res, requestPath);
     }
 
     // For systems without a gamelist.xml: scan the folder and build a
@@ -960,6 +1097,10 @@ module.exports = {
   EMULATORJS_MANIFEST_DIR,
   runtimeInventory,
   runtimeInstaller,
+  saveStore,
+  MAX_STATE_BODY_BYTES,
+  MAX_SCREENSHOT_BYTES,
+  MAX_SAV_BODY_BYTES,
   OFFLINE_PLAYER_CSP,
   MAX_EXISTS_BODY_BYTES,
   MAX_EXISTS_PATHS,

@@ -538,6 +538,35 @@ Select+Start with a real pad, memory over repeated launches.
 - [x] Controls help bar at the bottom (`ui.helpBar`, default on), per screen,
   keyboard or gamepad labels after the last input used.
 
+### 5b decisions (agreed 2026-09-23)
+
+EmulatorJS 4.2.3 findings: in-game Save State hands `EJS_onSaveState` the
+state but its screenshot is always undefined (`takeScreenshot` resolves
+`{blob, format}`, the caller reads `screenshot`); `EJS_onLoadState`,
+`EJS_onSaveSave` and `EJS_onLoadSave` replace the menu's browser-storage /
+download / file-picker behavior; `EJS_loadStateURL` loads a state at start.
+
+1. **Folder:** `saves/<system>/<ROM file name>--<8 hex>/`; the hex is the
+   start of SHA-256(system + raw ROM path), so equal names never collide.
+   `index.json` records system, ROM path and name. A renamed or moved ROM
+   starts a new folder; old saves stay.
+2. **Screenshots:** the adapter exception grows to EmulatorJS's own
+   screenshot function (feature-detected); without it saves have no picture.
+3. **In game:** Save State → disk with a short "STATE SAVED"; Load State →
+   an overlay list inside the player (screenshot, date, MANUAL/AUTO),
+   keyboard/gamepad navigable, loaded through the adapter (hidden without it).
+4. **Launcher:** `▶ CONTINUE` (newest save, `EJS_loadStateURL`) and
+   `LOAD STATE…` (sidebar list); both also work in popup mode.
+5. **Exit:** SAVE & EXIT in the dialog; `player.autosaveOnExit` (default
+   false, global/system) saves to the one autosave slot on exit, also when
+   `player.confirmExit=false`.
+6. **Keeping:** up to `saves.keepStates` (default 10) manual states, oldest
+   removed; one autosave slot overwritten; states gzip-compressed; delete
+   from the list (Delete / X) after a confirmation.
+7. **SAV:** Export Save File → `saves/…/sav/` (last 5 kept); Import Save File
+   loads the newest from there. EmulatorJS's automatic SRAM in browser
+   storage stays out of scope.
+
 ### 5b work items
 
 - [ ] Save store API (`saves/<system>/<game>/…`, `index.json`, rotation);
@@ -552,8 +581,6 @@ Select+Start with a real pad, memory over repeated launches.
 popup; frames scale correctly at common resolutions; memory is released after
 exit (verified over repeated launches); saves survive clearing browser data.
 
-**Open questions:** game folder naming under `saves/` (readable name + short
-hash of the ROM identity?) — decide at the start of 5b.
 
 **Early probe — done 2026-09-22** (EmulatorJS 4.2.3 in a same-origin
 iframe; Chromium 152 and Safari 26.6, Firefox left to the release gate):

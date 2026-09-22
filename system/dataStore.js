@@ -216,6 +216,16 @@ function createDataStore(archiveRoot) {
     return target;
   }
 
+  // Deletes one plain file (same checks as writes). Returns false when it
+  // does not exist.
+  function removeFile(area, relativePath) {
+    areaRoot(area);
+    const target = resolveTarget(area, relativePath, false);
+    if (!target || !lstatOrNull(target)) return false;
+    fs.unlinkSync(target);
+    return true;
+  }
+
   // Deletes a directory tree inside an area. The directory itself and every
   // entry are checked with lstat; symlinks are unlinked, never followed.
   function removeDirectory(area, relativePath) {
@@ -238,7 +248,7 @@ function createDataStore(archiveRoot) {
     return true;
   }
 
-  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeDirectory });
+  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeFile, removeDirectory });
 }
 
 module.exports = {

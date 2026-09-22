@@ -61,24 +61,51 @@ test('missing artwork, video, and explicit media references aggregate without me
   });
 });
 
-test('BIOS diagnostics preserve required/optional status and failed checks', () => {
-  const report = Diagnostics.deriveReport([], [
-    { id: 'psx', label: 'PSX', required: true, status: 'missing' },
-    { id: 'nes', label: 'NES', required: false, status: 'present' },
-    { id: 'gb', label: 'GB', required: false, status: 'error' },
+const BIOS_REPORT = {
+  verified: '2026-09-22',
+  systems: {
+    psx: { file: 'psx.zip', required: true, status: 'missing', notes: [] },
+    nes: { file: 'nes.zip', required: false, status: 'present', notes: [] },
+    fds: { file: 'nes.zip', required: true, status: 'incomplete', notes: ['disksys.rom missing'] },
+    gb: { file: 'gb.zip', required: false, status: 'missing', notes: [] },
+    lynx: { file: 'lynxboot.img', required: true, status: 'unknown-version', notes: ['unknown version: lynxboot.img'] },
+  },
+  files: [
+    { file: 'psx.zip', kind: 'zip', present: false, systems: { psx: { status: 'missing' } }, members: [{ name: 'scph5501.bin', status: 'missing' }] },
+    { file: 'nes.zip', kind: 'zip', present: true, systems: { nes: { status: 'present' }, fds: { status: 'incomplete' } }, members: [{ name: 'disksys.rom', status: 'missing' }] },
+    { file: 'gb.zip', kind: 'zip', present: false, systems: { gb: { status: 'missing' }, gba: { status: 'missing' } }, members: [] },
+    { file: 'lynxboot.img', kind: 'file', present: true, systems: { lynx: { status: 'unknown-version' } }, members: [{ name: 'lynxboot.img', status: 'unknown-version' }] },
+  ],
+  hints: [{ file: 'psx.zip', message: 'scph5501.bin is loose in games/bios/ — put it inside psx.zip.' }],
+};
+
+test('the BIOS report lists only library systems with games, problems and required ones first', () => {
+  const systems = [
+    { id: 'ps1', label: 'PlayStation', core: 'psx', status: 'ok', gamesCount: 3, media: media() },
+    { id: 'nes', label: 'NES', core: 'nes', status: 'ok', gamesCount: 1, media: media() },
+    { id: 'fds', label: 'Disk System', core: 'nes', status: 'ok', gamesCount: 2, media: media() },
+    { id: 'gb', label: 'Game Boy', core: 'gb', status: 'ok', gamesCount: 0, media: media() },
+    { id: 'lynx', label: 'Lynx', core: 'lynx', status: 'ok', gamesCount: 1, media: media() },
+    { id: 'mystery', label: 'Mystery', core: null, status: 'ok', gamesCount: 5, media: media() },
+  ];
+  const bios = Diagnostics.deriveReport(systems, BIOS_REPORT, {
+    biosKeyFor: (id) => (id === 'ps1' ? 'psx' : id),
+    labelFor: (id) => id.toUpperCase(),
+  }).bios;
+  assert.deepEqual(bios.library.map((entry) => [entry.id, entry.status, entry.required]), [
+    ['ps1', 'missing', true],
+    ['fds', 'incomplete', true],
+    ['lynx', 'unknown-version', true],
+    ['nes', 'present', false],
+  ], 'empty (gb) and unsupported systems are not in the library level');
+  assert.equal(bios.needsAttention, 2, 'unknown versions are a warning, not a missing BIOS');
+  assert.deepEqual(bios.library[1].notes, ['disksys.rom missing']);
+  assert.equal(bios.filesPresent, 2);
+  assert.deepEqual(bios.files.map((file) => [file.file, file.status]), [
+    ['psx.zip', 'missing'], ['nes.zip', 'present'], ['gb.zip', 'missing'], ['lynxboot.img', 'unknown-version'],
   ]);
-  assert.deepEqual(
-    {
-      mapped: report.bios.mapped,
-      required: report.bios.required,
-      optional: report.bios.optional,
-      present: report.bios.present,
-      missing: report.bios.missing,
-      failed: report.bios.failed,
-    },
-    { mapped: 3, required: 1, optional: 2, present: 1, missing: 1, failed: 1 },
-  );
-  assert.equal(report.bios.systems.find((entry) => entry.id === 'psx').required, true);
+  assert.deepEqual(bios.files[2].systems.map((system) => system.label), ['GB', 'GBA'], 'each file once, with every system it serves');
+  assert.deepEqual(bios.hints, ['scph5501.bin is loose in games/bios/ — put it inside psx.zip.']);
 });
 
 test('systems without a canonical core are reported and excluded from playable game totals', () => {
@@ -92,12 +119,20 @@ test('systems without a canonical core are reported and excluded from playable g
   }]);
 });
 
-test('invalid diagnostic counters and BIOS states degrade to safe zero/error values', () => {
+test('invalid diagnostic counters and BIOS data degrade to safe values', () => {
   const report = Diagnostics.deriveReport([
     { id: 'nes', core: 'nes', status: 'ok', gamesCount: -2, ignoredFiles: NaN, missingRoms: '4', media: {} },
-  ], [{ id: 'nes', status: 'unknown' }]);
+  ], null);
   assert.equal(report.systems.empty, 1);
   assert.equal(report.roms.playableGames, 0);
   assert.equal(report.missingRoms.total, 0);
-  assert.equal(report.bios.failed, 1);
+  assert.equal(report.bios.error, true, 'no BIOS report');
+
+  const odd = Diagnostics.deriveBiosReport(
+    [{ id: 'nes', core: 'nes', status: 'ok', gamesCount: 1 }],
+    { systems: { nes: { file: 'nes.zip', status: 'weird', notes: 'x' } }, files: [{ file: 'nes.zip', present: true, members: [{ status: '??' }] }] },
+  );
+  assert.equal(odd.library[0].status, 'unreadable');
+  assert.deepEqual(odd.library[0].notes, []);
+  assert.equal(odd.files[0].members[0].status, 'unreadable');
 });

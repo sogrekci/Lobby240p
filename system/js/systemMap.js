@@ -129,12 +129,22 @@ async function loadSystemLabels(systemIds) {
   }));
 }
 
+// A system's display name, also found through its folder aliases (the BIOS
+// key "lynx" is named by the theme's atarilynx.xml).
+function systemLabelFor(systemId) {
+  const aliases = getSystemDefinition(systemId)?.aliases || [];
+  const found = [systemId, ...aliases].find((id) => systemLabelCache[id]);
+  return found ? systemLabelCache[found] : defaultLabel(systemId);
+}
+
 function getSystemInfo(systemId) {
   const definition = getSystemDefinition(systemId);
   return {
-    label: systemLabelCache[systemId] || defaultLabel(systemId),
+    label: systemLabelFor(systemId),
+    aliases: definition?.aliases || [systemId],
     core: definition?.core || null,
     supported: Boolean(definition?.core),
+    biosKey: definition?.biosKey || null,
     bios: definition?.biosKey ? (BIOS_MAP[definition.biosKey] || null) : null,
   };
 }

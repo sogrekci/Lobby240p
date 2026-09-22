@@ -25,9 +25,77 @@
     };
   }
 
-  function deriveReport(systemResults, biosResults) {
+  // BIOS statuses from /api/bios (biosCheck.js), worst first.
+  const BIOS_STATUSES = Object.freeze(['missing', 'unreadable', 'incomplete', 'partial', 'unknown-version', 'present']);
+  const BIOS_BLOCKING = Object.freeze(['missing', 'unreadable', 'incomplete']);
+
+  function biosStatus(value) {
+    return BIOS_STATUSES.includes(value) ? value : 'unreadable';
+  }
+
+  function stringList(value) {
+    return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+  }
+
+  // Two levels (TODO.md Phase 6): "your library" lists only systems with
+  // playable games, problems first (required before optional, worst status
+  // first); "all systems" lists every BIOS file once with its members.
+  // biosKeyFor maps a folder ID to its BIOS key (ps1 → psx), labelFor names
+  // a system.
+  function deriveBiosReport(systemResults, biosReport, { biosKeyFor = (id) => id, labelFor = (id) => id } = {}) {
     const systems = Array.isArray(systemResults) ? systemResults.filter(Boolean) : [];
-    const biosChecks = Array.isArray(biosResults) ? biosResults.filter(Boolean) : [];
+    if (!biosReport || typeof biosReport !== 'object' || !biosReport.systems || !Array.isArray(biosReport.files)) {
+      return { error: true, library: [], needsAttention: 0, files: [], filesPresent: 0, hints: [] };
+    }
+    const library = [];
+    for (const system of systems) {
+      if (system.status !== 'ok' || !system.core || safeCount(system.gamesCount) === 0) continue;
+      const entry = biosReport.systems[biosKeyFor(system.id)];
+      if (!entry || typeof entry !== 'object') continue;
+      library.push({
+        id: system.id,
+        label: system.label || system.id,
+        file: String(entry.file || ''),
+        required: entry.required === true,
+        status: biosStatus(entry.status),
+        notes: stringList(entry.notes),
+      });
+    }
+    const rank = (entry) => (entry.status === 'present' ? 2 : entry.required ? 0 : 1);
+    library.sort((a, b) => rank(a) - rank(b) ||
+      BIOS_STATUSES.indexOf(a.status) - BIOS_STATUSES.indexOf(b.status) ||
+      String(a.label).localeCompare(String(b.label)));
+
+    const files = biosReport.files.filter((file) => file && typeof file === 'object').map((file) => {
+      const members = Array.isArray(file.members) ? file.members.map((member) => ({
+        name: String(member?.name || ''),
+        status: ['ok', 'unknown-version', 'unchecked', 'missing', 'unreadable'].includes(member?.status) ? member.status : 'unreadable',
+      })) : [];
+      const status = !file.present ? 'missing'
+        : file.unreadable ? 'unreadable'
+          : members.some((member) => member.status === 'unknown-version') ? 'unknown-version'
+            : 'present';
+      return {
+        file: String(file.file || ''),
+        kind: file.kind === 'file' ? 'file' : 'zip',
+        status,
+        caseVariant: typeof file.caseVariant === 'string' ? file.caseVariant : null,
+        systems: Object.keys(file.systems || {}).map((id) => ({ id, label: labelFor(id), status: biosStatus(file.systems[id]?.status) })),
+        members,
+      };
+    });
+    return {
+      error: false,
+      library,
+      needsAttention: library.filter((entry) => entry.required && BIOS_BLOCKING.includes(entry.status)).length,
+      files,
+      filesPresent: files.filter((file) => file.status !== 'missing').length,
+      hints: Array.isArray(biosReport.hints) ? biosReport.hints.map((hint) => String(hint?.message || '')).filter(Boolean) : [],
+    };
+  }
+
+  function deriveReport(systemResults, biosReport, biosOptions = {}) {
+    const systems = Array.isArray(systemResults) ? systemResults.filter(Boolean) : [];
     const successful = systems.filter((system) => system.status === 'ok');
     const errors = systems.filter((system) => system.status === 'error').sort(compareSystem);
     const unsupported = systems.filter((system) => !system.core).sort(compareSystem);
@@ -48,13 +116,6 @@
         media.missingReferences[field] += safeCount(system.media?.missingReferences?.[field]);
       }
     }
-
-    const normalizedBios = biosChecks.map((entry) => ({
-      id: entry.id,
-      label: entry.label || entry.id,
-      required: entry.required === true,
-      status: ['present', 'missing', 'error'].includes(entry.status) ? entry.status : 'error',
-    })).sort(compareSystem);
 
     return {
       systems: {
@@ -80,15 +141,7 @@
         systems: missingRomSystems,
       },
       media,
-      bios: {
-        mapped: normalizedBios.length,
-        required: normalizedBios.filter((entry) => entry.required).length,
-        optional: normalizedBios.filter((entry) => !entry.required).length,
-        present: normalizedBios.filter((entry) => entry.status === 'present').length,
-        missing: normalizedBios.filter((entry) => entry.status === 'missing').length,
-        failed: normalizedBios.filter((entry) => entry.status === 'error').length,
-        systems: normalizedBios,
-      },
+      bios: deriveBiosReport(systems, biosReport, biosOptions),
       unsupported: unsupported.map((system) => ({
         id: system.id,
         label: system.label || system.id,
@@ -97,5 +150,5 @@
     };
   }
 
-  return Object.freeze({ MEDIA_FIELDS, deriveReport });
+  return Object.freeze({ MEDIA_FIELDS, BIOS_STATUSES, deriveReport, deriveBiosReport });
 }));

@@ -124,6 +124,10 @@ function createGameRow(text, index, mode, onActivate) {
 }
 
 function moveGameSelection(delta) {
+  if (state.discoveryMode === 'diagnostics') {
+    scrollDiagnostics(delta);
+    return;
+  }
   if (state.discoveryMode) {
     if (state.discoveryEntries.length === 0) return;
     const currentIdx = state.activeDiscoveryIndex < 0 ? 0 : state.activeDiscoveryIndex;

@@ -23,8 +23,9 @@
     if (core !== null && !emulatorJsCoreIdSet.has(core)) {
       throw new Error(`Unsupported EmulatorJS core in system definition: ${core}`);
     }
+    const aliases = Object.freeze([...ids]);
     for (const id of ids) {
-      definitions[id] = Object.freeze({ id, core, romPolicy, biosKey });
+      definitions[id] = Object.freeze({ id, core, romPolicy, biosKey, aliases });
     }
   }
 

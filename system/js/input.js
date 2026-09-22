@@ -22,6 +22,10 @@ function activateCurrentAction(source = 'keyboard') {
     activateSaveStateRow();
     return;
   }
+  if (state.discoveryMode === 'diagnostics') {
+    toggleBiosAllSystems();
+    return;
+  }
   if (state.discoveryMode) {
     const entry = state.discoveryEntries[state.activeDiscoveryIndex];
     if (entry) navigateToDiscoveryGame(entry.record);

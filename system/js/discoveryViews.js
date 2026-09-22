@@ -202,27 +202,97 @@ async function analyzeDiagnosticSystem(system) {
   }
 }
 
-async function analyzeDiagnosticBios(systems) {
-  const mapped = systems.map((system) => ({ system, info: getSystemInfo(system.id) }))
-    .filter(({ info }) => !!info.bios);
-  const paths = mapped.map(({ info }) => `/games/bios/${info.bios.file}`);
-  let exists;
+// The server's BIOS report (/api/bios); null when it cannot be read.
+async function analyzeDiagnosticBios() {
   try {
-    exists = await checkExistingPaths(paths);
+    return await readJsonResponse(await fetch('/api/bios'), 'BIOS check');
   } catch (error) {
-    return mapped.map(({ system, info }) => ({
-      id: system.id, label: info.label, required: info.bios.required, status: 'error',
-    }));
+    console.error('BIOS check failed:', error);
+    return null;
   }
-  return mapped.map(({ system, info }) => {
-    const biosPath = `/games/bios/${info.bios.file}`;
-    return {
-      id: system.id,
-      label: info.label,
-      required: info.bios.required,
-      status: exists[biosPath] === true ? 'present' : 'missing',
-    };
-  });
+}
+
+const BIOS_STATUS_TEXT = Object.freeze({
+  missing: 'MISSING',
+  unreadable: 'UNREADABLE',
+  incomplete: 'INCOMPLETE',
+  partial: 'PARTIAL',
+  'unknown-version': 'UNKNOWN VERSION',
+  present: 'OK',
+});
+const BIOS_MEMBER_TEXT = Object.freeze({
+  ok: 'OK', 'unknown-version': 'UNKNOWN VERSION', unchecked: 'PRESENT (NO CHECKSUM)', missing: 'MISSING', unreadable: 'UNREADABLE',
+});
+
+function biosLibraryLine(entry) {
+  const status = entry.status === 'missing'
+    ? `${entry.required ? 'REQUIRED' : 'OPTIONAL'} BIOS MISSING`
+    : `${BIOS_STATUS_TEXT[entry.status]}${entry.required || entry.status === 'present' ? '' : ' (OPTIONAL)'}`;
+  return `${entry.label} · ${entry.file}: ${status}${entry.notes.length ? ` — ${entry.notes.join('; ')}` : ''}`;
+}
+
+// "Your library" is always shown; "all systems" is one line that expands
+// (click, Enter or A while LIBRARY HEALTH is open).
+function appendBiosDiagnostics(root, bios) {
+  if (bios.error) {
+    appendDiagnosticSection(root, 'BIOS', ['THE BIOS CHECK FAILED — CHECK THE SERVER.']);
+    return;
+  }
+  const headline = bios.library.length === 0
+    ? 'NO SYSTEM IN YOUR LIBRARY USES BIOS FILES'
+    : bios.needsAttention > 0
+      ? `⚠ ${bios.needsAttention} ${bios.needsAttention === 1 ? 'SYSTEM NEEDS' : 'SYSTEMS NEED'} BIOS FILES`
+      : 'BIOS FOR YOUR GAMES: NOTHING REQUIRED IS MISSING';
+  appendDiagnosticSection(root, 'BIOS · YOUR LIBRARY', [headline], bios.library.map(biosLibraryLine));
+
+  const section = document.createElement('section');
+  section.className = 'es-diagnostic-section';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'es-diagnostic-toggle';
+  toggle.id = 'es-bios-all-toggle';
+  toggle.setAttribute('aria-expanded', state.biosAllExpanded ? 'true' : 'false');
+  // (The pixel font has no triangle arrows, hence SHOW / HIDE.)
+  toggle.textContent = `ALL SYSTEMS: ${bios.filesPresent} OF ${bios.files.length} BIOS FILES PRESENT · ${state.biosAllExpanded ? 'HIDE' : 'SHOW'}`;
+  toggle.addEventListener('click', toggleBiosAllSystems);
+  section.appendChild(toggle);
+  if (state.biosAllExpanded) {
+    for (const file of bios.files) {
+      const line = document.createElement('p');
+      line.className = 'es-diagnostic-line';
+      // A present file can still be incomplete for one system (nes.zip without
+      // disksys.rom is fine for NES, not for the Disk System).
+      const statuses = file.status === 'missing'
+        ? `${file.systems.map((system) => system.label).join(', ')}: MISSING`
+        : file.systems.map((system) => `${system.label}: ${BIOS_STATUS_TEXT[system.status]}`).join(' · ');
+      line.textContent = `${file.file} · ${statuses}${file.caseVariant ? ` (FOUND AS ${file.caseVariant})` : ''}`;
+      section.appendChild(line);
+      if (file.status === 'missing' || file.kind === 'file') continue;
+      for (const member of file.members) {
+        const detail = document.createElement('p');
+        detail.className = 'es-diagnostic-detail';
+        detail.textContent = `${member.name}: ${BIOS_MEMBER_TEXT[member.status]}`;
+        section.appendChild(detail);
+      }
+    }
+  }
+  root.appendChild(section);
+
+  if (bios.hints.length) appendDiagnosticSection(root, 'BIOS HINTS', [], bios.hints);
+}
+
+function toggleBiosAllSystems() {
+  if (state.discoveryMode !== 'diagnostics' || !state.diagnosticsReport) return;
+  state.biosAllExpanded = !state.biosAllExpanded;
+  const scroll = el.sidebarList.scrollTop;
+  renderDiagnosticsReport(state.diagnosticsReport, state.systemGeneration);
+  el.sidebarList.scrollTop = scroll;
+  document.getElementById('es-bios-all-toggle')?.focus?.({ preventScroll: true });
+}
+
+// Up/Down (keys, D-pad) scroll the report.
+function scrollDiagnostics(delta) {
+  el.sidebarList.scrollBy?.({ top: delta * 80, behavior: 'smooth' });
 }
 
 function appendDiagnosticSection(root, heading, lines, details = []) {
@@ -249,6 +319,7 @@ function appendDiagnosticSection(root, heading, lines, details = []) {
 
 function renderDiagnosticsReport(report, generation) {
   if (state.discoveryMode !== 'diagnostics' || generation !== state.systemGeneration) return;
+  state.diagnosticsReport = report;
   const root = document.createElement('div');
   root.className = 'es-diagnostics';
   appendDiagnosticSection(root, 'SYSTEMS', [
@@ -270,12 +341,7 @@ function renderDiagnosticsReport(report, generation) {
     `IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`,
     `MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`,
   ]);
-  appendDiagnosticSection(root, 'BIOS', [
-    `${report.bios.mapped} MAPPED · ${report.bios.present} PRESENT`,
-    `${report.bios.required} REQUIRED · ${report.bios.optional} OPTIONAL`,
-    `${report.bios.missing} MISSING · ${report.bios.failed} CHECK FAILED`,
-  ], report.bios.systems.filter((bios) => bios.status !== 'present')
-    .map((bios) => `${bios.label}: ${bios.status === 'error' ? 'CHECK FAILED' : `${bios.required ? 'REQUIRED' : 'OPTIONAL'} BIOS MISSING`}`));
+  appendBiosDiagnostics(root, report.bios);
   appendDiagnosticSection(root, 'UNSUPPORTED', [
     report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${report.unsupported.length} SYSTEMS CANNOT LAUNCH`,
   ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
@@ -317,10 +383,17 @@ async function showLibraryDiagnostics() {
     }
     return result;
   }));
-  const biosResults = await analyzeDiagnosticBios(systems);
-  await Promise.all([loadSettings(), loadRuntimeInfo()]);
+  const biosReport = await analyzeDiagnosticBios();
+  // The "all systems" BIOS list names systems that are not in the library;
+  // their display names are loaded like the library's own.
+  const biosSystemIds = Object.keys(biosReport?.systems || {})
+    .flatMap((id) => getSystemInfo(id).aliases || [id]);
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadSystemLabels(biosSystemIds)]);
   if (state.discoveryMode !== 'diagnostics' || generation !== state.systemGeneration) return;
-  renderDiagnosticsReport(LobbyLibraryDiagnostics.deriveReport(systemResults, biosResults), generation);
+  renderDiagnosticsReport(LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
+    biosKeyFor: (id) => getSystemInfo(id).biosKey || id,
+    labelFor: (id) => getSystemInfo(id).label,
+  }), generation);
 }
 
 function exitDiscoveryMode() {

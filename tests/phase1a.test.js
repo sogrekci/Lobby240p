@@ -1832,8 +1832,8 @@ test('discovery modes retain listbox semantics and controller primary/Back actio
 test('Library Health lazily derives ROM, media, BIOS, and system status without mutating library state', async () => {
   const harness = createHarness({
     infoFor(id) {
-      if (id === 'nes') return { label: 'NES', core: 'nes', bios: { file: 'nes.zip', required: false } };
-      return { label: 'GBA', core: 'gba', bios: null };
+      if (id === 'nes') return { label: 'NES', core: 'nes', biosKey: 'nes', bios: { file: 'nes.zip', required: false } };
+      return { label: 'GBA', core: 'gba', biosKey: null, bios: null };
     },
     parseGamelist() {
       return [
@@ -1848,6 +1848,21 @@ test('Library Health lazily derives ROM, media, BIOS, and system status without 
     fetch: async (url, request = {}) => {
       if (url === '/games/roms/nes/gamelist.xml') {
         return { ok: true, status: 200, text: async () => '<gameList />' };
+      }
+      if (url === '/api/bios') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            verified: '2026-09-22',
+            systems: { nes: { file: 'nes.zip', required: false, status: 'missing', notes: [] } },
+            files: [
+              { file: 'nes.zip', kind: 'zip', present: false, systems: { nes: { status: 'missing' } }, members: [{ name: 'disksys.rom', status: 'missing' }] },
+              { file: 'psx.zip', kind: 'zip', present: true, systems: { psx: { status: 'partial' } }, members: [{ name: 'scph5501.bin', status: 'ok' }] },
+            ],
+            hints: [{ file: 'psx.zip', message: 'scph5502.bin is loose in games/bios/ — put it inside psx.zip.' }],
+          }),
+        };
       }
       if (url === '/api/scan-folder?system=gba') {
         return {
@@ -1893,7 +1908,21 @@ test('Library Health lazily derives ROM, media, BIOS, and system status without 
   assert.match(reportText, /1 MISSING GAMELIST ENTRIES/);
   assert.match(reportText, /1 GAMES WITHOUT PREVIEW ART/);
   assert.match(reportText, /2 GAMES WITHOUT VIDEO · 1 BROKEN MEDIA REFERENCES/);
-  assert.match(reportText, /OPTIONAL BIOS MISSING/);
+  assert.match(reportText, /BIOS · YOUR LIBRARY/);
+  assert.match(reportText, /NES · nes\.zip: OPTIONAL BIOS MISSING/);
+  assert.match(reportText, /ALL SYSTEMS: 1 OF 2 BIOS FILES PRESENT · SHOW/);
+  assert.doesNotMatch(reportText, /scph5501\.bin: OK/, 'collapsed by default');
+  assert.match(reportText, /scph5502\.bin is loose/);
+  assert.equal(harness.api.helpBarContext(), 'health');
+
+  harness.api.activateCurrentAction('keyboard');
+  const expanded = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(expanded, /ALL SYSTEMS: 1 OF 2 BIOS FILES PRESENT · HIDE/);
+  assert.match(expanded, /psx\.zip · GBA: PARTIAL/, 'per-system status of a present file');
+  assert.match(expanded, /nes\.zip · NES: MISSING/);
+  assert.match(expanded, /scph5501\.bin: OK/);
+  harness.api.activateCurrentAction('keyboard');
+  assert.doesNotMatch(collectElementText(harness.elements.get('es-sidebar-list')), /scph5501\.bin: OK/, 'Enter / A toggles');
   assert.deepEqual(harness.libraryStateCalls, []);
   assert.deepEqual(harness.playHistoryCalls, []);
   assert.deepEqual(harness.favoriteCalls, []);

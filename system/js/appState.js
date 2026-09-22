@@ -51,6 +51,8 @@ const state = {
   settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
   settingsMenu: null, // { level, context } while the SETTINGS view owns the sidebar
   saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
+  diagnosticsReport: null, // last LIBRARY HEALTH report, re-rendered by the BIOS expander
+  biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savesView: null, // { confirmDelete } while the SAVES view owns the sidebar
   settingsSaveChain: Promise.resolve(),
   // Client copy of GET /api/runtime (see runtimeState.js).

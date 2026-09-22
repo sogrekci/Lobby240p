@@ -26,6 +26,10 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO'], ['PGUP/PGDN', 'VIEWS'], ['ESC', 'BACK']],
     gamepad: [['↑↓', 'SELECT'], ['A', 'GO'], ['L1/R1', 'VIEWS'], ['B', 'BACK']],
   },
+  health: {
+    keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS'], ['H', 'CLOSE'], ['ESC', 'BACK']],
+    gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS'], ['SELECT', 'CLOSE'], ['B', 'BACK']],
+  },
   states: {
     keyboard: [['↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
     gamepad: [['↑↓', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
@@ -66,6 +70,7 @@ function helpBarContext() {
   }
   if (state.discoveryMode === 'settings') return 'settings';
   if (state.discoveryMode === 'states') return 'states';
+  if (state.discoveryMode === 'diagnostics') return 'health';
   if (state.discoveryMode) return 'view';
   return 'launcher';
 }

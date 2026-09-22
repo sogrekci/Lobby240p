@@ -44,7 +44,7 @@ may still change without migration guarantees.
 | 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Done |
-| 6 | Full BIOS verification | Not started |
+| 6 | Full BIOS verification | Implemented, user check pending |
 | 7 | Library & personality features | Not started |
 | 8 | Multiplayer: LAN access, then netplay | Not started |
 | — | v1.0.0 release gate: comprehensive browser test | After Phase 6 |
@@ -625,18 +625,18 @@ or wrong, including files inside ZIP archives.
 **Why:** today Lobby240p only checks that `psx.zip` exists. Users need to know
 *which* region file is missing, and whether a file is corrupt.
 
-- [ ] **BIOS manifest** (data file, not code): for each system — expected
+- [x] **BIOS manifest** (data file, not code): for each system — expected
   file names, required/optional, region/hardware notes, known MD5 where
   EmulatorJS docs provide it, source URL and verification date. Replaces
   `BIOS_MAP`.
-- [ ] **ZIP inspection without dependencies:** read the ZIP central directory
+- [x] **ZIP inspection without dependencies:** read the ZIP central directory
   with `fs` to list member names and sizes (no extraction needed).
-- [ ] **Optional deep check:** MD5 of files and ZIP members (inflate with the
+- [x] **Deep check (always, cached):** MD5 of files and ZIP members (inflate with the
   built-in `zlib`). Diagnostic only, on demand, never blocks launching.
-- [ ] **Report:** per system, per file: present / missing / wrong hash /
+- [x] **Report:** per system, per file: present / missing / wrong hash /
   unreadable; hints for common mistakes (case mismatch, wrong folder, wrong
   extension, file inside a nested folder in the ZIP).
-- [ ] **Two-level BIOS report** (agreed 2026-09-21) so users are not warned
+- [x] **Two-level BIOS report** (agreed 2026-09-21) so users are not warned
   about systems they do not play:
   - **Your library** (shown by default): only systems that have playable
     games — empty system folders do not count (today they do). Ordered
@@ -650,7 +650,7 @@ or wrong, including files inside ZIP archives.
     gamepad-operable.
   - Both levels use the same per-file detail (ZIP members, hashes) once the
     items above exist, e.g. "psx.zip: 5 of 7 variants, scph1001.bin missing".
-- [ ] BIOS URL rule is unchanged: only an existing BIOS is passed to
+- [x] BIOS URL rule is unchanged: only an existing BIOS is passed to
   EmulatorJS.
 
 **Acceptance:** fixtures cover present/missing/partial ZIPs, wrong hashes,
@@ -684,6 +684,14 @@ library file is ever modified.
    Enter/A).
 8. **Launcher badge** shows BIOS INCOMPLETE / UNKNOWN BIOS VERSION; PLAY is
    never blocked; only an existing BIOS file is passed to EmulatorJS.
+
+Implementation notes (2026-09-22): all 62 MD5 values came from the
+emulatorjs.org system pages (libretro docs were not needed); the DSi files
+have none and are checked for presence only. Only a readable BIOS file is
+passed to EmulatorJS (a damaged one is not), under its real name when only
+its capitals differ. The all-systems list shows each file's status per
+system (nes.zip can be fine for NES and incomplete for the Disk System).
+Real-browser check with real BIOS files pending with the user.
 
 ---
 

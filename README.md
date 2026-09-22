@@ -118,12 +118,15 @@ listed in Library Health.
 - playable games and files ignored by fallback ROM scanning;
 - gamelist entries whose ROM files are missing;
 - missing artwork/video references and games without preview media;
-- mapped, present, missing or failed BIOS checks;
+- BIOS in two levels: **your library** (only systems with playable games,
+  problems first) and **all systems** (one line; Enter/A or a click shows
+  every BIOS file with its contents), plus hints for common mistakes;
 - systems with no compatible EmulatorJS core mapping; and
 - ignored lines in `settings/lobby240p.conf` and problems with the library
   data file.
 
-Diagnostics never renames, moves, repairs, hashes or deletes library files.
+Diagnostics never renames, moves, repairs or deletes library files; BIOS
+files are only read and hashed.
 
 ### Where Lobby240p writes
 
@@ -319,7 +322,7 @@ file it needs.
 | `psx` / `ps1` | `psx.zip` | required | `scph5500.bin`, `scph5501.bin`, `scph5502.bin`, `PSXONPSP660.bin`, `scph101.bin`, `scph7001.bin`, `scph1001.bin` |
 | `3do` | `3do.zip` | required | `panafz1.bin`, `panafz10.bin`, `panafz10-norsa.bin`, `panafz10e-anvil.bin`, `panafz10e-anvil-norsa.bin`, `panafz1j.bin`, `panafz1j-norsa.bin`, `goldstar.bin`, `sanyotry.bin`, `3do_arcade_saot.bin` |
 | `segacd` | `segacd.zip` | required | `bios_CD_E.bin`, `bios_CD_U.bin`, `bios_CD_J.bin` |
-| `amiga` | `amiga.zip` | required | the `amiga-os-*.rom` Kickstart files listed on the EmulatorJS Amiga page |
+| `amiga` | `amiga.zip` | required | one or more Kickstart ROMs, named `amiga-os-*.rom` (Amiga Forever) or `kick*.A500` etc. as on the EmulatorJS Amiga page |
 | `nds` | `nds.zip` | required | `bios7.bin`, `bios9.bin`, `firmware.bin` (plus optional `dsi_*` files) |
 | `fds` | `nes.zip` | required | `disksys.rom` (and optionally `gamegenie.nes`) |
 | `lynx` / `atarilynx` | `lynxboot.img` | required | — |
@@ -335,11 +338,30 @@ file it needs.
 | `nes` / `famicom` | `nes.zip` | optional | `disksys.rom`, `gamegenie.nes` |
 | `snes` / `sfc` | `snes.zip` | optional | `BS-X.bin`, `STBIOS.bin` |
 
-The list was verified against the EmulatorJS system documentation on
-2026-09-21. Lobby240p currently checks only that the expected file exists; it
-does not yet validate hashes or ZIP members, so a corrupt or incorrect BIOS can
-still fail inside the emulator. A missing required BIOS is reported but does
-not block PLAY, because some cores can start many games without it.
+The list lives in `system/data/bios.json`, taken from the EmulatorJS system
+pages on 2026-09-22 (file names, notes and MD5 checksums; each entry links its
+source). Lobby240p reads ZIP contents and checks every file against the
+documented checksums (a file may have several accepted checksums):
+
+- **Missing / incomplete:** the file, or a member a system needs, is absent
+  (e.g. `nds.zip` without `bios9.bin`).
+- **Partial:** only some files of a "one of" group are present — for
+  PlayStation "2 of 3 region BIOS files (EU missing — European games may not
+  start)".
+- **Unknown version:** a file is present but matches no documented checksum;
+  it may still work.
+- **Unreadable:** not a ZIP, damaged, or packed in a way Lobby240p cannot
+  read (7z, RAR, ZIP64, encryption).
+
+Library Health also points at common mistakes: BIOS files loose in
+`games/bios/` instead of inside their ZIP, files in a subfolder or in
+`games/roms/<system>/`, double extensions (`psx.zip.zip`), other archive
+types, wrong capitals (the emulator's file names are case-sensitive), and a
+correct BIOS inside the ZIP under another name (found by checksum). The
+system logo shows a badge (REQUIRED/OPTIONAL BIOS MISSING, BIOS INCOMPLETE,
+BIOS PARTIAL, UNKNOWN BIOS VERSION, BIOS UNREADABLE) with details as a
+tooltip. A BIOS problem never blocks PLAY, because some cores can start many
+games without it; only a readable BIOS file is passed to EmulatorJS.
 
 ## Playing
 

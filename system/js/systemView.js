@@ -52,7 +52,7 @@ async function init() {
 
     // Theme metadata is optional; loadSystemLabels silently falls back to the
     // default label on its own.
-    await loadSystemLabels(state.systems.map((system) => system.id));
+    await Promise.all([loadSystemLabels(state.systems.map((system) => system.id)), loadBiosManifest()]);
     await settingsReady;
     await libraryStateReady;
     await runtimeReady;
@@ -350,25 +350,29 @@ function applyThemeAssets(systemId, info, generation) {
   logo.src = `${THEME_DATA_BASE}/logo/${systemId}.svg`;
 }
 
-// Checks whether the system needs a BIOS and, if so, whether the file really
-// exists under games/bios/ (via the existing /api/exists endpoint). Based on
-// the result it shows/hides the small warning badge and lets launchGame()
-// decide whether to send the bios parameter.
+const BIOS_BADGE_TEXT = Object.freeze({
+  incomplete: 'BIOS INCOMPLETE',
+  partial: 'BIOS PARTIAL',
+  'unknown-version': 'UNKNOWN BIOS VERSION',
+  unreadable: 'BIOS UNREADABLE',
+});
+
+// Asks the server's BIOS check (/api/bios?system=…) about the system's BIOS
+// file. A readable file is passed to EmulatorJS (under the name it really
+// has, in case only its capitals differ); the badge explains anything that
+// is not fine. PLAY is never blocked by a BIOS problem.
 async function checkBiosAvailability(systemId, info, generation) {
-  const biosPath = `/games/bios/${info.bios.file}`;
   let available = false;
   let checkFailed = false;
+  let result = null;
   try {
-    const res = await fetch('/api/exists', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: [biosPath] }),
-    });
-    const result = await readJsonResponse(res, 'BIOS check');
-    if (!result || typeof result !== 'object' || Array.isArray(result) || typeof result[biosPath] !== 'boolean') {
+    const biosKey = info.biosKey || systemId;
+    const res = await fetch(`/api/bios?system=${encodeURIComponent(biosKey)}`);
+    result = await readJsonResponse(res, 'BIOS check');
+    if (!result || typeof result !== 'object' || !result.system || !result.file) {
       throw createLoadError('shape', 'BIOS check returned an unexpected response');
     }
-    available = result[biosPath] === true;
+    available = result.file.present === true && !result.file.unreadable;
   } catch (e) {
     checkFailed = true;
     available = false; // if the check fails, be cautious and do not send it
@@ -383,14 +387,22 @@ async function checkBiosAvailability(systemId, info, generation) {
   if (!ownsSystemGeneration(generation, systemId)) return available;
 
   state.biosStatus = available ? 'present' : 'absent';
+  state.biosFileName = available ? (result.file.caseVariant || result.file.file) : null;
+  const status = checkFailed ? 'failed' : result.system.status;
+  const notes = checkFailed ? [] : [...(result.system.notes || []), ...(result.hints || []).map((hint) => hint.message)];
   if (checkFailed) {
     el.biosBadge.textContent = '⚠ BIOS CHECK FAILED';
-  } else if (!available) {
+  } else if (status === 'missing' || (!available && status !== 'unreadable')) {
     el.biosBadge.textContent = info.bios.required
       ? '⚠ REQUIRED BIOS MISSING'
       : '⚠ OPTIONAL BIOS MISSING';
+  } else if (BIOS_BADGE_TEXT[status]) {
+    const blocking = info.bios.required && (status === 'incomplete' || status === 'unreadable');
+    el.biosBadge.textContent = `${blocking ? '⚠ ' : ''}${BIOS_BADGE_TEXT[status]}`;
   }
-  el.biosBadge.hidden = available;
+  // Details (missing files, hints) as a tooltip; LIBRARY HEALTH lists them too.
+  el.biosBadge.title = notes.join('\n');
+  el.biosBadge.hidden = !checkFailed && status === 'present';
   updatePlayAvailability();
   return available;
 }

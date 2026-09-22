@@ -8,60 +8,58 @@ const vm = require('node:vm');
 
 const definitions = require('../system/js/systemDefinitions');
 
-function loadSystemMap() {
+const MANIFEST_TEXT = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'bios.json'), 'utf8');
+
+// systemMap.js fills BIOS_MAP from system/data/bios.json (Phase 6).
+async function loadSystemMap(fetchImpl = async (url) => {
+  assert.equal(url, 'data/bios.json');
+  return { ok: true, json: async () => JSON.parse(MANIFEST_TEXT) };
+}) {
   const context = vm.createContext({
     LobbySystemDefinitions: definitions,
-    fetch: async () => ({ ok: false }),
+    fetch: fetchImpl,
     DOMParser: class {},
+    console: { error() {} },
   });
   vm.runInContext(
     `${fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'systemMap.js'), 'utf8')}
-     ;globalThis.__bios = { BIOS_MAP, getSystemInfo };`,
+     ;globalThis.__bios = { BIOS_MAP, getSystemInfo, loadBiosManifest };`,
     context,
   );
+  await context.__bios.loadBiosManifest();
   return context.__bios;
 }
 
-test('every BIOS key used by a system definition exists in BIOS_MAP and vice versa', () => {
-  const { BIOS_MAP } = loadSystemMap();
+test('every BIOS key used by a system definition gets its file from the manifest', async () => {
+  const { BIOS_MAP } = await loadSystemMap();
   const usedKeys = new Set(Object.values(definitions.SYSTEM_DEFINITIONS)
     .map((definition) => definition.biosKey)
     .filter(Boolean));
-  for (const key of usedKeys) assert.ok(BIOS_MAP[key], `missing BIOS_MAP entry for ${key}`);
-  for (const key of Object.keys(BIOS_MAP)) assert.ok(usedKeys.has(key), `unused BIOS_MAP entry ${key}`);
-});
-
-test('BIOS entries are well formed: a plain file is its own content, an archive lists members', () => {
-  const { BIOS_MAP } = loadSystemMap();
+  assert.deepEqual(Object.keys(BIOS_MAP).sort(), [...usedKeys].sort());
   for (const [key, entry] of Object.entries(BIOS_MAP)) {
     assert.equal(typeof entry.file, 'string', key);
     assert.equal(typeof entry.required, 'boolean', key);
-    assert.ok(Array.isArray(entry.contents) && entry.contents.length > 0, key);
-    assert.equal(new Set(entry.contents).size, entry.contents.length, `${key} lists a file twice`);
-    if (entry.file.toLowerCase().endsWith('.zip')) {
-      assert.ok(entry.contents.every((name) => !name.toLowerCase().endsWith('.zip')), key);
-    } else {
-      assert.deepEqual([...entry.contents], [entry.file], key);
-    }
   }
 });
 
-test('verified 2026-09-21 details: PSX has seven variants, FDS requires its BIOS, Saturn is mapped', () => {
-  const { BIOS_MAP, getSystemInfo } = loadSystemMap();
-  assert.equal(BIOS_MAP.psx.contents.length, 7);
-  assert.ok(BIOS_MAP.psx.contents.includes('scph1001.bin'));
-  assert.equal(BIOS_MAP['3do'].contents.length, 10);
-
+test('manifest details: FDS requires nes.zip, NES does not, Saturn and Game Boy map as documented', async () => {
+  const { getSystemInfo } = await loadSystemMap();
   assert.deepEqual(
     { file: getSystemInfo('fds').bios.file, required: getSystemInfo('fds').bios.required },
     { file: 'nes.zip', required: true },
   );
   assert.equal(getSystemInfo('famicom').bios.required, false);
-  assert.ok(BIOS_MAP.fds.contents.includes('disksys.rom'));
-
   for (const id of ['saturn', 'segasaturn']) {
     assert.equal(getSystemInfo(id).bios.file, 'saturn_bios.bin', id);
     assert.equal(getSystemInfo(id).bios.required, false, id);
   }
   assert.equal(getSystemInfo('gbc').bios.file, getSystemInfo('gba').bios.file);
+  assert.equal(getSystemInfo('ps1').biosKey, 'psx');
+  assert.deepEqual([...getSystemInfo('ps1').aliases], ['ps1', 'psx']);
+});
+
+test('without the manifest no BIOS is mapped (and none is passed to EmulatorJS)', async () => {
+  const { BIOS_MAP, getSystemInfo } = await loadSystemMap(async () => ({ ok: false, status: 404 }));
+  assert.deepEqual(Object.keys(BIOS_MAP), []);
+  assert.equal(getSystemInfo('psx').bios, null);
 });

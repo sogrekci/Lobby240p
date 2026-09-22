@@ -10,82 +10,38 @@
 // cores.
 const { getSystemDefinition } = LobbySystemDefinitions;
 
-// BIOS files per system, verified on 2026-09-21 against the EmulatorJS system
-// pages (https://emulatorjs.org/docs/systems/<system>) and the EmulatorJS 4.2.3
-// source.
+// BIOS files per system come from system/data/bios.json (Phase 6), shared
+// with the server's BIOS check (biosCheck.js). Filled by loadBiosManifest().
 //
-// `file` is the single file Lobby240p looks for in games/bios/ and passes as
-// EJS_biosUrl. Where a system has several BIOS files (regions, hardware
-// models), `file` is a ZIP containing them: EmulatorJS 4.2.3 decompresses a
-// BIOS archive and writes every member, by base name, next to the core
-// (emulator.js downloadGameFile), so the core finds the file it needs. This
-// behavior is not described in the EmulatorJS options documentation; re-check
-// it whenever the pinned EmulatorJS version changes.
-//
-// `contents` lists the file names the EmulatorJS documentation gives for that
-// system (the members expected inside a ZIP, or the file itself). Lobby240p
-// only checks that `file` exists; member and hash checks arrive in Phase 6.
+// `file` is the single file Lobby240p passes as EJS_biosUrl. Where a system
+// has several BIOS files (regions, hardware models), `file` is a ZIP
+// containing them: EmulatorJS 4.2.3 decompresses a BIOS archive and writes
+// every member, by base name, next to the core (emulator.js
+// downloadGameFile), so the core finds the file it needs. This behavior is
+// not described in the EmulatorJS options documentation; re-check it
+// whenever the pinned EmulatorJS version changes.
 //
 // `required: true` means games generally do not start without it. Missing
 // required BIOS is reported but never blocks PLAY, because some cores fall
 // back to built-in HLE code (e.g. many PlayStation games run without BIOS).
-const BIOS_MAP = {
-  psx: {
-    file: 'psx.zip',
-    required: true,
-    contents: ['scph5500.bin', 'scph5501.bin', 'scph5502.bin', 'PSXONPSP660.bin', 'scph101.bin', 'scph7001.bin', 'scph1001.bin'],
-  },
-  '3do': {
-    file: '3do.zip',
-    required: true,
-    contents: [
-      'panafz1.bin', 'panafz10.bin', 'panafz10-norsa.bin', 'panafz10e-anvil.bin', 'panafz10e-anvil-norsa.bin',
-      'panafz1j.bin', 'panafz1j-norsa.bin', 'goldstar.bin', 'sanyotry.bin', '3do_arcade_saot.bin',
-    ],
-  },
-  segacd: { file: 'segacd.zip', required: true, contents: ['bios_CD_E.bin', 'bios_CD_U.bin', 'bios_CD_J.bin'] },
-  mastersystem: { file: 'mastersystem.zip', required: false, contents: ['bios_E.sms', 'bios_U.sms', 'bios_J.sms'] },
-  amiga: {
-    file: 'amiga.zip',
-    required: true,
-    contents: [
-      'amiga-os-120.rom', 'amiga-os-130.rom', 'amiga-os-204.rom', 'amiga-os-205-a600.rom', 'amiga-os-310-a600.rom',
-      'amiga-os-300-a1200.rom', 'amiga-os-310-a1200.rom', 'amiga-os-300-a4000.rom', 'amiga-os-310-a4000.rom',
-      'amiga-os-130-cdtv-ext.rom', 'amiga-os-310-cd32.rom', 'amiga-os-310-cd32-ext.rom',
-    ],
-  },
-  atari7800: { file: '7800 BIOS (U).rom', required: false, contents: ['7800 BIOS (U).rom'] },
-  lynx: { file: 'lynxboot.img', required: true, contents: ['lynxboot.img'] },
-  coleco: { file: 'colecovision.rom', required: true, contents: ['colecovision.rom'] },
-  megadrive: { file: 'bios_MD.bin', required: false, contents: ['bios_MD.bin'] },
-  gamegear: { file: 'bios.gg', required: false, contents: ['bios.gg'] },
-  segasaturn: { file: 'saturn_bios.bin', required: false, contents: ['saturn_bios.bin'] },
-  nds: {
-    file: 'nds.zip',
-    required: true,
-    // bios7/bios9/firmware are required; the DSi files are optional extras.
-    contents: ['bios7.bin', 'bios9.bin', 'firmware.bin', 'dsi_bios7.bin', 'dsi_bios9.bin', 'dsi_firmware.bin', 'dsi_nand.bin', 'dsi_sd_card.bin'],
-  },
-  c64: {
-    file: 'c64.zip',
-    required: false,
-    contents: ['JiffyDOS_C64.bin', 'JiffyDOS_1541-II.bin', 'JiffyDOS_1571_repl310654.bin', 'JiffyDOS_1581.bin'],
-  },
-  c128: {
-    file: 'c128.zip',
-    required: false,
-    contents: ['JiffyDOS_C128.bin', 'JiffyDOS_C64.bin', 'JiffyDOS_1541-II.bin', 'JiffyDOS_1571_repl310654.bin', 'JiffyDOS_1581.bin'],
-  },
-  // Game Boy, Game Boy Color and Game Boy Advance share one archive; the mGBA
-  // core can use all four files.
-  gb: { file: 'gb.zip', required: false, contents: ['gb_bios.bin', 'gbc_bios.bin', 'gba_bios.bin', 'sgb_bios.bin'] },
-  gba: { file: 'gb.zip', required: false, contents: ['gb_bios.bin', 'gbc_bios.bin', 'gba_bios.bin', 'sgb_bios.bin'] },
-  // nes.zip serves NES/Famicom (optional Game Genie) and the Famicom Disk
-  // System, which requires disksys.rom.
-  nes: { file: 'nes.zip', required: false, contents: ['disksys.rom', 'gamegenie.nes'] },
-  fds: { file: 'nes.zip', required: true, contents: ['disksys.rom', 'gamegenie.nes'] },
-  snes: { file: 'snes.zip', required: false, contents: ['BS-X.bin', 'STBIOS.bin'] },
-};
+const BIOS_MAP = {};
+
+async function loadBiosManifest() {
+  try {
+    const response = await fetch('data/bios.json');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const manifest = await response.json();
+    for (const entry of manifest?.files || []) {
+      for (const [systemId, rule] of Object.entries(entry.systems || {})) {
+        BIOS_MAP[systemId] = Object.freeze({ file: entry.file, required: rule.required === true });
+      }
+    }
+  } catch (error) {
+    // Without the manifest no BIOS is passed to EmulatorJS; games that need
+    // one report it in the player and LIBRARY HEALTH still checks on the server.
+    console.error('BIOS manifest could not be loaded:', error);
+  }
+}
 
 const THEME_METADATA_BASE = 'themes/default/systems_data/metadata';
 

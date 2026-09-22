@@ -45,7 +45,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,
   // but an invalid/404 URL makes it report "Network Error" and hang forever
   // (verified in emulator.js).
-  if (info.bios && state.biosStatus === 'present') params.set('bios', `/games/bios/${info.bios.file}`);
+  if (info.bios && state.biosStatus === 'present') params.set('bios', `/games/bios/${state.biosFileName || info.bios.file}`);
 
   // Presentation settings (settingsSchema.js, player.*).
   const setting = (key) => effectiveSetting(key, currentSystem.id, game.romPath);

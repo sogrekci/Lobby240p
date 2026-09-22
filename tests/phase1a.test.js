@@ -397,6 +397,7 @@ function createHarness(options = {}) {
     fetch: fetchImpl,
     getSystemInfo: infoFor,
     loadSystemLabels: async () => {},
+    loadBiosManifest: async () => {},
     parseGamelist: options.parseGamelist || ((text, base) => [{ name: text, romPath: `${base}/${text}.zip` }]),
     encodeUrlPath: (rawPath) => rawPath?.split('/').map(encodeURIComponent).join('/'),
     setInterval(callback) {
@@ -670,6 +671,17 @@ test('artwork falls back image to thumbnail to marquee to placeholder', () => {
   assert.equal(allFailHarness.elements.get('es-game-media').classList.contains('has-image'), false);
 });
 
+// An /api/bios?system=… answer (biosCheck.js).
+function biosAnswer(file, { present = true, status = present ? 'present' : 'missing', required = true, caseVariant = null, unreadable = null, notes = [], hints = [] } = {}) {
+  const payload = {
+    verified: '2026-09-22',
+    system: { file, required, status, notes },
+    file: { file, kind: 'zip', present, caseVariant, unreadable, members: [], systems: {} },
+    hints: hints.map((message) => ({ file, message })),
+  };
+  return { ok: true, status: 200, json: async () => payload };
+}
+
 test('BIOS checking gates launch, present BIOS is included, and absent BIOS is omitted', async () => {
   for (const available of [true, false]) {
     const biosLoad = deferred();
@@ -689,7 +701,7 @@ test('BIOS checking gates launch, present BIOS is included, and absent BIOS is o
     harness.api.launchGame(selected, biosInfo, harness.api.state.systemGeneration);
     assert.equal(harness.openCalls.length, 0);
 
-    biosLoad.resolve({ ok: true, status: 200, json: async () => ({ '/games/bios/psx.zip': available }) });
+    biosLoad.resolve(biosAnswer('psx.zip', { present: available }));
     await flushAsync();
     assert.equal(harness.api.state.biosStatus, available ? 'present' : 'absent');
     assert.equal(harness.elements.get('es-play-btn').disabled, false);
@@ -704,10 +716,7 @@ test('a stale BIOS response cannot mutate the active system BIOS state or badge'
   const bBios = deferred();
   const harness = createHarness({
     infoFor: (id) => ({ label: id, core: id, bios: { file: `${id}.zip`, required: true } }),
-    fetch: async (_url, request) => {
-      const biosPath = JSON.parse(request.body).paths[0];
-      return biosPath.endsWith('/A.zip') ? aBios.promise : bBios.promise;
-    },
+    fetch: async (url) => (url.endsWith('system=A') ? aBios.promise : bBios.promise),
   });
   harness.api.state.systems = [{ id: 'A', hasGamelist: true }, { id: 'B', hasGamelist: true }];
   harness.api.state.cache.A = { games: [game('A')] };
@@ -716,14 +725,14 @@ test('a stale BIOS response cannot mutate the active system BIOS state or badge'
   harness.api.renderSystem(1);
   await flushAsync();
 
-  aBios.resolve({ ok: true, status: 200, json: async () => ({ '/games/bios/A.zip': true }) });
+  aBios.resolve(biosAnswer('A.zip'));
   await flushAsync();
   assert.equal(harness.api.state.biosSystemId, 'B');
   assert.equal(harness.api.state.biosStatus, 'checking');
   assert.equal(harness.elements.get('es-bios-badge').hidden, false);
   assert.equal(harness.elements.get('es-bios-badge').textContent, 'BIOS CHECK…');
 
-  bBios.resolve({ ok: true, status: 200, json: async () => ({ '/games/bios/B.zip': false }) });
+  bBios.resolve(biosAnswer('B.zip', { present: false }));
   await flushAsync();
   assert.equal(harness.api.state.biosStatus, 'absent');
   assert.equal(harness.elements.get('es-bios-badge').hidden, false);
@@ -1442,11 +1451,7 @@ test('optional and required missing BIOS badges use accurate wording', async () 
   for (const required of [false, true]) {
     const harness = createHarness({
       infoFor: () => ({ label: 'A', core: 'A', bios: { file: 'A.zip', required } }),
-      fetch: async () => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ '/games/bios/A.zip': false }),
-      }),
+      fetch: async () => biosAnswer('A.zip', { present: false, required }),
     });
     harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
     harness.api.state.cache.A = { games: [game('A')], source: 'gamelist', error: null };
@@ -3011,4 +3016,51 @@ test('a slower save list for a previous game cannot change the current buttons',
   await pending;
   await flushAsync();
   assert.equal(harness.elements.get('es-continue-btn').hidden, false);
+});
+
+// ---------- Phase 6: BIOS badge ----------
+
+test('the BIOS badge explains incomplete, partial, unknown and unreadable BIOS without blocking PLAY', async () => {
+  const cases = [
+    [{ status: 'incomplete', notes: ['bios9.bin missing'] }, true, '⚠ BIOS INCOMPLETE', true],
+    [{ status: 'incomplete' }, false, 'BIOS INCOMPLETE', true],
+    [{ status: 'partial', notes: ['2 of 3 region BIOS files'] }, true, 'BIOS PARTIAL', true],
+    [{ status: 'unknown-version' }, true, 'UNKNOWN BIOS VERSION', true],
+    [{ status: 'unreadable', unreadable: 'No ZIP end of central directory found' }, true, '⚠ BIOS UNREADABLE', false],
+  ];
+  for (const [answer, required, text, passed] of cases) {
+    const harness = createHarness({
+      infoFor: () => ({ label: 'A', core: 'A', biosKey: 'a', bios: { file: 'A.zip', required } }),
+      fetch: async (url) => {
+        assert.equal(url, '/api/bios?system=a', 'asks by BIOS key');
+        return biosAnswer('A.zip', { required, ...answer });
+      },
+    });
+    harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
+    harness.api.state.cache.A = { games: [game('A')], source: 'gamelist', error: null };
+    harness.api.renderSystem(0);
+    await flushAsync();
+    const badge = harness.elements.get('es-bios-badge');
+    assert.equal(badge.textContent, text, answer.status);
+    assert.equal(badge.hidden, false);
+    assert.equal(badge.title, (answer.notes || []).join('\n'));
+    assert.equal(harness.elements.get('es-play-btn').disabled, false, 'never blocks PLAY');
+    harness.elements.get('es-play-btn').click();
+    assert.equal(harness.openCalls[0].url.includes('bios='), passed, `${answer.status}: passed to EmulatorJS`);
+  }
+});
+
+test('a BIOS file that differs only in capitals is passed under its real name', async () => {
+  const harness = createHarness({
+    infoFor: () => ({ label: 'A', core: 'A', biosKey: 'nds', bios: { file: 'nds.zip', required: true } }),
+    fetch: async () => biosAnswer('nds.zip', { caseVariant: 'NDS.ZIP', hints: ['Found "NDS.ZIP"; rename it.'] }),
+  });
+  harness.api.state.systems = [{ id: 'A', hasGamelist: true }];
+  harness.api.state.cache.A = { games: [game('A')], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  harness.elements.get('es-play-btn').click();
+  const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
+  assert.equal(query.get('bios'), '/games/bios/NDS.ZIP');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, true, 'present and complete');
 });

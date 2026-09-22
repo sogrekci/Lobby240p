@@ -39,6 +39,10 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   settings; a PRESS START screen where Safari keeps sound suspended. The popup
   window remains available as `player.mode=popup`.
 - Per-game settings (THIS GAME in SETTINGS) and total play time per game.
+- Full BIOS verification: `system/data/bios.json` (from the EmulatorJS system
+  pages, with MD5 checksums), ZIP member and checksum checks without
+  dependencies, a two-level BIOS report in Library Health (your library /
+  all systems), hints for common mistakes, and a detailed BIOS badge.
 - Mouse-free control: gamepad and keyboard on the start screen, shortcuts
   for library views, SETTINGS, LIBRARY HEALTH, Favorite and Surprise
   (L1/R1, Start, Select; PageUp/PageDown, M, H, F, R), and a controls help

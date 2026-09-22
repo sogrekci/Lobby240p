@@ -78,7 +78,7 @@ function sorted(values) {
   return [...values].sort((a, b) => a.localeCompare(b));
 }
 
-test('canonical folder aliases resolve to documented, case-sensitive EmulatorJS cores', () => {
+test('canonical folder aliases resolve to documented, case-sensitive EmulatorJS cores', async () => {
   const expected = {
     atari5200: 'a5200', famicom: 'nes', fds: 'nes', sfc: 'snes',
     megadrive: 'segaMD', genesis: 'segaMD', segamd: 'segaMD',
@@ -98,15 +98,17 @@ test('canonical folder aliases resolve to documented, case-sensitive EmulatorJS 
   assert.equal(definitionsApi.getSystemDefinition('segacd32x')?.core, null);
   assert.equal(definitionsApi.getSystemDefinition('unknown-system'), null);
 
+  const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'bios.json'), 'utf8'));
   const context = vm.createContext({
     LobbySystemDefinitions: definitionsApi,
-    fetch: async () => ({ ok: false }),
+    fetch: async () => ({ ok: true, json: async () => manifest }),
     DOMParser: class {},
   });
   vm.runInContext(
     fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'systemMap.js'), 'utf8'),
     context,
   );
+  await context.loadBiosManifest();
   assert.equal(context.getSystemInfo('atari5200').core, 'a5200');
   assert.equal(context.getSystemInfo('segamd').core, 'segaMD');
   assert.equal(context.getSystemInfo('famicom').bios.file, 'nes.zip');

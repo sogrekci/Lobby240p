@@ -35,6 +35,7 @@ const state = {
   playerPollId: null,
   biosSystemId: null,
   biosStatus: 'unknown', // unknown/checking/present/absent/not-needed
+  biosFileName: null, // the BIOS file's real name in games/bios/ when present
   initializationGeneration: 0,
   initializing: false,
   statusGeneration: 0,

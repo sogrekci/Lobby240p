@@ -69,6 +69,10 @@ n/a.
     the SAVES list (L / R2) start from the chosen state, also in popup mode;
     deleting needs a second press; Export/Import Save File round-trips;
     saves survive clearing browser data.
+16. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
+    renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and
+    ALL SYSTEMS (Enter/A expands) with the right statuses and hints; the
+    system badge matches; PLAY still works; nothing under `games/` changes.
 
 ### Gamepad (standard mapping)
 

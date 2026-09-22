@@ -1,0 +1,113 @@
+// Browser client for the save store API (/api/saves…, server.js +
+// saveStore.js), shared by the player page and the launcher. Every function
+// takes the game as { systemId, romPath }; fetch can be injected for tests.
+(function exposeSavesClient(root, factory) {
+  'use strict';
+
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.LobbySavesClient = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function createSavesClientApi() {
+  'use strict';
+
+  function query(game, extra = {}) {
+    const params = new URLSearchParams({ system: game.systemId, rom: game.romPath });
+    for (const [key, value] of Object.entries(extra)) {
+      if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    }
+    return params.toString();
+  }
+
+  async function readJson(response, label) {
+    let body = null;
+    try {
+      body = await response.json();
+    } catch (error) {
+      // Reported below with the status.
+    }
+    if (!response.ok) {
+      const error = new Error(`${label} failed (HTTP ${response.status})${body?.error ? `: ${body.error}` : ''}`);
+      error.status = response.status;
+      error.code = body?.code || null;
+      throw error;
+    }
+    return body;
+  }
+
+  function toBytes(value) {
+    if (value instanceof Uint8Array) return value;
+    if (value instanceof ArrayBuffer) return new Uint8Array(value);
+    if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+    throw new TypeError('Expected binary data');
+  }
+
+  function create(fetchImpl = (...args) => globalThis.fetch(...args)) {
+    async function list(game) {
+      return readJson(await fetchImpl(`/api/saves?${query(game)}`), 'Save list');
+    }
+
+    // kind: 'manual' | 'autosave'; screenshot: { bytes, format } or null.
+    async function saveState(game, { state, screenshot = null, kind = 'manual', name = '', keep = null }) {
+      const stateBytes = toBytes(state);
+      const shotBytes = screenshot?.bytes ? toBytes(screenshot.bytes) : null;
+      const headers = { 'Content-Type': 'application/octet-stream' };
+      let body = stateBytes;
+      if (shotBytes && shotBytes.length > 0) {
+        body = new Uint8Array(shotBytes.length + stateBytes.length);
+        body.set(shotBytes, 0);
+        body.set(stateBytes, shotBytes.length);
+        headers['X-Screenshot-Bytes'] = String(shotBytes.length);
+        headers['X-Screenshot-Type'] = screenshot.format === 'jpg' ? 'jpeg' : String(screenshot.format || 'png');
+      }
+      const response = await fetchImpl(`/api/saves/state?${query(game, { kind, name, keep })}`, {
+        method: 'POST', headers, body,
+      });
+      return readJson(response, 'Save state');
+    }
+
+    function stateUrl(game, id) {
+      return `/api/saves/state?${query(game, { id })}`;
+    }
+
+    function screenshotUrl(game, id) {
+      return `/api/saves/screenshot?${query(game, { id })}`;
+    }
+
+    async function readState(game, id) {
+      const response = await fetchImpl(stateUrl(game, id));
+      if (!response.ok) await readJson(response, 'Load state');
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    async function deleteState(game, id) {
+      return readJson(await fetchImpl(stateUrl(game, id), { method: 'DELETE' }), 'Delete state');
+    }
+
+    async function saveSav(game, { data, fileName = '', name = '' }) {
+      const response = await fetchImpl(`/api/saves/sav?${query(game, { file: fileName, name })}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: toBytes(data),
+      });
+      return readJson(response, 'Export save file');
+    }
+
+    // The newest exported save file, or null when there is none.
+    async function readNewestSav(game) {
+      const response = await fetchImpl(`/api/saves/sav?${query(game)}`);
+      if (response.status === 404) return null;
+      if (!response.ok) await readJson(response, 'Import save file');
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav });
+  }
+
+  // "2026-09-23 14:05" in local time: unambiguous in every language.
+  function formatSaveTime(timestamp) {
+    const date = new Date(timestamp);
+    if (!Number.isFinite(date.getTime())) return '';
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  return Object.freeze({ create, formatSaveTime });
+}));

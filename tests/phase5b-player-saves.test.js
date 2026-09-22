@@ -1,0 +1,305 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const SavesClient = require('../system/js/savesClient');
+const EmulatorAdapter = require('../system/js/emulatorAdapter');
+
+const source = (name) => fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
+const GAME = { systemId: 'nes', romPath: '/games/roms/nes/Game (USA).nes' };
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+// ---------- savesClient ----------
+
+test('the saves client builds game queries and frames screenshot + state in one body', async () => {
+  const calls = [];
+  const client = SavesClient.create(async (url, init = {}) => {
+    calls.push({ url, init });
+    return jsonResponse({ entry: { id: 'x' }, states: [] });
+  });
+  await client.saveState(GAME, {
+    state: new Uint8Array([9, 9, 9]),
+    screenshot: { bytes: new Uint8Array([1, 2]), format: 'jpg' },
+    kind: 'autosave',
+    name: 'Game',
+    keep: 7,
+  });
+  const { url, init } = calls[0];
+  const query = new URLSearchParams(url.split('?')[1]);
+  assert.equal(url.split('?')[0], '/api/saves/state');
+  assert.deepEqual([query.get('system'), query.get('rom'), query.get('kind'), query.get('keep')], ['nes', GAME.romPath, 'autosave', '7']);
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers['X-Screenshot-Bytes'], '2');
+  assert.equal(init.headers['X-Screenshot-Type'], 'jpeg');
+  assert.deepEqual([...init.body], [1, 2, 9, 9, 9]);
+
+  await client.saveState(GAME, { state: new Uint8Array([5]) });
+  assert.equal(calls[1].init.headers['X-Screenshot-Bytes'], undefined, 'no screenshot, no framing');
+  assert.equal(new URLSearchParams(calls[1].url.split('?')[1]).has('keep'), false);
+});
+
+test('the saves client reports server errors and treats a missing save file as none', async () => {
+  const client = SavesClient.create(async (url) => (url.startsWith('/api/saves/sav')
+    ? new Response('', { status: 404 })
+    : jsonResponse({ error: 'damaged', code: 'damaged-index' }, 409)));
+  await assert.rejects(client.list(GAME), (error) => error.status === 409 && error.code === 'damaged-index');
+  assert.equal(await client.readNewestSav(GAME), null);
+  assert.equal(SavesClient.formatSaveTime(new Date(2026, 8, 23, 4, 5).getTime()), '2026-09-23 04:05');
+  assert.equal(SavesClient.formatSaveTime(NaN), '');
+});
+
+// ---------- emulatorAdapter ----------
+
+function fakeEmulator() {
+  const calls = [];
+  const files = new Map();
+  const emulator = {
+    paused: false,
+    capture: { photo: { source: 'canvas', format: 'png', upscale: 1 } },
+    pause() { calls.push('pause'); },
+    play() { calls.push('play'); },
+    takeScreenshot: async (...args) => {
+      calls.push(['shot', ...args]);
+      return { blob: new Blob([new Uint8Array([7, 7])]), format: 'png' };
+    },
+    gameManager: {
+      getState: () => new Uint8Array([4, 2]),
+      loadState: (bytes) => calls.push(['load', [...bytes]]),
+      getSaveFilePath: () => '/data/saves/game.srm',
+      loadSaveFiles: () => calls.push('loadSaveFiles'),
+      FS: {
+        analyzePath: (p) => ({ exists: files.has(p) }),
+        mkdir: (p) => files.set(p, 'dir'),
+        unlink: (p) => files.delete(p),
+        writeFile: (p, data) => files.set(p, [...data]),
+      },
+    },
+  };
+  return { emulator, calls, files };
+}
+
+test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, saveFile: false });
+  assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
+  const empty = EmulatorAdapter.create(() => ({}));
+  assert.throws(() => empty.getState(), /does not provide "state"/);
+  assert.equal(await empty.screenshot(), null);
+  empty.pause();
+  assert.equal(empty.saveFileName(), '');
+
+  const { emulator, calls, files } = fakeEmulator();
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, saveFile: true });
+  assert.deepEqual([...adapter.getState()], [4, 2]);
+  adapter.loadState(new Uint8Array([1]));
+  const shot = await adapter.screenshot();
+  assert.deepEqual([[...shot.bytes], shot.format], [[7, 7], 'png']);
+  assert.deepEqual(calls.find((call) => call[0] === 'shot'), ['shot', 'canvas', 'png', 1], 'EmulatorJS capture settings');
+  adapter.pause();
+  adapter.resume();
+  assert.equal(adapter.saveFileName(), 'game.srm');
+  adapter.importSaveFile(new Uint8Array([3]));
+  assert.deepEqual(files.get('/data/saves/game.srm'), [3]);
+  assert.equal(files.get('/data'), 'dir');
+  assert.ok(calls.includes('loadSaveFiles'));
+  assert.deepEqual(calls.filter((call) => typeof call === 'string'), ['pause', 'play', 'loadSaveFiles']);
+});
+
+// ---------- playerSaves (player page) ----------
+
+class FakeNode {
+  constructor(tagName = 'div', id = '') {
+    this.tagName = tagName.toUpperCase();
+    this.id = id;
+    this.children = [];
+    this.attributes = new Map();
+    this.listeners = {};
+    this.textContent = '';
+    this.className = '';
+    const classes = new Set();
+    this.classList = {
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+      contains: (name) => classes.has(name) || this.className.split(' ').includes(name),
+    };
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
+  querySelector() { return null; }
+  focus() {}
+}
+
+function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states = [], savBytes = null } = {}) {
+  const nodes = new Map(['player-toast', 'states-overlay', 'states-list'].map((id) => [id, new FakeNode('div', id)]));
+  const windowListeners = {};
+  const requests = [];
+  const frames = [];
+  let pad = null;
+  const serverStates = [...states];
+  const fetchImpl = async (url, init = {}) => {
+    requests.push({ url, method: init.method || 'GET', init });
+    const pathname = url.split('?')[0];
+    const params = new URLSearchParams(url.split('?')[1]);
+    if (pathname === '/api/saves') return jsonResponse({ states: serverStates, savs: [] });
+    if (pathname === '/api/saves/state' && init.method === 'POST') {
+      return jsonResponse({ entry: { id: 'new', kind: params.get('kind') }, states: serverStates });
+    }
+    if (pathname === '/api/saves/state' && init.method === 'DELETE') {
+      serverStates.splice(serverStates.findIndex((entry) => entry.id === params.get('id')), 1);
+      return jsonResponse({ states: serverStates });
+    }
+    if (pathname === '/api/saves/state') return new Response(new Uint8Array([8, params.get('id').length]));
+    if (pathname === '/api/saves/sav' && init.method === 'POST') return jsonResponse({ entry: { id: 's' }, savs: [] });
+    if (pathname === '/api/saves/sav') return savBytes ? new Response(savBytes) : new Response('', { status: 404 });
+    return new Response('', { status: 500 });
+  };
+  const context = vm.createContext({
+    console: { log() {}, warn() {}, error() {} },
+    URLSearchParams, Response, Blob, Uint8Array, ArrayBuffer, Date, Promise, Error, Number, String, Object,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    fetch: fetchImpl,
+    document: {
+      getElementById: (id) => nodes.get(id) || null,
+      createElement: (tag) => new FakeNode(tag),
+    },
+    navigator: { getGamepads: () => [pad] },
+    requestAnimationFrame: (callback) => { frames.push(callback); return frames.length; },
+    cancelAnimationFrame: () => {},
+    addEventListener: (type, listener) => { (windowListeners[type] ||= []).push(listener); },
+    removeEventListener: (type, listener) => {
+      windowListeners[type] = (windowListeners[type] || []).filter((entry) => entry !== listener);
+    },
+    focus: () => {},
+    EJS_emulator: emulator,
+  });
+  vm.runInContext(source('savesClient.js'), context);
+  vm.runInContext(source('emulatorAdapter.js'), context);
+  vm.runInContext(source('playerSaves.js'), context);
+  context.LobbyPlayerSaves.install({ systemId: GAME.systemId, romPath: GAME.romPath, name: 'Game', keep: '10' });
+  const key = (name, extra = {}) => {
+    const event = {
+      type: 'keydown', key: name, repeat: false, stopped: false, prevented: false,
+      stopImmediatePropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; }, ...extra,
+    };
+    for (const listener of windowListeners.keydown || []) listener(event);
+    return event;
+  };
+  const runFrames = () => {
+    const pending = frames.splice(0);
+    pending.forEach((callback) => callback());
+  };
+  return {
+    context, nodes, requests, key, runFrames,
+    setPad(buttons) { pad = { mapping: 'standard', buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.includes(i) })) }; },
+    toast: () => nodes.get('player-toast').textContent,
+    rows: () => nodes.get('states-list').children,
+    overlayOpen: () => nodes.get('states-overlay').classList.contains('open'),
+  };
+}
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('in-game Save State stores the state with a screenshot and confirms it', async () => {
+  const harness = createPlayerSavesHarness();
+  harness.context.EJS_onSaveState({ screenshot: undefined, format: 'png', state: new Uint8Array([5, 5]) });
+  await flush();
+  await flush();
+  const post = harness.requests.find((request) => request.method === 'POST');
+  assert.ok(post, 'posted to the save store');
+  assert.equal(post.init.headers['X-Screenshot-Bytes'], '2', 'the adapter supplied the screenshot');
+  assert.equal(harness.toast(), 'STATE SAVED');
+});
+
+test('Load State opens a paused overlay; Enter loads the selected state and resumes', async () => {
+  const fake = fakeEmulator();
+  const harness = createPlayerSavesHarness({
+    emulator: fake.emulator,
+    states: [
+      { id: 'autosave', kind: 'autosave', savedAt: 2000, screenshot: 'png' },
+      { id: '0000000001000-abcd', kind: 'manual', savedAt: 1000, screenshot: null },
+    ],
+  });
+  harness.context.EJS_onLoadState();
+  await flush();
+  assert.ok(harness.overlayOpen());
+  assert.ok(fake.calls.includes('pause'), 'the game is paused under the overlay');
+  assert.equal(harness.rows().length, 2);
+  assert.match(harness.rows()[0].children[1].textContent, /^AUTOSAVE · /);
+  assert.equal(harness.rows()[0].children[0].tagName, 'IMG');
+  assert.equal(harness.rows()[1].children[0].tagName, 'DIV', 'no screenshot, placeholder box');
+
+  const blocked = harness.key('a');
+  assert.ok(blocked.stopped, 'keys never reach EmulatorJS while the overlay is open');
+  harness.key('ArrowDown');
+  harness.key('Enter');
+  await flush();
+  await flush();
+  assert.equal(harness.overlayOpen(), false);
+  assert.deepEqual(fake.calls.find((call) => call[0] === 'load'), ['load', [8, '0000000001000-abcd'.length]]);
+  assert.ok(fake.calls.includes('play'), 'the game resumes');
+  assert.equal(harness.toast(), 'STATE LOADED');
+});
+
+test('deleting from the overlay needs a second press and the gamepad drives the list', async () => {
+  const harness = createPlayerSavesHarness({
+    states: [
+      { id: '0000000000002-aaaa', kind: 'manual', savedAt: 2, screenshot: null },
+      { id: '0000000000001-bbbb', kind: 'manual', savedAt: 1, screenshot: null },
+    ],
+  });
+  harness.context.EJS_onLoadState();
+  await flush();
+  harness.key('Delete');
+  assert.equal(harness.rows()[0].children[1].textContent, 'PRESS DEL / X AGAIN TO DELETE');
+  assert.equal(harness.requests.some((request) => request.method === 'DELETE'), false);
+  harness.key('x');
+  await flush();
+  await flush();
+  assert.equal(harness.requests.filter((request) => request.method === 'DELETE').length, 1);
+  assert.equal(harness.rows().length, 1);
+
+  harness.setPad([1]);
+  harness.runFrames(); // records the held button only
+  assert.ok(harness.overlayOpen());
+  harness.setPad([]);
+  harness.runFrames();
+  harness.setPad([1]);
+  harness.runFrames();
+  assert.equal(harness.overlayOpen(), false, 'B closes the overlay');
+});
+
+test('without the adapter Load State explains itself instead of opening', () => {
+  const harness = createPlayerSavesHarness({ emulator: {} });
+  harness.context.EJS_onLoadState();
+  assert.equal(harness.overlayOpen(), false);
+  assert.equal(harness.toast(), 'LOADING STATES IS NOT AVAILABLE IN THIS EMULATORJS VERSION');
+});
+
+test('save files are exported to disk and the newest one is imported', async () => {
+  const fake = fakeEmulator();
+  let harness = createPlayerSavesHarness({ emulator: fake.emulator, savBytes: new Uint8Array([6, 6]) });
+  harness.context.EJS_onSaveSave({ save: new Uint8Array([1]) });
+  await flush();
+  await flush();
+  const post = harness.requests.find((request) => request.url.startsWith('/api/saves/sav') && request.method === 'POST');
+  assert.equal(new URLSearchParams(post.url.split('?')[1]).get('file'), 'game.srm');
+  assert.equal(harness.toast(), 'SAVE FILE EXPORTED');
+
+  await harness.context.EJS_onLoadSave();
+  assert.deepEqual(fake.files.get('/data/saves/game.srm'), [6, 6]);
+  assert.equal(harness.toast(), 'SAVE FILE IMPORTED');
+
+  harness = createPlayerSavesHarness({ emulator: fakeEmulator().emulator });
+  await harness.context.EJS_onLoadSave();
+  assert.equal(harness.toast(), 'NO EXPORTED SAVE FILE FOR THIS GAME');
+});

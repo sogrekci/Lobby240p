@@ -10,6 +10,7 @@ const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 const SettingsConf = require('../system/js/settingsConf');
 const SettingsSchema = require('../system/js/settingsSchema');
 const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
+const EmulatorAdapter = require('../system/js/emulatorAdapter');
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
 // Each file is evaluated as its own script, exactly like separate <script>
@@ -2601,10 +2602,11 @@ test('the EmulatorJS state adapter is available only when gameManager provides b
   assert.equal(harness.api.playerEmulatorAdapter(), null, 'no emulator yet');
 
   const calls = [];
-  iframe.contentWindow = { EJS_emulator: { gameManager: { getState: () => new Uint8Array([1, 2]) } } };
+  const emulator = { gameManager: { getState: () => new Uint8Array([1, 2]) } };
+  iframe.contentWindow = { LobbyPlayerSaves: { adapter: EmulatorAdapter.create(() => emulator) } };
   assert.equal(harness.api.playerEmulatorAdapter(), null, 'loadState missing');
 
-  iframe.contentWindow.EJS_emulator.gameManager.loadState = (data) => calls.push(data);
+  emulator.gameManager.loadState = (data) => calls.push(data);
   const adapter = harness.api.playerEmulatorAdapter();
   assert.deepEqual([...adapter.getState()], [1, 2]);
   adapter.loadState('state');

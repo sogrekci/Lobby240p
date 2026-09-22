@@ -1,0 +1,117 @@
+// The only code that touches EmulatorJS internals (the controlled exception
+// to "documented EmulatorJS options only", TODO.md Phase 5 decision 6 and
+// 5b decision 2). Everything here is feature-detected at call time: a missing
+// function makes the matching capability false and the feature built on it
+// is hidden or reports that it is unavailable. Written against the 4.2.3 source.
+//
+//   state      gameManager.getState() / loadState(bytes)   SAVE & EXIT, autosave, loading
+//   screenshot takeScreenshot(source, format, upscale)      pictures in the save list
+//              (4.2.3 hands EJS_onSaveState an undefined screenshot)
+//   pause      pause() / play()                             game halted under menus
+//   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
+(function exposeEmulatorAdapter(root, factory) {
+  'use strict';
+
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.LobbyEmulatorAdapter = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function createEmulatorAdapterApi() {
+  'use strict';
+
+  const isFunction = (value) => typeof value === 'function';
+
+  // getEmulator returns the EmulatorJS instance (window.EJS_emulator) or null.
+  function create(getEmulator) {
+    function emulator() {
+      try {
+        return getEmulator() || null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function manager() {
+      return emulator()?.gameManager || null;
+    }
+
+    function capabilities() {
+      const ejs = emulator();
+      const gm = ejs?.gameManager;
+      return {
+        state: isFunction(gm?.getState) && isFunction(gm?.loadState),
+        screenshot: isFunction(ejs?.takeScreenshot),
+        pause: isFunction(ejs?.pause) && isFunction(ejs?.play),
+        saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
+          isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
+      };
+    }
+
+    function needs(capability) {
+      if (!capabilities()[capability]) throw new Error(`EmulatorJS does not provide "${capability}"`);
+    }
+
+    function getState() {
+      needs('state');
+      return manager().getState();
+    }
+
+    function loadState(bytes) {
+      needs('state');
+      manager().loadState(bytes);
+    }
+
+    // Resolves { bytes: Uint8Array, format } using EmulatorJS's own capture
+    // settings, or null when screenshots are unavailable or fail.
+    async function screenshot() {
+      const ejs = emulator();
+      if (!capabilities().screenshot) return null;
+      try {
+        const photo = ejs.capture?.photo || {};
+        const result = await ejs.takeScreenshot(photo.source, photo.format, photo.upscale);
+        const blob = result?.blob || result?.screenshot;
+        if (!blob || !isFunction(blob.arrayBuffer)) return null;
+        return { bytes: new Uint8Array(await blob.arrayBuffer()), format: result.format || 'png' };
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function pause() {
+      if (capabilities().pause) emulator().pause();
+    }
+
+    function resume() {
+      if (capabilities().pause) emulator().play();
+    }
+
+    function saveFileName() {
+      if (!capabilities().saveFile) return '';
+      try {
+        return String(manager().getSaveFilePath()).split('/').pop() || '';
+      } catch (error) {
+        return '';
+      }
+    }
+
+    // Mirrors EmulatorJS's own Import Save File: write the file where the
+    // core expects it, then reload save files.
+    function importSaveFile(bytes) {
+      needs('saveFile');
+      const gm = manager();
+      const filePath = String(gm.getSaveFilePath());
+      let dir = '';
+      for (const part of filePath.split('/').slice(0, -1)) {
+        if (!part) continue;
+        dir += `/${part}`;
+        if (!gm.FS.analyzePath(dir).exists) gm.FS.mkdir(dir);
+      }
+      if (gm.FS.analyzePath(filePath).exists && isFunction(gm.FS.unlink)) gm.FS.unlink(filePath);
+      gm.FS.writeFile(filePath, bytes);
+      gm.loadSaveFiles();
+    }
+
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, saveFileName, importSaveFile });
+  }
+
+  return Object.freeze({ create });
+}));

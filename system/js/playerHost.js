@@ -55,22 +55,17 @@ function focusPlayerFrame() {
   }
 }
 
-// The one controlled exception to "documented EmulatorJS options only"
-// (TODO.md, Phase 5 decision 6): EmulatorJS's internal gameManager state
-// functions. Checked at run time; null means the features built on it
-// (SAVE & EXIT, autosave, in-game loading) stay hidden.
+// The player page's EmulatorJS adapter (emulatorAdapter.js, the only code
+// touching EmulatorJS internals) when it can read and load states; null means
+// the features built on it (SAVE & EXIT, autosave) stay hidden.
 function playerEmulatorAdapter() {
-  let manager;
+  let adapter;
   try {
-    manager = playerSession.iframe?.contentWindow?.EJS_emulator?.gameManager;
+    adapter = playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter;
   } catch (error) {
     return null;
   }
-  if (!manager || typeof manager.getState !== 'function' || typeof manager.loadState !== 'function') return null;
-  return Object.freeze({
-    getState: () => manager.getState(),
-    loadState: (data) => manager.loadState(data),
-  });
+  return adapter?.capabilities?.().state ? adapter : null;
 }
 
 function showPlayerControls() {

@@ -17,7 +17,7 @@
   'use strict';
 
   const LEVELS = Object.freeze(['global', 'system', 'game']);
-  const CATEGORIES = Object.freeze(['display', 'player', 'runtime', 'general']);
+  const CATEGORIES = Object.freeze(['display', 'player', 'saves', 'runtime', 'general']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // labels: optional display names for enum values
@@ -139,6 +139,17 @@
       category: 'player',
       label: 'Confirm game exit',
       help: 'Ask EXIT or CANCEL before leaving a game. Off: the exit button or hold leaves at once.',
+    },
+    {
+      key: 'saves.keepStates',
+      type: 'integer',
+      min: 1,
+      max: 50,
+      default: 10,
+      levels: ['global'],
+      category: 'saves',
+      label: 'Save states kept',
+      help: 'Manual save states kept per game; the oldest is removed. The autosave slot is separate.',
     },
     {
       key: 'emulatorjs.source',

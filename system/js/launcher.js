@@ -30,6 +30,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
   const gameId = LobbyGameIdentity.createGameId(info.core, game.romPath);
   const params = new URLSearchParams({
     core: info.core,
+    system: currentSystem.id,
     rom: game.romPath,
     name: game.name,
     gameId: String(gameId),
@@ -51,6 +52,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration) {
   params.set('host', inline ? 'inline' : 'popup');
   params.set('shader', String(setting('player.shader') || 'none'));
   params.set('volume', String(setting('player.volume') ?? 50));
+  params.set('keep', String(setting('saves.keepStates') ?? 10));
   if (fullscreen && !inline) params.set('fullscreen', '1');
 
   if (inline) {

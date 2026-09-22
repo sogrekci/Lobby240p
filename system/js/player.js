@@ -7,6 +7,9 @@ const core = params.get('core');
 const name = params.get('name') || 'Game';
 const bios = params.get('bios'); // /games/bios/<file name>; sent only when that system's BIOS exists
 const gameId = Number(params.get('gameId'));
+// Save states on disk (playerSaves.js) need the library identity of the game.
+const systemId = params.get('system');
+const keepStates = params.get('keep');
 
 // Thanks to URLSearchParams, `rom`/`bios` come back exactly as the raw
 // (unencoded) file path, even when it contains characters such as "%" or
@@ -105,6 +108,9 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   window.EJS_onGameStart = () => notifyHost('started');
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
+  if (systemId && window.LobbyPlayerSaves) {
+    window.LobbyPlayerSaves.install({ systemId, romPath: rom, name, keep: keepStates });
+  }
 
   // The PSP (ppsspp) core requires EJS_threads = true, which needs
   // SharedArrayBuffer. server.js always serves player.html with COOP/COEP

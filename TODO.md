@@ -840,11 +840,17 @@ on 2026-09-21).
   - [x] One shared TV for every system (`player.consoleTv`, default the NES
     television, taken from the Famicom picture where nothing covers it),
     after the user found some TVs too small.
-  - [ ] Group B handhelds: gb, gbc, gba, gamegear, ngp, psp, lynx.
+  - [x] Group B handhelds: gb, gbc, gba, gamegear, ngp, psp, lynx. A handheld
+    frame is the device itself (tv box = content box, photographed size, no
+    shared TV); the cartridge or box beside it is cropped away so the screen
+    stays as large as the device allows.
   - [ ] NDS: try a top-screen crop.
   - Not planned: jaguar, colecovision, wonderswan, wonderswancolor (user
     decision); arcade systems use the placeholder until the user picks an
     arcade frame.
+  - [ ] Systems without a picture: draw the shared TV alone once the pack is
+    installed (no licence problem: the user downloaded the pictures, we never
+    ship them), keeping the SVG CRT TV for when it is not.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

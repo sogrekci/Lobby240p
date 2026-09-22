@@ -36,6 +36,8 @@ test('every console frame names a pinned file and fits its picture', () => {
     assert.ok(inside(frame.tv, image), `${key}: tv`);
     assert.ok(inside(frame.content, image), `${key}: content`);
     assert.ok(inside(frame.screen, frame.tv), `${key}: screen inside the TV`);
+    // A handheld is its own frame: the device fills the content box.
+    if (frame.handheld) assert.deepEqual(frame.content, frame.tv, `${key}: handheld content`);
     for (const occluder of frame.occluders || []) {
       const entry = Array.isArray(occluder) ? { points: occluder } : occluder;
       assert.ok(entry.points.length >= 3, key);
@@ -136,12 +138,20 @@ test('every manifest frame lays out with the screen inside the canvas', () => {
   for (const [key, frame] of Object.entries(MANIFEST.frames)) {
     const { canvas, screen, layers } = ConsoleFrames.layout(frame);
     assert.ok(inside(screen, canvas), key);
-    // With the shared NES TV every system shows the same, covering TV.
+    assert.equal(layers.filter((layer) => layer.kind === 'tv').length, 1, key);
+    if (frame.handheld) {
+      // The device is the whole frame: nothing is drawn in front of it, and
+      // it keeps its photographed size.
+      assert.equal(layers.some((layer) => layer.kind === 'front'), false, key);
+      assert.deepEqual(canvas, frame.tv, key);
+      assert.deepEqual(screen, frame.screen, key);
+      continue;
+    }
+    // With the shared NES TV every console shows the same, covering TV.
     const shared = ConsoleFrames.layout(frame, { tvFrame: ConsoleFrames.tvFrameFor(MANIFEST, 'nes') });
     const tv = shared.layers.find((layer) => layer.kind === 'tv');
     assert.ok(inside(shared.screen, shared.canvas), `${key} (shared TV)`);
     assert.ok(tv.dest[2] >= frame.tv[2] && tv.dest[3] >= frame.tv[3], `${key}: the shared TV covers the own TV`);
-    assert.equal(layers.filter((layer) => layer.kind === 'tv').length, 1, key);
     assert.equal(layers.at(-1).kind, 'front', key);
   }
 });

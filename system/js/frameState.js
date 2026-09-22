@@ -59,7 +59,8 @@ function installedConsoleFrame(systemId) {
   if (!state.frames.loaded) return null;
   const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);
   if (!frame || !state.frames.installed.includes(frame.file)) return null;
-  const choice = effectiveSetting('player.consoleTv', systemId) || 'nes';
+  // A handheld is its own frame: it has no television to replace.
+  const choice = frame.handheld ? 'own' : (effectiveSetting('player.consoleTv', systemId) || 'nes');
   const tvFrame = choice === 'own' ? null : LobbyConsoleFrames.tvFrameFor(state.frames.manifest, choice);
   const shared = tvFrame && tvFrame.key !== frame.key && state.frames.installed.includes(tvFrame.file) ? tvFrame : null;
   return { frame, url: frameUrl(frame.file), tvFrame: shared, tvUrl: shared ? frameUrl(shared.file) : null };

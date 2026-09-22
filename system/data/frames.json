@@ -3,7 +3,7 @@
   "pack": {"id": "ckau", "name": "Console frames (ckau-book)", "repo": "CkauNui/ckau-book-addons-Colorful-4K-Images", "commit": "5a23cf5e71f9924ae97804f60259bd81e8109a7f", "path": "ckau-book-addons/_inc/arts/4K/", "license": "CC BY-NC-SA 4.0", "credit": "Console art by Ckau (@CkauNui) and contributors, ckau-book EmulationStation theme; most console photos from the Vanamo Online Game Museum (Evan-Amos)."},
   "imageSize": [2160, 2160],
   "tvAlias": {"nes": "famicom"},
-  "about": "Geometry in image pixels, measured by Lobby240p (screen, tv box, content box, occluders = objects in front of the TV). The pictures are downloaded from the pinned commit, not bundled.",
+  "about": "Geometry in image pixels, measured by Lobby240p (screen, tv box, content box, occluders = objects in front of the TV). A handheld frame is the device itself: its tv box is the device, its content box the same, and it never borrows another frame's TV. The pictures are downloaded from the pinned commit, not bundled.",
   "files": {
     "nes.png": {"size": 1626059, "sha256": "712c74b5f591cd3c8d42050f33a7a253c57cc5d3e57aa328efcbdb0d41423c6e"},
     "famicom.png": {"size": 1558749, "sha256": "ec29f967cefc0ec2888e4b33e79279ef5ef7b9f46764f9f52b8160cfcbb26ecd"},
@@ -23,7 +23,14 @@
     "pcfx.png": {"size": 2297317, "sha256": "5025cc5bb2f7fefd972c072b7a42d09ccb9398933141782abeaf10434fccfbae"},
     "atari2600.png": {"size": 1424462, "sha256": "0df13cfbe934cdb0302ce629dbc7884890b58145031c17ca4b6657af02538659"},
     "atari5200.png": {"size": 1551225, "sha256": "87f8896df634000887db914d22e1ea11894ceea533e710a249a9dcc7690bc933"},
-    "atari7800.png": {"size": 1348099, "sha256": "238dd7d984a90d2e9886f4ff9a53cf21f09aceeb16b01d2cdded7c9fd85f057f"}
+    "atari7800.png": {"size": 1348099, "sha256": "238dd7d984a90d2e9886f4ff9a53cf21f09aceeb16b01d2cdded7c9fd85f057f"},
+    "gb.png": {"size": 2730173, "sha256": "00794762c766e280a57b9443e45b96e58c4fed7b5cf1577a1bc6f5555c4924c6"},
+    "gbc.png": {"size": 2334046, "sha256": "eceef985e13ee985d239e7bc2f2af8e3197d20810341618d3122b23857915325"},
+    "gba.png": {"size": 3937719, "sha256": "00832042fd4a62fd52e08eb7e5bfd098bdadd062700c43428519cbff95619ce0"},
+    "gamegear.png": {"size": 2465757, "sha256": "a1ed729ea4fb07fed9e37ef8c7ec4b98e962c259b8746609be3dc0a75140d030"},
+    "ngp.png": {"size": 5197879, "sha256": "1db06812e0da9050ddd260b82bca71913f0b45dd05b71dfbb4955136e2d66a91"},
+    "psp.png": {"size": 2886508, "sha256": "6b4cd153e473b1660ae39cad7b9a33c7408cb51b8f76c95385973045a1a598a9"},
+    "atarilynx.png": {"size": 4018243, "sha256": "0c5c16636975dec8a825dcd6f29022a63ad323299e312167b3b38b5d055347d1"}
   },
   "frames": {
     "nes": {"file": "nes.png", "systems": ["nes"], "screen": [715, 624, 643, 484], "tv": [649, 524, 952, 711], "content": [236, 524, 1758, 1142], "occluders": [[[1432, 1140], [1530, 1098], [1601, 1092], [1601, 1236], [1300, 1236], [1300, 1222], [1432, 1215]]]},
@@ -44,6 +51,13 @@
     "pcfx": {"file": "pcfx.png", "systems": ["pcfx"], "screen": [500, 455, 706, 530], "tv": [410, 367, 888, 940], "content": [118, 368, 1954, 1462], "occluders": [{"points": [[1198, 1307], [1198, 1080], [1240, 1070], [1298, 1066], [1298, 1307]], "patch": [1098, 1066]}, {"points": [[410, 1076], [500, 1076], [500, 1307], [410, 1307]], "patch": [500, 1076]}]},
     "atari2600": {"file": "atari2600.png", "systems": ["atari2600"], "screen": [703, 646, 611, 448], "tv": [623, 571, 953, 625], "content": [428, 570, 1448, 1048], "occluders": [[[1204, 1196], [1233, 1164], [1476, 1196]]]},
     "atari5200": {"file": "atari5200.png", "systems": ["atari5200", "a5200"], "screen": [715, 624, 643, 484], "tv": [649, 524, 952, 708], "content": [246, 524, 1688, 1050], "occluders": [[[1335, 1232], [1379, 1158], [1601, 1192], [1601, 1232]]]},
-    "atari7800": {"file": "atari7800.png", "systems": ["atari7800"], "screen": [650, 598, 668, 501], "tv": [574, 516, 1010, 675], "content": [376, 516, 1486, 1092], "occluders": [[[1222, 1191], [1274, 1140], [1584, 1189], [1584, 1191]]]}
+    "atari7800": {"file": "atari7800.png", "systems": ["atari7800"], "screen": [650, 598, 668, 501], "tv": [574, 516, 1010, 675], "content": [376, 516, 1486, 1092], "occluders": [[[1222, 1191], [1274, 1140], [1584, 1189], [1584, 1191]]]},
+    "gb": {"file": "gb.png", "systems": ["gb"], "handheld": true, "screen": [840, 524, 480, 440], "tv": [596, 324, 960, 1620], "content": [596, 324, 960, 1620]},
+    "gbc": {"file": "gbc.png", "systems": ["gbc"], "handheld": true, "screen": [828, 460, 496, 460], "tv": [596, 304, 964, 1696], "content": [596, 304, 964, 1696]},
+    "gba": {"file": "gba.png", "systems": ["gba"], "handheld": true, "screen": [712, 780, 728, 492], "tv": [164, 576, 1824, 1152], "content": [164, 576, 1824, 1152]},
+    "gamegear": {"file": "gamegear.png", "systems": ["gamegear", "segagg"], "handheld": true, "screen": [768, 708, 616, 436], "tv": [80, 584, 1992, 1068], "content": [80, 584, 1992, 1068]},
+    "ngp": {"file": "ngp.png", "systems": ["ngp", "neogeopocket"], "handheld": true, "screen": [708, 644, 732, 680], "tv": [152, 536, 1852, 1232], "content": [152, 536, 1852, 1232]},
+    "psp": {"file": "psp.png", "systems": ["psp"], "handheld": true, "screen": [544, 752, 1072, 608], "tv": [92, 676, 1948, 948], "content": [92, 676, 1948, 948]},
+    "lynx": {"file": "atarilynx.png", "systems": ["lynx", "atarilynx"], "handheld": true, "screen": [805, 895, 565, 350], "tv": [100, 632, 1944, 1036], "content": [100, 632, 1944, 1036]}
   }
 }

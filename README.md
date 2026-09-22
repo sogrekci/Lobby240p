@@ -412,14 +412,18 @@ system's own picture. `own` gives each system the television it was
 photographed with.
 
 The pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
-downloads them (about 30 MB, checked against pinned SHA-256 checksums) into
+downloads them (about 50 MB, checked against pinned SHA-256 checksums) into
 `runtime/frames/`. They are Ckau's ckau-book theme art under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) —
 non-commercial use only (see `THIRD_PARTY_NOTICES.md`). Systems with a
 picture: NES, Famicom, Famicom Disk System, SNES, Super Famicom, Nintendo 64,
 Mega Drive, Genesis, 32X, Master System, Mega-CD, Saturn, PlayStation, 3DO,
-PC Engine, PC-FX, Atari 2600, 5200 and 7800. Other systems, and every system
-until the pictures are installed, use the CRT TV. Library Health lists which
+PC Engine, PC-FX, Atari 2600, 5200 and 7800, plus the handhelds Game Boy,
+Game Boy Color, Game Boy Advance, Game Gear, Neo Geo Pocket, PSP and Lynx.
+A handheld is its own frame: the device is drawn at the size it was
+photographed, with the game on its screen, so `player.consoleTv` does not
+apply to it. Other systems, and every system until the pictures are
+installed, use the CRT TV. Library Health lists which
 systems have a console frame.
 
 The CRT TV and arcade cabinet frames are project-created SVGs in

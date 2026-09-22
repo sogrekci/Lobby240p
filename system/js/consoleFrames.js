@@ -24,6 +24,8 @@
   'use strict';
 
   const DEFAULT_SCALE = 1.7;
+  // A handheld is shown at its photographed size: it is its own frame.
+  const HANDHELD_SCALE = 1;
 
   function bbox(points) {
     const xs = points.map(([x]) => x);
@@ -56,6 +58,11 @@
     return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
   }
 
+  function covers(outer, inner) {
+    return inner[0] >= outer[0] && inner[1] >= outer[1] &&
+      inner[0] + inner[2] <= outer[0] + outer[2] && inner[1] + inner[3] <= outer[1] + outer[3];
+  }
+
   function rectPoints([x, y, w, h]) {
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   }
@@ -70,7 +77,10 @@
   function layout(frame, { tvFrame = null } = {}) {
     const source = tvFrame && tvFrame !== frame ? tvFrame : frame;
     const borrowed = source !== frame;
-    const scaleOf = (entry) => (Number.isFinite(entry.scale) && entry.scale > 0 ? entry.scale : DEFAULT_SCALE);
+    const scaleOf = (entry) => {
+      if (Number.isFinite(entry.scale) && entry.scale > 0) return entry.scale;
+      return entry.handheld ? HANDHELD_SCALE : DEFAULT_SCALE;
+    };
     const [tx, ty, tw, th] = source.tv;
     const [fx, fy, fw, fh] = frame.tv;
     const scale = borrowed ? Math.max(scaleOf(source), fw / tw, fh / th) : scaleOf(frame);
@@ -105,14 +115,18 @@
       kind: 'tv', image, src: [...source.tv], dest: tvDest, mirror: false,
       mask: sourcePolygons.length ? maskUrl(source.tv, { holes: sourcePolygons }) : null,
     });
-    layers.push({
-      kind: 'front',
-      image: 'frame',
-      src: [...frame.content],
-      dest: [...frame.content],
-      mirror: false,
-      mask: maskUrl(frame.content, { holes: [rectPoints(frame.tv)], shapes: occludersOf(frame).map((entry) => entry.points) }),
-    });
+    // A handheld frame is the device itself (content = TV box), so there is
+    // nothing left to draw in front of the screen.
+    if (!covers(frame.tv, frame.content)) {
+      layers.push({
+        kind: 'front',
+        image: 'frame',
+        src: [...frame.content],
+        dest: [...frame.content],
+        mirror: false,
+        mask: maskUrl(frame.content, { holes: [rectPoints(frame.tv)], shapes: occludersOf(frame).map((entry) => entry.points) }),
+      });
+    }
 
     const boxes = [tvDest, frame.content];
     const x0 = Math.min(...boxes.map((b) => b[0]));

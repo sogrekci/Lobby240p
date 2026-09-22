@@ -510,6 +510,20 @@
   border: 1px solid rgba(232, 121, 249, 0.5); background: rgba(10, 5, 18, 0.8); color: #fff;
   font-size: 15px; line-height: 1;
 }
+.es-player-control-game{
+  width: auto; padding: 0 8px; font-family: 'Press Start 2P', var(--body-font); font-size: 8px;
+  color: #ffd166; border-color: rgba(255, 209, 102, 0.6);
+}
+/* Game-only fullscreen fallback: the screen fills the window. The stage's
+   size containment would contain a fixed child, so it is lifted here. */
+.es-main.is-game-filled{ z-index: 70; }
+.es-player.is-game-filled .es-player-stage{ container-type: normal; }
+.es-player.is-game-filled .es-player-screen{
+  position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 950; border-radius: 0;
+}
+.es-player.is-game-filled .es-player-screen::after{ display: none; }
+.es-player.is-game-filled .es-player-controls,
+.es-player.is-game-filled .es-player-dialog{ position: fixed; z-index: 960; }
 .es-player-control:hover, .es-player-control:focus-visible{ border-color: var(--accent-glow); outline: 2px solid var(--accent-glow); outline-offset: 1px; }
 
 .es-player-dialog{

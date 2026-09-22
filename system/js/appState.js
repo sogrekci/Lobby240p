@@ -122,6 +122,7 @@ const el = {
   playerHint: document.getElementById('es-player-hint'),
   playerFullscreen: document.getElementById('es-player-fullscreen'),
   playerExit: document.getElementById('es-player-exit'),
+  playerGameFullscreen: document.getElementById('es-player-game-fullscreen'),
   playerDialog: document.getElementById('es-player-dialog'),
   playerDialogTitle: document.getElementById('es-player-dialog-title'),
   playerDialogText: document.getElementById('es-player-dialog-text'),

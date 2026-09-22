@@ -129,7 +129,7 @@ function createHarness(options = {}) {
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
-    'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
+    'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-saves-btn',
@@ -3063,4 +3063,40 @@ test('a BIOS file that differs only in capitals is passed under its real name', 
   const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
   assert.equal(query.get('bios'), '/games/bios/NDS.ZIP');
   assert.equal(harness.elements.get('es-bios-badge').hidden, true, 'present and complete');
+});
+
+// ---------- game-only fullscreen ----------
+
+test('GAME makes the game alone fullscreen, falls back to filling the window and yields to the exit dialog', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const player = harness.elements.get('es-player');
+  const iframe = playerIframe(harness);
+  let requests = 0;
+  iframe.requestFullscreen = () => { requests++; harness.document.fullscreenElement = iframe; return Promise.resolve(); };
+  harness.document.exitFullscreen = () => { harness.document.fullscreenElement = null; return Promise.resolve(); };
+  const gameButton = harness.elements.get('es-player-game-fullscreen');
+
+  gameButton.click();
+  assert.equal(requests, 1, 'the iframe itself goes fullscreen');
+  assert.equal(harness.api.helpBarContext(), null, 'no help bar over a fullscreen game');
+  gameButton.click();
+  assert.equal(harness.document.fullscreenElement, null, 'a second press leaves it');
+
+  harness.document.fullscreenElement = { id: 'html' };
+  gameButton.click();
+  assert.equal(requests, 1, 'no nested request when the page is already fullscreen');
+  assert.ok(player.classList.contains('is-game-filled'));
+  assert.ok(harness.main.classList.contains('is-game-filled'));
+
+  harness.api.requestPlayerExit();
+  assert.equal(player.classList.contains('is-game-filled'), false, 'the exit dialog is never hidden behind the game');
+  harness.elements.get('es-player-dialog-cancel').click();
+
+  gameButton.click();
+  harness.elements.get('es-player-fullscreen').click();
+  assert.equal(player.classList.contains('is-game-filled'), false, 'switching to the framed fullscreen replaces it');
+  assert.ok(player.classList.contains('is-filled'));
+  harness.api.closeInlinePlayer();
+  assert.equal(player.classList.contains('is-filled'), false);
 });

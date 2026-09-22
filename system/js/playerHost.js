@@ -250,6 +250,8 @@ function showPlayerDialog(mode) {
 
 function requestPlayerExit() {
   if (!playerSession.active || playerSession.dialogOpen) return;
+  // A fullscreen game would hide the dialog.
+  exitGameFullscreen();
   if (playerSetting('player.confirmExit') === false) {
     if (autosaveOnExit()) exitWithSave('autosave');
     else closeInlinePlayer();
@@ -349,7 +351,7 @@ function handlePlayerDialogKey(event) {
 // refuses a nested request, and a gamepad press is no user activation; in
 // both cases the player fills the window instead, which looks the same.
 function isPlayerFullscreen() {
-  return document.fullscreenElement === el.player || el.player.classList.contains('is-filled');
+  return document.fullscreenElement === el.player || el.player.classList.contains('is-filled') || isGameFullscreen();
 }
 
 function setPlayerFilled(filled) {
@@ -373,8 +375,47 @@ function exitPlayerFullscreen() {
 }
 
 function togglePlayerFullscreen() {
+  exitGameFullscreen();
   if (isPlayerFullscreen()) exitPlayerFullscreen();
   else enterPlayerFullscreen();
+  focusPlayerFrame();
+}
+
+// The game alone, without the frame: the player's iframe goes fullscreen
+// (EmulatorJS scales itself), or fills the window where fullscreen is not
+// possible (page already fullscreen in Safari, gamepad press).
+function isGameFullscreen() {
+  return (!!playerSession.iframe && document.fullscreenElement === playerSession.iframe) ||
+    el.player.classList.contains('is-game-filled');
+}
+
+function setGameFilled(filled) {
+  el.player.classList.toggle('is-game-filled', filled);
+  el.main.classList.toggle('is-game-filled', filled);
+}
+
+function enterGameFullscreen() {
+  const iframe = playerSession.iframe;
+  if (!iframe) return;
+  if (document.fullscreenElement || typeof iframe.requestFullscreen !== 'function') {
+    setGameFilled(true);
+    return;
+  }
+  Promise.resolve(iframe.requestFullscreen()).catch(() => {
+    if (playerSession.active) setGameFilled(true);
+  });
+}
+
+function exitGameFullscreen() {
+  setGameFilled(false);
+  if (playerSession.iframe && document.fullscreenElement === playerSession.iframe) {
+    document.exitFullscreen?.()?.catch?.(() => {});
+  }
+}
+
+function toggleGameFullscreen() {
+  if (isGameFullscreen()) exitGameFullscreen();
+  else enterGameFullscreen();
   focusPlayerFrame();
 }
 
@@ -409,6 +450,7 @@ function closeInlinePlayer() {
   el.playerDialog.classList.remove('open');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');
+  exitGameFullscreen();
   exitPlayerFullscreen();
   el.main.classList.remove('is-playing', 'is-scene');
 
@@ -420,6 +462,7 @@ function closeInlinePlayer() {
 
 el.playerExit.addEventListener('click', () => requestPlayerExit());
 el.playerFullscreen.addEventListener('click', togglePlayerFullscreen);
+el.playerGameFullscreen.addEventListener('click', toggleGameFullscreen);
 el.playerDialogSave.addEventListener('click', saveAndExit);
 el.playerDialogExit.addEventListener('click', confirmPlayerExit);
 el.playerDialogDontAsk.addEventListener('click', () => {

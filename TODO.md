@@ -44,7 +44,7 @@ may still change without migration guarantees.
 | 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Done |
-| 6 | Full BIOS verification | Implemented, user check pending |
+| 6 | Full BIOS verification | Done |
 | 7 | Library & personality features | Not started |
 | 8 | Multiplayer: LAN access, then netplay | Not started |
 | — | v1.0.0 release gate: comprehensive browser test | After Phase 6 |
@@ -699,6 +699,10 @@ accepted MD5s from the libretro BIOS database (`alsoFrom`; e.g. the common
 `bios_MD.bin`); "N of M" only for region groups (`reportMissing`), one
 Amiga Kickstart / 3DO BIOS is enough; an unknown version of a file the
 system does not need is a note, not a warning.
+
+**Phase 6 done — 2026-09-22.** User-verified with a full BIOS set: no false
+hints; remaining warnings are genuine undocumented dumps (Sega CD US,
+BS-X) and a missing optional Saturn BIOS.
 
 ---
 

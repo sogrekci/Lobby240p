@@ -105,7 +105,10 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   // Lobby240p provides its own exit (frame button, held Escape/Select+Start).
   // (4.2.3 rejects custom toolbar buttons, so no "back" button is added.)
   window.EJS_Buttons = { exitEmulation: false };
-  window.EJS_onGameStart = () => notifyHost('started');
+  window.EJS_onGameStart = () => {
+    notifyHost('started');
+    setupPressStart();
+  };
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
   if (systemId && window.LobbyPlayerSaves) {
@@ -123,7 +126,6 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   // headers, so this works for both CDN and local loading.
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
 
-  setupPressStart();
   loadEmulatorJS();
 }
 
@@ -138,6 +140,9 @@ function notifyHost(event, detail = null) {
   }
 }
 
+// Checked when the game starts, not at page load: a click given before
+// EmulatorJS has created its own audio does not unlock it (Safari then waited
+// on a black screen for a second click, 2026-09-22).
 // Safari keeps Web Audio suspended in this page until it receives a click or
 // key of its own (activation in the launcher does not count), and some cores
 // (e.g. PSP) wait on a black screen until then. A test context tells whether

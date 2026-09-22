@@ -244,13 +244,16 @@ test('an inline player reports its events to the launcher; a popup has no host',
 
 test('PRESS START appears only when audio starts suspended and a click or Enter dismisses it', () => {
   let harness = createPlayerHarness('&runtime=cdn', { audioState: 'running' });
+  harness.window.EJS_onGameStart();
   assert.equal(harness.pressStartVisible(), false);
   assert.equal(harness.audio.closed, true);
 
   const events = [];
   harness = createPlayerHarness('&runtime=cdn&host=inline', { audioState: 'suspended', hostEvents: events });
+  assert.equal(harness.pressStartVisible(), false, 'not before EmulatorJS has created its audio');
+  harness.window.EJS_onGameStart();
   assert.equal(harness.pressStartVisible(), true);
-  assert.deepEqual(events, ['press-start']);
+  assert.deepEqual(events, ['started', 'press-start']);
 
   const [keyListener] = harness.windowListeners.keydown;
   keyListener({ type: 'keydown', key: 'a' });
@@ -258,7 +261,7 @@ test('PRESS START appears only when audio starts suspended and a click or Enter 
   keyListener({ type: 'keydown', key: 'Enter' });
   assert.equal(harness.pressStartVisible(), false);
   assert.equal(harness.audio.resumed, true);
-  assert.deepEqual(events, ['press-start', 'audio-unlocked']);
+  assert.deepEqual(events, ['started', 'press-start', 'audio-unlocked']);
   assert.deepEqual(harness.windowListeners.keydown, []);
   assert.deepEqual(harness.windowListeners.pointerdown, []);
 });

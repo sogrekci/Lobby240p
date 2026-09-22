@@ -190,7 +190,7 @@ function runtimeInstallRows(level, context) {
       value: upToDate ? 'INSTALLED' : formatMegabytes(bytes),
       help: upToDate ? `Everything this needs from EmulatorJS ${version} is installed and verified.` : help,
       run: upToDate
-        ? () => showStatus(`EMULATORJS ${version} IS ALREADY INSTALLED FOR THIS.`, { scope: 'settings' })
+        ? () => showStatus(`EMULATORJS ${version} IS ALREADY INSTALLED FOR THIS.`, { scope: 'settings', transient: true })
         : () => startRuntimeInstall(version, scope, scope === 'all' ? [] : systems),
     };
   };
@@ -268,11 +268,11 @@ async function pollRuntimeInstall() {
   const job = state.runtime.job;
   await loadRuntimeInfo();
   if (job?.status === 'done') {
-    showStatus(`EMULATORJS ${job.version} INSTALLED AND VERIFIED — ${job.cores.length} ${job.cores.length === 1 ? 'CORE' : 'CORES'} READY.`, { scope: 'runtime' });
+    showStatus(`EMULATORJS ${job.version} INSTALLED AND VERIFIED — ${job.cores.length} ${job.cores.length === 1 ? 'CORE' : 'CORES'} READY.`, { scope: 'runtime', transient: true });
   } else if (job?.status === 'failed') {
     showStatus(`THE EMULATORJS ${job.version} INSTALLATION FAILED — ${String(job.error || 'unknown error').toUpperCase()}.`, { scope: 'runtime' });
   } else if (job?.status === 'cancelled') {
-    showStatus(`THE EMULATORJS ${job.version} INSTALLATION WAS CANCELLED.`, { scope: 'runtime' });
+    showStatus(`THE EMULATORJS ${job.version} INSTALLATION WAS CANCELLED.`, { scope: 'runtime', transient: true });
   }
   refreshRuntimeViews();
 }

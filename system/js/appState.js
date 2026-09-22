@@ -28,6 +28,7 @@ const state = {
   activeGame: null,
   systemGeneration: 0, // incremented on every system change; invalidates stale async results
   mediaGeneration: 0,  // incremented on every selection/teardown; invalidates stale media callbacks
+  previewSoundBlocked: false, // preview wanted sound but the browser forced it muted
   playerOpen: false, // true while the player (popup or in-page) is open; stops visibilitychange from resuming early
   playerWindow: null,
   playerPollId: null,
@@ -95,6 +96,7 @@ const el = {
 
   gameMedia: document.getElementById('es-game-media'),
   gameVideo: document.getElementById('es-game-video'),
+  soundHint: document.getElementById('es-sound-hint'),
   gameTitle: document.getElementById('es-game-title'),
   gameDesc: document.getElementById('es-game-desc'),
   gameMeta: document.getElementById('es-game-meta'),
@@ -138,9 +140,18 @@ function hideStatus(scope = null) {
   el.statusAction.onclick = null;
 }
 
+// Informational messages without an action pass `transient: true` and hide
+// themselves after STATUS_TRANSIENT_MS unless a newer message replaced them.
+const STATUS_TRANSIENT_MS = 5000;
+
 function showStatus(message, options = {}) {
   const generation = ++state.statusGeneration;
-  const { actionLabel = '', onAction = null, scope = 'global' } = options;
+  const { actionLabel = '', onAction = null, scope = 'global', transient = false } = options;
+  if (transient && !actionLabel) {
+    setTimeout(() => {
+      if (generation === state.statusGeneration) hideStatus();
+    }, STATUS_TRANSIENT_MS);
+  }
   state.statusScope = scope;
   el.statusText.textContent = message;
   el.status.hidden = false;

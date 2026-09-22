@@ -433,7 +433,7 @@ function exportLibraryData() {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
   const count = Object.keys(data.games).length;
-  showStatus(`LIBRARY DATA EXPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'}.`, { scope: 'settings' });
+  showStatus(`LIBRARY DATA EXPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'}.`, { scope: 'settings', transient: true });
 }
 
 function importLibraryData() {
@@ -472,6 +472,6 @@ async function importLibraryDataText(text) {
   }
   await flushLibraryState();
   const count = Object.keys(merged.games).length;
-  showStatus(`LIBRARY DATA IMPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'} NOW TRACKED.`, { scope: 'settings' });
+  showStatus(`LIBRARY DATA IMPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'} NOW TRACKED.`, { scope: 'settings', transient: true });
   return true;
 }

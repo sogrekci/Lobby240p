@@ -233,10 +233,10 @@ function displaySystemEntry(sys, entry, generation, restore = null) {
     state.activeEmptyMessage = 'Gamelist loaded — no games found.';
   } else if (entry.source === 'scan-fallback') {
     state.activeEmptyMessage = 'Folder scan complete — no games found.';
-    showStatus('USING FOLDER SCAN — GAMELIST METADATA WAS SKIPPED.', { scope: 'system' });
+    showStatus('USING FOLDER SCAN — GAMELIST METADATA WAS SKIPPED.', { scope: 'system', transient: true });
   } else {
     state.activeEmptyMessage = 'No gamelist — folder scan found no games.';
-    showStatus('NO GAMELIST — USING FILESYSTEM SCAN.', { scope: 'system' });
+    showStatus('NO GAMELIST — USING FILESYSTEM SCAN.', { scope: 'system', transient: true });
   }
 
   const restoreRomPath = restore && restore.mediaGeneration === state.mediaGeneration

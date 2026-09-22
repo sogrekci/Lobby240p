@@ -128,7 +128,7 @@ function createHarness(options = {}) {
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
-    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel',
+    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-sound-hint',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -357,7 +357,7 @@ function createHarness(options = {}) {
     console: options.console || console,
     document,
     window,
-    setTimeout,
+    setTimeout: options.setTimeout || setTimeout,
     clearTimeout,
     navigator: options.navigator || {},
     performance,
@@ -410,7 +410,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
     pollRuntimeInstall, activateSettingsRow,
     activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
-    playerSession, pollPlayerPad, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -2612,4 +2612,97 @@ test('the EmulatorJS state adapter is available only when gameManager provides b
 
   harness.api.closeInlinePlayer();
   assert.equal(harness.api.playerEmulatorAdapter(), null, 'nothing after exit');
+});
+
+// ---------- Phase 5a follow-up: tester feedback ----------
+
+test('informational status messages hide after 5 s unless replaced; actionable ones stay', () => {
+  const timers = [];
+  const harness = createHarness({ setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } });
+  const status = harness.elements.get('es-status');
+
+  harness.api.showStatus('NO GAMELIST — USING FILESYSTEM SCAN.', { scope: 'system', transient: true });
+  assert.equal(status.hidden, false);
+  assert.equal(timers.at(-1).ms, 5000);
+  timers.at(-1).callback();
+  assert.equal(status.hidden, true);
+
+  harness.api.showStatus('FIRST', { transient: true });
+  const first = timers.at(-1);
+  harness.api.showStatus('A NEWER PERSISTENT MESSAGE');
+  first.callback();
+  assert.equal(status.hidden, false, 'a stale timer cannot hide a newer message');
+
+  const count = timers.length;
+  harness.api.showStatus('BUSTED — SCAN?', { transient: true, actionLabel: 'SCAN', onAction: () => {} });
+  assert.equal(timers.length, count, 'messages with an action never auto-hide');
+});
+
+test('a held Escape that opened the exit dialog cannot close it through key repeat', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  harness.api.requestPlayerExit();
+  const dialog = harness.elements.get('es-player-dialog');
+  const send = (repeat) => {
+    const event = { key: 'Escape', repeat, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
+    for (const listener of harness.documentListeners.keydown) {
+      listener(event);
+      if (event.stopped) break;
+    }
+  };
+  send(true);
+  send(true);
+  assert.ok(dialog.classList.contains('open'), 'repeats are ignored');
+  send(false);
+  assert.equal(dialog.classList.contains('open'), false, 'a fresh Escape cancels');
+});
+
+test('fullscreen falls back to filling the window when the page is already fullscreen', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const player = harness.elements.get('es-player');
+  let requests = 0;
+  player.requestFullscreen = () => { requests++; return Promise.resolve(); };
+
+  harness.document.fullscreenElement = { id: 'html' };
+  harness.api.togglePlayerFullscreen();
+  assert.equal(requests, 0, 'no nested fullscreen request (Safari refuses it)');
+  assert.ok(player.classList.contains('is-filled'));
+  assert.ok(harness.main.classList.contains('is-filled'));
+  harness.api.togglePlayerFullscreen();
+  assert.equal(player.classList.contains('is-filled'), false);
+
+  harness.document.fullscreenElement = null;
+  harness.api.togglePlayerFullscreen();
+  assert.equal(requests, 1, 'otherwise the Fullscreen API is used');
+
+  player.requestFullscreen = () => Promise.reject(new Error('not allowed'));
+  harness.document.fullscreenElement = null;
+  player.classList.remove('is-filled');
+  harness.api.togglePlayerFullscreen();
+  await flushAsync();
+  assert.ok(player.classList.contains('is-filled'), 'a refused request fills the window');
+
+  harness.api.closeInlinePlayer();
+  assert.equal(player.classList.contains('is-filled'), false);
+  assert.equal(harness.main.classList.contains('is-filled'), false);
+});
+
+test('a preview forced muted turns its sound on at the next click or key press', async () => {
+  const selected = game('Game', { romPath: '/games/roms/nes/Game.nes', video: '/games/Game.mp4' });
+  const harness = createHarness({ settingsText: 'global.preview.audio=true\n' });
+  await harness.api.loadSettings();
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [selected], source: 'gamelist', error: null };
+  harness.video.queuePlay(Promise.reject(new Error('NotAllowedError')));
+  harness.api.renderSystem(0);
+  for (const listener of harness.windowListeners['lobby:entered'] || []) listener();
+  await flushAsync();
+
+  const hint = harness.elements.get('es-sound-hint');
+  assert.equal(harness.video.muted, true, 'the muted retry is playing');
+  assert.ok(hint.classList.contains('visible'));
+  harness.api.unlockPreviewSound();
+  assert.equal(harness.video.muted, false);
+  assert.equal(hint.classList.contains('visible'), false);
 });

@@ -133,6 +133,7 @@ function recordLaunch(systemId, romPath) {
 function suspendLauncher() {
   state.gamepadNavigation?.suspend();
   ++state.mediaGeneration;
+  setPreviewSoundBlocked(false);
   el.gameVideo.onended = null;
   el.gameVideo.onerror = null;
   el.gameVideo.pause();

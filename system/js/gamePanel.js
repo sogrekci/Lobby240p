@@ -113,8 +113,26 @@ function showGameImage(game, mediaGeneration, candidates = artworkCandidates(gam
   preload.src = imageUrl;
 }
 
+// Safari (and Chrome without prior interaction) refuse unmuted autoplay when
+// play() does not run inside a click or key press. The preview then plays
+// muted and the next click or key press anywhere turns the sound on; after
+// that the browser lets this video element play with sound.
+function setPreviewSoundBlocked(blocked) {
+  state.previewSoundBlocked = blocked;
+  el.soundHint.classList.toggle('visible', blocked);
+}
+
+function unlockPreviewSound() {
+  if (!state.previewSoundBlocked) return;
+  setPreviewSoundBlocked(false);
+  if (el.gameVideo.getAttribute('src') && !el.gameVideo.paused) el.gameVideo.muted = false;
+}
+document.addEventListener('pointerdown', unlockPreviewSound, true);
+document.addEventListener('keydown', unlockPreviewSound, true);
+
 function fallbackFromVideo(game, mediaGeneration, videoUrl) {
   if (!ownsMediaGeneration(mediaGeneration, game) || el.gameVideo.getAttribute('src') !== videoUrl) return;
+  setPreviewSoundBlocked(false);
   window.CRTVideoEffect?.detach();
   el.gameVideo.classList.remove('visible');
   showGameImage(game, mediaGeneration);
@@ -128,6 +146,7 @@ function playPreviewVideo(game, mediaGeneration, { crt, audio }) {
     el.gameVideo.getAttribute('src') === videoUrl;
   el.gameVideo.loop = false;
   el.gameVideo.muted = !audio;
+  setPreviewSoundBlocked(false);
   el.gameVideo.onended = () => fallbackFromVideo(game, mediaGeneration, videoUrl);
   el.gameVideo.onerror = () => fallbackFromVideo(game, mediaGeneration, videoUrl);
   el.gameVideo.src = videoUrl;
@@ -137,6 +156,7 @@ function playPreviewVideo(game, mediaGeneration, { crt, audio }) {
     try {
       Promise.resolve(el.gameVideo.play()).then(() => {
         if (!stillCurrent()) return;
+        if (audio && el.gameVideo.muted) setPreviewSoundBlocked(true);
         if (crt) window.CRTVideoEffect?.attach(el.gameVideo);
       }).catch(() => {
         if (allowMutedRetry && stillCurrent()) {

@@ -106,9 +106,9 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'panel', frame = 'c
     dialogOpen: false,
   });
 
-  // Works when PLAY was a click or key press; browsers refuse it for a
-  // gamepad-triggered launch, which simply stays windowed.
-  if (fullscreen) el.player.requestFullscreen?.()?.catch?.(() => {});
+  // The Fullscreen API works when PLAY was a click or key press; a
+  // gamepad-triggered launch falls back to filling the window.
+  if (fullscreen) enterPlayerFullscreen();
 
   el.playerHint.classList.add('visible');
   clearTimeout(playerSession.hintTimer);
@@ -229,6 +229,13 @@ function closePlayerDialog() {
 }
 
 function handlePlayerDialogKey(event) {
+  // Auto-repeat of a key held while the dialog opened (the Escape hold that
+  // opened it) must not act on the dialog.
+  if (event.repeat) {
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    return;
+  }
   const keys = { ArrowLeft: -1, ArrowRight: 1, Tab: event.shiftKey ? -1 : 1 };
   if (event.key in keys) movePlayerDialogSelection(keys[event.key]);
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
@@ -236,6 +243,42 @@ function handlePlayerDialogKey(event) {
   else return;
   event.preventDefault?.();
   event.stopPropagation?.();
+}
+
+// ---------- fullscreen ----------
+
+// Real fullscreen when possible. When another element is already fullscreen
+// (the start screen's GO FULLSCREEN makes the whole page fullscreen) Safari
+// refuses a nested request, and a gamepad press is no user activation; in
+// both cases the player fills the window instead, which looks the same.
+function isPlayerFullscreen() {
+  return document.fullscreenElement === el.player || el.player.classList.contains('is-filled');
+}
+
+function setPlayerFilled(filled) {
+  el.player.classList.toggle('is-filled', filled);
+  el.main.classList.toggle('is-filled', filled);
+}
+
+function enterPlayerFullscreen() {
+  if (document.fullscreenElement || typeof el.player.requestFullscreen !== 'function') {
+    setPlayerFilled(true);
+    return;
+  }
+  Promise.resolve(el.player.requestFullscreen()).catch(() => {
+    if (playerSession.active) setPlayerFilled(true);
+  });
+}
+
+function exitPlayerFullscreen() {
+  setPlayerFilled(false);
+  if (document.fullscreenElement === el.player) document.exitFullscreen?.()?.catch?.(() => {});
+}
+
+function togglePlayerFullscreen() {
+  if (isPlayerFullscreen()) exitPlayerFullscreen();
+  else enterPlayerFullscreen();
+  focusPlayerFrame();
 }
 
 // ---------- closing ----------
@@ -268,7 +311,7 @@ function closeInlinePlayer() {
   el.playerDialog.classList.remove('open');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');
-  if (document.fullscreenElement === el.player) document.exitFullscreen?.()?.catch?.(() => {});
+  exitPlayerFullscreen();
   el.main.classList.remove('is-playing', 'is-scene');
 
   recordPlayerSessionTime(startedAt, systemId, romPath);
@@ -278,11 +321,7 @@ function closeInlinePlayer() {
 }
 
 el.playerExit.addEventListener('click', () => requestPlayerExit());
-el.playerFullscreen.addEventListener('click', () => {
-  if (document.fullscreenElement === el.player) document.exitFullscreen?.()?.catch?.(() => {});
-  else el.player.requestFullscreen?.()?.catch?.(() => {});
-  focusPlayerFrame();
-});
+el.playerFullscreen.addEventListener('click', togglePlayerFullscreen);
 el.playerDialogExit.addEventListener('click', () => closeInlinePlayer());
 el.playerDialogCancel.addEventListener('click', () => closePlayerDialog());
 el.player.addEventListener('mousemove', showPlayerControls);

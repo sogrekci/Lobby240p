@@ -67,13 +67,21 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   }
 
   // Fullscreen through the API, or the browser's own fullscreen (F11,
-  // Ctrl+Cmd+F), which the Fullscreen API does not report.
+  // green button / Ctrl+Cmd+F), which the Fullscreen API does not report.
+  // Measured in Safari 26 on a notched MacBook: native fullscreen keeps the
+  // toolbar and leaves the notch strip, so the window is the full screen
+  // width and 39 px short of its height; a maximized window with the menu bar
+  // and Dock is ~120 px short. A window within FULLSCREEN_HEIGHT_TOLERANCE of
+  // the screen height counts as fullscreen (a maximized window with a hidden
+  // Dock may too; the prompt is only a suggestion).
+  const FULLSCREEN_HEIGHT_TOLERANCE = 48;
   function alreadyFullscreen() {
     if (document.fullscreenElement) return true;
     try {
       if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
     } catch (e) {}
-    return window.innerWidth >= screen.width && window.innerHeight >= screen.height;
+    return window.outerWidth >= screen.width &&
+      window.outerHeight >= screen.height - FULLSCREEN_HEIGHT_TOLERANCE;
   }
 
   promptEnabled().then((enabled) => {
@@ -128,6 +136,12 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
       updateSelection();
     },
     activate: activateFromGamepad,
+  });
+
+  // Going fullscreen with the browser while the question is shown answers it.
+  window.addEventListener('resize', () => {
+    if (document.body.contains(overlay) && !overlay.classList.contains('pending') &&
+        !overlay.classList.contains('hidden') && alreadyFullscreen()) dismiss();
   });
 
   skipBtn.addEventListener('click', (e) => {

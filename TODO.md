@@ -521,6 +521,13 @@ Select+Start with a real pad, memory over repeated launches.
 - [x] Start screen: gamepad Up/Down/A; Enter or Space enters; the fullscreen
   prompt is skipped when the window is already fullscreen; a gamepad A on GO
   FULLSCREEN explains that fullscreen needs a key, click or browser menu.
+  Safari's native fullscreen (measured 2026-09-23) keeps the toolbar and the
+  notch strip: detected as full screen width and within 48 px of its height;
+  entering fullscreen while the question is shown dismisses it.
+- Safari preview sound (probe 2026-09-23): AAC audio behaves as designed
+  (muted until the first interaction). Videos whose audio is MP3 inside MP4
+  (demo 1, 4, 5; common in scraped media) play silently in Safari — a
+  library media issue, handled separately.
 - [x] Mouse-free launcher: L1/R1 · PageUp/PageDown step through ALL →
   RECENT → FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN; Start · M
   SETTINGS; Select · H LIBRARY HEALTH; X · R Surprise; Y · F Favorite.

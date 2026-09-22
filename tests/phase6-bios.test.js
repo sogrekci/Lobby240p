@@ -299,3 +299,38 @@ test('aliases count, unreadable archives are reported and results are cached unt
     lib.cleanup();
   }
 });
+
+// ---------- /api/bios ----------
+
+test('/api/bios reports the library read-only, per system on request', async () => {
+  const lib = makeLibrary({ 'bios/lynxboot.img': Buffer.from('some lynx dump'), 'bios/scph5501.bin': 'x' });
+  const { spawnSync } = require('node:child_process');
+  const script = `
+    const { server, HOST } = require(${JSON.stringify(path.resolve(__dirname, '..', 'system', 'server.js'))});
+    server.listen(0, HOST, async () => {
+      const base = 'http://' + HOST + ':' + server.address().port;
+      const full = await (await fetch(base + '/api/bios')).json();
+      const psx = await (await fetch(base + '/api/bios?system=psx')).json();
+      const unknown = await (await fetch(base + '/api/bios?system=nothing')).json();
+      const post = await fetch(base + '/api/bios', { method: 'POST' });
+      console.log(JSON.stringify({ full, psx, unknown, postStatus: post.status }));
+      server.close();
+    });`;
+  try {
+    const result = spawnSync(process.execPath, ['-e', script], {
+      env: { ...process.env, LOBBY240P_TEST_ARCHIVE_ROOT: lib.root }, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const { full, psx, unknown, postStatus } = JSON.parse(result.stdout.trim().split('\n').pop());
+    assert.equal(full.verified, '2026-09-22');
+    assert.equal(full.systems.lynx.status, 'unknown-version');
+    assert.equal(full.systems.psx.status, 'missing');
+    assert.equal(psx.system.file, 'psx.zip');
+    assert.equal(psx.file.file, 'psx.zip');
+    assert.ok(psx.hints.some((hint) => /scph5501\.bin is loose/.test(hint.message)));
+    assert.deepEqual([unknown.system, unknown.file, unknown.hints], [null, null, []]);
+    assert.equal(postStatus, 405);
+  } finally {
+    lib.cleanup();
+  }
+});

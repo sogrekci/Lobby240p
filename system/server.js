@@ -29,6 +29,7 @@ const emulatorJsRuntime = require('./js/emulatorjsRuntime');
 const { createRuntimeInventory } = require('./runtimeInventory');
 const { createRuntimeInstaller } = require('./runtimeInstaller');
 const { createSaveStore, SaveStoreError } = require('./saveStore');
+const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -73,6 +74,8 @@ const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
 
 const saveStore = createSaveStore({ dataStore });
+const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
+const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, manifest: loadBiosManifest(BIOS_MANIFEST_PATH) });
 // A raw PSP state is ~40 MB; it is gzip-compressed before it is written.
 const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
@@ -825,6 +828,30 @@ function putLibraryState(req, res) {
   });
 }
 
+// ---------- BIOS verification (biosCheck.js, read-only) ----------
+
+// Full report, or with ?system=<id> only that system, its BIOS file and the
+// hints about that file.
+function getBios(req, res) {
+  const params = new URLSearchParams(req.url.split('?')[1] || '');
+  let report;
+  try {
+    report = biosChecker.check();
+  } catch (error) {
+    console.error('BIOS check error:', error);
+    return sendJson(res, 500, { error: 'BIOS check failed' });
+  }
+  const systemId = params.get('system');
+  if (!systemId) return sendJson(res, 200, report);
+  const system = report.systems[systemId] || null;
+  sendJson(res, 200, {
+    verified: report.verified,
+    system,
+    file: system ? report.files.find((file) => file.file === system.file) : null,
+    hints: system ? report.hints.filter((hint) => hint.file === system.file) : [],
+  });
+}
+
 // ---------- save states and save files (saves/, saveStore.js) ----------
 
 const SAVE_ERROR_STATUS = Object.freeze({
@@ -985,6 +1012,11 @@ const server = http.createServer((req, res) => {
       if (req.method === 'GET') return getSettings(req, res);
       if (req.method === 'PUT') return putSettings(req, res);
       return methodNotAllowed(res, ['GET', 'PUT']);
+    }
+
+    if (requestPath === '/api/bios') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return getBios(req, res);
     }
 
     if (requestPath === '/api/saves' || requestPath.startsWith('/api/saves/')) {

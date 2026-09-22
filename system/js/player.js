@@ -35,10 +35,16 @@ const allowFallback = params.get('fallback') === '1';
 //   shader=<name>       EmulatorJS shader (EJS_defaultOptions.shader)
 //   volume=0..100       starting volume
 //   fullscreen=1        popup only; inline fullscreen is done by the launcher
+//   coreopt=<key>=<v>   EmulatorJS core option a console frame needs (repeatable)
 const host = params.get('host') === 'inline' ? 'inline' : 'popup';
 const shader = params.get('shader');
 const volume = Number(params.get('volume'));
 const fullscreen = params.get('fullscreen') === '1';
+const coreOptions = {};
+for (const entry of params.getAll('coreopt')) {
+  const match = /^([a-z0-9_]{1,64})=([A-Za-z0-9 /._-]{1,32})$/.exec(entry);
+  if (match) coreOptions[match[1]] = match[2];
+}
 const LOAD_TIMEOUT_MS = 4000;
 const SOURCE_LABELS = { local: 'LOCAL RUNTIME', cdn: 'CDN' };
 const loader = {
@@ -94,9 +100,10 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   // guessing from the OS locale, which requests missing translation files.
   window.EJS_language = 'en-US';
   window.EJS_disableAutoLang = false;
-  if (shader && shader !== 'none' && /^[a-z0-9_.-]{1,40}$/.test(shader)) {
-    window.EJS_defaultOptions = { shader };
-  }
+  // Defaults only: settings saved from EmulatorJS's own menu still win.
+  const defaultOptions = { ...coreOptions };
+  if (shader && shader !== 'none' && /^[a-z0-9_.-]{1,40}$/.test(shader)) defaultOptions.shader = shader;
+  if (Object.keys(defaultOptions).length) window.EJS_defaultOptions = defaultOptions;
   if (Number.isFinite(volume) && volume >= 0 && volume <= 100 && params.has('volume')) {
     window.EJS_volume = volume / 100;
   }

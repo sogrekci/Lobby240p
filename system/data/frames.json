@@ -3,7 +3,7 @@
   "pack": {"id": "ckau", "name": "Console frames (ckau-book)", "repo": "CkauNui/ckau-book-addons-Colorful-4K-Images", "commit": "5a23cf5e71f9924ae97804f60259bd81e8109a7f", "path": "ckau-book-addons/_inc/arts/4K/", "license": "CC BY-NC-SA 4.0", "credit": "Console art by Ckau (@CkauNui) and contributors, ckau-book EmulationStation theme; most console photos from the Vanamo Online Game Museum (Evan-Amos)."},
   "imageSize": [2160, 2160],
   "tvAlias": {"nes": "famicom"},
-  "about": "Geometry in image pixels, measured by Lobby240p (screen, tv box, content box, occluders = objects in front of the TV). A handheld frame is the device itself: its tv box is the device, its content box the same, and it never borrows another frame's TV. The pictures are downloaded from the pinned commit, not bundled.",
+  "about": "Geometry in image pixels, measured by Lobby240p (screen, tv box, content box, occluders = objects in front of the TV). A handheld frame is the device itself: its tv box is the device, its content box the same, and it never borrows another frame's TV. overlays are parts of the picture drawn in front of the game (the DS hinge between its two screens); coreOptions are EmulatorJS core options the frame needs (melonDS draws the two screens with a gap of the hinge's height, 98 DS pixels). The pictures are downloaded from the pinned commit, not bundled.",
   "files": {
     "nes.png": {"size": 1626059, "sha256": "712c74b5f591cd3c8d42050f33a7a253c57cc5d3e57aa328efcbdb0d41423c6e"},
     "famicom.png": {"size": 1558749, "sha256": "ec29f967cefc0ec2888e4b33e79279ef5ef7b9f46764f9f52b8160cfcbb26ecd"},
@@ -30,7 +30,8 @@
     "gamegear.png": {"size": 2465757, "sha256": "a1ed729ea4fb07fed9e37ef8c7ec4b98e962c259b8746609be3dc0a75140d030"},
     "ngp.png": {"size": 5197879, "sha256": "1db06812e0da9050ddd260b82bca71913f0b45dd05b71dfbb4955136e2d66a91"},
     "psp.png": {"size": 2886508, "sha256": "6b4cd153e473b1660ae39cad7b9a33c7408cb51b8f76c95385973045a1a598a9"},
-    "atarilynx.png": {"size": 4018243, "sha256": "0c5c16636975dec8a825dcd6f29022a63ad323299e312167b3b38b5d055347d1"}
+    "atarilynx.png": {"size": 4018243, "sha256": "0c5c16636975dec8a825dcd6f29022a63ad323299e312167b3b38b5d055347d1"},
+    "nds.png": {"size": 4319844, "sha256": "03a15dd4b8fbd0b0cefd2422fc02b7fa165fd092d1186217436e88c580f76150"}
   },
   "frames": {
     "nes": {"file": "nes.png", "systems": ["nes"], "screen": [715, 624, 643, 484], "tv": [649, 524, 952, 711], "content": [236, 524, 1758, 1142], "occluders": [[[1432, 1140], [1530, 1098], [1601, 1092], [1601, 1236], [1300, 1236], [1300, 1222], [1432, 1215]]]},
@@ -58,6 +59,7 @@
     "gamegear": {"file": "gamegear.png", "systems": ["gamegear", "segagg"], "handheld": true, "screen": [768, 708, 616, 436], "tv": [80, 584, 1992, 1068], "content": [80, 584, 1992, 1068]},
     "ngp": {"file": "ngp.png", "systems": ["ngp", "neogeopocket"], "handheld": true, "screen": [708, 644, 732, 680], "tv": [152, 536, 1852, 1232], "content": [152, 536, 1852, 1232]},
     "psp": {"file": "psp.png", "systems": ["psp"], "handheld": true, "screen": [544, 752, 1072, 608], "tv": [92, 676, 1948, 948], "content": [92, 676, 1948, 948]},
-    "lynx": {"file": "atarilynx.png", "systems": ["lynx", "atarilynx"], "handheld": true, "screen": [805, 895, 565, 350], "tv": [100, 632, 1944, 1036], "content": [100, 632, 1944, 1036]}
+    "lynx": {"file": "atarilynx.png", "systems": ["lynx", "atarilynx"], "handheld": true, "screen": [805, 895, 565, 350], "tv": [100, 632, 1944, 1036], "content": [100, 632, 1944, 1036]},
+    "nds": {"file": "nds.png", "systems": ["nds"], "handheld": true, "screen": [740, 380, 682, 1283], "tv": [297, 260, 1524, 1570], "content": [297, 260, 1524, 1570], "overlays": [[740, 888, 682, 268]], "coreOptions": {"melonds_screen_layout": "Top/Bottom", "melonds_screen_gap": "98"}}
   }
 }

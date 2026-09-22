@@ -2575,6 +2575,8 @@ test('CONSOLE + TV draws the installed picture in layers around the game, else t
   assert.match(screen.style.left, /^\d+(\.\d+)?%$/);
   assert.ok(Number(frame.style['--frame-ratio']) > 1, 'the frame takes the layered canvas ratio');
 
+  // Only a frame that needs them sends core options (the DS frame does).
+  assert.deepEqual(new URLSearchParams(playerIframe(harness).src.split('?')[1]).getAll('coreopt'), []);
   harness.api.closeInlinePlayer();
   assert.deepEqual(frame.children, [screen]);
   assert.equal(screen.style.left, '');
@@ -2598,6 +2600,23 @@ test('CONSOLE + TV draws the installed picture in layers around the game, else t
   harness.elements.get('es-play-btn').click();
   assert.equal(player.dataset.frame, 'crt-tv');
   assert.deepEqual(frame.children, [screen]);
+});
+
+test('the DS frame asks the core for the screen gap its picture needs', async () => {
+  const selected = game('Billiards', { romPath: '/games/roms/nds/Billiards.nds' });
+  const harness = createHarness({ playerMode: 'inline', framesInstalled: ['nds.png'] });
+  await harness.api.loadSettings();
+  await harness.api.loadFrameInfo();
+  harness.api.state.systems = [{ id: 'nds', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nds = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  harness.elements.get('es-play-btn').click();
+  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.deepEqual(query.getAll('coreopt'), ['melonds_screen_layout=Top/Bottom', 'melonds_screen_gap=98']);
+  const layers = harness.elements.get('es-player-frame').children.map((child) => child.className);
+  assert.ok(layers.includes('es-frame-layer es-frame-layer-front'), 'the hinge is drawn over the gap');
+  harness.api.closeInlinePlayer();
 });
 
 // ---------- Phase 5a: in-page player ----------

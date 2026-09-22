@@ -128,6 +128,12 @@
       });
     }
 
+    // Parts of the picture drawn in front of the game, e.g. the DS hinge over
+    // the gap the core leaves between the two screens.
+    for (const box of Array.isArray(frame.overlays) ? frame.overlays : []) {
+      layers.push({ kind: 'front', image: 'frame', src: [...box], dest: place(box), mirror: false, mask: null });
+    }
+
     const boxes = [tvDest, frame.content];
     const x0 = Math.min(...boxes.map((b) => b[0]));
     const y0 = Math.min(...boxes.map((b) => b[1]));

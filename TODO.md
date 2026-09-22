@@ -844,7 +844,12 @@ on 2026-09-21).
     frame is the device itself (tv box = content box, photographed size, no
     shared TV); the cartridge or box beside it is cropped away so the screen
     stays as large as the device allows.
-  - [ ] NDS: try a top-screen crop.
+  - [x] NDS: both screens instead of the planned top-screen crop (user
+    decision 2026-09-22, keeps touch games playable). melonDS draws the two
+    screens in one picture; `melonds_screen_gap=98` (EJS_defaultOptions)
+    makes its gap as tall as the hinge in the photo, and the hinge is drawn
+    over it. Verified with a real game: the output fills both screens of
+    the picture.
   - Not planned: jaguar, colecovision, wonderswan, wonderswancolor (user
     decision); arcade systems use the placeholder until the user picks an
     arcade frame.

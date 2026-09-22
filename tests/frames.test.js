@@ -92,6 +92,23 @@ test('a borrowed TV replaces the frame\'s own TV without leaving it uncovered', 
   assert.equal(big.layers.find((layer) => layer.kind === 'tv').dest[2], 400 * 1.7);
 });
 
+test('the DS frame spans both screens and leaves the hinge gap to the core', () => {
+  const frame = MANIFEST.frames.nds;
+  const gap = Number(frame.coreOptions.melonds_screen_gap);
+  // melonDS draws 256 x (192 + gap + 192) DS pixels; the screen box must
+  // have that ratio so the two screens land on the picture's screens.
+  const [, , width, height] = frame.screen;
+  assert.ok(Math.abs(height / width - (384 + gap) / 256) < 0.005);
+  assert.equal(frame.coreOptions.melonds_screen_layout, 'Top/Bottom');
+  const [hinge] = frame.overlays;
+  assert.equal(hinge[0], frame.screen[0]);
+  assert.equal(hinge[2], width);
+  // The hinge covers the gap between the screens.
+  const scale = width / 256;
+  const gapTop = frame.screen[1] + 192 * scale;
+  assert.ok(hinge[1] <= gapTop + 4 && hinge[1] + hinge[3] >= gapTop + gap * scale - 4);
+});
+
 test('frameFor finds a frame by key or by one of its folder IDs', () => {
   assert.equal(ConsoleFrames.frameFor(MANIFEST, 'nes').key, 'nes');
   assert.equal(ConsoleFrames.frameFor(MANIFEST, 'segamd').key, 'megadrive');
@@ -140,9 +157,9 @@ test('every manifest frame lays out with the screen inside the canvas', () => {
     assert.ok(inside(screen, canvas), key);
     assert.equal(layers.filter((layer) => layer.kind === 'tv').length, 1, key);
     if (frame.handheld) {
-      // The device is the whole frame: nothing is drawn in front of it, and
-      // it keeps its photographed size.
-      assert.equal(layers.some((layer) => layer.kind === 'front'), false, key);
+      // The device is the whole frame: only its overlays (the DS hinge) are
+      // drawn in front of the game, and it keeps its photographed size.
+      assert.deepEqual(layers.filter((layer) => layer.kind === 'front').map((layer) => layer.dest), frame.overlays || [], key);
       assert.deepEqual(canvas, frame.tv, key);
       assert.deepEqual(screen, frame.screen, key);
       continue;

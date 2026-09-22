@@ -57,6 +57,13 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   params.set('keep', String(setting('saves.keepStates') ?? 10));
   if (fullscreen && !inline) params.set('fullscreen', '1');
 
+  // A console frame may need the core to draw the game to match its picture
+  // (the DS screens with the hinge gap between them).
+  const consoleFrame = inline && setting('player.frame') === 'console' ? installedConsoleFrame(currentSystem.id) : null;
+  for (const [key, value] of Object.entries(consoleFrame?.frame.coreOptions || {})) {
+    params.append('coreopt', `${key}=${value}`);
+  }
+
   if (inline) {
     hideStatus('popup');
     clearPlayerPoll();

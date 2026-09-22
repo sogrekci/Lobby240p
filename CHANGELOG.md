@@ -51,8 +51,9 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
 - Console frames (`player.frame=console`, the new default): the system's
   console and pads in front of an enlarged TV, drawn in layers from Ckau's
   ckau-book pictures (CC BY-NC-SA 4.0), which SETTINGS downloads on request
-  into `runtime/frames/` (19 consoles and 7 handhelds, the handhelds drawn as
-  the device itself); other systems use the CRT TV. One
+  into `runtime/frames/` (19 consoles and 8 handhelds, the handhelds drawn as
+  the device itself; the DS shows both screens, aligned to the picture
+  through melonDS's screen gap option); other systems use the CRT TV. One
   shared television for every system by default (`player.consoleTv`). FULL
   SCENE is now the default layout, and a GAME button shows the game alone in
   fullscreen.

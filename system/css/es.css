@@ -471,6 +471,15 @@
   font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: var(--card-ink);
   border: 1px solid rgba(232, 121, 249, 0.4); background: rgba(255,255,255,0.08);
 }
+.es-player-dialog-toggle{
+  display: block; margin: 16px auto 0; padding: 6px 8px; cursor: pointer; border-radius: 4px;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 7px; color: var(--card-ink-muted);
+  border: 1px solid transparent; background: none;
+}
+.es-player-dialog-toggle::before{ content: '☐ '; }
+.es-player-dialog-toggle[aria-checked="true"]{ color: var(--card-ink); }
+.es-player-dialog-toggle[aria-checked="true"]::before{ content: '☑ '; }
+.es-player-dialog-toggle.selected, .es-player-dialog-toggle:focus-visible{ border-color: var(--accent-glow); outline: none; }
 .es-player-dialog-button.selected, .es-player-dialog-button:focus-visible{
   color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.25); outline: none;
 }

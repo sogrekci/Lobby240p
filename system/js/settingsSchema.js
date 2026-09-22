@@ -132,6 +132,15 @@
       help: 'Starting volume of games, 0-100.',
     },
     {
+      key: 'player.confirmExit',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'player',
+      label: 'Confirm game exit',
+      help: 'Ask EXIT or CANCEL before leaving a game. Off: the exit button or hold leaves at once.',
+    },
+    {
       key: 'emulatorjs.source',
       type: 'enum',
       values: ['auto', 'online', 'offline'],

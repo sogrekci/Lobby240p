@@ -128,7 +128,7 @@ function createHarness(options = {}) {
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
-    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-sound-hint',
+    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -2705,4 +2705,30 @@ test('a preview forced muted turns its sound on at the next click or key press',
   harness.api.unlockPreviewSound();
   assert.equal(harness.video.muted, false);
   assert.equal(hint.classList.contains('visible'), false);
+});
+
+test("DON'T ASK AGAIN saves player.confirmExit=false and later exits skip the dialog", async () => {
+  const harness = await inlinePlayerHarness();
+  const toggle = harness.elements.get('es-player-dialog-dont-ask');
+  harness.elements.get('es-play-btn').click();
+
+  harness.api.requestPlayerExit();
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-checked'), 'true');
+  harness.elements.get('es-player-dialog-cancel').click();
+  assert.equal(harness.api.effectiveSetting('player.confirmExit'), true, 'CANCEL does not save the choice');
+
+  harness.api.requestPlayerExit();
+  assert.equal(toggle.getAttribute('aria-checked'), 'false', 'the toggle starts unchecked each time');
+  toggle.click();
+  harness.elements.get('es-player-dialog-exit').click();
+  assert.equal(harness.api.isInlinePlayerActive(), false);
+  assert.equal(harness.api.effectiveSetting('player.confirmExit'), false);
+  await flushAsync();
+  assert.match(harness.settingsServer.text, /^global\.player\.confirmExit=false$/m);
+
+  harness.elements.get('es-play-btn').click();
+  harness.api.requestPlayerExit();
+  assert.equal(harness.api.isInlinePlayerActive(), false, 'the next exit request leaves at once');
+  assert.equal(harness.elements.get('es-player-dialog').classList.contains('open'), false);
 });

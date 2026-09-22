@@ -117,6 +117,7 @@ const el = {
   playerDialog: document.getElementById('es-player-dialog'),
   playerDialogExit: document.getElementById('es-player-dialog-exit'),
   playerDialogCancel: document.getElementById('es-player-dialog-cancel'),
+  playerDialogDontAsk: document.getElementById('es-player-dialog-dont-ask'),
 };
 
 const discoveryButtons = Object.freeze({

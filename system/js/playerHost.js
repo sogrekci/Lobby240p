@@ -4,7 +4,8 @@
 //
 // Exit paths: the ✕ button (shown on mouse movement), holding Escape, or
 // holding Select+Start on a standard gamepad for EXIT_HOLD_MS. Each opens the
-// EXIT / CANCEL dialog; exiting removes the iframe, which tears EmulatorJS
+// EXIT / CANCEL dialog (skipped with player.confirmExit=false, which its
+// DON'T ASK AGAIN toggle saves); exiting removes the iframe, which tears EmulatorJS
 // down, and resumes the launcher. Because the iframe is same-origin, the host
 // listens to keys inside it; the game still receives every key except while
 // the dialog is open.
@@ -174,7 +175,8 @@ function pollPlayerPad(now) {
   if (playerSession.dialogOpen) {
     // A combo still held when the dialog closes must not reopen it.
     playerSession.padHoldSince = pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START] ? Infinity : null;
-    if (edge(14) || edge(15)) movePlayerDialogSelection(edge(14) ? -1 : 1);
+    if (edge(12) || edge(14)) movePlayerDialogSelection(-1);
+    if (edge(13) || edge(15)) movePlayerDialogSelection(1);
     if (edge(0)) activatePlayerDialogSelection();
     if (edge(1)) closePlayerDialog();
     return;
@@ -192,16 +194,33 @@ function pollPlayerPad(now) {
 
 // ---------- exit dialog ----------
 
+// Dialog items in navigation order: Left/Up and Right/Down step through them.
 function playerDialogButtons() {
-  return [el.playerDialogExit, el.playerDialogCancel];
+  return [el.playerDialogExit, el.playerDialogCancel, el.playerDialogDontAsk];
+}
+
+function setDontAskAgain(checked) {
+  el.playerDialogDontAsk.setAttribute('aria-checked', checked ? 'true' : 'false');
 }
 
 function requestPlayerExit() {
   if (!playerSession.active || playerSession.dialogOpen) return;
+  if (effectiveSetting('player.confirmExit', playerSession.systemId, playerSession.romPath) === false) {
+    closeInlinePlayer();
+    return;
+  }
   playerSession.dialogOpen = true;
   playerSession.dialogIndex = 0;
+  setDontAskAgain(false);
   el.playerDialog.classList.add('open');
   updatePlayerDialogSelection();
+}
+
+function confirmPlayerExit() {
+  if (el.playerDialogDontAsk.getAttribute('aria-checked') === 'true') {
+    saveSettingChange({ level: 'global', systemId: null, gamePath: null }, 'player.confirmExit', false);
+  }
+  closeInlinePlayer();
 }
 
 function updatePlayerDialogSelection() {
@@ -236,7 +255,7 @@ function handlePlayerDialogKey(event) {
     event.stopPropagation?.();
     return;
   }
-  const keys = { ArrowLeft: -1, ArrowRight: 1, Tab: event.shiftKey ? -1 : 1 };
+  const keys = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
   if (event.key in keys) movePlayerDialogSelection(keys[event.key]);
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
   else if (event.key === 'Escape') closePlayerDialog();
@@ -322,7 +341,10 @@ function closeInlinePlayer() {
 
 el.playerExit.addEventListener('click', () => requestPlayerExit());
 el.playerFullscreen.addEventListener('click', togglePlayerFullscreen);
-el.playerDialogExit.addEventListener('click', () => closeInlinePlayer());
+el.playerDialogExit.addEventListener('click', confirmPlayerExit);
+el.playerDialogDontAsk.addEventListener('click', () => {
+  setDontAskAgain(el.playerDialogDontAsk.getAttribute('aria-checked') !== 'true');
+});
 el.playerDialogCancel.addEventListener('click', () => closePlayerDialog());
 el.player.addEventListener('mousemove', showPlayerControls);
 // Keys typed while focus is in the launcher document (e.g. after using the

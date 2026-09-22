@@ -337,11 +337,14 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.shader` | `none` (default) or one of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
+| `player.confirmExit` | `true` (ask EXIT / CANCEL, default) · `false` (leave at once) | global |
 
 To leave a game: move the mouse and click **✕** in the corner, hold
 **Escape** for 1.5 seconds, or hold **Select+Start** on a standard gamepad
-for 1.5 seconds. A dialog asks **EXIT** or **CANCEL** (Left/Right or the
-D-pad choose, Enter/A confirms, Escape/B cancels). Exiting stops the emulator
+for 1.5 seconds. A dialog asks **EXIT** or **CANCEL** (arrow keys or the
+D-pad choose, Enter/A confirms, Escape/B cancels); ticking **DON'T ASK
+AGAIN** before EXIT turns the question off (`player.confirmExit`, back on in
+SETTINGS). Exiting stops the emulator
 and returns to the launcher; unsaved progress is lost, so save in the
 EmulatorJS menu first. The **⛶** button switches the player to fullscreen.
 Fullscreen on launch works when PLAY is pressed with a mouse or keyboard;
@@ -628,6 +631,9 @@ license/source obligations of EmulatorJS and its included cores.
   PLAY again, or switch SETTINGS → Player window to IN PAGE.
 - **Black screen in Safari:** click the game or press Enter once (see
   [Playing](#playing)).
+- **Preview video is silent:** with preview sound on, the browser may start
+  the video muted until you interact; "CLICK FOR SOUND" appears, and the next
+  click or key press turns the sound on.
 - **EmulatorJS could not load:** check internet access, or install the runtime
   in SETTINGS and switch the source to AUTO or OFFLINE.
 - **CORE NOT INSTALLED:** the source is OFFLINE and this system's core is not

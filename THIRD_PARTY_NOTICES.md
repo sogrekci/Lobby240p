@@ -116,6 +116,22 @@ listed below.
 - **Classification:** Lobby240p project assets, listed here only to make the
   distribution inventory explicit. They use no third-party artwork or marks.
 
+## Console frames (downloaded on request, not bundled)
+
+- **Files:** none in the repository. `system/data/frames.json` lists console +
+  TV pictures that SETTINGS → INSTALL CONSOLE FRAMES downloads into
+  `runtime/frames/ckau/` from a pinned commit of
+  [CkauNui/ckau-book-addons-Colorful-4K-Images](https://github.com/CkauNui/ckau-book-addons-Colorful-4K-Images).
+- **Author:** Ckau (@CkauNui) and contributors, ckau-book EmulationStation
+  theme; most console photos come from the Vanamo Online Game Museum
+  (Evan-Amos).
+- **License:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+  (non-commercial, share-alike). The pictures are shown unmodified; Lobby240p
+  draws parts of them in layers at display time. They are not covered by
+  Lobby240p's MIT License and must not be redistributed commercially.
+- **Geometry:** the screen, TV and occluder coordinates in `frames.json` were
+  measured by Lobby240p and are covered by the MIT License.
+
 ## ScreenScraper demo media
 
 - **Purpose:** five PNG images and five MP4 videos under `games/demo/` exercise

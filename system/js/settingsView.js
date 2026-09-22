@@ -126,6 +126,7 @@ function settingsMenuRows() {
       .filter((definition) => definition.levels.includes(level))
       .map((definition) => ({ type: 'setting', definition })),
     ...runtimeInstallRows(level, state.settingsMenu.context),
+    ...frameInstallRows(level),
   ];
   if (level === 'global' && libraryDataActionsAvailable()) {
     rows.push(
@@ -319,7 +320,7 @@ async function showSettingsMenu() {
   renderSettingsMenu(0);
 
   // Pick up hand edits and runtime changes made since startup.
-  await Promise.all([loadSettings(), loadRuntimeInfo()]);
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo()]);
   if (state.discoveryMode === 'settings' && generation === state.systemGeneration) {
     renderSettingsMenu(state.activeDiscoveryIndex);
   }

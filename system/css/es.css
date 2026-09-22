@@ -439,6 +439,8 @@
 }
 .es-main.is-playing .es-game-panel{ display: none; }
 .es-main.is-playing .es-player{ display: block; }
+/* While playing, the player takes the whole right column. */
+.es-main.is-playing .es-system-panel{ display: none; }
 /* Scene layout fills the window. .es-main is a stacking context (z-index: 1),
    so it is lifted above the sidebar while a scene is shown. */
 .es-main.is-scene{ z-index: 50; }
@@ -459,7 +461,7 @@
   width: min(100cqw, 100cqh * var(--frame-ratio));
   background: center / 100% 100% no-repeat;
 }
-.es-player[data-layout="scene"] .es-player-frame{ width: min(88cqw, 80cqh * var(--frame-ratio), 1200px); }
+.es-player[data-layout="scene"] .es-player-frame{ width: min(96cqw, 94cqh * var(--frame-ratio)); }
 .es-player-screen{ position: absolute; inset: 0; overflow: hidden; background: #000; }
 .es-player-screen iframe{ display: block; width: 100%; height: 100%; border: 0; }
 
@@ -475,6 +477,16 @@
 /* Arcade cabinet: art 800x760, screen x110 y160 w580 h435 (img/frames/arcade.svg). */
 .es-player[data-frame="arcade"] .es-player-frame{ --frame-ratio: 1.0526; background-image: url('../img/frames/arcade.svg'); }
 .es-player[data-frame="arcade"] .es-player-screen{ left: 13.75%; top: 21.0526%; width: 72.5%; height: 57.2368%; border-radius: 1%; }
+/* Console + TV (js/playerHost.js applyConsoleFrame): layers of the installed
+   picture, placed inline, behind (patch, tv) and in front of (front) the
+   screen; each layer's SVG mask spans its whole box. */
+.es-frame-layer{
+  position: absolute; z-index: 0; pointer-events: none; background-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.es-player[data-frame="console"] .es-player-screen{ z-index: 1; }
+.es-frame-layer-front{ z-index: 2; }
 /* No frame: a plain 4:3 screen. */
 .es-player[data-frame="none"] .es-player-frame{ --frame-ratio: 1.3333; }
 
@@ -515,11 +527,13 @@
   color: #ffd166; border-color: rgba(255, 209, 102, 0.6);
 }
 /* Game-only fullscreen fallback: the screen fills the window. The stage's
-   size containment would contain a fixed child, so it is lifted here. */
+   size containment would contain a fixed child, so it is lifted here; the
+   console frame's inline screen box is overridden. */
 .es-main.is-game-filled{ z-index: 70; }
 .es-player.is-game-filled .es-player-stage{ container-type: normal; }
 .es-player.is-game-filled .es-player-screen{
-  position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 950; border-radius: 0;
+  position: fixed; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
+  z-index: 950; border-radius: 0;
 }
 .es-player.is-game-filled .es-player-screen::after{ display: none; }
 .es-player.is-game-filled .es-player-controls,

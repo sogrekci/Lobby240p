@@ -827,6 +827,22 @@ on 2026-09-21).
   reviewing open-licensed homebrew alternatives that did not look right).
   Known limitation to record: in Safari the MP3-audio demo videos
   (`1.mp4`, `4.mp4`, `5.mp4`) play silently.
+- [ ] Frame review. Console frames (user decisions 2026-09-22): layered
+  console + TV pictures from ckau-book (CC BY-NC-SA 4.0), downloaded from
+  SETTINGS into `runtime/frames/`, never bundled; without them every system
+  uses the project's SVG CRT TV (a nicer AI-generated TV may replace it
+  later). Defaults CONSOLE + TV and FULL SCENE; corner buttons ⛶ (scene
+  fullscreen), GAME (game-only fullscreen), ✕.
+  - [x] GAME fullscreen button.
+  - [x] Group A, 19 TV consoles: nes, famicom, fds, snes, sfc, n64,
+    megadrive, genesis, sega32x, mastersystem, segacd, saturn, psx, 3do,
+    pcengine, pcfx, atari2600, atari5200, atari7800.
+  - [ ] Group B handhelds: gb, gbc, gba, gamegear, ngp, psp, lynx.
+  - [ ] NDS: try a top-screen crop.
+  - Not planned: jaguar, colecovision, wonderswan, wonderswancolor (user
+    decision); arcade systems use the placeholder until the user picks an
+    arcade frame.
+  - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.
 - [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.

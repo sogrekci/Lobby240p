@@ -1,6 +1,7 @@
 // In-page player host. Runs player.html in a same-origin iframe inside the
 // launcher: in place of the game panel (layout "panel") or filling the window
-// (layout "scene"), inside a CRT TV, arcade cabinet or no frame.
+// (layout "scene"), inside a console + TV picture (when installed, see
+// frameState.js), a CRT TV, an arcade cabinet or no frame.
 //
 // Exit paths: the ✕ button (shown on mouse movement), holding Escape, or
 // holding Select+Start on a standard gamepad for EXIT_HOLD_MS. Each opens the
@@ -76,13 +77,58 @@ function showPlayerControls() {
   playerSession.controlsTimer = setTimeout(() => el.player.classList.remove('show-controls'), PLAYER_CONTROLS_MS);
 }
 
-function openInlinePlayer(url, { systemId, romPath, layout = 'panel', frame = 'crt-tv', fullscreen = false }) {
+// CONSOLE + TV: the installed picture drawn as layers (consoleFrames.js)
+// behind and in front of the screen. Boxes are placed as percentages of the
+// layered canvas, whose ratio becomes the frame's.
+function applyConsoleFrame({ frame, url }) {
+  const [imageWidth, imageHeight] = state.frames.manifest.imageSize;
+  const { canvas, screen, layers } = LobbyConsoleFrames.layout(frame);
+  const [kx, ky, kw, kh] = canvas;
+  const percent = (value) => `${Math.round(value * 1e6) / 1e4}%`;
+  const place = (node, [x, y, w, h]) => Object.assign(node.style, {
+    left: percent((x - kx) / kw), top: percent((y - ky) / kh), width: percent(w / kw), height: percent(h / kh),
+  });
+  el.playerFrame.style.setProperty('--frame-ratio', String(kw / kh));
+  for (const layer of layers) {
+    const [sx, sy, sw, sh] = layer.src;
+    const node = document.createElement('div');
+    node.className = `es-frame-layer es-frame-layer-${layer.kind}`;
+    place(node, layer.dest);
+    Object.assign(node.style, {
+      backgroundImage: `url("${url}")`,
+      backgroundSize: `${percent(imageWidth / sw)} ${percent(imageHeight / sh)}`,
+      backgroundPosition: `${percent(sx / (imageWidth - sw))} ${percent(sy / (imageHeight - sh))}`,
+    });
+    if (layer.mirror) node.style.transform = 'scaleX(-1)';
+    if (layer.mask) node.style.maskImage = node.style.webkitMaskImage = layer.mask;
+    el.playerFrame.appendChild(node);
+  }
+  place(el.playerScreen, screen);
+}
+
+function clearConsoleFrame() {
+  for (const node of [...el.playerFrame.children]) {
+    if (node !== el.playerScreen) node.remove();
+  }
+  el.playerFrame.style.removeProperty?.('--frame-ratio');
+  Object.assign(el.playerScreen.style, { left: '', top: '', width: '', height: '' });
+}
+
+function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'console', fullscreen = false }) {
   if (playerSession.active) closeInlinePlayer();
 
-  el.player.dataset.layout = layout === 'scene' ? 'scene' : 'panel';
-  el.player.dataset.frame = ['crt-tv', 'arcade', 'none'].includes(frame) ? frame : 'crt-tv';
+  clearConsoleFrame();
+  el.player.dataset.layout = layout === 'panel' ? 'panel' : 'scene';
+  const consoleFrame = frame === 'console' ? installedConsoleFrame(systemId) : null;
+  if (consoleFrame) {
+    el.player.dataset.frame = 'console';
+    applyConsoleFrame(consoleFrame);
+  } else {
+    // A system without an installed console picture uses the CRT TV.
+    el.player.dataset.frame = ['crt-tv', 'arcade', 'none'].includes(frame) ? frame : 'crt-tv';
+  }
   el.main.classList.add('is-playing');
-  el.main.classList.toggle('is-scene', layout === 'scene');
+  el.main.classList.toggle('is-scene', el.player.dataset.layout === 'scene');
 
   const iframe = document.createElement('iframe');
   iframe.title = 'Game';
@@ -447,6 +493,7 @@ function closeInlinePlayer() {
   playerSession.iframe = null;
 
   el.playerScreen.replaceChildren();
+  clearConsoleFrame();
   el.playerDialog.classList.remove('open');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');

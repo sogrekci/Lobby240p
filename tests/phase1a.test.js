@@ -12,13 +12,15 @@ const SettingsSchema = require('../system/js/settingsSchema');
 const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 const EmulatorAdapter = require('../system/js/emulatorAdapter');
 const SavesClient = require('../system/js/savesClient');
+const ConsoleFrames = require('../system/js/consoleFrames');
+const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'frames.json'), 'utf8'));
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'saveViews.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -63,7 +65,10 @@ class FakeElement {
   constructor(id = '', tagName = 'DIV') {
     this.id = id;
     this.tagName = tagName;
-    this.style = {};
+    this.style = Object.defineProperties({}, {
+      setProperty: { value(name, value) { this[name] = String(value); } },
+      removeProperty: { value(name) { delete this[name]; } },
+    });
     this.dataset = {};
     this.classList = new FakeClassList();
     this.children = [];
@@ -79,6 +84,11 @@ class FakeElement {
   set innerHTML(value) { this._innerHTML = value; this.children = []; }
   get innerHTML() { return this._innerHTML; }
   appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
+  }
   replaceChildren(...children) {
     this.children = [];
     children.forEach((child) => this.appendChild(child));
@@ -129,7 +139,7 @@ function createHarness(options = {}) {
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
-    'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
+    'es-player', 'es-player-frame', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-saves-btn',
@@ -143,6 +153,7 @@ function createHarness(options = {}) {
     );
     elements.set(id, new FakeElement(id, tagName));
   });
+  elements.get('es-player-frame').appendChild(elements.get('es-player-screen'));
   if (options.overlay) elements.set(options.overlay, new FakeElement(options.overlay));
   elements.get('es-status').hidden = true;
   elements.get('es-status-action').hidden = true;
@@ -343,8 +354,34 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
+  // In-memory /api/frames (the real manifest; nothing installed by default).
+  const framesServer = {
+    installed: options.framesInstalled || [],
+    posts: 0,
+    status() {
+      return {
+        pack: { id: FRAMES_MANIFEST.pack.id, name: FRAMES_MANIFEST.pack.name, license: FRAMES_MANIFEST.pack.license, credit: FRAMES_MANIFEST.pack.credit },
+        installed: this.installed,
+        complete: this.installed.length === Object.keys(FRAMES_MANIFEST.files).length,
+        totalFiles: Object.keys(FRAMES_MANIFEST.files).length,
+        totalBytes: 1000,
+        job: this.job || null,
+      };
+    },
+  };
   const fetchImpl = async (url, request = {}) => {
     if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
+    if (url === 'data/frames.json') return { ok: true, status: 200, json: async () => FRAMES_MANIFEST };
+    if (url === '/api/frames') {
+      const method = request.method || 'GET';
+      if (method === 'POST') {
+        framesServer.posts++;
+        framesServer.job = { id: framesServer.posts, status: 'running', totalFiles: 2, doneFiles: 0, totalBytes: 1000, doneBytes: 0, error: null };
+      }
+      if (method === 'DELETE' && framesServer.job) framesServer.job.status = 'cancelled';
+      const payload = framesServer.status();
+      return { ok: true, status: method === 'POST' ? 202 : 200, json: async () => payload };
+    }
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/runtime') {
@@ -391,6 +428,7 @@ function createHarness(options = {}) {
     LobbySettingsSchema: SettingsSchema,
     LobbyEmulatorJsRuntime: EmulatorJsRuntime,
     LobbySavesClient: SavesClient,
+    LobbyConsoleFrames: ConsoleFrames,
     Image: FakeImage,
     URLSearchParams,
     Promise,
@@ -430,7 +468,7 @@ function createHarness(options = {}) {
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
-    pollRuntimeInstall, activateSettingsRow,
+    pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall,
     activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
     playerSession, pollPlayerPad, showSaveStates, deleteSaveStateRow, refreshSaveButtons, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
@@ -441,6 +479,7 @@ function createHarness(options = {}) {
     savesServer,
     libraryStateServer,
     runtimeServer,
+    framesServer,
     elements,
     video,
     images,
@@ -2481,6 +2520,72 @@ test('Library Health reports runtimes and which systems are ready for offline pl
   assert.match(text, /OFFLINE READY: 1 OF 3 SYSTEMS/);
   assert.match(text, /PSP: ppsspp NOT INSTALLED \(EMULATORJS 4\.2\.3\)/);
   assert.match(text, /DOS: NO CORE IN EMULATORJS 4\.2\.3/);
+});
+
+// ---------- console frames ----------
+
+test('SETTINGS installs the console frames and Library Health reports them', async () => {
+  const { harness } = await settingsHarness();
+  await harness.api.showSettingsMenu();
+  let rows = settingsRowTexts(harness);
+  const index = rows.findIndex((row) => /^INSTALL CONSOLE FRAMES \d+\.\d MB$/.test(row));
+  assert.ok(index >= 0, rows.join(' | '));
+  harness.api.state.activeDiscoveryIndex = index;
+  harness.api.renderSettingsMenu(index);
+  assert.match(settingsHintText(harness), /CC BY-NC-SA 4\.0, non-commercial use only/);
+
+  harness.api.activateSettingsRow();
+  await flushAsync();
+  assert.equal(harness.framesServer.posts, 1);
+  rows = settingsRowTexts(harness);
+  assert.ok(rows.includes('INSTALLING CONSOLE FRAMES 0%'), rows.join(' | '));
+
+  harness.framesServer.job.status = 'done';
+  harness.framesServer.installed = Object.keys(JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'frames.json'), 'utf8')).files);
+  await harness.api.pollFramesInstall();
+  assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE FRAMES INSTALLED AND VERIFIED/);
+  assert.ok(settingsRowTexts(harness).includes('INSTALL CONSOLE FRAMES INSTALLED'));
+
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }, { id: 'mame', hasGamelist: true, hasGames: true }];
+  harness.api.state.detectedSystems = [];
+  await harness.api.showLibraryDiagnostics();
+  const text = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(text, /CONSOLE FRAMES/);
+  assert.match(text, /1 OF 2 SYSTEMS HAVE A CONSOLE FRAME/);
+  assert.match(text, /mame: CRT TV FRAME \(NO CONSOLE PICTURE\)/);
+});
+
+test('CONSOLE + TV draws the installed picture in layers around the game, else the CRT TV', async () => {
+  const harness = await inlinePlayerHarness({ framesInstalled: ['nes.png'] });
+  await harness.api.loadFrameInfo();
+  harness.elements.get('es-play-btn').click();
+
+  const player = harness.elements.get('es-player');
+  const frame = harness.elements.get('es-player-frame');
+  const screen = harness.elements.get('es-player-screen');
+  assert.equal(player.dataset.layout, 'scene', 'FULL SCENE is the default');
+  assert.equal(player.dataset.frame, 'console');
+  const layers = frame.children.filter((child) => child !== screen);
+  assert.deepEqual(layers.map((layer) => layer.className), [
+    'es-frame-layer es-frame-layer-patch', 'es-frame-layer es-frame-layer-tv', 'es-frame-layer es-frame-layer-front',
+  ]);
+  assert.equal(layers[0].style.backgroundImage, 'url("/runtime/frames/ckau/nes.png")');
+  assert.equal(layers[0].style.transform, 'scaleX(-1)');
+  assert.match(layers.at(-1).style.maskImage, /^url\("data:image\/svg\+xml/);
+  assert.match(screen.style.left, /^\d+(\.\d+)?%$/);
+  assert.ok(Number(frame.style['--frame-ratio']) > 1, 'the frame takes the layered canvas ratio');
+
+  harness.api.closeInlinePlayer();
+  assert.deepEqual(frame.children, [screen]);
+  assert.equal(screen.style.left, '');
+  assert.equal(frame.style['--frame-ratio'], undefined);
+
+  // A system without an installed picture uses the CRT TV.
+  harness.framesServer.installed = [];
+  await harness.api.loadFrameInfo();
+  harness.elements.get('es-play-btn').click();
+  assert.equal(player.dataset.frame, 'crt-tv');
+  assert.deepEqual(frame.children, [screen]);
 });
 
 // ---------- Phase 5a: in-page player ----------

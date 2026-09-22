@@ -351,6 +351,7 @@ function renderDiagnosticsReport(report, generation) {
     report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`,
   ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
   appendRuntimeDiagnostics(root);
+  appendFrameDiagnostics(root);
   appendSettingsDiagnostics(root);
   el.sidebarTitle.textContent = 'LIBRARY HEALTH';
   el.sidebarList.innerHTML = '';
@@ -393,7 +394,7 @@ async function showLibraryDiagnostics() {
   // their display names are loaded like the library's own.
   const biosSystemIds = Object.keys(biosReport?.systems || {})
     .flatMap((id) => getSystemInfo(id).aliases || [id]);
-  await Promise.all([loadSettings(), loadRuntimeInfo(), loadSystemLabels(biosSystemIds)]);
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo(), loadSystemLabels(biosSystemIds)]);
   if (state.discoveryMode !== 'diagnostics' || generation !== state.systemGeneration) return;
   renderDiagnosticsReport(LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
     biosKeyFor: (id) => getSystemInfo(id).biosKey || id,

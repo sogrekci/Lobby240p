@@ -36,6 +36,7 @@ async function init() {
   const settingsReady = loadSettings({ report: true });
   const libraryStateReady = loadLibraryState();
   const runtimeReady = loadRuntimeInfo();
+  loadFrameInfo();
 
   try {
     const response = await fetch('/api/systems');

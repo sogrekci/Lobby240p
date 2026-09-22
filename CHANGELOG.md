@@ -48,6 +48,12 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   (L1/R1, Start, Select; PageUp/PageDown, M, H, F, R), and a controls help
   bar at the bottom of the screen.
 - DON'T ASK AGAIN for the game exit question (`player.confirmExit`).
+- Console frames (`player.frame=console`, the new default): the system's
+  console and pads in front of an enlarged TV, drawn in layers from Ckau's
+  ckau-book pictures (CC BY-NC-SA 4.0), which SETTINGS downloads on request
+  into `runtime/frames/` (19 systems); other systems use the CRT TV. FULL
+  SCENE is now the default layout, and a GAME button shows the game alone in
+  fullscreen.
 - Save states on disk under `saves/` (compressed, with screenshots): in-game
   Save State / Load State list, SAVE & EXIT, optional autosave on exit
   (`player.autosaveOnExit`), ▶ CONTINUE and a SAVES list in the launcher,

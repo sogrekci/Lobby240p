@@ -34,7 +34,8 @@ configuration.
 - Detects mapped BIOS files, distinguishes required and optional firmware, and
   never passes a missing BIOS URL to EmulatorJS.
 - Plays games inside the launcher page, in place of the game panel or as a
-  full-window scene, framed by a CRT TV or an arcade cabinet (see
+  full-window scene, framed by the system's console in front of a TV (optional
+  picture download), a CRT TV or an arcade cabinet (see
   [Playing](#playing)); a separate popup window remains an option.
 - Gives every launch a deterministic numeric `EJS_gameID` based on the resolved
   core and raw ROM path, keeping EmulatorJS saves/states/cache separated with
@@ -372,8 +373,8 @@ lines in `settings/lobby240p.conf`) control how:
 | Setting | Values | Scope |
 | --- | --- | --- |
 | `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
-| `player.layout` | `panel` (replaces the game panel, default) · `scene` (the whole window becomes a dark room or arcade hall) | global, system |
-| `player.frame` | `crt-tv` (default) · `arcade` · `none` | global, system, game |
+| `player.layout` | `scene` (the whole window becomes a dark room or arcade hall, default) · `panel` (replaces the game panel) | global, system |
+| `player.frame` | `console` (console + TV, default) · `crt-tv` · `arcade` · `none` | global, system, game |
 | `player.shader` | `none` (default) or one of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
@@ -389,7 +390,8 @@ game is paused meanwhile. SAVE & EXIT stores a save state first; with
 `player.autosaveOnExit` EXIT updates the game's autosave slot instead of
 losing progress. Ticking **DON'T ASK AGAIN** before leaving turns the
 question off (`player.confirmExit`, back on in SETTINGS). Exiting stops the
-emulator and returns to the launcher. The **⛶** button switches the player to fullscreen.
+emulator and returns to the launcher. The **⛶** button switches the player,
+frame included, to fullscreen; **GAME** shows the game alone in fullscreen.
 Fullscreen on launch works when PLAY is pressed with a mouse or keyboard;
 browsers refuse it for a gamepad press.
 
@@ -397,7 +399,24 @@ In Safari the game may wait on a **PRESS START** screen: the browser only
 starts sound after a click or key press inside the game, so click it or press
 Enter once.
 
-The frames are project-created SVG prototypes in `system/img/frames/`.
+### Console frames
+
+`console` draws a photo of the system's console, pads and a TV around the
+game, with the TV enlarged behind the console (the picture is drawn in layers
+by `system/js/consoleFrames.js`; geometry in `system/data/frames.json`). The
+pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
+downloads them (about 30 MB, checked against pinned SHA-256 checksums) into
+`runtime/frames/`. They are Ckau's ckau-book theme art under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) —
+non-commercial use only (see `THIRD_PARTY_NOTICES.md`). Systems with a
+picture: NES, Famicom, Famicom Disk System, SNES, Super Famicom, Nintendo 64,
+Mega Drive, Genesis, 32X, Master System, Mega-CD, Saturn, PlayStation, 3DO,
+PC Engine, PC-FX, Atari 2600, 5200 and 7800. Other systems, and every system
+until the pictures are installed, use the CRT TV. Library Health lists which
+systems have a console frame.
+
+The CRT TV and arcade cabinet frames are project-created SVGs in
+`system/img/frames/`.
 
 ## Controls
 

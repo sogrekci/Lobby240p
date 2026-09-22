@@ -65,6 +65,8 @@ const state = {
     coreTables: {},
     job: null, // current install job (GET /api/runtime/install)
   },
+  // Frame manifest + client copy of GET /api/frames (see frameState.js).
+  frames: { loaded: false, manifest: null, pack: null, installed: [], complete: false, totalBytes: 0, job: null },
 };
 
 // RECENT was the first cross-system library view. Retain its read-only state
@@ -118,6 +120,7 @@ const el = {
 
   main: document.querySelector('.es-main'),
   player: document.getElementById('es-player'),
+  playerFrame: document.getElementById('es-player-frame'),
   playerScreen: document.getElementById('es-player-screen'),
   playerHint: document.getElementById('es-player-hint'),
   playerFullscreen: document.getElementById('es-player-fullscreen'),

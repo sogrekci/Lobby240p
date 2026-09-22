@@ -43,7 +43,7 @@ may still change without migration guarantees.
 |---|---|---|
 | 3 | Foundation: risk fixes, writable folders, settings | Done (R7 moved to the release gate) |
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
-| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | 5a in progress |
+| 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Done |
 | 6 | Full BIOS verification | Not started |
 | 7 | Library & personality features | Not started |
 | 8 | Multiplayer: LAN access, then netplay | Not started |
@@ -585,9 +585,14 @@ loads it through the adapter once the core has run 30 frames.
 game stands still under the exit dialog and the Load State overlay) and
 save-file import (`getSaveFilePath`, `FS`, `loadSaveFiles`), all
 feature-detected in `emulatorAdapter.js`. The launcher button is named SAVES
-(key L, gamepad R2). Real-browser check of in-game Save/Load State, SAVE &
-EXIT and CONTINUE pending with the user (the in-app test browser pauses
-rendering while its pane is hidden).
+(key L, gamepad R2).
+
+**Phase 5 done — 2026-09-22.** User-verified in Chrome and Safari: in-game
+Save/Load State, SAVE & EXIT, CONTINUE and the SAVES list. Safari's PRESS
+START now appears when the game starts (a click during loading did not
+unlock EmulatorJS's audio and needed a second click); accepted by the user.
+Still for the release gate: memory over repeated launches, frame review
+(integer scaling, per-system screen shapes).
 
 **Acceptance:** gamepad-only launch → play → exit → launcher works without a
 popup; frames scale correctly at common resolutions; memory is released after

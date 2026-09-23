@@ -829,12 +829,60 @@ Discussion queue (user, 2026-09-23), one topic at a time:
    Done 2026-09-23.
 2. ~~Aspect ratio and integer scale.~~ Prototyped and not implemented
    (2026-09-23): see Unscheduled future work.
-3. EmulatorJS dependencies.
+3. ~~EmulatorJS dependencies.~~ Discussed 2026-09-23: the decisions are
+   the work items below and the unscheduled items at the end of this file.
 4. Design decisions.
 5. Documentation overhaul (user, 2026-09-23): plan a comprehensive
    reorganization of the docs first (README, TESTING, CHANGELOG, TODO,
    notices, provenance files, the local maintainer notes, a possible
-   `docs/` folder), agree on it, then do it.
+   `docs/` folder), agree on it, then do it. Include:
+   - EmulatorJS's own menu keeps its settings (shader, volume, key mapping,
+     core options such as the DS screen gap) per game in the browser's
+     storage, and they win over Lobby240p's defaults; say so in README
+     (the key mapping is why `EJS_disableLocalStorage` is not used).
+   - A third-party license summary: EmulatorJS is GPL-3.0 and some cores
+     are non-commercial (e.g. MAME 2003, FBNeo); Lobby240p does not
+     redistribute them, installed runtimes keep their license files.
+   - CDN mode loads the pinned version's versioned path (never `stable`),
+     but only an offline install (INSTALL MY SYSTEMS) is SHA-256 verified;
+     make the offline install more visible.
+   - Move the "new EmulatorJS version" checklist (below) into the
+     maintainer docs.
+
+**EmulatorJS work for v1.0.0** (decided 2026-09-23, outside Phase 7):
+
+- [ ] **Save states record their EmulatorJS version and core.** A state is
+  a core memory snapshot: another core version, or another core, often
+  cannot load it, and today `index.json` does not say what made it (a
+  version switch makes CONTINUE start the game afresh without a word). Add
+  `ejsVersion` and `core` to each state entry; mark states made by another
+  version/core in the SAVES list ("saved with 4.2.3 / snes9x") and let
+  CONTINUE pick the newest compatible one. Older entries without the
+  fields count as the reference version. File format change, so before the
+  v1.0.0 format freeze. SRAM (`.sav`) files are portable and need nothing.
+- [ ] **CHECK FOR NEW VERSIONS** row in SETTINGS: on request only (no
+  background network access), read the GitHub releases of
+  EmulatorJS/EmulatorJS; a newer version joins the version list labelled
+  UNTESTED, usable through the CDN at once (offline install stays MANUAL
+  unless Lobby240p ships its manifest).
+- [ ] **EmulatorJS compatibility check** (`tools/`): given a version, look
+  in its `emulator.min.js` / `src/emulator.js` for every name Lobby240p
+  relies on and list what is missing: the adapter's functions
+  (`gameManager.getState/loadState/getFrameNum/getVideoDimensions/
+  getSaveFilePath/loadSaveFiles/FS`, `takeScreenshot`, `pause/play`), the
+  `EJS_*` options and callbacks `player.js`/`playerSaves.js` set, the
+  update-check URL, BIOS archive extraction, `getRetroArchCfg`, and the
+  shader names in `settingsSchema.js`. Checklist for a new version:
+  1. `node tools/build-emulatorjs-manifest.js <version>`; review the file set.
+  2. Run the compatibility check; read the diff of `src/emulator.js`.
+  3. Core table: added/removed cores and each system's **default core**
+     (nds must stay melonDS for the DS frame's screen gap; arcade FBNeo).
+  4. Core-specific behaviour: melonDS option names, FBNeo's aspect for
+     rotated games, PSP threads, DOS support.
+  5. Offline CSP and COOP/COEP: any new network request.
+  6. `TESTING.md` core matrix, Safari sound, save/load/CONTINUE, and
+     loading states saved with the previous version.
+  7. Decide whether `REFERENCE_VERSION` moves to it.
 
 Run once after Phase 7, on the release candidate (moved here from Phase 3 R7
 on 2026-09-21; moved after Phase 7 when v1.0.0 took in Phase 7, 2026-09-23).
@@ -913,6 +961,23 @@ Phase 7.
 ---
 
 ## Unscheduled future work
+
+- **EmulatorJS CDN.** In AUTO mode a runtime that is not installed loads
+  from `cdn.emulatorjs.org` (versioned paths), and the runtime installer
+  downloads from there. If the CDN disappears, only installed runtimes keep
+  working. A spot check on 2026-09-23 found the CDN's 4.2.3 files
+  (loader, emulator, fceumm, snes9x, a core report) identical to the pinned
+  manifest. Options if it ever matters: install from the GitHub release
+  archive (7-Zip, not readable with Node built-ins), or a mirror.
+- **Offline install of versions Lobby240p has no manifest for.** The server
+  could derive a manifest the way `tools/build-emulatorjs-manifest.js`
+  does and hash what it downloads; such installs are trusted on first
+  download (HTTPS), not reviewed, so label them UNVERIFIED. Pairs with
+  CHECK FOR NEW VERSIONS.
+- **CDN integrity check (low value, not recommended):** Library Health
+  could compare a few CDN files of the chosen version with the pinned
+  manifest on request; CDN mode cannot verify the cores EmulatorJS fetches
+  itself.
 
 - **Integer scale.** Prototyped 2026-09-23 ("smart" snapping: the frame may
   grow up to 6%, up to 8% hidden as overscan or an 8% border, otherwise

@@ -474,9 +474,21 @@
     radial-gradient(ellipse at 28% 18%, rgba(255,255,255,0.08), transparent 50%),
     radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.38));
 }
-/* Arcade cabinet: art 800x760, screen x110 y160 w580 h435 (img/frames/arcade.svg). */
-.es-player[data-frame="arcade"] .es-player-frame{ --frame-ratio: 1.0526; background-image: url('../img/frames/arcade.svg'); }
-.es-player[data-frame="arcade"] .es-player-screen{ left: 13.75%; top: 21.0526%; width: 72.5%; height: 57.2368%; border-radius: 1%; }
+/* Arcade cabinet: art 1448x1086 (img/frames/arcade-*.jpg). The game sits on
+   the glass as a 4:3 box, x302 y116 w840 h630 (horizontal monitor), or a 3:4
+   box, x478 y116 w489 h652 (vertical monitor, data-orientation, playerHost.js). */
+.es-player[data-frame="arcade"] .es-player-frame{ --frame-ratio: 1.3333; background-image: url('../img/frames/arcade-horizontal.jpg'); }
+.es-player[data-frame="arcade"] .es-player-screen{ left: 20.8564%; top: 10.6814%; width: 58.011%; height: 58.011%; border-radius: 1.5% / 2%; }
+.es-player[data-frame="arcade"][data-orientation="vertical"] .es-player-frame{ background-image: url('../img/frames/arcade-vertical.jpg'); }
+.es-player[data-frame="arcade"][data-orientation="vertical"] .es-player-screen{ left: 33.011%; width: 33.7707%; height: 60.0368%; border-radius: 2% / 1.5%; }
+/* The glass: two soft reflections, as in the picture, over the game. */
+.es-player[data-frame="arcade"] .es-player-screen::after{
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(ellipse 9% 7% at 8% 12%, rgba(255, 244, 230, 0.12), transparent),
+    radial-gradient(ellipse 9% 7% at 92% 12%, rgba(255, 244, 230, 0.12), transparent),
+    radial-gradient(ellipse at center, transparent 70%, rgba(0, 0, 0, 0.3));
+}
 /* Console + TV (js/playerHost.js applyConsoleFrame): layers of the installed
    picture, placed inline, behind (patch, tv) and in front of (front) the
    screen; each layer's SVG mask spans its whole box. */

@@ -851,11 +851,15 @@ on 2026-09-21).
     over it. Verified with a real game: the output fills both screens of
     the picture.
   - Not planned: jaguar, colecovision, wonderswan, wonderswancolor (user
-    decision); arcade systems use the placeholder until the user picks an
-    arcade frame.
-  - [ ] Systems without a picture: draw the shared TV alone once the pack is
-    installed (no licence problem: the user downloaded the pictures, we never
-    ship them), keeping the SVG CRT TV for when it is not.
+    decision).
+  - [x] Arcade cabinet (user's AI-generated pictures, 2026-09-23, bundled,
+    replacing the SVG cabinet): horizontal and vertical monitor, AUTO from
+    the core's output aspect (`gameManager.getVideoDimensions`, adapter
+    capability `video`), `player.arcadeScreen` per game. CONSOLE + TV falls
+    back to it for arcade systems. Still to verify with real horizontal and
+    vertical arcade games (fbneo and mame2003).
+  - [ ] Placeholder for consoles without a picture: the user will make an
+    AI-generated TV + console picture; until then the SVG CRT TV.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

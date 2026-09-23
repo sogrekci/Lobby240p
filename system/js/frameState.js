@@ -3,7 +3,7 @@
 // GET /api/frames, which says which pictures of the optional frame pack are
 // installed in runtime/frames/<pack>/. The pictures are not part of
 // Lobby240p; SETTINGS offers to download them. A system without an
-// installed picture uses the CRT TV frame.
+// installed picture uses the arcade cabinet (arcade systems) or the CRT TV.
 
 const FRAMES_POLL_MS = 700;
 let framesPollTimer = null;
@@ -64,6 +64,19 @@ function installedConsoleFrame(systemId) {
   const tvFrame = choice === 'own' ? null : LobbyConsoleFrames.tvFrameFor(state.frames.manifest, choice);
   const shared = tvFrame && tvFrame.key !== frame.key && state.frames.installed.includes(tvFrame.file) ? tvFrame : null;
   return { frame, url: frameUrl(frame.file), tvFrame: shared, tvUrl: shared ? frameUrl(shared.file) : null };
+}
+
+// Arcade systems (their EmulatorJS core) use the arcade cabinet when
+// CONSOLE + TV has no picture for them.
+const ARCADE_CORES = new Set(['arcade', 'mame2003']);
+
+function isArcadeSystem(systemId) {
+  return ARCADE_CORES.has(getSystemInfo(systemId).core);
+}
+
+// The frame CONSOLE + TV falls back to without a console picture.
+function consoleFallbackFrame(systemId) {
+  return isArcadeSystem(systemId) ? 'arcade' : 'crt-tv';
 }
 
 function framesPackCredit() {
@@ -168,12 +181,13 @@ function appendFrameDiagnostics(root) {
   const details = [];
   const total = Object.keys(state.frames.manifest?.files || {}).length;
   if (state.frames.installed.length === 0) {
-    lines.push('NOT INSTALLED — THE CRT TV FRAME IS USED (INSTALL CONSOLE FRAMES IN SETTINGS)');
+    lines.push('NOT INSTALLED — ARCADE SYSTEMS USE THE ARCADE CABINET, OTHERS THE CRT TV (INSTALL CONSOLE FRAMES IN SETTINGS)');
   } else {
     lines.push(`${state.frames.installed.length} OF ${countOf(total, 'PICTURE')} INSTALLED`);
     let framed = 0;
     for (const system of state.systems) {
       if (installedConsoleFrame(system.id)) framed++;
+      else if (isArcadeSystem(system.id)) details.push(`${getSystemInfo(system.id).label}: ARCADE CABINET`);
       else details.push(`${getSystemInfo(system.id).label}: CRT TV FRAME (NO CONSOLE PICTURE)`);
     }
     lines.push(`${framed} OF ${countOf(state.systems.length, 'SYSTEM')} HAVE A CONSOLE FRAME`);

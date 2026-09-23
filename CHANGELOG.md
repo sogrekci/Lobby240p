@@ -54,7 +54,10 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   into `runtime/frames/` (19 consoles and 8 handhelds, the handhelds drawn as
   the device itself; the DS shows both screens, aligned to the picture
   through melonDS's screen gap option); other systems use the CRT TV. One
-  shared television for every system by default (`player.consoleTv`). FULL
+  shared television for every system by default (`player.consoleTv`). Arcade
+  systems use a new arcade cabinet (project-created pictures) whose monitor
+  turns for games made for an upright screen (`player.arcadeScreen`, AUTO
+  from the core's picture). FULL
   SCENE is now the default layout, and a GAME button shows the game alone in
   fullscreen.
 - Save states on disk under `saves/` (compressed, with screenshots): in-game

@@ -2619,6 +2619,57 @@ test('the DS frame asks the core for the screen gap its picture needs', async ()
   harness.api.closeInlinePlayer();
 });
 
+async function arcadeHarness(extra = {}) {
+  const selected = game('Shooter', { romPath: '/games/roms/arcade/shooter.zip' });
+  const harness = createHarness({ playerMode: 'inline', ...extra });
+  await harness.api.loadSettings();
+  await harness.api.loadFrameInfo();
+  harness.api.state.systems = [{ id: 'arcade', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.arcade = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  return harness;
+}
+
+function reportVideoAspect(harness, aspect) {
+  playerIframe(harness).contentWindow = {
+    focus() {},
+    LobbyPlayerSaves: { adapter: { videoAspect: () => aspect } },
+  };
+  harness.api.onPlayerEvent('started');
+}
+
+test('arcade systems use the arcade cabinet and turn its monitor for upright games', async () => {
+  const harness = await arcadeHarness();
+  const player = harness.elements.get('es-player');
+  harness.elements.get('es-play-btn').click();
+  assert.equal(player.dataset.frame, 'arcade', 'CONSOLE + TV falls back to the cabinet for arcade systems');
+  assert.equal(player.dataset.screen, 'auto');
+  assert.equal(player.dataset.orientation, 'horizontal', 'horizontal until the core reports its picture');
+  reportVideoAspect(harness, 0.75);
+  assert.equal(player.dataset.orientation, 'vertical');
+  harness.api.closeInlinePlayer();
+
+  harness.elements.get('es-play-btn').click();
+  reportVideoAspect(harness, 4 / 3);
+  assert.equal(player.dataset.orientation, 'horizontal');
+  harness.api.closeInlinePlayer();
+});
+
+test('a fixed arcade monitor ignores the picture, and other systems keep the CRT TV', async () => {
+  const harness = await arcadeHarness({ settingsText: 'arcade.player.arcadeScreen=horizontal\n' });
+  const player = harness.elements.get('es-player');
+  harness.elements.get('es-play-btn').click();
+  reportVideoAspect(harness, 0.75);
+  assert.equal(player.dataset.orientation, 'horizontal');
+  harness.api.closeInlinePlayer();
+
+  const nes = await inlinePlayerHarness();
+  nes.elements.get('es-play-btn').click();
+  assert.equal(nes.elements.get('es-player').dataset.frame, 'crt-tv');
+  nes.api.closeInlinePlayer();
+});
+
 // ---------- Phase 5a: in-page player ----------
 
 async function inlinePlayerHarness(extra = {}) {

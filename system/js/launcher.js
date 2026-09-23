@@ -75,6 +75,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
       romPath: game.romPath,
       layout: setting('player.layout'),
       frame: setting('player.frame'),
+      arcadeScreen: setting('player.arcadeScreen'),
       fullscreen,
     });
     return;

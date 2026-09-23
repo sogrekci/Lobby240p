@@ -1,7 +1,9 @@
 // In-page player host. Runs player.html in a same-origin iframe inside the
 // launcher: in place of the game panel (layout "panel") or filling the window
 // (layout "scene"), inside a console + TV picture (when installed, see
-// frameState.js), a CRT TV, an arcade cabinet or no frame.
+// frameState.js), a CRT TV, an arcade cabinet or no frame. The arcade
+// cabinet has a horizontal and a vertical monitor (player.arcadeScreen); AUTO
+// picks one from the aspect ratio of the picture the core outputs.
 //
 // Exit paths: the ✕ button (shown on mouse movement), holding Escape, or
 // holding Select+Start on a standard gamepad for EXIT_HOLD_MS. Each opens the
@@ -17,6 +19,10 @@ const PLAYER_HINT_MS = 4000;
 const MIN_COUNTED_PLAY_MS = 3000;
 const GAMEPAD_SELECT = 8;
 const GAMEPAD_START = 9;
+// AUTO arcade monitor: how long and how often the core's aspect is checked
+// after the game starts (some cores report it after the first frames).
+const ARCADE_SCREEN_CHECK_MS = 250;
+const ARCADE_SCREEN_CHECKS = 20;
 
 const playerSession = {
   active: false,
@@ -34,13 +40,18 @@ const playerSession = {
   dialogIndex: 0,
   controlsTimer: null,
   hintTimer: null,
+  arcadeScreenTimer: null,
+  arcadeScreenChecks: 0,
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
 window.LobbyPlayerHost = Object.freeze({
   onPlayerEvent(event) {
     if (!playerSession.active) return;
-    if (event === 'started' && !playerSession.startedAt) playerSession.startedAt = Date.now();
+    if (event === 'started' && !playerSession.startedAt) {
+      playerSession.startedAt = Date.now();
+      if (el.player.dataset.frame === 'arcade' && el.player.dataset.screen === 'auto') checkArcadeScreen();
+    }
     if (event === 'started' || event === 'press-start') focusPlayerFrame();
   },
 });
@@ -68,6 +79,27 @@ function playerEmulatorAdapter() {
     return null;
   }
   return adapter?.capabilities?.().state ? adapter : null;
+}
+
+// The core's output aspect ratio (emulatorAdapter.js), or null.
+function playerVideoAspect() {
+  try {
+    return playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter?.videoAspect?.() ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// AUTO arcade monitor: the vertical one for a picture taller than wide. The
+// horizontal monitor shows until the core reports its aspect.
+function checkArcadeScreen() {
+  clearTimeout(playerSession.arcadeScreenTimer);
+  if (!playerSession.active || el.player.dataset.screen !== 'auto') return;
+  const aspect = playerVideoAspect();
+  if (aspect !== null) el.player.dataset.orientation = aspect < 1 ? 'vertical' : 'horizontal';
+  if (++playerSession.arcadeScreenChecks < ARCADE_SCREEN_CHECKS) {
+    playerSession.arcadeScreenTimer = setTimeout(checkArcadeScreen, ARCADE_SCREEN_CHECK_MS);
+  }
 }
 
 function showPlayerControls() {
@@ -114,7 +146,7 @@ function clearConsoleFrame() {
   Object.assign(el.playerScreen.style, { left: '', top: '', width: '', height: '' });
 }
 
-function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'console', fullscreen = false }) {
+function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'console', arcadeScreen = 'auto', fullscreen = false }) {
   if (playerSession.active) closeInlinePlayer();
 
   clearConsoleFrame();
@@ -123,9 +155,21 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
   if (consoleFrame) {
     el.player.dataset.frame = 'console';
     applyConsoleFrame(consoleFrame);
+  } else if (frame === 'console') {
+    // No console picture: the arcade cabinet or the CRT TV.
+    el.player.dataset.frame = consoleFallbackFrame(systemId);
   } else {
-    // A system without an installed console picture uses the CRT TV.
     el.player.dataset.frame = ['crt-tv', 'arcade', 'none'].includes(frame) ? frame : 'crt-tv';
+  }
+  // The arcade monitor: fixed, or chosen once the game runs.
+  const screen = ['horizontal', 'vertical'].includes(arcadeScreen) ? arcadeScreen : 'auto';
+  el.player.dataset.screen = screen;
+  el.player.dataset.orientation = screen === 'vertical' ? 'vertical' : 'horizontal';
+  playerSession.arcadeScreenChecks = 0;
+  clearTimeout(playerSession.arcadeScreenTimer);
+  if (el.player.dataset.frame === 'arcade' && screen === 'auto' && typeof Image === 'function') {
+    // Loaded ahead so switching to the vertical monitor does not flash.
+    new Image().src = 'img/frames/arcade-vertical.jpg';
   }
   el.main.classList.add('is-playing');
   el.main.classList.toggle('is-scene', el.player.dataset.layout === 'scene');
@@ -494,6 +538,7 @@ function closeInlinePlayer() {
 
   el.playerScreen.replaceChildren();
   clearConsoleFrame();
+  clearTimeout(playerSession.arcadeScreenTimer);
   el.playerDialog.classList.remove('open');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');

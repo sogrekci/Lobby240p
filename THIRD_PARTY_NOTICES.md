@@ -110,11 +110,16 @@ listed below.
 
 ## Lobby240p player frames (project-created)
 
-- **Bundled files:** `system/img/frames/crt-tv.svg`, `system/img/frames/arcade.svg`
-- **Origin:** hand-written SVG drawn for Lobby240p (generic CRT television and
-  arcade cabinet shapes); covered by the root MIT License.
+- **Bundled files:** `system/img/frames/crt-tv.svg`,
+  `system/img/frames/arcade-horizontal.jpg`, `system/img/frames/arcade-vertical.jpg`
+- **Origin:** the CRT TV is hand-written SVG drawn for Lobby240p (a generic
+  television shape). The two arcade cabinet pictures (the same cabinet with a
+  horizontal and a vertical monitor) were custom-created for Lobby240p by the
+  project owner through an AI image-generation workflow, 2026-09-23. Covered
+  by the root MIT License.
 - **Classification:** Lobby240p project assets, listed here only to make the
-  distribution inventory explicit. They use no third-party artwork or marks.
+  distribution inventory explicit. They use no third-party artwork or marks:
+  the cabinet has a blank marquee and no text, logos or characters.
 
 ## Console frames (downloaded on request, not bundled)
 

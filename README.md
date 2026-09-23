@@ -375,6 +375,7 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
 | `player.layout` | `scene` (the whole window becomes a dark room or arcade hall, default) · `panel` (replaces the game panel) | global, system |
 | `player.frame` | `console` (console + TV, default) · `crt-tv` · `arcade` · `none` | global, system, game |
+| `player.arcadeScreen` | `auto` (default) · `horizontal` · `vertical`: the arcade cabinet's monitor | global, system, game |
 | `player.consoleTv` | `nes` (the NES television for every system, default) · `mastersystem` · `own` (each system's own) | global, system |
 | `player.shader` | `none` (default) or one of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
@@ -427,12 +428,19 @@ apply to it. On the DS both screens are used: Lobby240p asks the melonDS core
 to draw them with a gap as tall as the hinge in the picture
 (`melonds_screen_gap`, only as a default — a value saved in EmulatorJS's own
 menu wins) and draws the hinge over that gap; click the lower screen to touch
-it. Other systems, and every system until the pictures are installed, use the
-CRT TV. Library Health lists which
-systems have a console frame.
+it. Arcade systems (arcade, fbneo, mame) use the arcade cabinet; other systems
+without a picture, and every console until the pictures are installed, use
+the CRT TV. Library Health lists which systems have a console frame.
 
-The CRT TV and arcade cabinet frames are project-created SVGs in
-`system/img/frames/`.
+### Arcade cabinet
+
+The arcade cabinet has a horizontal and a vertical monitor. With
+`player.arcadeScreen=auto` (the default) the game starts on the horizontal
+one and moves to the vertical one when the core's picture is taller than
+wide (games made for an upright monitor); set a game to `horizontal` or
+`vertical` in SETTINGS → THIS GAME if AUTO picks the wrong one. The cabinet
+pictures (`system/img/frames/arcade-*.jpg`) were made for Lobby240p with an
+AI image generator; the CRT TV is a project-created SVG.
 
 ## Controls
 

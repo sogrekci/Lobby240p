@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, video: false, saveFile: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, video: false, saveFile: true });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -113,6 +113,18 @@ test('the adapter detects each capability separately and never throws on a missi
   assert.equal(files.get('/data'), 'dir');
   assert.ok(calls.includes('loadSaveFiles'));
   assert.deepEqual(calls.filter((call) => typeof call === 'string'), ['pause', 'play', 'loadSaveFiles']);
+});
+
+test('the adapter reads the aspect of the picture the core outputs', () => {
+  const withVideo = (dimensions) => EmulatorAdapter.create(() => ({
+    gameManager: { getVideoDimensions: (key) => dimensions[key] },
+  }));
+  assert.equal(withVideo({ aspect: 0.75 }).videoAspect(), 0.75);
+  // Without an aspect, the width and height tell it.
+  assert.equal(withVideo({ width: 224, height: 288 }).videoAspect(), 224 / 288);
+  assert.equal(withVideo({}).videoAspect(), null);
+  assert.equal(EmulatorAdapter.create(() => ({ gameManager: { getVideoDimensions() { throw new Error('no'); } } })).videoAspect(), null);
+  assert.equal(EmulatorAdapter.create(() => null).videoAspect(), null);
 });
 
 // ---------- playerSaves (player page) ----------

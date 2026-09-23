@@ -2,8 +2,14 @@
 
 ## [Unreleased]
 
-No version has been released yet. The first release will be **1.0.0**,
-covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
+Nothing yet. Next: Phase 7 (library and personality) and the release gate,
+then **1.0.0**, which will cover everything except LAN access and netplay
+(see `TODO.md`).
+
+## [0.9.0] - 2026-09-23
+
+A pre-release milestone tag, not a published release: roadmap Phases 3–6 and
+the console frames. File and API formats may still change before 1.0.0.
 
 ### Added
 

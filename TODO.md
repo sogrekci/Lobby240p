@@ -27,13 +27,21 @@ order, and what "done" means for each phase.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done
 
-**Release plan (decided 2026-09-21):** no version has been released yet.
+**Release plan (decided 2026-09-21, changed 2026-09-23):** no version has
+been released yet. `v0.9.0` (2026-09-23) is a pre-release milestone tag on
+main: Phases 3–6 and the console frames.
 
 | Version | Scope |
 |---|---|
-| **v1.0.0** | Phases 3–6: foundation, offline runtime, in-page player (CRT TV / cabinet), full BIOS verification |
-| **v1.x** | Phase 7 items, released individually as they land |
+| **v1.0.0** | Everything except LAN access and netplay: Phases 3–7 and the release gate |
+| **v1.x** | Ideas that come up after the Phase 7 scope freeze |
 | **v2.0.0** | Phase 8: LAN access and netplay (changes the security boundary and usage model) |
+
+**Scope freeze (user, 2026-09-23):** v1.0.0 is the Phase 7 list as it stands
+in this file; new ideas go to v1.x. The Phase 7 items are still reviewed one
+by one (must-have vs. later) when the phase starts. Order: finish the
+discussion queue (release gate section) → Phase 7 (7.1 → 7.2 → 7.3) → the
+release gate tests, once → `v1.0.0` → Phase 8 → `v2.0.0`.
 
 Optional `v0.9.x` pre-release tags may mark milestones. Until v1.0.0,
 `CHANGELOG.md` collects everything under `[Unreleased]`, and file/API formats
@@ -45,9 +53,10 @@ may still change without migration guarantees.
 | 4 | EmulatorJS runtime: pinning, online/offline, installer | Done |
 | 5 | In-page player: CRT TV / arcade cabinet, shaders, saves | Done |
 | 6 | Full BIOS verification | Done |
-| 7 | Library & personality features | Not started |
-| 8 | Multiplayer: LAN access, then netplay | Not started |
-| — | v1.0.0 release gate: comprehensive browser test | After Phase 6 |
+| — | Console frames and player polish (release-gate work) | Done, tagged `v0.9.0` |
+| 7 | Library & personality features | Not started (next, part of v1.0.0) |
+| — | v1.0.0 release gate: comprehensive browser test | After Phase 7 |
+| 8 | Multiplayer: LAN access, then netplay | Not started (v2.0.0) |
 
 ---
 
@@ -127,7 +136,7 @@ The risk fixes are small and should land before new surface area is added.
   extraction of `EJS_biosUrl` confirmed in the 4.2.3 source (it is not in the
   options docs). README BIOS table updated; `tests/phase3-bios.test.js`.
 - [x] **R6 — Release hygiene.** Decided: v1.0.0 is released after Phase 6
-  (see release plan), so no tag now. `CHANGELOG.md` uses `[Unreleased]` and
+  (changed 2026-09-23: after Phase 7; see release plan), so no tag now. `CHANGELOG.md` uses `[Unreleased]` and
   records Phase 3 changes; README states the in-development status. Work is
   committed per step with meaningful messages.
 - [x] **R7 — Test the untested paths:** deferred (decided 2026-09-21) to the
@@ -827,8 +836,10 @@ Discussion queue (user, 2026-09-23), one topic at a time:
    notices, provenance files, the local maintainer notes, a possible
    `docs/` folder), agree on it, then do it.
 
-Run once after Phase 6, on the release candidate (moved here from Phase 3 R7
-on 2026-09-21).
+Run once after Phase 7, on the release candidate (moved here from Phase 3 R7
+on 2026-09-21; moved after Phase 7 when v1.0.0 took in Phase 7, 2026-09-23).
+The frame review and the discussion queue below were done early, before
+Phase 7.
 
 - [ ] Comprehensive browser test with `TESTING.md`: launcher checklist,
   gamepad, and the browser matrix (current Chrome, Edge, Firefox, Safari).

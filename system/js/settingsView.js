@@ -144,7 +144,83 @@ function settingsMenuRows() {
       },
     );
   }
+  rows.push(settingsResetRow(level));
   return rows;
+}
+
+// ---------- reset to defaults ----------
+
+const SETTINGS_RESET_CONFIRM_MS = 4000;
+const SETTINGS_RESET_ROWS = {
+  global: {
+    label: 'RESET ALL SETTINGS',
+    help: 'Rewrite settings/lobby240p.conf with the defaults, the handheld shaders included; the old file is kept as settings/lobby240p.conf.bak. Favorites, play history, saves and downloads are not touched.',
+    done: 'ALL SETTINGS ARE BACK TO THE DEFAULTS — THE OLD FILE IS settings/lobby240p.conf.bak.',
+  },
+  system: {
+    label: 'RESET THIS SYSTEM',
+    help: 'Remove this system\'s settings and restore its default lines (e.g. the handheld shaders). Its games keep their own settings.',
+    done: 'THIS SYSTEM\'S SETTINGS ARE BACK TO THE DEFAULTS.',
+  },
+  game: {
+    label: 'RESET THIS GAME',
+    help: 'Remove this game\'s own settings; it follows its system again.',
+    done: 'THIS GAME\'S SETTINGS ARE REMOVED.',
+  },
+};
+
+// A reset needs a second ENTER within SETTINGS_RESET_CONFIRM_MS.
+function settingsResetConfirming(level) {
+  const pending = state.settingsMenu?.confirmReset;
+  return !!pending && pending.level === level && pending.until > Date.now();
+}
+
+function settingsResetRow(level) {
+  const texts = SETTINGS_RESET_ROWS[level];
+  const confirming = settingsResetConfirming(level);
+  return {
+    type: 'action',
+    label: texts.label,
+    value: confirming ? 'PRESS AGAIN' : 'ENTER',
+    help: confirming ? 'Press ENTER again to reset. Anything else cancels.' : texts.help,
+    run: () => resetSettingsLevel(level),
+  };
+}
+
+function resetSettingsLevel(level) {
+  const menu = state.settingsMenu;
+  if (!settingsResetConfirming(level)) {
+    menu.confirmReset = { level, until: Date.now() + SETTINGS_RESET_CONFIRM_MS };
+    renderSettingsMenu(state.activeDiscoveryIndex);
+    setTimeout(() => {
+      if (state.settingsMenu === menu && !settingsResetConfirming(level)) renderSettingsMenu(state.activeDiscoveryIndex);
+    }, SETTINGS_RESET_CONFIRM_MS + 50);
+    return state.settingsSaveChain;
+  }
+  menu.confirmReset = null;
+  const scope = settingsMenuScope(level);
+  const body = { level: scope.level };
+  if (scope.systemId) body.systemId = scope.systemId;
+  if (scope.gamePath) body.gamePath = scope.gamePath;
+  // After any setting still being saved.
+  state.settingsSaveChain = state.settingsSaveChain.then(async () => {
+    try {
+      const response = await fetch('/api/settings/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      applySettingsPayload(await readJsonResponse(response, 'Settings reset'));
+      showStatus(SETTINGS_RESET_ROWS[level].done, { scope: 'settings', transient: true });
+    } catch (error) {
+      console.error('Settings could not be reset:', error);
+      showStatus('SETTINGS COULD NOT BE RESET — CHECK THE settings/ FOLDER.', { scope: 'settings' });
+      await loadSettings();
+    }
+    // Any setting may have changed: one representative key per reaction.
+    for (const key of ['emulatorjs.version', 'ui.fullscreenPrompt', 'preview.crt']) afterSettingsChanged(key);
+  });
+  return state.settingsSaveChain;
 }
 
 // Values the menu can cycle through. Non-global levels start with null, which

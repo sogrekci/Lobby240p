@@ -71,6 +71,7 @@ const MAX_EXISTS_BODY_BYTES = 1024 * 1024;
 const MAX_EXISTS_PATHS = 2000;
 
 const SETTINGS_FILE = 'lobby240p.conf';
+const SETTINGS_BACKUP_FILE = 'lobby240p.conf.bak';
 const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
 
@@ -668,7 +669,9 @@ function loadSettings() {
       console.error('Settings read error:', error);
     }
   }
-  const model = settingsConf.parseConf(text || '');
+  // Without a file the defaults apply, including the system lines a new file
+  // starts with.
+  const model = settingsConf.parseConf(text ?? (readError ? '' : settingsSchema.createDefaultConfText()));
   const { entries, issues } = settingsSchema.analyzeConf(model);
   return { exists: text !== null, readError, model, entries, issues };
 }
@@ -732,6 +735,48 @@ function putSettings(req, res) {
       return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'settings could not be saved' });
     }
     sendJson(res, 200, settingsPayload(loadSettings()));
+  });
+}
+
+// POST /api/settings/reset {level, systemId?, gamePath?}: back to the
+// defaults. global rewrites the whole file (the old one is kept as
+// lobby240p.conf.bak); system and game replace that scope's lines with the
+// ones a new file has (the system defaults) or none.
+function resetSettings(req, res) {
+  readJsonBody(req, res, MAX_SETTINGS_BODY_BYTES, '/api/settings/reset', (payload) => {
+    const level = payload?.level;
+    let scope;
+    if (level === 'global') scope = settingsConf.globalScope();
+    else if (level === 'system' && settingsConf.isValidSystemId(payload.systemId)) scope = settingsConf.systemScope(payload.systemId);
+    else if (level === 'game' && settingsConf.isValidSystemId(payload.systemId) && settingsConf.isValidGamePath(payload.gamePath)) {
+      scope = settingsConf.gameScope(payload.systemId, payload.gamePath);
+    } else {
+      return sendJson(res, 400, { error: 'invalid scope' });
+    }
+
+    const loaded = loadSettings();
+    if (loaded.readError) return sendJson(res, 409, { error: loaded.readError });
+    const defaultText = settingsSchema.createDefaultConfText();
+    try {
+      if (scope.level === 'global') {
+        if (loaded.exists) dataStore.writeText('settings', SETTINGS_BACKUP_FILE, settingsConf.serializeConf(loaded.model));
+        dataStore.writeText('settings', SETTINGS_FILE, defaultText);
+      } else {
+        const same = (entry) => settingsConf.scopeId(entry.scope) === settingsConf.scopeId(scope);
+        const model = loaded.model;
+        // Every line of the scope goes, ignored ones (e.g. a global-only key) too.
+        model.lines = model.lines.filter((line) => !(line.type === 'entry' && same(line)));
+        const defaults = settingsSchema.analyzeConf(settingsConf.parseConf(defaultText)).entries.filter(same);
+        for (const entry of defaults) {
+          settingsConf.setEntry(model, scope, entry.key, settingsSchema.formatValue(settingsSchema.getDefinition(entry.key), entry.value));
+        }
+        dataStore.writeText('settings', SETTINGS_FILE, settingsConf.serializeConf(model));
+      }
+    } catch (error) {
+      console.error('Settings reset error:', error);
+      return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'settings could not be reset' });
+    }
+    sendJson(res, 200, { ...settingsPayload(loadSettings()), backup: scope.level === 'global' && loaded.exists ? `settings/${SETTINGS_BACKUP_FILE}` : null });
   });
 }
 
@@ -1015,6 +1060,10 @@ const server = http.createServer((req, res) => {
       if (req.method === 'GET') return getSettings(req, res);
       if (req.method === 'PUT') return putSettings(req, res);
       return methodNotAllowed(res, ['GET', 'PUT']);
+    }
+    if (requestPath === '/api/settings/reset') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return resetSettings(req, res);
     }
 
     // Optional console frame pack (frameInstaller.js): status, install, cancel.

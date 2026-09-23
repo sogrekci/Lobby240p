@@ -273,6 +273,7 @@ function createHarness(options = {}) {
   const settingsServer = {
     text: options.settingsText ?? null,
     requests: [],
+    resets: [],
     failPut: !!options.settingsPutFails,
     payload() {
       const model = SettingsConf.parseConf(this.text || '');
@@ -371,6 +372,13 @@ function createHarness(options = {}) {
   };
   const fetchImpl = async (url, request = {}) => {
     if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
+    if (url === '/api/settings/reset') {
+      const body = JSON.parse(request.body);
+      settingsServer.resets.push(body);
+      if (body.level === 'global') settingsServer.text = SettingsSchema.createDefaultConfText();
+      const payload = settingsServer.payload();
+      return { ok: true, status: 200, json: async () => payload };
+    }
     if (url === 'data/frames.json') return { ok: true, status: 200, json: async () => FRAMES_MANIFEST };
     if (url === '/api/frames') {
       const method = request.method || 'GET';
@@ -2043,7 +2051,7 @@ function pressKey(harness, key) {
 
 // Rows generated from the schema (not install or library-data action rows).
 function settingRowsOnly(rows) {
-  return rows.filter((row) => !/^(INSTALL|INSTALLING|EXPORT|IMPORT) /.test(row));
+  return rows.filter((row) => !/^(INSTALL|INSTALLING|EXPORT|IMPORT|RESET) /.test(row));
 }
 
 function settingsHintText(harness) {
@@ -2312,11 +2320,42 @@ test('the SETTINGS menu offers library data export and import at the global leve
   await harness.api.showSettingsMenu();
 
   let rows = settingsRowTexts(harness);
-  assert.match(rows.at(-2), /EXPORT LIBRARY DATA ENTER/);
-  assert.match(rows.at(-1), /IMPORT LIBRARY DATA ENTER/);
+  assert.match(rows.at(-3), /EXPORT LIBRARY DATA ENTER/);
+  assert.match(rows.at(-2), /IMPORT LIBRARY DATA ENTER/);
+  assert.match(rows.at(-1), /RESET ALL SETTINGS ENTER/);
   harness.api.adjustActiveSetting(1); // switch to THIS SYSTEM
   rows = settingsRowTexts(harness);
   assert.equal(rows.some((row) => /LIBRARY DATA/.test(row)), false);
+});
+
+test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', async () => {
+  const { harness } = await settingsHarness({ settingsText: 'global.player.shader=crt-geom.glslp\n' });
+  await harness.api.showSettingsMenu();
+  let rows = settingsRowTexts(harness);
+  const index = rows.indexOf('RESET ALL SETTINGS ENTER');
+  assert.ok(index >= 0, rows.join(' | '));
+  harness.api.state.activeDiscoveryIndex = index;
+  harness.api.activateSettingsRow();
+  assert.equal(settingsRowTexts(harness)[index], 'RESET ALL SETTINGS PRESS AGAIN');
+  assert.deepEqual(harness.settingsServer.resets, [], 'nothing is reset on the first ENTER');
+
+  harness.api.activateSettingsRow();
+  await harness.api.state.settingsSaveChain;
+  assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
+  assert.equal(harness.api.effectiveSetting('player.shader'), 'none');
+  assert.equal(harness.api.effectiveSetting('player.shader', 'gba'), 'crt-zfast');
+  assert.match(harness.elements.get('es-status-text').textContent, /BACK TO THE DEFAULTS/);
+  assert.equal(settingsRowTexts(harness)[index], 'RESET ALL SETTINGS ENTER');
+
+  // THIS SYSTEM resets only its own scope.
+  harness.api.state.activeDiscoveryIndex = 0;
+  harness.api.adjustActiveSetting(1);
+  rows = settingsRowTexts(harness);
+  harness.api.state.activeDiscoveryIndex = rows.indexOf('RESET THIS SYSTEM ENTER');
+  harness.api.activateSettingsRow();
+  harness.api.activateSettingsRow();
+  await harness.api.state.settingsSaveChain;
+  assert.deepEqual(harness.settingsServer.resets.at(-1), { level: 'system', systemId: 'nes' });
 });
 
 test('opening SETTINGS from a discovery view disables the stale Favorite button', async () => {

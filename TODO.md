@@ -866,6 +866,10 @@ on 2026-09-21).
     fade into the scene.
   - [x] Measuring tool in the repo: `tools/frame-measure.js` (the
     measurements were first made with throw-away scripts).
+  - [x] Handheld shaders as system lines of the default settings file
+    (`crt-zfast`; PSP none) and three-level RESET rows in SETTINGS with a
+    `.bak` backup (user decisions 2026-09-23).
+  - [ ] Glass reflection on the console frames.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

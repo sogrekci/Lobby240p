@@ -262,10 +262,18 @@ test('validateChange accepts only known keys at allowed levels with valid values
   }
 });
 
-test('the default file documents every global setting and applies no values', () => {
+const SYSTEM_DEFAULT_ENTRIES = schema.SYSTEM_DEFAULTS.map(({ systemId, key, value }) => (
+  { level: 'system', systemId, gamePath: null, key, value }
+));
+
+test('the default file documents every global setting and sets only the system defaults', () => {
   const text = schema.createDefaultConfText();
   const { entries, issues } = schema.analyzeConf(conf.parseConf(text));
-  assert.deepEqual(entries, []);
+  assert.deepEqual(entries.filter((entry) => entry.scope.level === 'global'), []);
+  assert.deepEqual(entries.map(({ scope, key, value }) => ({ ...scope, key, value })), SYSTEM_DEFAULT_ENTRIES);
+  // Handhelds have LCD screens: a light shader, and none on the PSP.
+  assert.deepEqual(entries.find((entry) => entry.scope.systemId === 'psp').value, 'none');
+  assert.deepEqual(entries.find((entry) => entry.scope.systemId === 'gba').value, 'crt-zfast');
   assert.deepEqual(issues, []);
   for (const definition of schema.DEFINITIONS) {
     assert.ok(text.includes(`# global.${definition.key}=`), definition.key);
@@ -279,7 +287,7 @@ test('GET /api/settings returns defaults without creating a file', async () => {
   const body = await getSettings();
   assert.equal(body.exists, false);
   assert.equal(body.readError, null);
-  assert.deepEqual(body.entries, []);
+  assert.deepEqual(body.entries, SYSTEM_DEFAULT_ENTRIES, 'the system defaults apply before the file exists');
   assert.deepEqual(body.global['preview.crt'], { value: true, source: 'default' });
   assert.equal(fs.existsSync(SETTINGS_DIR), false);
 });
@@ -303,8 +311,52 @@ test('the first PUT creates the documented file; later PUTs update and reset in 
   assert.deepEqual(result.body.global['preview.crt'], { value: true, source: 'default' });
   assert.doesNotMatch(fs.readFileSync(CONF_PATH, 'utf8'), /^global\.preview\.crt=/m);
   assert.deepEqual(result.body.entries, [
+    ...SYSTEM_DEFAULT_ENTRIES,
     { level: 'system', systemId: 'snes', gamePath: null, key: 'preview.crt', value: true },
   ]);
+});
+
+async function resetSettings(body) {
+  const response = await fetch(`${baseUrl}/api/settings/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test('RESET ALL rewrites the default file and keeps the old one as a backup', async () => {
+  const old = '# mine\nglobal.player.shader=crt-geom.glslp\npsp.player.shader=crt-lottes\nsnes["Game.sfc"].player.volume=30\n';
+  resetConf(old);
+  const result = await resetSettings({ level: 'global' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.backup, 'settings/lobby240p.conf.bak');
+  assert.equal(fs.readFileSync(CONF_PATH, 'utf8'), schema.createDefaultConfText());
+  assert.equal(fs.readFileSync(`${CONF_PATH}.bak`, 'utf8'), old);
+  assert.deepEqual(result.body.entries, SYSTEM_DEFAULT_ENTRIES);
+});
+
+test('resetting a system restores its default lines; resetting a game removes its lines', async () => {
+  resetConf('global.player.shader=crt-geom.glslp\npsp.player.shader=crt-lottes\npsp.player.volume=20\npsp["A.iso"].player.volume=30\nsnes.player.volume=40\n');
+  let result = await resetSettings({ level: 'system', systemId: 'psp' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.backup, null);
+  let text = fs.readFileSync(CONF_PATH, 'utf8');
+  assert.match(text, /^psp\.player\.shader=none$/m);
+  assert.doesNotMatch(text, /^psp\.player\.volume=/m);
+  assert.match(text, /^psp\["A\.iso"\]\.player\.volume=30$/m, 'the system reset leaves its games alone');
+  assert.match(text, /^global\.player\.shader=crt-geom\.glslp$/m);
+  assert.match(text, /^snes\.player\.volume=40$/m);
+
+  result = await resetSettings({ level: 'game', systemId: 'psp', gamePath: 'A.iso' });
+  assert.equal(result.status, 200);
+  text = fs.readFileSync(CONF_PATH, 'utf8');
+  assert.doesNotMatch(text, /A\.iso/);
+  assert.match(text, /^psp\.player\.shader=none$/m);
+
+  for (const bad of [{}, { level: 'system' }, { level: 'system', systemId: '../x' }, { level: 'game', systemId: 'psp' }]) {
+    assert.equal((await resetSettings(bad)).status, 400, JSON.stringify(bad));
+  }
 });
 
 test('PUT keeps hand-written comments, unknown keys and broken lines, which GET reports as issues', async () => {

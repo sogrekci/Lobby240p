@@ -36,6 +36,15 @@
     'crt-yeetron': 'CRT YEETRON',
     'crt-zfast': 'CRT ZFAST',
   };
+  // System lines every new settings file starts with, restored by RESET.
+  // They are lines in the file, not built-in defaults, so they win over a
+  // global value (a global CRT shader must not reach the PSP).
+  const HANDHELD_SHADER_NOTE = 'Handhelds have LCD screens: a light shader without CRT curvature, none for PSP.';
+  const SYSTEM_DEFAULTS = Object.freeze([
+    { systemId: 'psp', key: 'player.shader', value: 'none', note: HANDHELD_SHADER_NOTE },
+    ...['gb', 'gbc', 'gba', 'gamegear', 'nds', 'ngp', 'lynx']
+      .map((systemId) => ({ systemId, key: 'player.shader', value: 'crt-zfast', note: HANDHELD_SHADER_NOTE })),
+  ].map(Object.freeze));
   // levels: where the setting may be overridden
   // ejs: EmulatorJS mapping (added by the player phases); null when unused
   const DEFINITIONS = Object.freeze([
@@ -430,6 +439,13 @@
         lines.push(`# global.${definition.key}=${formatValue(definition, definition.default)}`);
       }
     }
+    lines.push('', '# --- SYSTEM DEFAULTS ---');
+    let note = null;
+    for (const entry of SYSTEM_DEFAULTS) {
+      if (entry.note !== note) lines.push(`# ${entry.note}`);
+      note = entry.note;
+      lines.push(`${entry.systemId}.${entry.key}=${formatValue(getDefinition(entry.key), entry.value)}`);
+    }
     return lines.join('\n') + '\n';
   }
 
@@ -445,5 +461,6 @@
     resolveSettings,
     validateChange,
     createDefaultConfText,
+    SYSTEM_DEFAULTS,
   });
 }));

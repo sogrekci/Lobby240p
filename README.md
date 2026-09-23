@@ -111,6 +111,20 @@ is created on the first change and lists every setting as a commented
 default. Lines Lobby240p does not understand are kept untouched, ignored, and
 listed in Library Health.
 
+The file also starts with a few system lines, active from the start: the
+handhelds have LCD screens, so they get a light shader without CRT curvature
+(`crt-zfast` for Game Boy, Game Boy Color, Game Boy Advance, Game Gear, DS,
+Neo Geo Pocket and Lynx) and the PSP none. Being lines, not built-in values,
+they win over a global shader. They use the usual folder IDs (`gb`, `gbc`,
+`gba`, `gamegear`, `nds`, `ngp`, `lynx`, `psp`); copy a line for a folder
+with another name (e.g. `segagg`).
+
+The last row of SETTINGS resets what you are editing: **RESET ALL SETTINGS**
+(global) rewrites the file with the defaults and keeps the old one as
+`settings/lobby240p.conf.bak`; **RESET THIS SYSTEM** restores the system's
+default lines; **RESET THIS GAME** removes the game's lines. Each asks for a
+second Enter. Favorites, play history, saves and downloads are not touched.
+
 ### Library Health
 
 **Library Health** is a read-only, on-demand diagnostics view. It reports:

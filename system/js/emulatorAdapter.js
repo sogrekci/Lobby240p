@@ -100,7 +100,9 @@
     }
 
     // The aspect ratio of the picture the core outputs (below 1 for a game
-    // on a vertical monitor), or null when unknown.
+    // on a vertical monitor), or null when unknown. The aspect includes the
+    // core's rotation (FBNeo 1942: 256x224 frames, aspect 0.75); width and
+    // height do not, so they are only a fallback.
     function videoAspect() {
       if (!capabilities().video) return null;
       try {

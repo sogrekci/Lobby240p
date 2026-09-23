@@ -856,8 +856,10 @@ on 2026-09-21).
     replacing the SVG cabinet): horizontal and vertical monitor, AUTO from
     the core's output aspect (`gameManager.getVideoDimensions`, adapter
     capability `video`), `player.arcadeScreen` per game. CONSOLE + TV falls
-    back to it for arcade systems. Still to verify with real horizontal and
-    vertical arcade games (fbneo and mame2003).
+    back to it for arcade systems. Verified 2026-09-23 with FBNeo: dino
+    (384x224, aspect 1.33) stays horizontal, 1942 (256x224 frames, aspect
+    0.75) turns vertical. mame2003 not verified: the user's ROMs are newer
+    sets it cannot start ("Failed to start game", not a frame problem).
   - [ ] Placeholder for consoles without a picture: the user will make an
     AI-generated TV + console picture; until then the SVG CRT TV.
   - [ ] Later: aspect ratio / integer scale discussion.

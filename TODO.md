@@ -822,6 +822,10 @@ Discussion queue (user, 2026-09-23), one topic at a time:
    (2026-09-23): see Unscheduled future work.
 3. EmulatorJS dependencies.
 4. Design decisions.
+5. Documentation overhaul (user, 2026-09-23): plan a comprehensive
+   reorganization of the docs first (README, TESTING, CHANGELOG, TODO,
+   notices, provenance files, the local maintainer notes, a possible
+   `docs/` folder), agree on it, then do it.
 
 Run once after Phase 6, on the release candidate (moved here from Phase 3 R7
 on 2026-09-21).

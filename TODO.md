@@ -818,7 +818,8 @@ virtualization if grid/large libraries need it.
 Discussion queue (user, 2026-09-23), one topic at a time:
 1. ~~Console frames: glass reflection and the rest of the frame review list.~~
    Done 2026-09-23.
-2. Aspect ratio and integer scale.
+2. ~~Aspect ratio and integer scale.~~ Prototyped and not implemented
+   (2026-09-23): see Unscheduled future work.
 3. EmulatorJS dependencies.
 4. Design decisions.
 
@@ -888,7 +889,8 @@ on 2026-09-21).
   - [x] Pack management: REMOVE CONSOLE FRAMES (second Enter), SHA-256
     check in Library Health (`GET /api/frames/verify`), and INSTALL
     downloads damaged pictures again.
-  - [ ] Later: aspect ratio / integer scale discussion.
+  - [x] Aspect ratio / integer scale discussed and prototyped; not
+    implemented (`PROJECT-DEVELOPMENT.md` §26).
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.
 - [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.
@@ -896,6 +898,22 @@ on 2026-09-21).
 ---
 
 ## Unscheduled future work
+
+- **Integer scale.** Prototyped 2026-09-23 ("smart" snapping: the frame may
+  grow up to 6%, up to 8% hidden as overscan or an 8% border, otherwise
+  today's scaling) and not implemented: no visible difference on a Retina
+  display, and it helps least on 1080p where it would matter. The study,
+  measurements, algorithm and what to test are in
+  `PROJECT-DEVELOPMENT.md` §26. Revisit on reports of shimmer or uneven
+  scanlines on 1080p TVs, or for classic integer scaling in the GAME
+  fullscreen. Key facts for a restart: EmulatorJS sizes its canvas to the
+  iframe × devicePixelRatio and does not let Lobby240p set RetroArch's
+  `video_scale_integer`, so snapping means sizing the iframe (absolute,
+  centred in `.es-player-screen`, which clips) and, when growing, the frame
+  (inline `width` on `.es-player-frame`); lines = the core's height, or its
+  width for rotated arcade games; LCD handhelds never overscan; the DS,
+  frame `none` and GAME fullscreen are excluded. (§26 is in the maintainer's
+  local notes, which are not tracked.)
 
 - **Console frame pack source.** The pictures are downloaded from a pinned
   commit of `CkauNui/ckau-book-addons-Colorful-4K-Images` on GitHub

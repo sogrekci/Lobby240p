@@ -79,13 +79,15 @@
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
   }
 
-  // Returns { canvas, screen, layers: [{ kind, image, src, dest, mirror, mask }] }
+  // Returns { canvas, screen, layers: [{ kind, image, src, dest, mirror, mask, cut }] }
   // with every box in image pixels; the canvas is the union of the scaled TV
   // and the rest of the picture. `image` says which picture a layer shows:
   // 'frame', or 'tv' when the TV comes from another frame (options.tvFrame,
   // e.g. the NES TV for every system). A borrowed TV keeps its own size (its
   // frame's scale), stands where the frame's own TV stood (bottom centres
   // aligned) and is never smaller than the own TV, which it replaces.
+  // `mask` is the CSS mask of a layer; `cut` the same as polygons in image
+  // pixels ({ holes, shapes }), for tools that draw frames themselves.
   function layout(frame, { tvFrame = null } = {}) {
     const source = tvFrame && tvFrame !== frame ? tvFrame : frame;
     const borrowed = source !== frame;
@@ -116,39 +118,42 @@
       const hole = intersect(bbox(points), source.tv);
       if (!hole) continue;
       if (patch) {
-        layers.push({ kind: 'patch', image, src: [patch[0], patch[1], hole[2], hole[3]], dest: place(hole), mirror: false, mask: null });
+        layers.push({ kind: 'patch', image, src: [patch[0], patch[1], hole[2], hole[3]], dest: place(hole), mirror: false, mask: null, cut: null });
         continue;
       }
       // The same band on the opposite side of the TV, mirrored.
       const mirroredX = tx + tx + tw - (hole[0] + hole[2]);
-      layers.push({ kind: 'patch', image, src: [mirroredX, hole[1], hole[2], hole[3]], dest: place(hole), mirror: true, mask: null });
+      layers.push({ kind: 'patch', image, src: [mirroredX, hole[1], hole[2], hole[3]], dest: place(hole), mirror: true, mask: null, cut: null });
     }
+    const tvCut = sourcePolygons.length ? { holes: sourcePolygons, shapes: [] } : null;
     layers.push({
       kind: 'tv', image, src: [...source.tv], dest: tvDest, mirror: false,
-      mask: sourcePolygons.length ? maskUrl(source.tv, { holes: sourcePolygons }) : null,
+      mask: tvCut ? maskUrl(source.tv, tvCut) : null, cut: tvCut,
     });
     const screen = place(source.screen);
-    layers.push({ kind: 'glass', image, src: [...source.screen], dest: screen, mirror: false, mask: null });
+    layers.push({ kind: 'glass', image, src: [...source.screen], dest: screen, mirror: false, mask: null, cut: null });
     // A handheld frame is the device itself (content = TV box), so there is
     // nothing left to draw in front of the screen.
     if (!covers(frame.tv, frame.content)) {
+      const frontCut = {
+        holes: [rectPoints(grow(frame.tv, TV_CUT_MARGIN)), ...(Array.isArray(frame.remove) ? frame.remove : []).map(rectPoints)],
+        shapes: occludersOf(frame).map((entry) => entry.points),
+      };
       layers.push({
         kind: 'front',
         image: 'frame',
         src: [...frame.content],
         dest: [...frame.content],
         mirror: false,
-        mask: maskUrl(frame.content, {
-          holes: [rectPoints(grow(frame.tv, TV_CUT_MARGIN)), ...(Array.isArray(frame.remove) ? frame.remove : []).map(rectPoints)],
-          shapes: occludersOf(frame).map((entry) => entry.points),
-        }),
+        mask: maskUrl(frame.content, frontCut),
+        cut: frontCut,
       });
     }
 
     // Parts of the picture drawn in front of the game, e.g. the DS hinge over
     // the gap the core leaves between the two screens.
     for (const box of Array.isArray(frame.overlays) ? frame.overlays : []) {
-      layers.push({ kind: 'front', image: 'frame', src: [...box], dest: place(box), mirror: false, mask: null });
+      layers.push({ kind: 'front', image: 'frame', src: [...box], dest: place(box), mirror: false, mask: null, cut: null });
     }
 
     const boxes = [tvDest, frame.content];

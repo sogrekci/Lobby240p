@@ -455,7 +455,8 @@ deletes them.
 
 Maintainers measure new frame pictures with `node tools/frame-measure.js`
 (grid crops, glass and device detection, brightness profiles, a drawing of a
-`frames.json` entry on its picture, file hashes; see the top of the file).
+`frames.json` entry on its picture, a contact sheet of every frame as the
+player draws it, file hashes; see the top of the file).
 
 ### Arcade cabinet
 

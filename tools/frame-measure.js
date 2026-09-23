@@ -27,6 +27,10 @@
 //       content cyan, occluders red, overlays magenta.
 //   node tools/frame-measure.js hash <picture.png> [...]
 //       "files" entries (size and SHA-256) for frames.json.
+//   node tools/frame-measure.js review [frame-key ...] [--tv nes|mastersystem|own] [--cell 480] [--cols 4] [--dir …] [--out file.png]
+//       Every frame (or the ones named) drawn as the player draws it
+//       (system/js/consoleFrames.js layers, a test screen for the game, the
+//       glass at 30%) in one contact sheet; the cell order is printed.
 //
 // Typical work for a new frame: parts/glass for rough boxes, grid crops at
 // each corner for exact edges, then check to review the entry.
@@ -36,6 +40,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
+
+const ConsoleFrames = require('../system/js/consoleFrames');
 
 const ROOT = path.resolve(__dirname, '..');
 const MANIFEST_PATH = path.join(ROOT, 'system', 'data', 'frames.json');
@@ -262,6 +268,76 @@ function drawPolygon(canvas, points, color) {
 
 const rectPoints = ([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 
+// ---------- review ----------
+
+function insidePolygon(points, x, y) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// The test picture standing in for the game: colour bars over black.
+const BARS = [[255, 255, 255], [255, 255, 0], [0, 255, 255], [0, 255, 0], [255, 0, 255], [255, 0, 0], [0, 0, 255]];
+function testScreen(u, v) {
+  if (v > 0.15 && v < 0.45 && u > 0.1 && u < 0.9) return BARS[Math.min(6, Math.floor(((u - 0.1) / 0.8) * 7))];
+  return [0, 0, 0];
+}
+
+const GLASS_OPACITY = 0.3;
+
+// One frame drawn into a cell of `size` px: the layers of
+// ConsoleFrames.layout composited back to front like the player's CSS.
+function renderFrame(frame, pictures, { tvFrame, width, height }) {
+  const { canvas, screen, layers } = ConsoleFrames.layout(frame, { tvFrame });
+  const [kx, ky, kw, kh] = canvas;
+  const scale = Math.max(kw / width, kh / height);
+  const offsetX = (width - kw / scale) / 2;
+  const offsetY = (height - kh / scale) / 2;
+  const rgb = new Uint8Array(width * height * 3).fill(18);
+  const behind = layers.filter((layer) => layer.kind === 'patch' || layer.kind === 'tv');
+  const over = layers.filter((layer) => layer.kind === 'glass' || layer.kind === 'front');
+  const blend = (target, color, alpha) => {
+    for (let k = 0; k < 3; k++) rgb[target + k] = Math.round(rgb[target + k] * (1 - alpha) + color[k] * alpha);
+  };
+  const paint = (layer, cx, cy, target) => {
+    const [dx, dy, dw, dh] = layer.dest;
+    if (cx < dx || cy < dy || cx >= dx + dw || cy >= dy + dh) return;
+    const [sx, sy, sw, sh] = layer.src;
+    let u = (cx - dx) / dw;
+    if (layer.mirror) u = 1 - u;
+    const px = sx + u * sw;
+    const py = sy + ((cy - dy) / dh) * sh;
+    if (layer.cut) {
+      const hidden = layer.cut.holes.some((points) => insidePolygon(points, px, py)) &&
+        !layer.cut.shapes.some((points) => insidePolygon(points, px, py));
+      if (hidden) return;
+    }
+    const image = pictures[layer.image];
+    const ix = Math.min(image.width - 1, Math.max(0, Math.floor(px)));
+    const iy = Math.min(image.height - 1, Math.max(0, Math.floor(py)));
+    const o = (iy * image.width + ix) * 4;
+    const alpha = (image.rgba[o + 3] / 255) * (layer.kind === 'glass' ? GLASS_OPACITY : 1);
+    if (alpha > 0) blend(target, image.rgba.subarray(o, o + 3), alpha);
+  };
+  for (let oy = 0; oy < height; oy++) {
+    for (let ox = 0; ox < width; ox++) {
+      const cx = kx + (ox - offsetX) * scale;
+      const cy = ky + (oy - offsetY) * scale;
+      if (cx < kx || cy < ky || cx >= kx + kw || cy >= ky + kh) continue;
+      const target = (oy * width + ox) * 3;
+      for (const layer of behind) paint(layer, cx, cy, target);
+      const [gx, gy, gw, gh] = screen;
+      if (cx >= gx && cy >= gy && cx < gx + gw && cy < gy + gh) blend(target, testScreen((cx - gx) / gw, (cy - gy) / gh), 1);
+      for (const layer of over) paint(layer, cx, cy, target);
+    }
+  }
+  return rgb;
+}
+
 // ---------- commands ----------
 
 function outputPath(option, name) {
@@ -324,6 +400,43 @@ const commands = {
     writePng(out, canvas.width, canvas.height, canvas.rgb);
     console.log(out);
   },
+  review(keys, options) {
+    const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+    const dir = options.dir || path.join(ROOT, 'runtime', 'frames', manifest.pack.id);
+    const tvChoice = options.tv || 'nes';
+    const tvFrame = tvChoice === 'own' ? null : ConsoleFrames.tvFrameFor(manifest, tvChoice);
+    const names = keys.length ? keys : Object.keys(manifest.frames);
+    const cell = Number(options.cell) || 480;
+    const cellHeight = Math.round(cell * 0.75);
+    const cols = Math.min(Number(options.cols) || 4, names.length);
+    const rows = Math.ceil(names.length / cols);
+    const gap = 8;
+    const sheetWidth = cols * cell + (cols + 1) * gap;
+    const sheetHeight = rows * cellHeight + (rows + 1) * gap;
+    const sheet = new Uint8Array(sheetWidth * sheetHeight * 3).fill(40);
+    const cache = new Map();
+    const picture = (file) => {
+      if (!cache.has(file)) cache.set(file, readPng(path.join(dir, file)));
+      return cache.get(file);
+    };
+    names.forEach((key, index) => {
+      const frame = manifest.frames[key];
+      if (!frame) throw new Error(`frames.json has no frame "${key}"`);
+      // Handhelds are their own frame, as in the player (frameState.js).
+      const borrowed = !frame.handheld && tvFrame && tvFrame.file !== frame.file ? tvFrame : null;
+      const pictures = { frame: picture(frame.file), tv: borrowed ? picture(borrowed.file) : null };
+      const rgb = renderFrame(frame, pictures, { tvFrame: borrowed, width: cell, height: cellHeight });
+      const left = gap + (index % cols) * (cell + gap);
+      const top = gap + Math.floor(index / cols) * (cellHeight + gap);
+      for (let y = 0; y < cellHeight; y++) {
+        sheet.set(rgb.subarray(y * cell * 3, (y + 1) * cell * 3), ((top + y) * sheetWidth + left) * 3);
+      }
+      console.log(`row ${Math.floor(index / cols) + 1}, column ${(index % cols) + 1}: ${key}`);
+    });
+    const out = outputPath(options.out, `review-${tvChoice}`);
+    writePng(out, sheetWidth, sheetHeight, sheet);
+    console.log(out);
+  },
   hash(files) {
     for (const file of files) {
       const data = fs.readFileSync(file);
@@ -336,8 +449,8 @@ const commands = {
 function main(argv) {
   const [command, ...rest] = argv;
   const { positional, options } = parseArgs(rest);
-  if (!commands[command] || (command !== 'check' && !positional[0])) {
-    console.error('Usage: node tools/frame-measure.js grid|glass|parts|profile|check|hash … (see the header of this file)');
+  if (!commands[command] || (!['check', 'review'].includes(command) && !positional[0])) {
+    console.error('Usage: node tools/frame-measure.js grid|glass|parts|profile|check|review|hash … (see the header of this file)');
     process.exitCode = 2;
     return;
   }
@@ -353,4 +466,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { readPng, writePng, regions, profile, renderCrop };
+module.exports = { readPng, writePng, regions, profile, renderCrop, renderFrame };

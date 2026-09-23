@@ -27,7 +27,7 @@ table (and re-run the core matrix) whenever the reference version changes.
 | CDN isolation headers | `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *` on both paths, so the CDN works under Lobby240p's COEP `require-corp` |
 | Release artifact | `4.2.3.7z` on GitHub releases (7-Zip, not extractable with Node built-ins); the installer downloads files individually from the versioned CDN |
 | Manifests | `system/data/emulatorjs/4.2.0–4.2.3.json`, built with `node tools/build-emulatorjs-manifest.js <version>` (rebuild when adding a version) |
-| Frame geometry | `system/data/frames.json` and the bundled frames in `es.css`, measured with `node tools/frame-measure.js`; review an entry with `check <frame>` (needs the pack in `runtime/frames/`) |
+| Frame geometry | `system/data/frames.json` and the bundled frames in `es.css`, measured with `node tools/frame-measure.js`; review an entry with `check <frame>` and all of them with `review` (needs the pack in `runtime/frames/`) |
 | BIOS archives | 4.2.3 `emulator.js` (`downloadGameFile`) decompresses a BIOS archive and writes each member by base name next to the core, unless `EJS_dontExtractBIOS` is set |
 
 ## Manual smoke test

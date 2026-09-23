@@ -816,7 +816,8 @@ virtualization if grid/large libraries need it.
 ## v1.0.0 release gate
 
 Discussion queue (user, 2026-09-23), one topic at a time:
-1. Console frames: glass reflection and the rest of the frame review list.
+1. ~~Console frames: glass reflection and the rest of the frame review list.~~
+   Done 2026-09-23.
 2. Aspect ratio and integer scale.
 3. EmulatorJS dependencies.
 4. Design decisions.
@@ -835,9 +836,9 @@ on 2026-09-21).
   (`1.mp4`, `4.mp4`, `5.mp4`) play silently.
 - [ ] Frame review. Console frames (user decisions 2026-09-22): layered
   console + TV pictures from ckau-book (CC BY-NC-SA 4.0), downloaded from
-  SETTINGS into `runtime/frames/`, never bundled; without them every system
-  uses the project's SVG CRT TV (a nicer AI-generated TV may replace it
-  later). Defaults CONSOLE + TV and FULL SCENE; corner buttons ⛶ (scene
+  SETTINGS into `runtime/frames/`, never bundled; without them consoles use
+  the project's CRT TV and arcade systems its arcade cabinet (both
+  AI-generated pictures, bundled). Defaults CONSOLE + TV and FULL SCENE; corner buttons ⛶ (scene
   fullscreen), GAME (game-only fullscreen), ✕.
   - [x] GAME fullscreen button.
   - [x] Group A, 19 TV consoles: nes, famicom, fds, snes, sfc, n64,
@@ -891,6 +892,20 @@ on 2026-09-21).
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.
 - [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.
+
+---
+
+## Unscheduled future work
+
+- **Console frame pack source.** The pictures are downloaded from a pinned
+  commit of `CkauNui/ckau-book-addons-Colorful-4K-Images` on GitHub
+  (`system/data/frames.json`). New commits there do not matter, and SHA-256
+  checks reject changed files, but if the repository or the commit
+  disappears, new installs fail with HTTP 404 (installed pictures keep
+  working). Options discussed 2026-09-23, none chosen yet: a `mirrors` list
+  of forks with the same commit, a README note on copying the files into
+  `runtime/frames/ckau/` by hand, or a separate CC BY-NC-SA mirror of our
+  own. User decision: revisit only if needed.
 
 ---
 

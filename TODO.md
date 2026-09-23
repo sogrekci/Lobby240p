@@ -864,6 +864,8 @@ on 2026-09-21).
     TV (tv-2, TV only after a TV + console try looked too busy and too
     NES-like), replacing the SVG CRT TV as `crt-tv`. TV and cabinet edges
     fade into the scene.
+  - [x] Measuring tool in the repo: `tools/frame-measure.js` (the
+    measurements were first made with throw-away scripts).
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

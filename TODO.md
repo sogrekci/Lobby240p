@@ -815,6 +815,12 @@ virtualization if grid/large libraries need it.
 
 ## v1.0.0 release gate
 
+Discussion queue (user, 2026-09-23), one topic at a time:
+1. Console frames: glass reflection and the rest of the frame review list.
+2. Aspect ratio and integer scale.
+3. EmulatorJS dependencies.
+4. Design decisions.
+
 Run once after Phase 6, on the release candidate (moved here from Phase 3 R7
 on 2026-09-21).
 
@@ -868,7 +874,8 @@ on 2026-09-21).
     measurements were first made with throw-away scripts).
   - [x] Handheld shaders as system lines of the default settings file
     (`crt-zfast`; PSP none) and three-level RESET rows in SETTINGS with a
-    `.bak` backup (user decisions 2026-09-23).
+    `.bak` backup; `crt-geom` as the built-in default game shader for
+    everything else (user decisions 2026-09-23).
   - [ ] Glass reflection on the console frames.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and

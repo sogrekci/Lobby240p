@@ -111,7 +111,9 @@ is created on the first change and lists every setting as a commented
 default. Lines Lobby240p does not understand are kept untouched, ignored, and
 listed in Library Health.
 
-The file also starts with a few system lines, active from the start: the
+The game shader is `crt-geom` by default (home consoles, arcade games and
+computers were played on CRTs). The file also starts with a few system
+lines, active from the start: the
 handhelds have LCD screens, so they get a light shader without CRT curvature
 (`crt-zfast` for Game Boy, Game Boy Color, Game Boy Advance, Game Gear, DS,
 Neo Geo Pocket and Lynx) and the PSP none. Being lines, not built-in values,
@@ -391,7 +393,7 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.frame` | `console` (console + TV, default) · `crt-tv` · `arcade` · `none` | global, system, game |
 | `player.arcadeScreen` | `auto` (default) · `horizontal` · `vertical`: the arcade cabinet's monitor | global, system, game |
 | `player.consoleTv` | `nes` (the NES television for every system, default) · `mastersystem` · `own` (each system's own) | global, system |
-| `player.shader` | `none` (default) or one of EmulatorJS's CRT shaders | global, system, game |
+| `player.shader` | `crt-geom.glslp` (default; the handhelds get `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
 | `player.confirmExit` | `true` (ask EXIT / CANCEL, default) · `false` (leave at once) | global |

@@ -2342,7 +2342,7 @@ test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', a
   harness.api.activateSettingsRow();
   await harness.api.state.settingsSaveChain;
   assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
-  assert.equal(harness.api.effectiveSetting('player.shader'), 'none');
+  assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-geom.glslp');
   assert.equal(harness.api.effectiveSetting('player.shader', 'gba'), 'crt-zfast');
   assert.match(harness.elements.get('es-status-text').textContent, /BACK TO THE DEFAULTS/);
   assert.equal(settingsRowTexts(harness)[index], 'RESET ALL SETTINGS ENTER');
@@ -2769,7 +2769,7 @@ test('popup mode keeps the popup launch and passes fullscreen to the player', as
   const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
   assert.equal(query.get('host'), 'popup');
   assert.equal(query.get('fullscreen'), '1');
-  assert.equal(query.get('shader'), 'none');
+  assert.equal(query.get('shader'), 'crt-geom.glslp', 'the default shader');
   assert.equal(query.get('volume'), '50');
 });
 

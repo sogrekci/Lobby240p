@@ -48,8 +48,8 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   (L1/R1, Start, Select; PageUp/PageDown, M, H, F, R), and a controls help
   bar at the bottom of the screen.
 - DON'T ASK AGAIN for the game exit question (`player.confirmExit`).
-- Default shaders for handhelds in the settings file (`crt-zfast`, none for
-  PSP), and RESET ALL SETTINGS / THIS SYSTEM / THIS GAME rows in SETTINGS
+- Default game shader `crt-geom`, with lines in the settings file giving the
+  handhelds `crt-zfast` (none for PSP), and RESET ALL SETTINGS / THIS SYSTEM / THIS GAME rows in SETTINGS
   (the old file is kept as `settings/lobby240p.conf.bak`).
 - Console frames (`player.frame=console`, the new default): the system's
   console and pads in front of an enlarged TV, drawn in layers from Ckau's

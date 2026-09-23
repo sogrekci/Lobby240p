@@ -135,7 +135,9 @@
       type: 'enum',
       values: Object.keys(SHADER_LABELS),
       labels: SHADER_LABELS,
-      default: 'none',
+      // Home consoles and arcade games were played on CRTs; the handhelds get
+      // their own lines in the default file (SYSTEM_DEFAULTS).
+      default: 'crt-geom.glslp',
       levels: ['global', 'system', 'game'],
       category: 'player',
       label: 'Game shader',

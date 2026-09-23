@@ -876,7 +876,12 @@ on 2026-09-21).
     (`crt-zfast`; PSP none) and three-level RESET rows in SETTINGS with a
     `.bak` backup; `crt-geom` as the built-in default game shader for
     everything else (user decisions 2026-09-23).
-  - [ ] Glass reflection on the console frames.
+  - [x] Glass on the console frames: the picture's own glass drawn over the
+    game at 30% (`--frame-glass-opacity`), so it no longer looks pasted
+    on. Cartridges in front of the screen removed (2600, 32X: `remove`
+    boxes); the own TV is cut 3 px wider and holes are joined in one SVG
+    mask (overlapping holes cancelled each other with even-odd). The dark
+    marks under the shared TV turned out to be its own feet.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

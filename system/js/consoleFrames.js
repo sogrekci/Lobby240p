@@ -8,12 +8,15 @@
 //   tv      behind  the TV box, scaled up about its bottom centre, with the
 //                   objects in front of it cut out
 //   screen          the game (not a layer: the host places the iframe there)
+//   glass   over    the picture's own screen glass, faint, over the game:
+//                   its reflections keep the game from looking pasted on
 //   front   before  everything else at its original size: console, pads,
 //                   accessories, and the parts of them that overlap the TV
 //
 // Geometry is in image pixels: tv [x, y, w, h], screen [x, y, w, h],
-// content [x, y, w, h] (the visible picture) and occluders (polygons
-// [[x, y], …] of objects in front of the TV).
+// content [x, y, w, h] (the visible picture), occluders (polygons
+// [[x, y], …] of objects in front of the TV) and remove (boxes of objects
+// left out, e.g. cartridges that would stand in front of the screen).
 (function exposeConsoleFrames(root, factory) {
   'use strict';
 
@@ -24,6 +27,9 @@
   'use strict';
 
   const DEFAULT_SCALE = 1.7;
+  // The frame's own TV is cut out this much wider than its box, so no
+  // anti-aliased edge of it is left inside the enlarged screen.
+  const TV_CUT_MARGIN = 3;
   // A handheld is shown at its photographed size: it is its own frame.
   const HANDHELD_SCALE = 1;
 
@@ -45,15 +51,17 @@
     return Math.round(value * 100) / 100;
   }
 
-  // An SVG alpha mask over a box: `base` fills it (with `holes` removed,
-  // even-odd) and `shapes` are added back. Coordinates are box-relative.
+  // An SVG alpha mask over a box: the box with `holes` removed (their union:
+  // overlapping holes stay holes) and `shapes` added back. Coordinates are
+  // box-relative.
   function maskUrl(box, { holes = [], shapes = [] }) {
     const [bx, by, bw, bh] = box;
     const pts = (points) => points.map(([x, y]) => `${round(x - bx)},${round(y - by)}`).join(' ');
-    const path = [`M0,0H${bw}V${bh}H0Z`, ...holes.map((points) => `M${pts(points).replace(/ /g, 'L')}Z`)].join('');
+    const polygons = (list, fill) => list.map((points) => `<polygon fill='${fill}' points='${pts(points)}'/>`).join('');
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${bw} ${bh}' preserveAspectRatio='none'>` +
-      `<path fill='#fff' fill-rule='evenodd' d='${path}'/>` +
-      shapes.map((points) => `<polygon fill='#fff' points='${pts(points)}'/>`).join('') +
+      `<mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='${bw}' height='${bh}'>` +
+      `<rect width='${bw}' height='${bh}' fill='#fff'/>${polygons(holes, '#000')}</mask>` +
+      `<rect width='${bw}' height='${bh}' fill='#fff' mask='url(#m)'/>${polygons(shapes, '#fff')}` +
       '</svg>';
     return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
   }
@@ -61,6 +69,10 @@
   function covers(outer, inner) {
     return inner[0] >= outer[0] && inner[1] >= outer[1] &&
       inner[0] + inner[2] <= outer[0] + outer[2] && inner[1] + inner[3] <= outer[1] + outer[3];
+  }
+
+  function grow([x, y, w, h], by) {
+    return [x - by, y - by, w + 2 * by, h + 2 * by];
   }
 
   function rectPoints([x, y, w, h]) {
@@ -115,6 +127,8 @@
       kind: 'tv', image, src: [...source.tv], dest: tvDest, mirror: false,
       mask: sourcePolygons.length ? maskUrl(source.tv, { holes: sourcePolygons }) : null,
     });
+    const screen = place(source.screen);
+    layers.push({ kind: 'glass', image, src: [...source.screen], dest: screen, mirror: false, mask: null });
     // A handheld frame is the device itself (content = TV box), so there is
     // nothing left to draw in front of the screen.
     if (!covers(frame.tv, frame.content)) {
@@ -124,7 +138,10 @@
         src: [...frame.content],
         dest: [...frame.content],
         mirror: false,
-        mask: maskUrl(frame.content, { holes: [rectPoints(frame.tv)], shapes: occludersOf(frame).map((entry) => entry.points) }),
+        mask: maskUrl(frame.content, {
+          holes: [rectPoints(grow(frame.tv, TV_CUT_MARGIN)), ...(Array.isArray(frame.remove) ? frame.remove : []).map(rectPoints)],
+          shapes: occludersOf(frame).map((entry) => entry.points),
+        }),
       });
     }
 
@@ -139,7 +156,7 @@
     const y0 = Math.min(...boxes.map((b) => b[1]));
     const x1 = Math.max(...boxes.map((b) => b[0] + b[2]));
     const y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
-    return { canvas: [x0, y0, x1 - x0, y1 - y0], screen: place(source.screen), layers };
+    return { canvas: [x0, y0, x1 - x0, y1 - y0], screen, layers };
   }
 
   // The frame whose TV a shared-TV choice uses. `tvAlias` points a choice at

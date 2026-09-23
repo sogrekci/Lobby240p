@@ -83,8 +83,9 @@ test('a borrowed TV replaces the frame\'s own TV without leaving it uncovered', 
   assert.deepEqual(screen, [120, 60, 160, 120]);
   const front = layers.at(-1);
   assert.equal(front.image, 'frame');
-  // The own TV is still cut away, and what stood in front of it is added back.
-  assert.match(decodeURIComponent(front.mask), /ZM100,0L300,0L300,100L100,100Z/);
+  // The own TV is still cut away (3 px wider), and what stood in front of it
+  // is added back.
+  assert.match(decodeURIComponent(front.mask), /<polygon fill='#000' points='97,-3 303,-3 303,103 97,103'\/>/);
   assert.match(decodeURIComponent(front.mask), /<polygon fill='#fff' points='150,80 250,80 250,160'\/>/);
 
   // A borrowed TV that is already large enough keeps its own scale.
@@ -131,24 +132,36 @@ test('the TV is enlarged about its bottom centre and the screen follows it', () 
   const front = layers.at(-1);
   assert.equal(front.kind, 'front');
   assert.deepEqual(front.dest, frame.content);
-  assert.match(decodeURIComponent(front.mask), /fill-rule='evenodd' d='M0,0H400V200H0ZM100,0L300,0L300,100L100,100Z'/);
+  assert.match(decodeURIComponent(front.mask), /<mask id='m'[^>]*><rect width='400' height='200' fill='#fff'\/><polygon fill='#000' points='97,-3 303,-3 303,103 97,103'\/><\/mask>/);
+  // The picture's own glass lies faintly over the game, where the game is.
+  const glass = layers.find((layer) => layer.kind === 'glass');
+  assert.deepEqual(glass.src, frame.screen);
+  assert.deepEqual(glass.dest, screen);
   assert.equal(ConsoleFrames.layout({ ...frame, scale: 1 }).screen.join(), frame.screen.join());
 });
 
 test('an object in front of the TV is cut out of it and the hole is patched', () => {
   const occluder = [[250, 150], [320, 150], [320, 220], [250, 220]];
   const frame = { tv: [100, 100, 200, 100], screen: [120, 110, 160, 80], content: [0, 100, 400, 200], occluders: [occluder] };
-  const [patch, tv, front] = ConsoleFrames.layout(frame).layers;
+  const [patch, tv, glass, front] = ConsoleFrames.layout(frame).layers;
+  assert.equal(glass.kind, 'glass');
   assert.equal(patch.kind, 'patch');
   assert.equal(patch.mirror, true);
   // Hole = occluder ∩ TV = [250, 150, 50, 50]; its mirror across the TV is x 100.
   assert.deepEqual(patch.src, [100, 150, 50, 50]);
-  assert.match(decodeURIComponent(tv.mask), /M150,50L220,50L220,120L150,120Z/);
+  assert.match(decodeURIComponent(tv.mask), /<polygon fill='#000' points='150,50 220,50 220,120 150,120'\/>/);
   assert.match(decodeURIComponent(front.mask), /<polygon fill='#fff' points='250,50 320,50 320,120 250,120'\/>/);
 
   const explicit = ConsoleFrames.layout({ ...frame, occluders: [{ points: occluder, patch: [5, 6] }] }).layers[0];
   assert.deepEqual(explicit.src, [5, 6, 50, 50]);
   assert.equal(explicit.mirror, false);
+});
+
+test('objects left out are cut from the front, together with the TV', () => {
+  const frame = { tv: [100, 100, 200, 100], screen: [120, 110, 160, 80], content: [0, 100, 400, 200], remove: [[60, 150, 60, 60]] };
+  const mask = decodeURIComponent(ConsoleFrames.layout(frame).layers.at(-1).mask);
+  // Both holes are black in one mask, so where they overlap stays a hole.
+  assert.match(mask, /<polygon fill='#000' points='97,-3 303,-3 303,103 97,103'\/><polygon fill='#000' points='60,50 120,50 120,110 60,110'\/><\/mask>/);
 });
 
 test('every manifest frame lays out with the screen inside the canvas', () => {

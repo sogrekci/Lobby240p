@@ -2606,7 +2606,8 @@ test('CONSOLE + TV draws the installed picture in layers around the game, else t
   assert.equal(player.dataset.frame, 'console');
   const layers = frame.children.filter((child) => child !== screen);
   assert.deepEqual(layers.map((layer) => layer.className), [
-    'es-frame-layer es-frame-layer-patch', 'es-frame-layer es-frame-layer-tv', 'es-frame-layer es-frame-layer-front',
+    'es-frame-layer es-frame-layer-patch', 'es-frame-layer es-frame-layer-tv',
+    'es-frame-layer es-frame-layer-glass', 'es-frame-layer es-frame-layer-front',
   ]);
   assert.equal(layers[0].style.backgroundImage, 'url("/runtime/frames/ckau/nes.png")');
   assert.equal(layers[0].style.transform, 'scaleX(-1)');
@@ -2629,8 +2630,8 @@ test('CONSOLE + TV draws the installed picture in layers around the game, else t
   const sources = frame.children.filter((child) => child !== screen).map((layer) => layer.style.backgroundImage);
   assert.deepEqual(sources, [
     'url("/runtime/frames/ckau/famicom.png")', 'url("/runtime/frames/ckau/famicom.png")',
-    'url("/runtime/frames/ckau/nes.png")',
-  ]);
+    'url("/runtime/frames/ckau/famicom.png")', 'url("/runtime/frames/ckau/nes.png")',
+  ], 'patch, TV and glass from the shared TV; the console from the system');
   harness.api.closeInlinePlayer();
 
   // A system without an installed picture uses the CRT TV.

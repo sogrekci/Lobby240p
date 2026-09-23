@@ -499,7 +499,9 @@
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
 .es-player[data-frame="console"] .es-player-screen{ z-index: 1; }
-.es-frame-layer-front{ z-index: 2; }
+/* The picture's own glass over the game, faint: its reflections and tint. */
+.es-frame-layer-glass{ z-index: 2; opacity: var(--frame-glass-opacity, 0.3); }
+.es-frame-layer-front{ z-index: 3; }
 /* The TV and cabinet pictures fade into the background at their edges. */
 .es-player[data-frame="crt-tv"] .es-player-frame,
 .es-player[data-frame="arcade"] .es-player-frame{

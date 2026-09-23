@@ -448,6 +448,11 @@ it. Arcade systems (arcade, fbneo, mame) use the arcade cabinet; other systems
 without a picture, and every console until the pictures are installed, use
 the CRT TV. Library Health lists which systems have a console frame.
 
+When the pictures are installed, pressing INSTALL CONSOLE FRAMES again checks
+every picture's SHA-256 and downloads a damaged one again, Library Health
+reports the check, and **REMOVE CONSOLE FRAMES** (a second Enter confirms)
+deletes them.
+
 Maintainers measure new frame pictures with `node tools/frame-measure.js`
 (grid crops, glass and device detection, brightness profiles, a drawing of a
 `frames.json` entry on its picture, file hashes; see the top of the file).

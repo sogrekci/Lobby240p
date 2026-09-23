@@ -260,3 +260,25 @@ test('a cancelled install stops and can be started again', async () => {
   installer.install();
   assert.equal((await finished(installer)).complete, true);
 });
+
+test('verify finds a damaged picture, install downloads it again, remove deletes the pack', async () => {
+  const { root, installer, fetches } = installerSetup();
+  installer.install();
+  await finished(installer);
+  assert.deepEqual(installer.verify(), { verified: ['a.png', 'b.png'], damaged: [], missing: [] });
+
+  // Same size, other content: only a full check sees it.
+  fs.writeFileSync(path.join(root, 'runtime', 'frames', 'test', 'b.png'), 'picture X');
+  assert.deepEqual(installer.verify(), { verified: ['a.png'], damaged: ['b.png'], missing: [] });
+  assert.equal(installer.status().complete, true, 'the quick status only compares sizes');
+  const before = fetches.length;
+  installer.install();
+  await finished(installer);
+  assert.deepEqual(fetches.slice(before).map((url) => url.split('/').pop()), ['b.png']);
+  assert.deepEqual(installer.verify().damaged, []);
+
+  assert.deepEqual(installer.remove(), { removed: true });
+  assert.equal(fs.existsSync(path.join(root, 'runtime', 'frames', 'test')), false);
+  assert.deepEqual(installer.verify(), { verified: [], damaged: [], missing: ['a.png', 'b.png'] });
+  assert.deepEqual(installer.remove(), { removed: false });
+});

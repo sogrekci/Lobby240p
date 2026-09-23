@@ -98,26 +98,84 @@ function frameInstallRows(level) {
       run: cancelFramesInstall,
     }];
   }
+  const manifestFiles = state.frames.manifest?.files || {};
+  const rows = [];
   if (state.frames.complete) {
-    return [{
+    rows.push({
       type: 'action',
       label: 'INSTALL CONSOLE FRAMES',
       value: 'INSTALLED',
-      help: `The console frames are installed in runtime/frames/. ${framesPackCredit()}`,
-      run: () => showStatus('THE CONSOLE FRAMES ARE ALREADY INSTALLED.', { scope: 'settings', transient: true }),
-    }];
+      help: `The console frames are installed in runtime/frames/. ENTER checks every picture and downloads a damaged one again. ${framesPackCredit()}`,
+      run: startFramesInstall,
+    });
+  } else {
+    const remaining = Object.entries(manifestFiles)
+      .filter(([name]) => !state.frames.installed.includes(name))
+      .reduce((sum, [, file]) => sum + file.size, 0);
+    rows.push({
+      type: 'action',
+      label: 'INSTALL CONSOLE FRAMES',
+      value: formatMegabytes(remaining),
+      help: `Download pictures of each console with a TV for the CONSOLE + TV frame into runtime/frames/. ${framesPackCredit()}`,
+      run: startFramesInstall,
+    });
   }
-  const manifestFiles = state.frames.manifest?.files || {};
-  const remaining = Object.entries(manifestFiles)
-    .filter(([name]) => !state.frames.installed.includes(name))
-    .reduce((sum, [, file]) => sum + file.size, 0);
-  return [{
-    type: 'action',
-    label: 'INSTALL CONSOLE FRAMES',
-    value: formatMegabytes(remaining),
-    help: `Download pictures of each console with a TV for the CONSOLE + TV frame into runtime/frames/. ${framesPackCredit()}`,
-    run: startFramesInstall,
-  }];
+  if (state.frames.installed.length > 0) {
+    const bytes = state.frames.installed.reduce((sum, name) => sum + (manifestFiles[name]?.size || 0), 0);
+    const confirming = framesRemoveConfirming();
+    rows.push({
+      type: 'action',
+      label: 'REMOVE CONSOLE FRAMES',
+      value: confirming ? 'PRESS AGAIN' : formatMegabytes(bytes),
+      help: confirming
+        ? 'Press ENTER again to delete the pictures. Anything else cancels.'
+        : 'Delete the downloaded pictures from runtime/frames/. Consoles use the CRT TV again; INSTALL CONSOLE FRAMES brings them back.',
+      run: removeFramesPack,
+    });
+  }
+  return rows;
+}
+
+// REMOVE CONSOLE FRAMES needs a second ENTER within FRAMES_REMOVE_CONFIRM_MS.
+const FRAMES_REMOVE_CONFIRM_MS = 4000;
+let framesRemoveUntil = 0;
+
+function framesRemoveConfirming() {
+  return framesRemoveUntil > Date.now();
+}
+
+async function removeFramesPack() {
+  if (!framesRemoveConfirming()) {
+    framesRemoveUntil = Date.now() + FRAMES_REMOVE_CONFIRM_MS;
+    refreshFramesViews();
+    setTimeout(() => {
+      if (!framesRemoveConfirming()) refreshFramesViews();
+    }, FRAMES_REMOVE_CONFIRM_MS + 50);
+    return;
+  }
+  framesRemoveUntil = 0;
+  try {
+    await readJsonResponse(await fetch('/api/frames/remove', { method: 'POST' }), 'Frames remove');
+    showStatus('THE CONSOLE FRAMES WERE REMOVED.', { scope: 'frames', transient: true });
+  } catch (error) {
+    console.error('Console frames could not be removed:', error);
+    showStatus('THE CONSOLE FRAMES COULD NOT BE REMOVED.', { scope: 'frames' });
+  }
+  await loadFrameInfo();
+  refreshFramesViews();
+}
+
+// Library Health: a full SHA-256 check of the installed pictures.
+async function loadFrameVerification() {
+  state.frames.verification = null;
+  if (!state.frames.installed.length) return;
+  try {
+    const result = await readJsonResponse(await fetch('/api/frames/verify'), 'Frames verify');
+    if (!Array.isArray(result?.verified) || !Array.isArray(result?.damaged)) throw new Error('Frames verify has an unexpected shape');
+    state.frames.verification = result;
+  } catch (error) {
+    console.warn('Console frames could not be verified.', error);
+  }
 }
 
 async function startFramesInstall() {
@@ -184,6 +242,11 @@ function appendFrameDiagnostics(root) {
     lines.push('NOT INSTALLED — ARCADE SYSTEMS USE THE ARCADE CABINET, OTHERS THE CRT TV (INSTALL CONSOLE FRAMES IN SETTINGS)');
   } else {
     lines.push(`${state.frames.installed.length} OF ${countOf(total, 'PICTURE')} INSTALLED`);
+    const verification = state.frames.verification;
+    if (verification) {
+      if (verification.damaged.length === 0) lines.push(`${countOf(verification.verified.length, 'PICTURE')} VERIFIED (SHA-256)`);
+      for (const name of verification.damaged) details.push(`${name}: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN`);
+    }
     let framed = 0;
     for (const system of state.systems) {
       if (installedConsoleFrame(system.id)) framed++;

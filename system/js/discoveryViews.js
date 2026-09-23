@@ -394,7 +394,7 @@ async function showLibraryDiagnostics() {
   // their display names are loaded like the library's own.
   const biosSystemIds = Object.keys(biosReport?.systems || {})
     .flatMap((id) => getSystemInfo(id).aliases || [id]);
-  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo(), loadSystemLabels(biosSystemIds)]);
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo().then(loadFrameVerification), loadSystemLabels(biosSystemIds)]);
   if (state.discoveryMode !== 'diagnostics' || generation !== state.systemGeneration) return;
   renderDiagnosticsReport(LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
     biosKeyFor: (id) => getSystemInfo(id).biosKey || id,

@@ -380,6 +380,17 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     }
     if (url === 'data/frames.json') return { ok: true, status: 200, json: async () => FRAMES_MANIFEST };
+    if (url === '/api/frames/verify') {
+      const damaged = framesServer.damaged || [];
+      const payload = { verified: framesServer.installed.filter((name) => !damaged.includes(name)), damaged, missing: [] };
+      return { ok: true, status: 200, json: async () => payload };
+    }
+    if (url === '/api/frames/remove') {
+      framesServer.removed = (framesServer.removed || 0) + 1;
+      framesServer.installed = [];
+      const payload = { removed: true, ...framesServer.status() };
+      return { ok: true, status: 200, json: async () => payload };
+    }
     if (url === '/api/frames') {
       const method = request.method || 'GET';
       if (method === 'POST') {
@@ -2588,10 +2599,35 @@ test('SETTINGS installs the console frames and Library Health reports them', asy
   harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }, { id: 'mame', hasGamelist: true, hasGames: true }];
   harness.api.state.detectedSystems = [];
   await harness.api.showLibraryDiagnostics();
-  const text = collectElementText(harness.elements.get('es-sidebar-list'));
+  let text = collectElementText(harness.elements.get('es-sidebar-list'));
   assert.match(text, /CONSOLE FRAMES/);
   assert.match(text, /1 OF 2 SYSTEMS HAVE A CONSOLE FRAME/);
   assert.match(text, /mame: CRT TV FRAME \(NO CONSOLE PICTURE\)/);
+  assert.match(text, /27 PICTURES VERIFIED \(SHA-256\)/);
+
+  harness.framesServer.damaged = ['nes.png'];
+  await harness.api.showLibraryDiagnostics(); // closes Library Health
+  await harness.api.showLibraryDiagnostics();
+  text = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(text, /nes\.png: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN/);
+});
+
+test('REMOVE CONSOLE FRAMES deletes the pictures after a second ENTER', async () => {
+  const { harness } = await settingsHarness({ framesInstalled: ['nes.png', 'famicom.png'] });
+  await harness.api.showSettingsMenu();
+  let rows = settingsRowTexts(harness);
+  const index = rows.findIndex((row) => row.startsWith('REMOVE CONSOLE FRAMES '));
+  assert.match(rows[index], /REMOVE CONSOLE FRAMES \d+\.\d MB/);
+  harness.api.state.activeDiscoveryIndex = index;
+  harness.api.activateSettingsRow();
+  assert.equal(settingsRowTexts(harness)[index], 'REMOVE CONSOLE FRAMES PRESS AGAIN');
+  assert.equal(harness.framesServer.removed, undefined, 'nothing is removed on the first ENTER');
+  harness.api.activateSettingsRow();
+  await flushAsync(10);
+  assert.equal(harness.framesServer.removed, 1);
+  rows = settingsRowTexts(harness);
+  assert.equal(rows.some((row) => row.startsWith('REMOVE CONSOLE FRAMES')), false);
+  assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE FRAMES WERE REMOVED/);
 });
 
 test('CONSOLE + TV draws the installed picture in layers around the game, else the CRT TV', async () => {

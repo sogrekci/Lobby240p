@@ -882,6 +882,9 @@ on 2026-09-21).
     boxes); the own TV is cut 3 px wider and holes are joined in one SVG
     mask (overlapping holes cancelled each other with even-odd). The dark
     marks under the shared TV turned out to be its own feet.
+  - [x] Pack management: REMOVE CONSOLE FRAMES (second Enter), SHA-256
+    check in Library Health (`GET /api/frames/verify`), and INSTALL
+    downloads damaged pictures again.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

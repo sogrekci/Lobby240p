@@ -1073,6 +1073,20 @@ const server = http.createServer((req, res) => {
       if (req.method === 'DELETE') return sendJson(res, 200, { cancelled: frameInstaller.cancel(), ...frameInstaller.status() });
       return methodNotAllowed(res, ['GET', 'POST', 'DELETE']);
     }
+    if (requestPath === '/api/frames/verify') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return sendJson(res, 200, frameInstaller.verify());
+    }
+    if (requestPath === '/api/frames/remove') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      try {
+        const result = frameInstaller.remove();
+        return sendJson(res, result.reason ? 409 : 200, { ...result, ...frameInstaller.status() });
+      } catch (error) {
+        console.error('Frames remove error:', error);
+        return sendJson(res, 500, { error: 'the console frames could not be removed' });
+      }
+    }
 
     if (requestPath === '/api/bios') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);

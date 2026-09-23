@@ -5,7 +5,8 @@
 // CC BY-NC-SA 4.0) that Lobby240p draws around the game. The pictures are
 // not part of Lobby240p; the user downloads them from SETTINGS. Files come
 // from a pinned commit and are checked for size and SHA-256 before they are
-// written (atomically, through dataStore). One job at a time.
+// written (atomically, through dataStore). One job at a time. verify()
+// re-checks the installed files' SHA-256; remove() deletes the pack.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -42,6 +43,41 @@ function createFrameInstaller({ manifest, dataStore, fetchImpl = globalThis.fetc
         return false;
       }
     }).map(([name]) => name);
+  }
+
+  function sha256Of(name) {
+    const data = dataStore.readFile('runtime', `${folder}/${name}`);
+    return crypto.createHash('sha256').update(data).digest('hex');
+  }
+
+  // Installed files whose content still matches the manifest.
+  function verifiedFiles() {
+    return installedFiles().filter((name) => {
+      try {
+        return sha256Of(name) === manifest.files[name].sha256;
+      } catch (error) {
+        return false;
+      }
+    });
+  }
+
+  // { verified, damaged, missing }: file names by state, from a full
+  // SHA-256 check of runtime/frames/<pack>/.
+  function verify() {
+    const present = installedFiles();
+    const verified = verifiedFiles();
+    const names = Object.keys(manifest.files);
+    return {
+      verified,
+      damaged: present.filter((name) => !verified.includes(name)),
+      missing: names.filter((name) => !present.includes(name)),
+    };
+  }
+
+  // Deletes runtime/frames/<pack>/ (not while installing).
+  function remove() {
+    if (job?.status === 'running') return { removed: false, reason: 'installing' };
+    return { removed: dataStore.removeDirectory('runtime', folder) };
   }
 
   function status() {
@@ -92,7 +128,8 @@ function createFrameInstaller({ manifest, dataStore, fetchImpl = globalThis.fetc
 
   function install() {
     if (job?.status === 'running') return { started: false, job: status().job };
-    const have = new Set(installedFiles());
+    // A damaged file (right size, wrong content) is downloaded again.
+    const have = new Set(verifiedFiles());
     const names = Object.keys(manifest.files).filter((name) => !have.has(name));
     job = {
       id: nextJobId++,
@@ -114,7 +151,7 @@ function createFrameInstaller({ manifest, dataStore, fetchImpl = globalThis.fetc
     return true;
   }
 
-  return Object.freeze({ status, install, cancel, installedFiles });
+  return Object.freeze({ status, install, cancel, installedFiles, verify, remove });
 }
 
 module.exports = { loadFramesManifest, createFrameInstaller };

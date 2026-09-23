@@ -860,8 +860,10 @@ on 2026-09-21).
     (384x224, aspect 1.33) stays horizontal, 1942 (256x224 frames, aspect
     0.75) turns vertical. mame2003 not verified: the user's ROMs are newer
     sets it cannot start ("Failed to start game", not a frame problem).
-  - [ ] Placeholder for consoles without a picture: the user will make an
-    AI-generated TV + console picture; until then the SVG CRT TV.
+  - [x] Placeholder for consoles without a picture: the user's AI-generated
+    TV (tv-2, TV only after a TV + console try looked too busy and too
+    NES-like), replacing the SVG CRT TV as `crt-tv`. TV and cabinet edges
+    fade into the scene.
   - [ ] Later: aspect ratio / integer scale discussion.
 - [ ] Fix what is cheap; record the rest as known limitations in README and
   `CHANGELOG.md`.

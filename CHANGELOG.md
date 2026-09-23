@@ -55,7 +55,8 @@ covering roadmap Phases 3–6 (see `TODO.md`); everything below is part of it.
   the device itself; the DS shows both screens, aligned to the picture
   through melonDS's screen gap option); other systems use the CRT TV. One
   shared television for every system by default (`player.consoleTv`). Arcade
-  systems use a new arcade cabinet (project-created pictures) whose monitor
+  systems use a new arcade cabinet and every other system without a picture a
+  new CRT TV (project-created pictures); the cabinet's monitor
   turns for games made for an upright screen (`player.arcadeScreen`, AUTO
   from the core's picture). FULL
   SCENE is now the default layout, and a GAME button shows the game alone in

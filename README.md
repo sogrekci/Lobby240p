@@ -439,8 +439,9 @@ The arcade cabinet has a horizontal and a vertical monitor. With
 one and moves to the vertical one when the core's picture is taller than
 wide (games made for an upright monitor); set a game to `horizontal` or
 `vertical` in SETTINGS → THIS GAME if AUTO picks the wrong one. The cabinet
-pictures (`system/img/frames/arcade-*.jpg`) were made for Lobby240p with an
-AI image generator; the CRT TV is a project-created SVG.
+pictures (`system/img/frames/arcade-*.jpg`) and the CRT TV
+(`system/img/frames/crt-tv.jpg`) were made for Lobby240p with an AI image
+generator. Their edges fade into the background.
 
 ## Controls
 

@@ -465,9 +465,10 @@
 .es-player-screen{ position: absolute; inset: 0; overflow: hidden; background: #000; }
 .es-player-screen iframe{ display: block; width: 100%; height: 100%; border: 0; }
 
-/* CRT TV: art 800x640, screen x100 y80 w600 h450 (img/frames/crt-tv.svg). */
-.es-player[data-frame="crt-tv"] .es-player-frame{ --frame-ratio: 1.25; background-image: url('../img/frames/crt-tv.svg'); }
-.es-player[data-frame="crt-tv"] .es-player-screen{ left: 12.5%; top: 12.5%; width: 75%; height: 70.3125%; border-radius: 4.3% / 5.8%; }
+/* CRT TV: art 1448x1086 (img/frames/crt-tv.jpg); the game sits on the glass
+   as a 4:3 box, x135 y158 w945 h709, rounded like the glass corners. */
+.es-player[data-frame="crt-tv"] .es-player-frame{ --frame-ratio: 1.3333; background-image: url('../img/frames/crt-tv.jpg'); }
+.es-player[data-frame="crt-tv"] .es-player-screen{ left: 9.3232%; top: 14.5488%; width: 65.2624%; height: 65.2855%; border-radius: 7.5% / 10%; }
 .es-player[data-frame="crt-tv"] .es-player-screen::after{
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   background:
@@ -499,6 +500,18 @@
 }
 .es-player[data-frame="console"] .es-player-screen{ z-index: 1; }
 .es-frame-layer-front{ z-index: 2; }
+/* The TV and cabinet pictures fade into the background at their edges. */
+.es-player[data-frame="crt-tv"] .es-player-frame,
+.es-player[data-frame="arcade"] .es-player-frame{
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent),
+    linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent),
+    linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
+  mask-composite: intersect;
+}
+/* A mask would also clip the game when it fills the window (GAME). */
+.es-player.is-game-filled .es-player-frame{ -webkit-mask-image: none; mask-image: none; }
 /* No frame: a plain 4:3 screen. */
 .es-player[data-frame="none"] .es-player-frame{ --frame-ratio: 1.3333; }
 

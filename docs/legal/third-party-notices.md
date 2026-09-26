@@ -122,6 +122,20 @@ listed below.
   distribution inventory explicit. They use no third-party artwork or marks:
   no text, logos, brand names or characters (the cabinet marquee is blank).
 
+## Lobby240p shader previews (project-created)
+
+- **Bundled files:** `system/img/shaders/*.webp` (ten pictures, one per
+  `player.shader` value).
+- **Origin:** rendered 2026-09-26 with `tools/shader-previews.js` from a crop
+  of the project's own splash picture (the shelf, clock, mug and arcade
+  stick; no third-party look-alikes are inside the crop), drawn through the
+  CRT shaders embedded in EmulatorJS 4.2.3 (libretro shaders by their
+  respective authors, e.g. crt-geom GPL-2.0-or-later). The pictures are the
+  output of those programs on Lobby240p's own image; no shader code is
+  bundled.
+- **Classification:** Lobby240p project assets derived from the splash
+  artwork above, listed here to make the distribution inventory explicit.
+
 ## Console frames (downloaded on request, not bundled)
 
 - **Files:** none in the repository. `system/data/frames.json` lists console +

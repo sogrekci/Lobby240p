@@ -201,7 +201,10 @@ planned for v1.0.0; see [roadmap.md](roadmap.md)):
 6. The core matrix in [testing.md](testing.md), Safari sound,
    save / load / CONTINUE, and loading states saved with the previous
    version.
-7. Decide whether `REFERENCE_VERSION` moves to it (and update this
+7. If the shaders changed, update `player.shader` in `settingsSchema.js`
+   and rerun `node tools/shader-previews.js --version <version>` (see
+   [maintenance.md](maintenance.md)).
+8. Decide whether `REFERENCE_VERSION` moves to it (and update this
    document).
 
 ## Licenses

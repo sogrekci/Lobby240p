@@ -364,6 +364,13 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   integer scaling in GAME fullscreen. The study, measurements, algorithm and
   test list are in [lessons-and-studies.md](lessons-and-studies.md).
 
+- **Live shader switching in the pause menu.** A SHADER row in the pause
+  menu that changes the shader while the game runs, so the user sees the
+  real effect on their own game (the settings screen shows fixed previews,
+  see `tools/shader-previews.js`). Needs an EmulatorJS internal to change
+  a setting at run time: a new adapter capability **(verify)**. Idea from
+  2026-09-26; decide in 7.3 or later.
+
 - **Console frame pack source.** The pictures are downloaded from a pinned
   commit of `CkauNui/ckau-book-addons-Colorful-4K-Images` on GitHub
   (`system/data/frames.json`). New commits there do not matter, and SHA-256

@@ -79,6 +79,7 @@ extend the older files where the behaviour belongs.
 | `phase5b-saves.test.js`, `phase5b-player-saves.test.js` | the save store and API; the player's save hooks and adapter |
 | `frames.test.js` | the frames manifest, layers, shared TVs, masks, the frame installer |
 | `frame-measure.test.js` | the measuring tool |
+| `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 
 ### Fixtures
 

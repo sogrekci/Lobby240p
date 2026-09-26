@@ -63,7 +63,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── js/                      browser scripts (see launcher.md)
 │   ├── data/                    manifests: bios.json, frames.json,
 │   │                            emulatorjs/<version>.json
-│   ├── img/                     splash, frames (CRT TV, arcade cabinet)
+│   ├── img/                     splash, frames (CRT TV, arcade cabinet), shader previews
 │   ├── fonts/                   Press Start 2P
 │   └── themes/default/systems_data/   system logos and metadata
 ├── games/                       the user's library (served at /games/)

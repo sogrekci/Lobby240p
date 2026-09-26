@@ -23,7 +23,7 @@ repository and into a user package.
 
 ## Tools
 
-Both tools are zero-dependency Node scripts for maintainers; the
+The tools are zero-dependency Node scripts for maintainers; the
 application never runs them.
 
 ### `tools/build-emulatorjs-manifest.js`
@@ -73,6 +73,45 @@ frame fits its picture and names a pinned file).
 `profile` and `grid`, convert it to percentages of the picture, update
 `es.css`, and keep the pixel box in the CSS comment and in
 [player-and-frames.md](player-and-frames.md).
+
+### `tools/shader-previews.js`
+
+Renders the preview pictures of the in-game shaders that the settings
+screen shows (`system/img/shaders/<shader>.webp`). The shaders are
+RetroArch GLSL programs that only run inside EmulatorJS while a game runs,
+so their look is rendered once and committed.
+
+```sh
+node tools/shader-previews.js [--version 4.2.3] [--scale 3] [--format webp|png] [--quality 0.92] [--view x,y,w,h] [--out dir]
+```
+
+- It reads the shader presets and GLSL sources embedded in that version's
+  `emulator.min.js` (the installed runtime, else the versioned CDN) and
+  takes the list of shaders from `player.shader` in `settingsSchema.js`;
+  a shader missing from EmulatorJS, or one with more than one pass, stops
+  it.
+- It then serves a page at `http://127.0.0.1:8123/`; open it in a browser
+  with WebGL2. The page crops the splash picture (the shelf, clock, mug and
+  arcade stick: no third-party look-alikes), scales it down to a 320×224
+  "game frame", and draws it through each shader the way RetroArch does
+  (unit quad with an orthographic `MVPMatrix`, top texture row v = 0,
+  `TextureSize` = `InputSize`, `PARAMETER_UNIFORM` with the
+  `#pragma parameter` defaults, the preset's filter, `FrameCount` 1). A
+  shader is compiled as GLSL ES 3.00, or as 1.00 when that fails (several
+  use `varying`, reserved in 3.00). `none.webp` is the frame enlarged with
+  sharp pixels. The tool exits when the page is done.
+- Defaults: 3× (960×672), shown at half size on a 2× display (one image
+  pixel per screen pixel, so the scanlines show no moiré); WebP at 0.92
+  keeps the ten files near 1 MB (PNG would be about 18 MB at 4×).
+- Verified 2026-09-26 against EmulatorJS itself: the same raw SNES frame
+  drawn by EmulatorJS and by the tool's code with `crt-geom` and
+  `crt-beam` gave identical pictures (raw frame from
+  `gameManager.screenshot()`, the tool's drawing laid over the paused game
+  at the same device size).
+
+Rerun it when EmulatorJS's shaders change (see the checklist in
+[emulatorjs.md](emulatorjs.md)); `tests/shader-previews.test.js` checks
+that every `player.shader` value has a picture.
 
 ## Releases
 

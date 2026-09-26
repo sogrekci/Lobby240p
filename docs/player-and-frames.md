@@ -24,7 +24,7 @@ validated again:
 | `name` | game name (title, `EJS_gameName`) |
 | `gameId` | `EJS_gameID` (see [library.md](library.md)) |
 | `ejs`, `runtime`, `fallback` | EmulatorJS version and source (see [emulatorjs.md](emulatorjs.md)) |
-| `bios` | `/games/bios/<file>`, only when the file exists (a 404 BIOS URL hangs EmulatorJS) |
+| `bios` | `/games/bios/<file>`, only when the file exists (a 404 BIOS URL stops EmulatorJS) |
 | `host` | `inline` (in the launcher's iframe) or `popup` |
 | `shader` | `EJS_defaultOptions.shader` (`none` sends nothing) |
 | `volume` | 0–100 → `EJS_volume` |

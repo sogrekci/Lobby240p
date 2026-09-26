@@ -16,8 +16,9 @@ file per system, often a ZIP holding several files.
 
 At PLAY, the launcher passes the system's BIOS to EmulatorJS
 (`EJS_biosUrl`) only when the file exists and is readable. It never sends a
-URL that would 404: EmulatorJS 4.2.3 then reports "Network Error" and hangs
-(verified in its source; see [lessons-and-studies.md](lessons-and-studies.md)).
+URL that would 404: EmulatorJS then stops the start with "Network Error"
+even when the game could run without the BIOS (see
+[lessons-and-studies.md](lessons-and-studies.md)).
 **PLAY is never blocked by a BIOS problem**: the badge explains it, and
 some games run anyway.
 

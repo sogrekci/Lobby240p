@@ -1,0 +1,144 @@
+# Maintenance
+
+**Covers:** `tools/`, the way of working, releases, what goes into the
+repository and into a user package.
+**Related:** [testing.md](testing.md), [emulatorjs.md](emulatorjs.md)
+(adopting a new EmulatorJS version), [roadmap.md](roadmap.md).
+
+## Way of working
+
+- **Plan first.** [roadmap.md](roadmap.md) is the plan. Each phase (or
+  sub-phase) is discussed before coding: what, how and why. Decisions go to
+  [decisions.md](decisions.md) with their date.
+- **One phase at a time, one commit per step**, on a branch. `main` moves
+  only by fast-forward after the maintainer's OK.
+- **Tests with the change.** `node --test tests/*.test.js` passes before
+  every commit; new behaviour comes with tests (see [testing.md](testing.md)).
+- **Docs with the change.** A new or changed feature updates its document in
+  `docs/` in the same change, and the user-facing README when users see it.
+  A finished phase moves from the roadmap to the decision log.
+- **English everywhere**: code, comments, messages, documentation, commits.
+- **Principles** in [architecture.md](architecture.md) hold for every
+  change; breaking one needs a recorded decision.
+
+## Tools
+
+Both tools are zero-dependency Node scripts for maintainers; the
+application never runs them.
+
+### `tools/build-emulatorjs-manifest.js`
+
+Builds `system/data/emulatorjs/<version>.json`, the file list the runtime
+installer verifies against (see [emulatorjs.md](emulatorjs.md)).
+
+```sh
+node tools/build-emulatorjs-manifest.js 4.2.3 [4.2.2 …]
+node tools/build-emulatorjs-manifest.js --systems-only 4.2.3
+```
+
+- It reads the version's own sources (`loader.js`, `emulator.min.js`,
+  `src/emulator.js` `getCores()`, the localization folder of the GitHub
+  release tag) to derive the file set, then streams every file from the
+  versioned CDN and records its size and SHA-256. Nothing is stored.
+- Core variants that do not exist are skipped; 4 downloads in parallel,
+  3 tries each.
+- `--systems-only` refreshes only the system → core table of existing
+  manifests.
+- Review the result (file count, new or missing cores) before committing
+  it.
+
+### `tools/frame-measure.js`
+
+Measures frame pictures for `system/data/frames.json` and the bundled
+frames in `es.css`. Coordinates are in the picture's own pixels. It reads
+8-bit PNG (for a JPEG, measure its PNG original) and writes PNG.
+
+| Command | Use |
+|---|---|
+| `grid <png> [x y w h] [--max 800] [--out f.png]` | a crop with a coordinate grid (red 100 px, blue 50 px, yellow 500 px) to read edges from |
+| `glass <png> [--scale 4]` | semi-transparent regions: the screen glass of a ckau picture |
+| `parts <png> [--scale 4]` | opaque regions: a handheld, a console, a cartridge |
+| `profile <png> row\|col <at> [--band 20] [--step 10]` | brightness along a band: the glass edge of an opaque picture (the AI TV, the cabinet) |
+| `check <frame-key> [--dir runtime/frames/ckau] [--out f.png]` | draws a frames.json entry on its picture: tv yellow, screen green, content cyan, occluders red, overlays magenta |
+| `hash <png> …` | the `files` entries (size, SHA-256) |
+| `review [keys…] [--tv nes\|mastersystem\|own] [--cell 480] [--cols 4]` | every frame drawn as the player draws it (the real layers, a test screen, the glass) in one contact sheet |
+
+**A new console frame:** `hash` the picture into `files`; `parts` / `glass`
+for rough boxes; `grid` crops at each corner for exact `tv`, `screen` and
+`content`; occluder polygons with `grid`; `check` the entry; `review` it
+with the shared TVs; run the tests (`frames.test.js` checks that every
+frame fits its picture and names a pinned file).
+
+**A new bundled frame** (CRT TV, cabinet): find the screen box with
+`profile` and `grid`, convert it to percentages of the picture, update
+`es.css`, and keep the pixel box in the CSS comment and in
+[player-and-frames.md](player-and-frames.md).
+
+## Releases
+
+- Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0
+  file and API formats may change.
+- **v0.9.0** (2026-09-23) is a milestone tag, not a published release.
+- **v1.0.0**: Phases 3–7 and the release gate (everything except LAN and
+  netplay); **v2.0.0**: Phase 8 (LAN and netplay). See
+  [roadmap.md](roadmap.md).
+
+Making a release:
+
+1. Finish the release-gate list in [roadmap.md](roadmap.md): the manual
+   smoke test, the browser and core matrices ([testing.md](testing.md)),
+   known limitations recorded.
+2. The README user guide is current (screenshots, controls, settings,
+   troubleshooting).
+3. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
+   grouped Added / Changed / Fixed / Known limitations.
+4. All tests pass; the working tree is clean.
+5. Fast-forward `main`, tag `vX.Y.Z` (annotated), push when the maintainer
+   decides.
+
+## What belongs where
+
+### The repository
+
+Tracked: the application (`system/`), start scripts, `tools/`, `tests/`
+with its fixtures, `docs/`, the demo library (sample gamelists and
+`games/demo/`), README, `CHANGELOG.md`, `LICENSE`, the README files of
+`settings/`, `saves/` and `runtime/`, and `games/bios/readme.txt`.
+
+`.gitignore` keeps out:
+
+- personal library content (`games/roms/**`, `games/bios/*`), so a copied
+  ROM or BIOS is not added by accident (the demo gamelists already tracked
+  stay tracked);
+- everything Lobby240p writes to `settings/`, `saves/` and `runtime/`
+  (settings, library state, saves, installed runtimes and frame pictures);
+- OS and editor debris.
+
+Tests and fixtures stay in the repository: they document the security and
+lifecycle contracts. The fixtures are dummy text, never real games.
+
+### A user package
+
+A convenience ZIP for users may contain: `start.sh`, `start.bat`,
+`system/`, `games/` (demo only), `settings/`, `saves/` and `runtime/` (each
+with only its README), `README.md`, `CHANGELOG.md`, `LICENSE` and
+`docs/legal/`. It may omit `tests/`, `tools/` and the technical docs;
+ordinary GitHub source archives include them, which is expected.
+
+Never in any package: personal ROM, BIOS, media or save files, anything
+Lobby240p wrote to the data areas (downloaded runtimes and frame pictures
+included), local development artifacts.
+
+An offline EmulatorJS or the console frame pictures are not part of any
+package: users download them from SETTINGS. Bundling a runtime would need a
+versioned inventory and EmulatorJS's and each core's license and source
+obligations; the console pictures' license (CC BY-NC-SA 4.0) is the reason
+they are downloaded on request.
+
+## Legal upkeep
+
+When a third-party asset is added or changed, update
+[legal/third-party-notices.md](legal/third-party-notices.md) (source,
+license, files), and for theme data or demo media the provenance documents
+beside it. Lobby240p's own code is MIT; third-party material keeps its own
+terms.

@@ -1,8 +1,13 @@
-# Testing Lobby240p
+# Testing
 
-Lobby240p has a zero-dependency automated suite and a short manual smoke test
-for the parts that need a real browser, real emulator cores or a real
-controller. Record every manual run in the tables below.
+**Covers:** `tests/` (the automated suite and its fixtures), the manual
+smoke test, the browser and core matrices.
+**Related:** [maintenance.md](maintenance.md) (release process),
+[emulatorjs.md](emulatorjs.md) (adopting a new version).
+
+Lobby240p has a zero-dependency automated suite and a manual smoke test for
+what needs a real browser, real emulator cores or a real controller. Record
+every manual run in the tables below.
 
 ## Automated tests
 
@@ -10,9 +15,90 @@ controller. Record every manual run in the tables below.
 node --test tests/*.test.js
 ```
 
-The tests use deterministic, non-playable fixtures under `tests/fixtures/` and
-temporary directories; they never touch the personal `games/` library or the
-`settings/`, `saves/` and `runtime/` folders.
+Node's built-in test runner (`node:test`, `node:assert`) and nothing else:
+no npm packages, no browser. About 300 tests run in a few seconds.
+
+The tests use deterministic, non-playable fixtures under `tests/fixtures/`
+and temporary directories; they never touch the personal `games/` library
+or the `settings/`, `saves/` and `runtime/` folders.
+
+### What runs where
+
+| Kind | How | Examples |
+|---|---|---|
+| Pure modules | `require` the UMD module | `settingsConf`, `settingsSchema`, `libraryState`, `libraryDiscovery`, `libraryDiagnostics`, `consoleFrames`, `emulatorAdapter`, `savesClient`, `romPolicy`, `pathSafety` |
+| Server in-process | `LOBBY240P_TEST_ARCHIVE_ROOT` points the server at a fixture or temporary archive; requests go over real HTTP to an ephemeral port | static serving, headers, ranges, every `/api/…` route |
+| Server as a process | `spawn(node system/server.js)` | stream errors, aborted requests, an occupied port |
+| Launcher scripts | the launcher harness (below) | generations, views, input, SETTINGS, the in-page player, frames |
+| Player scripts | a fake window around `player.js` / `playerSaves.js` | loader fallback, PRESS START, save hooks, CONTINUE |
+| Installers | a fake `fetch` serving generated files | runtime and frame installs: verification, retries, cancel, `loader.js` last |
+| Tools | the tool's exported functions on generated pictures | `tools/frame-measure.js` |
+
+### The launcher harness
+
+The launcher is a set of classic scripts sharing one global scope (see
+[architecture.md](architecture.md)). `createHarness()` in
+`tests/phase1a.test.js`:
+
+- builds a small fake DOM (`FakeElement`, `FakeVideo`, `FakeImage`,
+  `FakeDOMParser`, `FakeLocalStorage`) with the element ids `index.html`
+  uses;
+- evaluates each launcher script as **its own script** in one `vm` context,
+  in the order of `index.html`, so a top-level reference to a later file
+  fails exactly as in a browser (a test also checks that the order in
+  `index.html` matches);
+- replaces `fetch` and `requestAnimationFrame` with controllable fakes (a
+  test may also pass its own `setTimeout`), so a test can resolve responses
+  in any order and prove that a stale answer is dropped;
+- removes the final `init()` call and drives start-up itself.
+
+When a launcher change adds an element id or a global, the harness usually
+needs the same addition.
+
+### Test files
+
+The files are named after the phase that introduced them; later phases
+extend the older files where the behaviour belongs.
+
+| File | Area |
+|---|---|
+| `phase0.test.js`, `phase0-http.test.js` | path containment, byte ranges, static serving rules, methods |
+| `phase1a.test.js` | the launcher harness: generations, views, search, input, SETTINGS, player host, frames (the largest file) |
+| `phase1b-crt.test.js` | the preview CRT effect attach/detach and rollback |
+| `phase1b-player.test.js` | the EmulatorJS loader, fallback, player parameters |
+| `phase1b-server.test.js` | server robustness as a separate process |
+| `phase1c.test.js`, `phase1d.test.js` | ROM policy, system definitions and aliases, identities over HTTP |
+| `phase2a`–`phase2c` | library state schemas and migrations, play history, Favorites |
+| `phase2d-gamepad.test.js` | the gamepad adapter |
+| `phase2e-discovery.test.js`, `phase2f-diagnostics.test.js` | discovery views, Library Health derivations |
+| `phase3-datastore.test.js` | the data areas and atomic writes |
+| `phase3-library-state.test.js` | the library state file and its API |
+| `phase3-settings.test.js` | the settings format, schema, resolution, API, reset |
+| `phase3-bios.test.js`, `phase6-bios.test.js` | the BIOS manifest, ZIP reader, checks, hints, report |
+| `phase4-*.test.js` | runtime inventory, installer, runtime serving and API |
+| `phase5b-saves.test.js`, `phase5b-player-saves.test.js` | the save store and API; the player's save hooks and adapter |
+| `frames.test.js` | the frames manifest, layers, shared TVs, masks, the frame installer |
+| `frame-measure.test.js` | the measuring tool |
+
+### Fixtures
+
+- `tests/fixtures/archive/`: a tiny, non-playable library (every ROM,
+  image, video, BIOS and disc track is dummy text): a valid and a malformed
+  gamelist, missing and orphaned media, junk files, disc sidecars, an M3U
+  playlist, unusual file-name characters, an empty system.
+- `tests/fixtures/canonical-archive/`: real folder ids (`nes`, `gb`, `psx`,
+  `segacd`, `sfc`, `gba`) so HTTP tests exercise the production alias and
+  ROM policy.
+- Tests that write (settings, saves, runtimes, frames) create a temporary
+  archive and remove it.
+
+### Writing a test
+
+- Put it in the file of its area; use the harness for launcher behaviour
+  and real HTTP for server behaviour.
+- Test the rule, not the implementation: "a late answer for system A does
+  not render over system B" rather than "variable X is 3".
+- Keep tests deterministic: fake time, fixed random functions, no network.
 
 ## EmulatorJS reference version
 
@@ -48,11 +134,14 @@ n/a.
    HEALTH, and BACK from each.
 6. SETTINGS: change a global and a per-system value, INHERIT, export library
    data, import it back; the changes survive a reload.
-7. PLAY opens the in-page player in the game panel (CRT TV frame); ✕,
-   holding Escape and EXIT return to the launcher and restore the preview;
-   CANCEL returns to the game.
-8. `player.layout=scene` with both frames, the ⛶ button, and
-   `player.fullscreenOnLaunch`; `player.shader` and `player.volume` apply.
+7. PLAY opens the in-page player (FULL SCENE, CONSOLE + TV); ✕, holding
+   Escape and EXIT return to the launcher and restore the preview; CANCEL
+   returns to the game.
+8. Every frame (`console` with and without the pack installed, `crt-tv`,
+   `arcade` with AUTO on a vertical game, `none`) in both layouts; the ⛶
+   and GAME buttons and `player.fullscreenOnLaunch`; `player.shader` and
+   `player.volume` apply; the DS frame shows both screens with the hinge
+   over the gap.
 9. Safari: a PSP game shows PRESS START and starts after a click or Enter.
 10. `player.mode=popup`: PLAY opens the popup; closing it restores the
     preview. Popup blocked: the status message appears and no play is
@@ -70,7 +159,10 @@ n/a.
     the SAVES list (L / R2) start from the chosen state, also in popup mode;
     deleting needs a second press; Export/Import Save File round-trips;
     saves survive clearing browser data.
-16. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
+16. Console frames: INSTALL CONSOLE FRAMES, Library Health verification,
+    REMOVE CONSOLE FRAMES (second Enter); RESET THIS GAME / SYSTEM / ALL
+    SETTINGS (the `.bak` file appears).
+17. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
     renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and
     ALL SYSTEMS (Enter/A expands) with the right statuses and hints; the
     system badge matches; PLAY still works; nothing under `games/` changes.

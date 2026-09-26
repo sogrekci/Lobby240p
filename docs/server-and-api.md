@@ -1,0 +1,165 @@
+# Server and API
+
+**Covers:** `system/server.js` and the modules it wires together
+(`pathSafety.js`, `dataStore.js`, `romPolicy.js`, `saveStore.js`,
+`biosCheck.js`, `zipReader.js`, `runtimeInventory.js`,
+`runtimeInstaller.js`, `frameInstaller.js`).
+**Related:** [security.md](security.md) for the reasons behind the checks.
+
+## Overview
+
+One Node.js file, built-in modules only (`http`, `fs`, `path`, `crypto`,
+`zlib`, `child_process`, global `fetch`). It listens on `127.0.0.1` at
+`PORT` (default 8080) and:
+
+- serves static files from three roots,
+- answers the JSON APIs under `/api/`,
+- never crashes on a bad request: every handler runs inside `try/catch`, and
+  a failure answers 500 and is logged while the server keeps running.
+
+Paths are computed from the file's own location
+(`ARCHIVE_ROOT = path.resolve(__dirname, '..')`), never from the folder
+name. The test-only environment variable `LOBBY240P_TEST_ARCHIVE_ROOT`
+redirects `games/` and the data areas to a fixture archive; production never
+sets it. `LOBBY240P_OPEN_BROWSER=1` (set by the start scripts) opens the
+default browser once the server listens.
+
+## Static serving
+
+| URL prefix | Directory | Notes |
+|---|---|---|
+| `/system/` | `system/` | the application |
+| `/games/` | `games/` (or the test archive) | ROMs, gamelists, media, BIOS |
+| `/runtime/` | `runtime/` | installed EmulatorJS versions and frame pictures, read-only |
+
+- `GET /` redirects (302) to `/system/`; a path ending in `/` serves its
+  `index.html`. Anything else, including project files, `.git`, `settings/`
+  and `saves/`, is 404.
+- Paths are decoded and joined with `safeJoin` (lexical containment) and
+  rejected when a segment is hidden (starts with `.`) or when any component
+  is a symbolic link (`isPathSymlinkFree`).
+- Only `GET` and `HEAD`. Responses carry `Cache-Control: no-cache`,
+  `Last-Modified` and a weak `ETag` (size + mtime); `If-None-Match` and
+  `If-Modified-Since` answer 304. A single byte range (`Range: bytes=…`) is
+  answered with 206 (ROM and video streaming); invalid, multiple or
+  unsatisfiable ranges answer 416. Range requests skip 304 evaluation;
+  `If-Range` is not implemented.
+- `index.html` and `player.html` get `Cross-Origin-Opener-Policy:
+  same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The player
+  needs them for `SharedArrayBuffer` (threaded cores such as PSP); the
+  launcher needs the same values so that a popup player keeps its link to
+  its opener (see [lessons-and-studies.md](lessons-and-studies.md)).
+- `player.html` requested with `runtime=local` and without `fallback=1`
+  (offline mode) also gets a Content-Security-Policy that allows only this
+  origin plus `blob:` and `data:` (`OFFLINE_PLAYER_CSP`), so the browser
+  itself blocks any request leaving the machine.
+
+## API conventions
+
+- JSON in and out (`Content-Type: application/json`), except the binary
+  save endpoints.
+- Errors: `{ "error": "…" }` (sometimes with a `code`), with 400 (invalid
+  request), 404, 405 (with an `Allow` header), 409 (the target file is unsafe
+  or damaged and will not be overwritten), 413 (too large) or 500.
+- Bodies are size-limited before parsing (`readJsonBody` / `readBinaryBody`).
+- Library paths in requests are **raw** root-relative paths such as
+  `/games/roms/snes/Game 100%.zip`: not URL-encoded (see
+  [library.md](library.md)).
+- There is no authentication: the server is reachable only from the same
+  machine. Unknown `/api/…` paths answer 404.
+
+## Endpoints
+
+### Library
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/systems` | Every folder in `games/roms/`: `[{ id, hasGamelist, hasGames }]`. `hasGames` is true with a `gamelist.xml` or when the fallback scan finds at least one game file. |
+| `GET /api/scan-folder?system=<id>` | The fallback game list of a folder without a usable gamelist. Scans up to 4 levels deep, skips folders named `media`, classifies files with `romPolicy.js` and matches media by base name in `media/images/` and `media/videos/`. Returns `{ games: [{ name, romPath, image, video, desc, rating, releaseDate, developer, publisher, genre, players }], diagnostics: { filesClassified, ignoredFiles, unsupportedFiles, ignoredByReason } }`, sorted by name. 400 for an invalid id, 403 for a symlinked folder, 404 when missing. |
+| `POST /api/exists` | Body `{ paths: [raw path, …] }` (at most 2 000 paths, 1 MB). Returns `{ [path]: true/false }`. Only paths under `/games/` can be true; hidden segments and symlinks are false. Used to drop gamelist entries whose file is missing and to check media. |
+
+### Settings and library state
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/settings` | `{ exists, readError, entries: [{ level, systemId, gamePath, key, value }], issues: [{ line, reason, text }], global: { key: { value, source } } }`. Without a file the defaults apply, including the system lines of the default file. |
+| `PUT /api/settings` | Body `{ changes: [{ level, systemId?, gamePath?, key, value }] }` (1–100 changes, 64 KB); `value: null` removes the line (back to inheriting). All changes are validated before anything is written; the file is created from the default template on the first change. Returns the new state. 409 when the file is unsafe or unreadable. |
+| `POST /api/settings/reset` | Body `{ level: "global" }` rewrites the file with the defaults and keeps the old one as `lobby240p.conf.bak` (response `backup`); `{ level: "system", systemId }` replaces that system's lines with the default file's ones; `{ level: "game", systemId, gamePath }` removes the game's lines. |
+| `GET /api/library-state` | `{ exists, state, readError }` from `settings/library-state.json`. An unreadable or unsupported file gives `state: null` and a `readError`; it is never overwritten by the client. |
+| `PUT /api/library-state` | Body: a complete library state of any supported version (4 MB); normalized to the current schema and written atomically. |
+
+Format and semantics: [settings.md](settings.md), [library.md](library.md).
+
+### EmulatorJS runtime
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/runtime` | `{ reference, downloadable: [{ version, totalBytes, sharedBytes, coreBytes }], installed: [ … inventory entries … ], coreTables: { version: { system: [cores] } }, job }`. |
+| `GET /api/runtime/install` | The current install job, or `null`. |
+| `POST /api/runtime/install` | Body `{ version, scope: "mine" \| "all", systems: [EmulatorJS system ids] }` (16 KB). Starts a job and answers 202; 409 while another job runs, 404 for a version without a manifest. |
+| `DELETE /api/runtime/install` | Cancels the running job. |
+
+Details: [emulatorjs.md](emulatorjs.md).
+
+### Console frames
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/frames` | `{ pack: { id, name, license, credit, source }, installed: [file names], complete, totalFiles, totalBytes, job }`. A file counts as installed when it exists with the manifest's size. |
+| `POST /api/frames` | Starts downloading the missing or damaged pictures (202). |
+| `DELETE /api/frames` | Cancels the running download. |
+| `GET /api/frames/verify` | `{ verified, damaged, missing }`: a full SHA-256 check of the installed pictures. |
+| `POST /api/frames/remove` | Deletes `runtime/frames/<pack>/` (409 while installing). |
+
+Details: [player-and-frames.md](player-and-frames.md).
+
+### BIOS
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/bios` | The full read-only report: `{ verified, files: […], systems: { biosKey: … }, hints: […] }`. |
+| `GET /api/bios?system=<biosKey>` | Only that system: `{ verified, system, file, hints }`. |
+
+Details: [bios.md](bios.md).
+
+### Saves
+
+All take `system` (library folder id) and `rom` (raw ROM path) in the query.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/saves` | `{ folder, states: [{ id, kind, savedAt, bytes, screenshot }], savs: [{ id, savedAt, bytes, fileName }] }`, newest first. |
+| `POST /api/saves/state?kind=manual\|autosave&keep=&name=` | Body: optional screenshot bytes (length in `X-Screenshot-Bytes`, type in `X-Screenshot-Type`) followed by the raw state (96 MB + 4 MB). Stored gzip-compressed; manual states beyond `keep` are removed oldest first. The game must exist. Returns `{ entry, states }`. |
+| `GET /api/saves/state?id=` | The raw state bytes. |
+| `DELETE /api/saves/state?id=` | Deletes one state; returns `{ states }`. |
+| `GET /api/saves/screenshot?id=` | The state's screenshot. |
+| `POST /api/saves/sav?file=&name=` | Stores an exported save file (16 MB). Returns `{ entry, savs }`. |
+| `GET /api/saves/sav?id=` | A stored save file. |
+
+Errors map to 400 (invalid game, id, kind or content), 404, 409 (damaged
+index or unsafe path), 413. Details: [saves.md](saves.md).
+
+## Server-side modules
+
+| Module | Responsibility |
+|---|---|
+| `pathSafety.js` | `safeJoin` (decodes an HTTP path and keeps it inside a root), `safeJoinRaw` (the same for raw paths, no decoding), `isPathContained`, `isPathSymlinkFree`, `hasHiddenPathSegment`. |
+| `dataStore.js` | The data areas: `areaRoot`, `readFile/readText`, `writeFile/writeText` (atomic), `moveFile`, `removeFile`, `removeDirectory`; per-area size limits. The only code that writes to disk. |
+| `romPolicy.js` | Which files are games in the fallback scan (see [library.md](library.md)). |
+| `saveStore.js` | Save states and save files (see [saves.md](saves.md)). |
+| `biosCheck.js`, `zipReader.js` | BIOS verification (see [bios.md](bios.md)). |
+| `runtimeInventory.js`, `runtimeInstaller.js` | Installed EmulatorJS versions and the installer (see [emulatorjs.md](emulatorjs.md)). |
+| `frameInstaller.js` | The console frame picture pack (see [player-and-frames.md](player-and-frames.md)). |
+
+## Adding an endpoint
+
+1. Add the route in the request handler of `server.js`, next to its
+   relatives, answering 405 with the allowed methods for other methods.
+2. Parse bodies only through `readJsonBody` / `readBinaryBody` with a size
+   limit constant.
+3. Resolve library paths with `safeJoinRaw` / `libraryFileExists`; write
+   only through `dataStore`.
+4. Answer `{ error }` with a meaningful status; never let an exception
+   escape the handler.
+5. Test it over HTTP (see the server tests in [testing.md](testing.md)) and
+   document it here.

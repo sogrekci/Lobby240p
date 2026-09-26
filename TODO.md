@@ -938,7 +938,7 @@ Discussion queue (user, 2026-09-23), one topic at a time:
    (2026-09-23): see Unscheduled future work.
 3. ~~EmulatorJS dependencies.~~ Discussed 2026-09-23: the decisions are
    the work items below and the unscheduled items at the end of this file.
-4. Design decisions.
+4. ~~Design decisions.~~ Done 2026-09-26: the interface shell, Phase 7.0.
 5. Documentation overhaul (user, 2026-09-23): plan a comprehensive
    reorganization of the docs first (README, TESTING, CHANGELOG, TODO,
    notices, provenance files, the local maintainer notes, a possible

@@ -91,10 +91,16 @@ here.
 5. **Batocera-style configuration.** Settings live in a hand-editable
    `key=value` file with global → system → game overrides (Phase 3).
 6. **Thin, documented EmulatorJS integration.** Only documented `EJS_*`
-   options and hooks are used. No coupling to EmulatorJS internals.
+   options and hooks are used. No coupling to EmulatorJS internals, with one
+   approved exception (2026-09-22): the isolated, feature-detected adapter
+   `emulatorAdapter.js`; a missing capability hides the feature built on it.
 7. **Preserve the identity.** Pixel type, CRT feel, carousel layout, splash
    and playful copy stay. New UI must match them and be fully keyboard- and
    gamepad-navigable.
+8. **Input parity (user, 2026-09-26).** Every function can be reached with
+   the mouse alone, the keyboard alone and a gamepad alone. Buttons that only
+   repeat a shortcut may go, when the clickable help bar (Phase 7.0) or
+   another visible control still offers the function to the mouse.
 
 ---
 
@@ -720,6 +726,104 @@ BS-X) and a missing optional Saturn BIOS.
 **Goal:** make large libraries easy to browse and strengthen the "personal
 arcade" feel.
 
+### 7.0 Interface shell (decided 2026-09-26, first in Phase 7)
+
+Designed with an interactive mockup (`system/mockups/ui.html`, kept locally,
+not tracked) that the user reviewed and approved. Everything below is
+decided; build it as described.
+
+- [ ] **Settings screen** (replaces SETTINGS in the sidebar). Opens over the
+  whole right column (system panel + game panel); the sidebar stays visible,
+  dimmed.
+  - Header: `SETTINGS` and level tabs GLOBAL · THIS SYSTEM (system logo) ·
+    THIS GAME (game name); Tab / Select switches level.
+  - Three columns: categories · rows · detail panel.
+  - Categories: PREVIEWS, PLAYER, FRAMES, SHADERS, SAVES, EMULATORJS,
+    INTERFACE, LIBRARY DATA, LIBRARY HEALTH, RESET (a level shows only the
+    categories with rows for it). Actions sit in their category (frame and
+    runtime installs, CHECK FOR NEW VERSIONS, export/import, RESET …) instead
+    of one long list.
+  - Rows: `◀ value ▶`; inherited values dimmed with their source
+    ("ON · DEFAULT", "CRT GEOM · GLOBAL"). With the mouse ◀ and ▶ are separate
+    targets (a click elsewhere only selects the row).
+  - Detail panel: the setting's help, where the value comes from ("Set here
+    (GLOBAL)" / "Inherited from …" / "Built-in default"), and a preview where
+    it helps: the frame picture for `player.frame`, a sample picture with the
+    shader's look for `player.shader`.
+  - LIBRARY HEALTH is a category (the report gets the full width); H opens
+    the settings screen on it.
+  - Rows stay generated from `settingsSchema.js` (add a UI category per
+    setting); saving, confirmations and errors keep today's behaviour.
+- [ ] **Game menu** (new): the same screen in game mode, for the selected
+  game. Header: box art, game name, ★, `SUPER FAMICOM · 1993 · FIGHTING`
+  (pixel type, no system logo). Sections:
+  - SAVES: save cards with screenshot, kind, date and "4.2.3 / snes9x"
+    (needs the save metadata item); start from a save; ✕ DELETE on each card
+    (first press → PRESS AGAIN, second deletes; Del / X twice).
+  - GAME SETTINGS: every setting that makes sense per game — today's
+    `player.frame`, `player.shader`, `player.arcadeScreen`, plus
+    `player.layout`, `player.consoleTv`, `player.fullscreenOnLaunch`,
+    `player.autosaveOnExit`, `emulatorjs.version`, `player.volume` and
+    `saves.keepStates` opened to the game level (10 settings); RESET THIS GAME.
+    Not per game: `preview.*`, `player.mode`, `player.confirmExit`,
+    `emulatorjs.source`, `ui.*`.
+  - GAME INFO: play time and sessions, last played, ROM file, core and
+    EmulatorJS version, frame in use.
+- [ ] **Launcher simplification.**
+  - Game panel: only ▶ PLAY and, when the game has saves, ▶ CONTINUE (a split
+    button with ▼ that opens the save picker). The two buttons together are
+    exactly as wide as the picture column; PLAY alone takes that width. Lower
+    buttons than today.
+  - ☆/★ next to the game title replaces the FAV button (click toggles; F / Y).
+  - SAVES button removed (the save picker and the game menu replace it).
+  - Game description stays in the pixel type.
+- [ ] **Save picker** (new): tap CONTINUE = newest save; hold CONTINUE
+  (Space / L2, 0.6 s, a progress line fills) or ▼ or L = picker over the game
+  panel only (system panel stays): save cards, start, delete (as above).
+- [ ] **Clickable help bar:** its action items (PLAY, CONTINUE, HOLD … SAVES,
+  FAVORITE, SURPRISE, GAME MENU, SEARCH, SETTINGS, BACK …) are buttons for the
+  mouse; direction hints are not. Keyboard or gamepad labels as today.
+- [ ] **Pause menu** (the exit dialog grown): opened as today (hold Esc, hold
+  Select+Start, ✕), pauses the game, centred in the TV glass. PAUSED + game
+  name; RESUME · SAVE & EXIT · EXIT first (most used); then a FULLSCREEN
+  group with TV + GAME and GAME ONLY (the ⛶ and GAME corner buttons, now
+  reachable without a mouse); a line under the menu explains the selected
+  item. ↑↓ walk the items, ←→ switch within the fullscreen pair.
+- [ ] **On-screen keyboard for search** (moved up from 7.3): R2 opens search
+  with it, so search works with a gamepad alone.
+- [ ] **Type:** pixel type everywhere except long explanatory text, which
+  uses the body font: the settings detail panel (help, value source, key
+  hints), the frame preview notes, the Library Health report and GAME INFO
+  bodies, the empty-saves message, save card dates, the save picker's count
+  and key hints, and the pause menu's explanation line.
+- [ ] **Keys** (decided 2026-09-26):
+
+  | Where | Action | Gamepad | Keyboard |
+  |---|---|---|---|
+  | Launcher | game / system | D-pad | arrows |
+  | | PLAY | A | Enter |
+  | | CONTINUE (newest save) | L2 | Space |
+  | | save picker | hold L2 | hold Space, L |
+  | | favorite · surprise | Y · X | F · R |
+  | | game menu · settings | Select · Start | G · M |
+  | | Library Health | via settings | H |
+  | | search | R2 (on-screen keyboard) | / |
+  | | page through the list | L1 / R1 | PgUp / PgDn |
+  | Settings | row · value · run | D-pad, A | arrows, Enter |
+  | | category · level | L1/R1 · Select | PgUp/PgDn · Tab |
+  | | close | B, Start | Esc, M |
+  | Game menu, picker | move · start · delete twice | D-pad · A · X | arrows · Enter · Del |
+  | | section · favorite | L1/R1 · Y | PgUp/PgDn · F |
+  | | close | B, Select | Esc, G |
+  | In game | pause menu | hold Select+Start | hold Esc (mouse: ✕) |
+
+  Holds only for the save picker and the pause menu; destructive actions keep
+  "press twice". L2/R2 count when pressed past half. L3/R3 stay free.
+  Implementation note: releasing Space clicks the focused button in browsers
+  (the mockup hit this), so Space must not leave focus on a button.
+- [ ] Remove the sidebar buttons whose functions moved: LIBRARY HEALTH and
+  SETTINGS here; the discovery buttons with 7.1.
+
 ### 7.1 Virtual system cards (auto collections)
 
 Like Batocera / RetroPie / ES-DE, special "system" cards appear in the system
@@ -753,7 +857,11 @@ arrows, list and PLAY flow as any console.
   either replaced by the cards or kept as shortcuts (decide in design).
   Decided (2026-09-22): the FAVORITES sidebar button is removed once the
   Favorites card exists; drop it from the L1/R1 · PageUp/PageDown view cycle
-  (`VIEW_CYCLE` in `input.js`) and the help bar at the same time.
+  (`VIEW_CYCLE` in `input.js`) and the help bar at the same time. Decided
+  (2026-09-26): all discovery buttons (RECENT, FAVORITES, MOST PLAYED, NEVER
+  PLAYED, FORGOTTEN) go with the cards, leaving the sidebar with title,
+  search and list; SURPRISE stays on X / R and in the help bar; L1/R1 ·
+  PgUp/PgDn become "page through the list".
 - [ ] **Settings:** `collections.show.<name>` (which cards appear),
   `collections.position` (start or end of the carousel), and whether empty
   collections are hidden.
@@ -781,7 +889,6 @@ arrows, list and PLAY flow as any console.
   music, with volume/mute settings.
 - [ ] Statistics screen: total play time, most played systems, this month.
 - [ ] Grid (box wall) view as an alternative to the list.
-- [ ] On-screen keyboard for gamepad search.
 - [ ] i18n: English and Turkish UI strings.
 - [ ] Keyboard/gamepad shortcut help overlay.
 

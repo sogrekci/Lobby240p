@@ -1,0 +1,200 @@
+# Launcher
+
+**Covers:** `system/index.html`, `system/js/appState.js`,
+`system/js/systemView.js`, `system/js/gamePanel.js`,
+`system/js/discoveryViews.js`, `system/js/launcher.js`,
+`system/js/input.js`, `system/js/gamepadNavigation.js`,
+`system/js/helpBar.js`, `system/js/splash.js`,
+`system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
+**Related:** [architecture.md](architecture.md) (script order),
+[library.md](library.md), [settings.md](settings.md),
+[player-and-frames.md](player-and-frames.md).
+
+## Screen
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ◀  [system logo]  BIOS badge  runtime badge            ▶   │
+├──────────────────────┬──────────────────────────────────────┤
+│  sidebar             │  game panel                          │
+│  title / search      │  preview video or artwork (CRT)      │
+│  view buttons        │  title, description, meta chips      │
+│  game list or view   │  PLAY  ♥  CONTINUE  SAVES            │
+├──────────────────────┴──────────────────────────────────────┤
+│  status line (messages with an optional action)             │
+│  help bar (controls of the current screen)                  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+- The **carousel** (◀ ▶) steps through the systems that have games, with
+  wrap-around.
+- The **sidebar** shows the system's game list, filtered by the search box
+  (case-insensitive substring of the name). A **view** (RECENT, FAVORITES,
+  MOST PLAYED, NEVER PLAYED, FORGOTTEN, LIBRARY HEALTH, SETTINGS, SAVES)
+  temporarily owns the sidebar; the game panel keeps showing the selected
+  game.
+- The **game panel** shows the selected game; PLAY is disabled while the
+  BIOS check is running or when the system has no core (see
+  [bios.md](bios.md)).
+- The **status line** shows messages; a message may carry one action
+  (RETRY, SCAN FOLDER…); messages without an action disappear after 5 s.
+
+(Phase 7.0 replaces this layout with the three-column interface shell; see
+[roadmap.md](roadmap.md).)
+
+## Shared state and generations
+
+`appState.js` owns the only mutable object, `state`, plus the DOM
+references (`el`) and the status line. The launcher is asynchronous
+everywhere (library loads, existence checks, media, BIOS checks), and the
+user can change the system or game at any moment, so every async path
+proves it still owns the screen before it writes to it:
+
+- `state.systemGeneration` increments on every system change or view
+  change; `ownsSystemGeneration(generation, systemId)` guards results for a
+  system (games, BIOS badge, logos, views).
+- `state.mediaGeneration` increments on every selection; `ownsMediaGeneration`
+  guards video and image callbacks, so a slow video of the previous game
+  never appears over the next one.
+- `state.initializationGeneration` guards start-up and RETRY.
+- `state.statusGeneration` keeps an old action button from acting on a newer
+  message.
+
+A result that lost ownership is dropped silently. This rule replaced a
+series of races where a late response rendered another system's data.
+
+## Start-up
+
+1. `splash.js` shows the splash screen and, unless
+   `ui.fullscreenPrompt=false`, the fullscreen prompt above it (hidden until
+   the setting is known; a `localStorage` copy is used when the server does
+   not answer). "Never Lecture Me Again!" saves the setting.
+2. Meanwhile `init()` (`systemView.js`, called by `input.js`) loads settings,
+   library state, runtime and frame information and `/api/systems` in
+   parallel, then system labels and the BIOS manifest.
+3. The remembered system and game (library state `selection`) are restored,
+   otherwise the first system. Games and panel text render beneath the
+   splash, but preview video, sound and the CRT effect wait for the
+   `lobby:entered` event, sent when the splash has faded out.
+4. A failure shows NO SIGNAL with a RETRY action.
+
+## Selecting a game and the preview
+
+`selectGame` (in `gamePanel.js`) stores the selection, updates the panel
+and the buttons, and starts the preview:
+
+- With a video and `preview.autoplay` on, the video plays once (no loop);
+  when it ends or fails the artwork is shown and stays. Without a video the
+  artwork candidates are tried in order (`image`, `thumbnail`, `marquee`),
+  then a placeholder.
+- `preview.audio` wants sound; browsers refuse unmuted autoplay without a
+  user gesture, so the video retries muted and the next click or key press
+  turns the sound on (a hint says so).
+- `preview.crt` layers the CRT effect over the video (below).
+- Meta chips: rating (stars), release year, players, genre.
+
+## Launching
+
+`launchGame` (`launcher.js`) checks the core, the BIOS state and the runtime
+choice, then builds the player URL (see [player-and-frames.md](player-and-frames.md)
+for the parameters) and:
+
+- **in-page** (`player.mode=inline`, the default): opens the player in an
+  iframe over the launcher (`playerHost.js`);
+- **popup** (`player.mode=popup`): `window.open` a separate window. A
+  blocked popup revives the launcher and says why. A popup has no reliable
+  close event, so `closed` is polled every 500 ms (two confirmations).
+
+Before launching, `suspendLauncher()` stops the preview video, shuts down the
+CRT effect and its animation loop and releases the video; games that need
+all the CPU (disc systems, PSP) depend on it. `resumeLauncher()` rebuilds the
+preview afterwards. The same suspend/resume runs when the launcher tab is
+hidden, and `cleanupLauncher()` releases WebGL and video on unload.
+
+## Input
+
+All three input methods call the same semantic operations (`input.js`).
+
+| Operation | Keyboard | Gamepad (standard mapping) | Mouse |
+|---|---|---|---|
+| Previous / next game or row | ↑ ↓ | D-pad / left stick ↑ ↓ | click a row |
+| Previous / next system (in SETTINGS: change value) | ← → | D-pad / stick ← → | ◀ ▶ |
+| Play / activate row | Enter | A (0) | PLAY / row |
+| Back (close a view) | Esc | B (1) | the view's button again |
+| Favorite | F | Y (3) | ♥ |
+| Surprise (in SAVES: delete) | R (Del / Backspace / X in SAVES) | X (2) | SURPRISE |
+| Previous / next view | PageUp / PageDown | L1 / R1 (4 / 5) | view buttons |
+| SAVES of the selected game | L | R2 (7) | SAVES |
+| LIBRARY HEALTH (toggle) | H | Select (8) | LIBRARY HEALTH |
+| SETTINGS (toggle) | M | Start (9) | SETTINGS |
+| Search | / (Esc clears, then leaves) | — | the search box |
+
+Rules:
+
+- Letter shortcuts avoid the keys games commonly use (A S D Z X C, arrows,
+  Enter) and are ignored while typing in the search box and with Ctrl, Cmd
+  or Alt, so browser shortcuts keep working.
+- ← → move the caret in the search box instead of changing the system.
+- Views cycle: the game list → RECENT → FAVORITES → MOST PLAYED → NEVER
+  PLAYED → FORGOTTEN → back to the game list.
+- Keys are ignored while the splash, the fullscreen prompt or the in-page
+  player is up; the player has its own keys (see
+  [player-and-frames.md](player-and-frames.md)).
+
+### Gamepad
+
+`gamepadNavigation.js` is a small adapter over the standard Gamepad API. It
+only turns controller state into callbacks; the launcher keeps all state.
+
+- It polls with `requestAnimationFrame` only while a gamepad with
+  `mapping === 'standard'` is connected (the first one by index).
+- Directions come from the D-pad buttons or the left stick (threshold
+  0.55) and repeat: first after 360 ms, then every 115 ms. Other buttons act
+  once per press (edge-triggered).
+- After a block (splash, player), a reconnection or another pad becoming
+  active, it waits until every input is released, so a button held while
+  leaving a game does not also act in the launcher.
+- Browsers expose gamepads only after a button press on the page, and only
+  to a visible page.
+- PLAY from a gamepad cannot open a **popup** (the browser does not count a
+  gamepad press as a user gesture); the launcher asks for a key or click
+  instead. The in-page player has no such limit.
+
+## Help bar
+
+`helpBar.js` draws a strip at the bottom listing the controls of the
+current screen: fullscreen prompt, splash, launcher, a view, LIBRARY
+HEALTH, SAVES, SETTINGS, the in-page game (hold to exit) and the exit
+dialog. It shows keyboard or gamepad names depending on the last input
+used. The context is derived from the DOM and `state` every 250 ms and the
+DOM is touched only when the text changes, so no screen has to report its
+changes. `ui.helpBar=false` hides it; in fullscreen play it hides itself.
+
+## The preview CRT effect
+
+`crtVideoEffect.js` (an ES module; the classic scripts use
+`window.CRTVideoEffect.attach(video)` / `.detach()`) runs the bundled
+CRTFilterWebGL (MIT, `system/js/vendor/`) over the preview video:
+
+- CRTFilterWebGL works on a canvas, not a video: each video frame is drawn
+  onto a source canvas, which the library replaces with its own WebGL
+  canvas.
+- The WebGL canvas size is fixed when the effect is created, so the effect
+  is rebuilt whenever the size must change.
+- `stop()` cancels its animation loop; the launcher detaches it on every
+  selection and suspends it before a game starts, so the effect never
+  competes with the emulator for the GPU.
+- The effect is for the preview only; in-game shaders are RetroArch
+  shaders chosen with `player.shader` (see [settings.md](settings.md)).
+
+## Styles
+
+- `style.css`: the page frame, splash, fullscreen prompt, help bar.
+- `es.css`: the launcher, views, SETTINGS, the in-page player and the frame
+  layers.
+- The pixel font is Press Start 2P (`system/fonts/`), with `--body-font`
+  as fallback.
+- Elements are hidden with the `hidden` attribute. A class rule that sets
+  `display` beats the browser's own `[hidden]` rule, so each such element
+  also gets an explicit `…[hidden] { display: none; }` rule (see
+  [lessons-and-studies.md](lessons-and-studies.md)).

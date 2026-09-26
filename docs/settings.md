@@ -1,0 +1,189 @@
+# Settings
+
+**Covers:** `system/js/settingsConf.js` (file format),
+`system/js/settingsSchema.js` (definitions), `system/js/settingsView.js`
+(the SETTINGS view), the settings routes of `system/server.js`.
+**Related:** [server-and-api.md](server-and-api.md) (endpoints),
+[player-and-frames.md](player-and-frames.md), [emulatorjs.md](emulatorjs.md).
+
+## The file
+
+`settings/lobby240p.conf` is a plain text file in the style of Batocera's
+`batocera.conf`, readable and editable by hand:
+
+```
+# comment (also "; comment")
+global.preview.crt=true
+snes.player.shader=crt-geom.glslp
+snes["Chrono Trigger.sfc"].player.shader=none
+```
+
+- A line is `<scope>.<key>=<value>`. The scope is `global`, a system
+  folder id (`snes`), or a system id followed by a quoted game path
+  (`snes["Chrono Trigger.sfc"]`); inside the quotes `"` and `\` are
+  escaped with a backslash.
+- The game path is the ROM path relative to the system folder; a gamelist
+  entry pointing elsewhere under `games/` keeps its raw root-relative path
+  (`gamePathFor`).
+- Everything after the first `=` is the value, trimmed. There are no inline
+  comments, so a value may contain `#`.
+- The same scope and key twice: the last line wins.
+- Why this format rather than JSON: it can be edited by hand, one line per
+  decision, with comments, and a hand edit never has to be a valid
+  document as a whole: a broken line breaks only itself.
+
+`settingsConf.js` knows only the text. Rewriting (`setEntry`,
+`removeEntry`) changes the one line of that scope and key (or appends it)
+and keeps every other line as it was: comments, blank lines, order,
+invalid lines and the line-ending style. A setting changed in the menu
+therefore never loses a user's comment.
+
+### A new file
+
+The file does not exist until the first change. It is then created from
+`createDefaultConfText()`, which documents every setting as a comment (its
+label, help, values and levels) followed by a commented default line, and
+ends with the **SYSTEM DEFAULTS** section: real lines (see below). Without
+a file, the server resolves settings as if that default file existed, so
+the system defaults apply from the first start.
+
+### Invalid lines
+
+`analyzeConf` splits the file into entries and issues: an unparsable line,
+an unknown key, a key set at a level it does not allow, or an invalid value
+is an issue. Issues are **kept in the file, ignored and reported** (the
+SETTINGS title shows `⚠ n`, LIBRARY HEALTH lists them with line numbers).
+A file that exists but cannot be read safely (not a regular file, a
+symlink, unreadable) is reported and never overwritten: changes fail with
+409 until the user fixes it.
+
+## Levels and resolution
+
+Every setting has a schema default and may allow `global`, `system` and/or
+`game` lines. For a game, the value is resolved as:
+
+```
+game line  →  system line  →  global line  →  schema default
+```
+
+A more specific level always wins; within one level, the last line wins
+(`resolveSettings`). The API and the menu report the **source** of each
+value (`game`, `system`, `global`, `default`).
+
+### System defaults
+
+`SYSTEM_DEFAULTS` are lines, not built-in defaults: a new file contains
+
+```
+psp.player.shader=none
+gb.player.shader=crt-zfast
+gbc.player.shader=crt-zfast
+gba.player.shader=crt-zfast
+gamegear.player.shader=crt-zfast
+nds.player.shader=crt-zfast
+ngp.player.shader=crt-zfast
+lynx.player.shader=crt-zfast
+```
+
+Home consoles and arcade games were played on CRT televisions, so the
+global default shader is `crt-geom.glslp`. Handhelds had LCD screens: a
+light shader without curvature, none for the PSP. Being lines at the system
+level means they win over a global value (setting a global CRT shader does
+not reach the handhelds), and the user can see, change or delete them.
+
+## The settings
+
+| Key | Values (default) | Levels | Effect |
+|---|---|---|---|
+| `preview.crt` | on/off (on) | global, system | CRT effect on preview videos |
+| `preview.autoplay` | on/off (on) | global, system | play the preview video on selection |
+| `preview.audio` | on/off (off) | global | preview video sound |
+| `player.mode` | `inline`, `popup` (inline) | global | in-page player or a popup window |
+| `player.layout` | `panel`, `scene` (scene) | global, system | GAME PANEL or FULL SCENE |
+| `player.frame` | `console`, `crt-tv`, `arcade`, `none` (console) | global, system, game | the frame around the screen |
+| `player.arcadeScreen` | `auto`, `horizontal`, `vertical` (auto) | global, system, game | the arcade cabinet's monitor orientation |
+| `player.consoleTv` | `nes`, `mastersystem`, `own` (nes) | global, system | the TV of the CONSOLE + TV frame |
+| `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-geom.glslp`) | global, system, game | the in-game shader |
+| `player.fullscreenOnLaunch` | on/off (off) | global, system | start games in fullscreen |
+| `player.volume` | 0–100, step 10 (50) | global | starting game volume |
+| `player.autosaveOnExit` | on/off (off) | global, system | save to the autosave slot on exit |
+| `player.confirmExit` | on/off (on) | global | ask before leaving a game |
+| `saves.keepStates` | 1–50 (10) | global | manual save states kept per game |
+| `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
+| `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system | the EmulatorJS version |
+| `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
+| `ui.helpBar` | on/off (on) | global | the controls help bar |
+| `ui.language` | `en` (en) | global | interface language (English only for now) |
+
+Shaders: `none`, `crt-easymode.glslp`, `crt-geom.glslp`,
+`crt-aperture.glslp`, `crt-mattias.glslp`, `crt-beam`, `crt-caligari`,
+`crt-lottes`, `crt-yeetron`, `crt-zfast` (the set EmulatorJS 4.2.3 ships).
+
+What each player setting does in detail: [player-and-frames.md](player-and-frames.md);
+the runtime settings: [emulatorjs.md](emulatorjs.md); saves:
+[saves.md](saves.md).
+
+## How settings reach the code
+
+- The launcher keeps a client copy (`state.settings`, loaded at start and
+  every time SETTINGS opens, so hand edits are picked up).
+  `effectiveSetting(key, systemId, romPath)` resolves a value with the
+  shared `resolveSettings`.
+- Player settings are resolved **for the game** at launch and passed to the
+  player page as URL parameters (`shader`, `volume`, `keep`, `host`,
+  `fullscreen`, `coreopt`…). The player never reads the settings file; see
+  [player-and-frames.md](player-and-frames.md).
+- Preview settings take effect at once on the game still shown;
+  `emulatorjs.*` changes update PLAY availability; `ui.fullscreenPrompt` is
+  also cached in `localStorage` for the next start.
+
+## The SETTINGS view
+
+SETTINGS (M, Start or the button) takes over the sidebar like the other
+views. The game panel stays visible, so preview changes show live.
+
+- The first row, **EDITING**, picks the level: GLOBAL · ALL SYSTEMS,
+  SYSTEM · <current system>, GAME · <selected game>. Only settings allowed
+  at that level are listed.
+- ← → or Enter change a value; the change is saved at once (`PUT
+  /api/settings`). At the system and game levels the first choice is
+  **INHERIT**, which removes the line; an inherited row shows
+  `INHERIT · <value>`.
+- Changes are applied locally first (so quick presses build on each other)
+  and saved in order; the server's answer replaces the local copy. A failed
+  save shows a message and reloads the file.
+- Further rows: EmulatorJS runtime installs (see
+  [emulatorjs.md](emulatorjs.md)), the console frame pack (see
+  [player-and-frames.md](player-and-frames.md)), EXPORT / IMPORT LIBRARY
+  DATA (global; see [library.md](library.md)) and the reset row.
+- A hint below the list explains the selected row.
+
+### Reset
+
+The last row resets the edited level; it needs a second Enter within 4 s
+(anything else cancels):
+
+| Row | Effect (`POST /api/settings/reset`) |
+|---|---|
+| RESET ALL SETTINGS | rewrites the file with the default text (including the system defaults); the previous file is kept as `settings/lobby240p.conf.bak` |
+| RESET THIS SYSTEM | removes the system's lines and restores its default lines, if any; its games keep their own lines |
+| RESET THIS GAME | removes the game's lines; it follows its system again |
+
+Favorites, play history, saves and downloads are never touched by a reset.
+
+(Phase 7.0 moves SETTINGS to a full-screen view with a game-level settings
+panel; see [roadmap.md](roadmap.md).)
+
+## Adding a setting
+
+1. Add one definition to `DEFINITIONS` in `settingsSchema.js`: `key`,
+   `type` (`boolean`, `integer` with `min`/`max`/`step`, `enum` with
+   `values`/`labels`, `string`, `version`), `default`, `levels`, `category`,
+   `label`, `help`. Validation, the menu, the default file and the API
+   follow from it.
+2. Read it with `effectiveSetting(key, systemId, romPath)`; a player
+   setting is passed to `player.html` as a URL parameter in `launchGame`
+   and validated again in `player.js`.
+3. If it needs a reaction when changed, add it to `afterSettingsChanged`.
+4. Add tests (the schema and resolution tests in
+   `tests/phase3-settings.test.js`) and document it in the table above.

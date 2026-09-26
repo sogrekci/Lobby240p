@@ -1,0 +1,199 @@
+# Library
+
+**Covers:** `system/js/systemDefinitions.js`, `system/js/systemMap.js`,
+`system/romPolicy.js`, `system/js/gamelistParser.js`,
+`system/js/libraryData.js`, `system/js/gameIdentity.js`,
+`system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
+`system/js/libraryDiagnostics.js`, `system/js/discoveryViews.js`, the
+library routes of `system/server.js`.
+**Related:** [launcher.md](launcher.md) (how views own the sidebar),
+[bios.md](bios.md).
+
+## The library on disk
+
+```
+games/
+├── roms/
+│   └── <system id>/            e.g. snes, megadrive, psx
+│       ├── gamelist.xml         optional (EmulationStation format)
+│       ├── media/images/, media/videos/
+│       └── <game files, also in subfolders>
+└── bios/                        BIOS files, flat
+```
+
+The library is read live on every request and never written. A system is
+a folder in `games/roms/`; its name is the **system id**.
+
+## System ids and EmulatorJS cores
+
+A folder id is a Lobby240p identity (it matches EmulationStation / Batocera
+theme names); an EmulatorJS core id is another namespace with its own
+casing. `systemDefinitions.js` is the one table between them:
+
+```js
+define(['megadrive', 'genesis', 'segamd'], 'segaMD', 'segaMd', 'megadrive');
+//      folder ids (aliases)               core     rom policy  BIOS key
+```
+
+- `core`: what the player passes as `EJS_core`; `null` means the folder is
+  shown but cannot be launched (e.g. `segacd32x`, which EmulatorJS does not
+  support). Unknown folder ids are browsable but PLAY stays disabled; a
+  folder name is never passed through as a core.
+- `romPolicy`: the extension group of the fallback scan (below).
+- `biosKey`: the key in `system/data/bios.json` (see [bios.md](bios.md)).
+- `aliases`: every folder id of the same system, used by frames, BIOS
+  reports and labels.
+
+`systemMap.js` builds `getSystemInfo(id)` on top: the display label (from
+`system/themes/default/systems_data/metadata/<id>.xml`, `<systemName>`),
+the core, the aliases and the BIOS entry loaded from `bios.json`. System
+logos are `systems_data/logo/<id>.svg`; a missing logo falls back to text.
+
+The server's `/api/systems` lists every folder; the launcher shows those
+with `hasGames` and remembers the others for Library Health.
+
+## Game lists
+
+`libraryData.js` loads a system's games once per session (`state.cache`):
+
+1. **With `gamelist.xml`:** fetch `/games/roms/<id>/gamelist.xml`, parse it
+   with the browser's `DOMParser` (`parseGamelist`), then keep only entries
+   whose ROM file exists (`POST /api/exists`, in batches). The gamelist is
+   **authoritative**: its entries are not filtered by extension, and it may
+   describe a larger collection than what is on disk (only present files
+   appear). A fetch, parse or existence-check failure shows a message that
+   offers to scan the folder instead.
+2. **Without a gamelist:** `GET /api/scan-folder` (below).
+
+Parsed fields: `path`, `name` (the file name when missing), `desc`, `image`,
+`video`, `thumbnail`, `marquee`, `rating` (0–1), `releasedate`,
+`developer`, `publisher`, `genre`, `players`. Relative paths (`./media/…`)
+resolve against `/games/roms/<id>/`; home-relative paths (`~/…`) are
+dropped.
+
+### Raw paths and URLs
+
+A ROM or media path exists in two forms, and mixing them was a real bug
+(see [lessons-and-studies.md](lessons-and-studies.md)):
+
+- **Raw** (`/games/roms/snes/Game 100%.zip`): what the parser returns and
+  what the APIs expect (`/api/exists`, saves, settings, identities).
+- **URL** (each segment percent-encoded): only where a browser fetches it
+  (`img.src`, `video.src`, `EJS_gameUrl`), made at the last moment with
+  `encodeUrlPath(rawPath)`.
+
+## The fallback scan and ROM policy
+
+`GET /api/scan-folder?system=<id>` (server) finds game files when there is
+no gamelist:
+
+- recursive up to 4 levels, skipping folders named `media`, hidden entries
+  and symlinks;
+- each file is classified by `romPolicy.js`: the system's extension group
+  from `systemDefinitions.js` decides; an unknown system accepts only
+  `.zip` and `.7z`, so documents, patches and checksums never become games;
+- disc systems accept descriptors and single-file images (`.cue`, `.ccd`,
+  `.chd`, `.m3u`, `.iso`, and per system `.pbp`, `.cso` …) but not track
+  files such as `.bin` / `.img`; an `.m3u` hides the discs it lists (a
+  broken playlist hides nothing);
+- media is matched by base name, case-insensitively, in `media/images/` and
+  `media/videos/`;
+- the game name is the file name without its extension; the list is sorted
+  by name;
+- `diagnostics` counts classified and ignored files by reason for Library
+  Health.
+
+## Game identity
+
+- **Library key:** the pair `[systemId, rawRomPath]` (serialized as JSON).
+  It identifies a game for Favorites, history, settings per game and saves.
+  It does not change when the project folder is renamed or moved.
+- **EmulatorJS game id:** `LobbyGameIdentity.createGameId(core, rawRomPath)`,
+  a 64-bit FNV-1a hash reduced to a safe integer (never 0), passed as
+  `EJS_gameID`. EmulatorJS keys its own browser storage (cache, menu
+  settings) with it.
+
+## Library state: selection, Favorites, play history
+
+`libraryState.js` (shared with the server) owns the schema; the file is
+`settings/library-state.json`.
+
+```json
+{
+  "version": 3,
+  "selection": { "systemId": "snes", "romPath": "/games/roms/snes/Game.sfc" },
+  "games": {
+    "[\"snes\",\"/games/roms/snes/Game.sfc\"]": {
+      "systemId": "snes", "romPath": "/games/roms/snes/Game.sfc",
+      "lastPlayed": 1790000000000, "playCount": 4, "playTime": 5400,
+      "favorite": true
+    }
+  }
+}
+```
+
+- A record holds aggregates only: `lastPlayed` (ms since the epoch),
+  `playCount`, `playTime` (seconds, added on exit for a session measured
+  from the game's start; sessions under 3 s are ignored; only games that
+  already have a play record get time), `favorite`. A record with nothing
+  left is removed.
+- Versions 1 and 2 (older browser storage) migrate to 3.
+- **Sync:** the launcher keeps the state in memory (a synchronous API) and
+  saves the whole state with `PUT /api/library-state`, coalesced (300 ms)
+  and serialized, with `keepalive` when the page closes. On load, data found
+  in the browser's old `localStorage` is merged in once.
+- **Merge rule** (import, old browser data, failed-save fallback): per game
+  the larger `playCount` and `playTime`, the newer `lastPlayed`, Favorite if
+  either side has it; the primary selection wins.
+- If the file exists but cannot be used (invalid JSON, unknown version), the
+  launcher works from the browser only (`mode = 'local'`), says so at start
+  and in Library Health, and never overwrites the file.
+- **Export / import** (global SETTINGS: EXPORT LIBRARY DATA, IMPORT LIBRARY
+  DATA): export downloads the state as JSON; import merges a file with the
+  rule above (nothing is removed).
+- A play is recorded when the in-page player starts or a player window is
+  created (`recordLaunch` in `launcher.js`); selecting, previewing, Surprise
+  and blocked popups never count.
+
+## Discovery views
+
+`libraryDiscovery.js` derives views from the current library plus the
+library state; nothing extra is stored:
+
+| View | Content and order |
+|---|---|
+| RECENT | played games, newest `lastPlayed` first (at most 12) |
+| FAVORITES | favorite games |
+| MOST PLAYED | by `playCount`, then `lastPlayed`, then identity |
+| NEVER PLAYED | playable games without a play record (loads every supported system, only when opened) |
+| FORGOTTEN | played, last played more than 90 days ago, oldest first |
+
+Views load only the systems their records name, hide games that no longer
+exist, removed systems and unsupported cores (keeping their history), and
+navigate through the normal system rendering. **SURPRISE** picks a random
+current game from the supported systems (avoiding the selected one) and
+only selects it.
+
+(Phase 7.1 turns these views into virtual system cards; see
+[roadmap.md](roadmap.md).)
+
+## Library Health
+
+`LIBRARY HEALTH` (H / Select) is a read-only report built by
+`libraryDiagnostics.js` from `/api/systems`, the gamelists (checked with
+`/api/exists`), the scan diagnostics, `/api/bios`, the runtime and frame
+information and the settings issues:
+
+- systems: playable, empty, unavailable, unsupported core;
+- ROMs: games found, missing gamelist entries, ignored and unsupported
+  files;
+- media: missing or broken artwork and video references;
+- BIOS: a report for the library and one for all systems (see
+  [bios.md](bios.md));
+- EmulatorJS: source, version, installed runtimes, offline readiness per
+  system;
+- console frames: pictures installed and verified, systems with a frame;
+- settings: ignored lines of the settings file, library-state problems.
+
+It reads metadata and file existence only; it never reads ROM contents,
+builds an index or changes anything, and it loads only when opened.

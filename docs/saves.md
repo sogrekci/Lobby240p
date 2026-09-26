@@ -1,0 +1,124 @@
+# Saves
+
+**Covers:** `system/saveStore.js` (server), `system/js/savesClient.js`
+(shared client), `system/js/playerSaves.js` (player page),
+`system/js/saveViews.js` (launcher), the save parts of
+`system/js/playerHost.js` and `system/js/emulatorAdapter.js`.
+**Related:** [server-and-api.md](server-and-api.md) (the `/api/saves`
+endpoints), [emulatorjs.md](emulatorjs.md) (the adapter).
+
+## Two kinds of saves
+
+- **Save states:** a snapshot of the whole emulated machine, taken at any
+  moment. Lobby240p stores them on disk under `saves/`, with a screenshot.
+- **Save files (SRAM):** what the game itself saves (battery memory, memory
+  cards). EmulatorJS keeps them in the browser's storage automatically, keyed
+  by the game id. Lobby240p adds **Export Save File** to disk (a backup that
+  survives clearing the browser) and **Import Save File** from disk.
+
+Why on disk: EmulatorJS's own states live in browser storage, which is tied
+to one browser, can be evicted, and cannot be backed up or seen. Files under
+`saves/` belong to the user and move with the project folder.
+
+## Storage layout
+
+One folder per game:
+
+```
+saves/<system id>/<ROM file name>--<8 hex>/
+├── index.json               system, ROM path, name, states[], savs[]
+├── states/<id>.state.gz     gzip-compressed EmulatorJS state
+├── states/<id>.png|jpg|webp screenshot (optional)
+└── sav/<id>.sav             exported save file
+```
+
+- The 8 hex digits are the start of SHA-256(`system id` NUL `raw ROM path`),
+  so two games with the same file name never share a folder. The readable
+  part is the ROM file name made safe for every file system (unsafe
+  characters replaced, at most 60 characters, no leading or trailing dots
+  or spaces).
+- A renamed or moved ROM starts a new folder; the old one is left alone.
+- Ids: `autosave`, or `<13-digit milliseconds>-<4 hex>`; times come from the
+  server clock and strictly increase within a server process.
+- `index.json` has `version: 1`. A damaged or unknown index answers 409 and
+  is **never overwritten**; the user can inspect or remove it.
+
+Invariants:
+
+- Files are written before the index and removed after it, so the index
+  never lists a missing file (a crash can leave at most an unlisted file).
+- Operations on one game are serialized.
+- A state or save file is accepted only for a game whose ROM exists in the
+  library.
+- Limits: a state body of 96 MB (+ 4 MB screenshot), a save file of 16 MB,
+  64 MB per stored file (the `saves` area limit of `dataStore.js`).
+
+## Kinds and rotation
+
+- **manual** states: made from EmulatorJS's Save State or SAVE & EXIT. Only
+  the newest `saves.keepStates` (default 10, 1–50) are kept; the oldest is
+  removed.
+- **autosave:** a single slot, replaced each time; made on exit when
+  `player.autosaveOnExit` is on. It does not count toward `keepStates`.
+- **Save files:** the newest 5 exports are kept.
+
+## In the game
+
+`playerSaves.js` connects EmulatorJS's documented menu hooks to the store:
+
+| EmulatorJS menu | Hook | Lobby240p |
+|---|---|---|
+| Save State | `EJS_onSaveState` | stores a manual state with a screenshot; a toast confirms |
+| Load State | `EJS_onLoadState` | opens the LOAD STATE overlay |
+| Export Save File | `EJS_onSaveSave` | stores the save file under `sav/` |
+| Import Save File | `EJS_onLoadSave` | loads the newest exported file into the core |
+
+The **LOAD STATE overlay** lists the game's states newest first with
+screenshot, kind and time. Arrows / D-pad choose, Enter / A loads, Delete /
+Backspace / X twice deletes, Esc / B closes; the game is paused while it is
+open. It works the same in the in-page player and in a popup.
+
+Everything that needs EmulatorJS internals goes through
+`emulatorAdapter.js` (reading and loading a state, the screenshot, pause,
+the frame counter, writing a save file into the core's file system). Each
+is feature-detected: when a capability is missing, the feature built on it
+is hidden (for example SAVE & EXIT) or reports that it is unavailable. See
+[emulatorjs.md](emulatorjs.md).
+
+EmulatorJS 4.2.3 hands `EJS_onSaveState` an undefined screenshot, so the
+adapter takes its own (`takeScreenshot`).
+
+## Exit with saving
+
+The exit dialog (see [player-and-frames.md](player-and-frames.md)) offers
+SAVE & EXIT when states work for the core, and with
+`player.autosaveOnExit` EXIT updates the autosave. Before saving, the
+emulator is resumed: some cores (PSP) write a state only between frames.
+If saving fails the dialog offers EXIT without saving or CANCEL.
+
+## In the launcher: CONTINUE and SAVES
+
+- **CONTINUE** appears on the game panel when the selected game has states;
+  it starts the game from the newest one (manual or autosave).
+- **SAVES** (L, R2 or the button) opens the game's states in the sidebar,
+  with screenshots. Enter / A starts from the chosen state; Delete /
+  Backspace / X (gamepad X) twice deletes it; Esc / B goes back.
+- The buttons refresh on every selection, so they are current after the
+  player closes. A slower answer for a previous selection is dropped.
+
+**Starting from a state:** the launcher passes `state=<id>` to the player.
+EmulatorJS's own `EJS_loadStateURL` loads 10 ms after the game starts,
+before the first frame, and PSP ignores a state that early (measured
+2026-09-22: a load at frame 12 works). So `continueFrom` downloads the
+state while the game boots and loads it through the adapter once the core
+has run 30 frames (or 1 s after start when there is no frame counter). In
+Safari frames only run after PRESS START. After 2 minutes without success
+the game simply starts from the beginning, with a message. Because the
+player does the loading, this works in popup mode too.
+
+## Compatibility of states
+
+A state is the memory image of one core build. A state made with one
+EmulatorJS version or core may not load in another. The planned v1.0.0 work
+records the EmulatorJS version and core in each state's metadata and warns
+before loading a mismatch (see [roadmap.md](roadmap.md)).

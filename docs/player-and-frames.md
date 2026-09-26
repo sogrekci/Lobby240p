@@ -1,0 +1,341 @@
+# Player and frames
+
+**Covers:** `system/player.html`, `system/js/player.js`,
+`system/js/playerHost.js`, `system/js/consoleFrames.js`,
+`system/js/frameState.js`, `system/frameInstaller.js`,
+`system/data/frames.json`, `system/img/frames/`, the player and frame parts
+of `system/css/es.css`.
+**Related:** [emulatorjs.md](emulatorjs.md) (loading EmulatorJS, the
+adapter), [saves.md](saves.md), [settings.md](settings.md),
+[maintenance.md](maintenance.md) (measuring frames).
+
+## The player page
+
+`player.html` + `player.js` run one game. The launcher builds the URL at
+PLAY (`launchGame` in `launcher.js`); the player never reads the settings
+file, so everything it needs is in the query string and every value is
+validated again:
+
+| Parameter | Meaning |
+|---|---|
+| `core` | EmulatorJS core (`EJS_core`) |
+| `system` | library folder id (saves, identity) |
+| `rom` | raw ROM path; encoded with `encodeUrlPath` for `EJS_gameUrl` |
+| `name` | game name (title, `EJS_gameName`) |
+| `gameId` | `EJS_gameID` (see [library.md](library.md)) |
+| `ejs`, `runtime`, `fallback` | EmulatorJS version and source (see [emulatorjs.md](emulatorjs.md)) |
+| `bios` | `/games/bios/<file>`, only when the file exists (a 404 BIOS URL hangs EmulatorJS) |
+| `host` | `inline` (in the launcher's iframe) or `popup` |
+| `shader` | `EJS_defaultOptions.shader` (`none` sends nothing) |
+| `volume` | 0–100 → `EJS_volume` |
+| `fullscreen` | `1`: popup only, `EJS_fullscreenOnLoaded`; in-page fullscreen is done by the host |
+| `keep` | manual save states kept (`saves.keepStates`) |
+| `state` | start from this save state (CONTINUE, the SAVES list) |
+| `coreopt` | `key=value`, repeatable: core options a frame needs (e.g. the DS screen gap); merged into `EJS_defaultOptions` |
+
+`EJS_defaultOptions` are defaults only: a value the user saves in
+EmulatorJS's own menu (kept in the browser per game) wins.
+
+Other things `player.js` sets up:
+
+- `EJS_Buttons = { exitEmulation: false }`: EmulatorJS's own exit ends on an
+  "EmulatorJS has exited" page; Lobby240p has its own exit. (4.2.3 rejects
+  custom toolbar buttons, so there is no "back to Lobby" button in its bar.)
+- `EJS_language = 'en-US'` (it would otherwise guess from the OS and request
+  missing translation files).
+- `EJS_threads = true` for PSP (it needs `SharedArrayBuffer`, available
+  because the server sends COOP/COEP).
+- The EmulatorJS update check is answered locally.
+- **PRESS START:** Safari keeps Web Audio suspended in the iframe until it
+  gets a click or key of its own (a click in the launcher does not count),
+  and some cores (PSP) wait on a black screen until then. When the game
+  starts, a test `AudioContext` tells whether this browser needs it; if so a
+  PRESS START layer asks for Enter, Space or a click. Chrome never shows it.
+- Events for the host: `started` (from `EJS_onGameStart`), `press-start`,
+  `audio-unlocked`, through a direct same-origin call
+  (`parent.LobbyPlayerHost.onPlayerEvent`).
+
+## In-page player or popup
+
+`player.mode` chooses:
+
+- **inline** (default): `playerHost.js` puts `player.html` in a same-origin
+  iframe (`allow="fullscreen; gamepad; autoplay; screen-wake-lock"`).
+  Removing the iframe is the only teardown EmulatorJS needs. The launcher
+  suspends itself while the game runs.
+- **popup**: a separate window (useful with two monitors). It has none of
+  the frames, and its exit is closing the window.
+
+The rest of this document is about the in-page player.
+
+## Layouts
+
+`player.layout`:
+
+- **scene** (FULL SCENE, default): the player fills the window over the
+  launcher (`position: fixed`), with a dark background around the frame.
+- **panel** (GAME PANEL): the player takes the place of the game panel; the
+  sidebar stays visible.
+
+The frame keeps its aspect ratio (`--frame-ratio`) and is as large as the
+container allows (`min(width, height × ratio)`, container query units).
+
+## Controls while playing
+
+| Action | Keyboard | Gamepad | Mouse |
+|---|---|---|---|
+| Exit (opens the dialog) | hold Esc 1.5 s | hold Select + Start 1.5 s | ✕ |
+| Fullscreen with the frame | — | — | ⛶ |
+| Fullscreen game only | — | — | GAME |
+| Dialog: choose / confirm / cancel | ← → / Enter / Esc | D-pad / A / B | click |
+
+- The ✕ ⛶ GAME buttons appear in the frame's corner when the mouse moves
+  (2.5 s).
+- Every other key and button goes to the game. The host listens to key
+  events inside the iframe (same origin, capture phase) only to time the
+  held Esc; while the dialog is open, dialog keys are consumed.
+- The gamepad is polled by the host itself (`requestAnimationFrame`, first
+  standard pad). A Select + Start still held when the dialog closes cannot
+  reopen it.
+- A hint shows the exit keys for 4 s when the help bar is off.
+
+## Exit and the exit dialog
+
+`player.confirmExit` (default on) asks before leaving:
+
+- **confirm:** EXIT GAME? with SAVE & EXIT (only when save states work for
+  this core, see [saves.md](saves.md)), EXIT, CANCEL and DON'T ASK AGAIN
+  (which saves `player.confirmExit=false`). The game is paused behind the
+  dialog when the adapter allows it.
+- **saving:** no buttons; the emulator is resumed first, because some cores
+  (PSP) write states only between frames.
+- **failed:** SAVE FAILED, EXIT without saving or CANCEL.
+
+With `player.autosaveOnExit` on, EXIT (and exit without confirmation) saves
+the autosave slot first. Leaving a fullscreen game first leaves
+fullscreen, so the dialog is visible.
+
+On close the iframe is removed, the play time is recorded (from `started`,
+sessions under 3 s ignored; see [library.md](library.md)) and the launcher
+resumes.
+
+## Fullscreen
+
+- **⛶** puts the whole player (frame and game) in fullscreen;
+  `player.fullscreenOnLaunch` does it at PLAY.
+- **GAME** puts only the iframe in fullscreen: the game without the frame,
+  scaled by EmulatorJS.
+- The Fullscreen API is used only when nothing else is fullscreen. When the
+  page is already fullscreen (GO FULLSCREEN on the start screen) Safari
+  refuses a nested request, and a gamepad press is not a user activation
+  for the API; in these cases the player (or the game) **fills the window**
+  instead (`.is-filled`, `.is-game-filled`), which looks the same.
+
+## Frames
+
+`player.frame` (global, system or game):
+
+| Value | What is drawn |
+|---|---|
+| `console` (CONSOLE + TV, default) | the system's console, pads and a TV, when the console frame pack is installed; otherwise the arcade cabinet for arcade systems and the CRT TV for the rest |
+| `crt-tv` | the bundled CRT TV |
+| `arcade` | the bundled arcade cabinet |
+| `none` | the game alone (4:3 box) |
+
+### Bundled frames
+
+Three project-made pictures in `system/img/frames/` (AI-generated for
+Lobby240p; see [legal/third-party-notices.md](legal/third-party-notices.md)):
+
+| File | Size | Screen box |
+|---|---|---|
+| `crt-tv.jpg` | 1448×1086 | x135 y158 w945 h709 |
+| `arcade-horizontal.jpg` | 1448×1086 | x302 y116 w840 h630 |
+| `arcade-vertical.jpg` | 1448×1086 | x478 y116 w489 h652 |
+
+The screen boxes are percentages in `es.css`; changing a picture means
+measuring its screen again and updating the CSS. The TV and cabinet edges
+fade into the scene with a CSS mask (a horizontal and a vertical gradient,
+intersected); the mask is removed in GAME fullscreen, where it would clip
+the game.
+
+### The arcade monitor
+
+The cabinet has a horizontal and a vertical monitor. `player.arcadeScreen`:
+
+- `horizontal` / `vertical`: fixed.
+- `auto` (default): the horizontal monitor shows first; after the game
+  starts the host asks the core for its output aspect ratio
+  (`adapter.videoAspect()`, from `gameManager.getVideoDimensions`) every
+  250 ms, up to 20 times, since some cores report it only after their first
+  frames. An aspect below 1 switches to the vertical monitor (preloaded, so
+  the switch does not flash).
+- Verified with FBNeo: *dino* (384×224, aspect 1.33) stays horizontal,
+  *1942* (256×224 frames, aspect 0.75) turns vertical. If AUTO picks wrong
+  for a game, set it per game.
+
+Arcade systems are those whose core is `arcade` (FBNeo) or `mame2003`.
+
+## Console frames
+
+Photos of each console with its pads and a TV, from the ckau-book
+EmulationStation theme (CC BY-NC-SA 4.0), drawn around the game with the TV
+enlarged. They are **not bundled**: the license is non-commercial and
+share-alike, and the pictures are about 55 MB. SETTINGS → INSTALL CONSOLE
+FRAMES downloads them.
+
+### The manifest: `system/data/frames.json`
+
+```json
+{
+  "version": 1,
+  "pack": { "id": "ckau", "repo": "CkauNui/ckau-book-addons-Colorful-4K-Images",
+            "commit": "5a23cf5e…", "path": "ckau-book-addons/_inc/arts/4K/",
+            "license": "CC BY-NC-SA 4.0", "credit": "…" },
+  "imageSize": [2160, 2160],
+  "tvAlias": { "nes": "famicom" },
+  "files": { "nes.png": { "size": 1626059, "sha256": "…" }, … },
+  "frames": {
+    "nes": { "file": "nes.png", "systems": ["nes"],
+             "screen": [715, 624, 643, 484], "tv": [649, 524, 952, 711],
+             "content": [236, 524, 1758, 1142], "occluders": [ … ] },
+    …
+  }
+}
+```
+
+A frame entry, in image pixels (`[x, y, w, h]` boxes, `[[x, y], …]`
+polygons):
+
+| Field | Meaning |
+|---|---|
+| `file`, `systems` | the picture and the library folder ids it serves |
+| `screen` | the TV's picture area (where the game goes, before scaling) |
+| `tv` | the TV box |
+| `content` | the visible part of the picture (console, pads, TV) |
+| `occluders` | polygons of objects standing in front of the TV (a pad cable, a console corner); optionally `{ points, patch: [x, y] }` |
+| `remove` | boxes of objects left out (cartridges that would stand in front of the enlarged screen: 2600, 32X) |
+| `scale` | the TV enlargement (default 1.7; PC Engine 1.45) |
+| `handheld` | the device is its own frame (below) |
+| `overlays` | boxes of the picture drawn **in front of** the game (the DS hinge) |
+| `coreOptions` | EmulatorJS core options the frame needs (sent as `coreopt`) |
+
+27 pictures: 19 TV consoles (nes, famicom, fds, snes, sfc, n64,
+megadrive, genesis, sega32x, mastersystem, segacd, saturn, psx, 3do,
+pcengine, pcfx, atari2600, atari5200, atari7800), 7 handhelds (gb, gbc,
+gba, gamegear, ngp, psp, lynx) and the Nintendo DS. Not planned: Jaguar,
+ColecoVision, WonderSwan (Color).
+
+### Layers
+
+The photo is one flat picture. Nothing is edited: `consoleFrames.layout()`
+draws it as layers of the same image, each a `div` with the picture as a
+positioned background and, where needed, an SVG mask:
+
+```
+ back ─────────────────────────────────────────────── front
+ patch    tv          screen (iframe)   glass        front
+ ▲        ▲           ▲                 ▲            ▲
+ mirrored the TV box, the game          the photo's  console, pads,
+ pieces   scaled up                     own screen   everything else at
+ filling  about its                     glass at 30% its original size,
+ holes    bottom centre,                over the     with the TV cut out
+          occluders cut                 game         (and `remove` boxes)
+          out                                        plus overlays
+```
+
+1. **patch:** where an occluder covers part of the TV, the TV's opposite
+   side is mirrored into the hole (or a `patch` source is used when that
+   side is covered too), so the enlarged TV has no hole.
+2. **tv:** the TV box, scaled up (`scale`) about its bottom centre, with
+   the occluders cut out (an SVG mask).
+3. **screen:** not a layer; the host places the iframe on the scaled screen
+   box.
+4. **glass:** the photo's own screen, scaled like the TV, at 30 % opacity
+   (`--frame-glass-opacity`) over the game. Its reflections keep the game
+   from looking pasted on.
+5. **front:** the `content` box at its original size, with the original TV
+   cut out (3 px wider than its box, `TV_CUT_MARGIN`, so no anti-aliased TV
+   edge remains) and the `remove` boxes cut out, and the occluders added
+   back, so a pad cable in front of the TV stays in front.
+6. **overlays:** extra front layers (the DS hinge).
+
+The canvas is the union of the scaled TV and the content; its ratio becomes
+the frame's ratio, and every layer is placed in percent of it
+(`applyConsoleFrame` in `playerHost.js`).
+
+**The mask:** holes are drawn black inside an inner SVG `<mask>` and shapes
+white on top. Holes therefore form a union: two overlapping holes stay a
+hole. (An earlier even-odd polygon fill cancelled overlapping holes, and a
+cartridge strip reappeared.) `layout()` also returns the same cuts as
+polygons (`cut`), which the measuring tool uses to draw frames itself.
+
+### One TV for every system
+
+The TVs differ in size from picture to picture, so some games looked small.
+`player.consoleTv` chooses the television:
+
+- `nes` (default) or `mastersystem`: that picture's TV for every console,
+  so the screen has the same size everywhere; the console and pads still
+  come from the system's own picture. A **borrowed TV** stands where the
+  system's own TV stood (bottom centres aligned) at a scale of
+  `max(its own scale, own TV width / borrowed width, own TV height /
+  borrowed height)`, so it always covers the TV it replaces.
+- `own`: each system's own TV.
+
+What stands in front of a borrowed TV is cut out of it and would show as a
+hole, so `tvAlias` points a choice at another photo of the same TV with
+less in front of it: `nes` uses the Famicom picture's TV. A shared TV whose
+picture is not installed falls back to the system's own. A shared TV also
+hides brand names on some TVs.
+
+### Handhelds
+
+A handheld frame is the device itself: `tv` = `content` = the device,
+scale 1 (its photographed size), never a borrowed TV, and no front layer
+(nothing is outside the device). The cartridge or box beside it in the
+photo is cropped away, so the screen is as large as the device allows.
+
+### Nintendo DS
+
+The DS frame shows **both screens** (a top-screen crop was planned; both
+screens keep touch games playable). melonDS draws the two screens in one
+picture; the frame sends `melonds_screen_layout=Top/Bottom` and
+`melonds_screen_gap=98`, which makes melonDS's gap as tall as the hinge in
+the photo (98 DS pixels), and draws the hinge over the gap as an overlay.
+This depends on the DS core being melonDS.
+
+### Installing, verifying, removing
+
+`frameInstaller.js` (server) with the routes in
+[server-and-api.md](server-and-api.md):
+
+- **Install** (`POST /api/frames`, SETTINGS → INSTALL CONSOLE FRAMES):
+  downloads the missing files from
+  `raw.githubusercontent.com/<repo>/<pinned commit>/<path><file>`, checks
+  size and SHA-256 against the manifest, retries 3 times, and writes each
+  file atomically into `runtime/frames/<pack>/`. One job at a time; Enter
+  on the INSTALLING row cancels. When the pack is installed, the row reads
+  INSTALLED and Enter re-checks every picture, downloading damaged ones
+  again.
+- **Installed** means present with the manifest's size (each file was
+  SHA-checked when written); `GET /api/frames/verify` re-hashes them all.
+  Library Health shows the result and the frame each system uses.
+- **Remove** (REMOVE CONSOLE FRAMES, a second Enter within 4 s): deletes
+  `runtime/frames/<pack>/`; consoles use the CRT TV again.
+
+The pinned commit keeps the files from changing under Lobby240p; if the
+source repository disappears, installed packs keep working but new
+installs fail (see [roadmap.md](roadmap.md), unscheduled work).
+
+## Known limits
+
+- The bundled CRT TV and the `none` box have a 4:3 screen; other shapes are
+  letterboxed by EmulatorJS.
+- The game is scaled smoothly to the screen box, not in integer steps; the
+  study that shelved integer scaling is in
+  [lessons-and-studies.md](lessons-and-studies.md).
+- AUTO arcade orientation depends on the core reporting its aspect;
+  mame2003 was not verified.
+- Timers and key events are delayed while the in-app test browser's pane is
+  hidden; test timing with the pane visible.

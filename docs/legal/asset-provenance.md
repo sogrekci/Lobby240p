@@ -82,7 +82,7 @@ Canvas-ES currently has conflicting repository-level signals: its root
 `LICENSE` contains CC0 1.0, while its README and metadata documentation state
 CC BY-NC-SA 2.0. Lobby240p records both and does not claim that the root CC0
 notice overrides the verified Art Book Next lineage or its attribution terms.
-Copies of the relevant published texts are under `licenses/`.
+Copies of the relevant published texts are under [`licenses/`](licenses/).
 
 System and company logos may also contain third-party names and trademarks.
 The upstream copyright license notices do not establish trademark affiliation

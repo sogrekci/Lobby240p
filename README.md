@@ -433,7 +433,7 @@ The pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
 downloads them (about 55 MB, checked against pinned SHA-256 checksums) into
 `runtime/frames/`. They are Ckau's ckau-book theme art under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) —
-non-commercial use only (see `THIRD_PARTY_NOTICES.md`). Systems with a
+non-commercial use only (see [`docs/legal/third-party-notices.md`](docs/legal/third-party-notices.md)). Systems with a
 picture: NES, Famicom, Famicom Disk System, SNES, Super Famicom, Nintendo 64,
 Mega Drive, Genesis, 32X, Master System, Mega-CD, Saturn, PlayStation, 3DO,
 PC Engine, PC-FX, Atari 2600, 5200 and 7800, plus the handhelds Game Boy,
@@ -531,7 +531,7 @@ combination. EmulatorJS owns controller mapping after a game opens.
 
 Lobby240p runs games with [EmulatorJS](https://emulatorjs.org/) but does not
 bundle it. It is tested against EmulatorJS **4.2.3**, the *reference version*
-(see [`TESTING.md`](TESTING.md)), and always loads a specific version — never
+(see [`docs/testing.md`](docs/testing.md)), and always loads a specific version — never
 the floating `stable` channel.
 
 ### Online, offline and auto
@@ -678,9 +678,9 @@ uses that more conservative treatment for the logo set.
 Canvas-ES itself currently presents two different license signals: its root
 `LICENSE` contains CC0 1.0, while its README and metadata documentation state
 CC BY-NC-SA 2.0. Lobby240p records both without guessing which statement
-overrides another. See [`SYSTEM_ASSET_PROVENANCE.md`](SYSTEM_ASSET_PROVENANCE.md)
+overrides another. See [`docs/legal/asset-provenance.md`](docs/legal/asset-provenance.md)
 for exact revisions, byte-match counts and exceptions, and
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) before redistribution.
+[`docs/legal/third-party-notices.md`](docs/legal/third-party-notices.md) before redistribution.
 
 ### Splash artwork
 
@@ -712,7 +712,7 @@ user with a magnificent wall of nothing:
   credits to multiple community and upstream media providers. Each sample's
   path, size, SHA-256, identified game/platform, ScreenScraper page and
   provenance qualification is recorded in
-  [`DEMO_MEDIA_SOURCES.md`](DEMO_MEDIA_SOURCES.md). The v1 recommendation is
+  [`docs/legal/demo-media-sources.md`](docs/legal/demo-media-sources.md). The v1 recommendation is
   **include with qualification** for the intended non-commercial release:
   individual per-file contributors remain generalized rather than exposed by
   ScreenScraper, so its site-wide notice is not presented as proof that it owns
@@ -826,9 +826,9 @@ EmulatorJS, CRTFilterWebGL and Press Start 2P remain subject to their own
 upstream notices or distribution terms. The MIT license does not relicense
 those materials, and their non-commercial/share-alike terms do not
 automatically convert Lobby240p's original source code to that license. Review
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md),
-[`SYSTEM_ASSET_PROVENANCE.md`](SYSTEM_ASSET_PROVENANCE.md) and
-[`DEMO_MEDIA_SOURCES.md`](DEMO_MEDIA_SOURCES.md) before redistributing a build.
+[`docs/legal/third-party-notices.md`](docs/legal/third-party-notices.md),
+[`docs/legal/asset-provenance.md`](docs/legal/asset-provenance.md) and
+[`docs/legal/demo-media-sources.md`](docs/legal/demo-media-sources.md) before redistributing a build.
 
 Lobby240p is an independent project and is not affiliated with EmulatorJS or
 any console, game, platform or trademark owner represented by user library

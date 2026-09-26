@@ -16,7 +16,7 @@ listed below.
 - **Project:** <https://github.com/EmulatorJS/EmulatorJS>
 - **License reported by upstream:** GNU General Public License v3.0.
 - **Reference version:** 4.2.3, verified on the versioned CDN on 2026-09-21
-  (see `TESTING.md`).
+  (see [`docs/testing.md`](../testing.md)).
 - **Downloaded runtimes:** SETTINGS can download EmulatorJS 4.2.0–4.2.3 from
   the official versioned CDN into `runtime/emulatorjs/<version>/` on the
   user's machine. Lobby240p does not redistribute EmulatorJS: the repository
@@ -47,7 +47,7 @@ listed below.
 - **Source:**
   <https://github.com/google/fonts/tree/main/ofl/pressstart2p>
 - **License:** SIL Open Font License 1.1.
-- **License copy:** `licenses/Press-Start-2P-OFL-1.1.txt`
+- **License copy:** [`licenses/Press-Start-2P-OFL-1.1.txt`](licenses/Press-Start-2P-OFL-1.1.txt)
 
 ## Canvas-ES / Art Book Next system logos and metadata
 
@@ -68,7 +68,7 @@ listed below.
   [`bf010295778b2756310edfc3a61fe5e20d31e5b9`](https://github.com/Siddy212/canvas-es/commit/bf010295778b2756310edfc3a61fe5e20d31e5b9);
   50 are absent and 58 differ there. No distributed logo lacks a verified Art
   Book Next match. Exact counts and filenames are recorded in
-  `SYSTEM_ASSET_PROVENANCE.md`.
+  [`asset-provenance.md`](asset-provenance.md).
 - **Art Book Next credit:** Art Book Next states that most system logos were
   sourced and modified from work by
   [Dan Patrick](https://archive.org/details/console-logos-professionally-redrawn-plus-official-versions)
@@ -89,8 +89,8 @@ listed below.
   verified Art Book Next lineage. It treats the logo collection and metadata
   as CC BY-NC-SA 2.0, preserves the above attribution, and does not relicense
   them under MIT. Copies of CC BY-NC-SA 2.0 and Canvas-ES's conflicting CC0
-  text are at `licenses/CC-BY-NC-SA-2.0.html` and
-  `licenses/CC0-1.0.txt`.
+  text are at [`licenses/CC-BY-NC-SA-2.0.html`](licenses/CC-BY-NC-SA-2.0.html) and
+  [`licenses/CC0-1.0.txt`](licenses/CC0-1.0.txt).
 - **Marks:** many logos depict third-party names or marks. Canvas-ES licensing
   statements do not themselves establish trademark permission or affiliation.
 
@@ -148,12 +148,12 @@ listed below.
 - **Published notice:** ScreenScraper pages display a Creative Commons
   Attribution-NonCommercial-ShareAlike 4.0 International notice and general
   credits to multiple community and third-party media providers.
-- **Per-file manifest:** `DEMO_MEDIA_SOURCES.md` records all ten paths, byte
+- **Per-file manifest:** [`demo-media-sources.md`](demo-media-sources.md) records all ten paths, byte
   sizes, SHA-256 values, high-confidence game/platform identifications,
   ScreenScraper IDs/pages and unresolved provider qualification.
 - **Release treatment:** **include with qualification** in the intended
   non-commercial v1 distribution. Attribute ScreenScraper, retain this notice
-  and `licenses/CC-BY-NC-SA-4.0.txt`, and do not infer that
+  and [`licenses/CC-BY-NC-SA-4.0.txt`](licenses/CC-BY-NC-SA-4.0.txt), and do not infer that
   ScreenScraper alone owns every underlying screenshot, artwork or video. A
   distributor needing individual contributor clearance should omit or replace
   the samples.

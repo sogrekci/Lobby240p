@@ -36,7 +36,7 @@ ScreenScraper's current site-wide notice is CC BY-NC-SA 4.0 and its footer
 publishes general provider credits for information, boxes, videos, screenshots
 and marquees. Lobby240p attributes ScreenScraper, links each identified game
 record, retains a copy of the stated license in
-`licenses/CC-BY-NC-SA-4.0.txt`, and distributes the samples only as optional
+[`licenses/CC-BY-NC-SA-4.0.txt`](licenses/CC-BY-NC-SA-4.0.txt), and distributes the samples only as optional
 non-commercial demonstration media.
 
 **Release recommendation: INCLUDE WITH QUALIFICATION.** The published

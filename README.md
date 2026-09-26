@@ -2,8 +2,9 @@
 
 Lobby240p is a local-first retro game library and launcher with a deliberately
 chunky pixel/CRT personality. It reads a personal game archive directly from
-the filesystem, presents EmulationStation-style metadata and media, and opens
-games in a separate [EmulatorJS](https://emulatorjs.org/) player window.
+the filesystem, presents EmulationStation-style metadata and media, and plays
+games with [EmulatorJS](https://emulatorjs.org/) right inside the launcher,
+framed by the console and a CRT TV.
 
 It is a small, single-user application: plain HTML, CSS and JavaScript; one
 zero-dependency Node.js server; no database; no build step; no account; and no
@@ -15,6 +16,9 @@ configuration.
 > Lobby240p is intended for a
 > trusted local machine and a personal, legally obtained ROM/BIOS library. It
 > is not a ROM store, scraper, cloud service or universal emulator frontend.
+
+This README is the user guide. How Lobby240p is built, and why, is in the
+[technical documentation](docs/README.md).
 
 ## What it does
 
@@ -150,7 +154,8 @@ files are only read and hashed.
 
 Lobby240p never writes to `games/`. It writes only to three folders beside it:
 `settings/` (settings and library data), `saves/` (save states and exported
-save files) and `runtime/` (downloaded EmulatorJS runtimes). Each write is
+save files) and `runtime/` (downloaded EmulatorJS runtimes and console frame
+pictures). Each write is
 atomic, so an interrupted save keeps the previous file. Deleting `settings/`
 resets Lobby240p to its defaults.
 
@@ -218,8 +223,8 @@ Lobby240p/                    # this folder may have any name
 │               ├── Game.cue
 │               └── Game.bin
 ├── settings/                 # written by Lobby240p: settings + library data
-├── saves/                    # written by Lobby240p (save backups, later)
-├── runtime/                  # written by Lobby240p: downloaded EmulatorJS runtimes
+├── saves/                    # written by Lobby240p: save states and exported save files
+├── runtime/                  # written by Lobby240p: EmulatorJS runtimes, console frame pictures
 └── system/                   # Lobby240p application; do not put ROMs here
 ```
 
@@ -421,9 +426,7 @@ Enter once.
 ### Console frames
 
 `console` draws a photo of the system's console, pads and a TV around the
-game, with the TV enlarged behind the console (the picture is drawn in layers
-by `system/js/consoleFrames.js`; geometry in `system/data/frames.json`). The
-By default every system shows the same television, the one from the NES
+game, with the TV enlarged behind the console. By default every system shows the same television, the one from the NES
 picture (`player.consoleTv`), so the screen is the same size everywhere and no
 brand names are on show; the console and its pads always come from the
 system's own picture. `own` gives each system the television it was
@@ -453,11 +456,6 @@ When the pictures are installed, pressing INSTALL CONSOLE FRAMES again checks
 every picture's SHA-256 and downloads a damaged one again, Library Health
 reports the check, and **REMOVE CONSOLE FRAMES** (a second Enter confirms)
 deletes them.
-
-Maintainers measure new frame pictures with `node tools/frame-measure.js`
-(grid crops, glass and device detection, brightness profiles, a drawing of a
-`frames.json` entry on its picture, a contact sheet of every frame as the
-player draws it, file hashes; see the top of the file).
 
 ### Arcade cabinet
 
@@ -567,6 +565,21 @@ install leaves the previous state untouched. Installing again downloads only
 what is missing or damaged. Lobby240p can download and verify versions
 **4.2.0, 4.2.1, 4.2.2 and 4.2.3**.
 
+Installing is also the **verified** way to play: an installed runtime is
+checked file by file, while in AUTO or ONLINE mode EmulatorJS loads its
+cores from the CDN, which Lobby240p cannot check.
+
+### EmulatorJS's own menu
+
+The EmulatorJS menu in the game (shader, volume, controls, core options)
+saves its choices **per game in the browser**. They win over what
+Lobby240p sends: if you change a game's shader there, later changes of
+`player.shader` in Lobby240p do not reach that game until you reset it in
+the EmulatorJS menu. The same goes for the DS screen gap. Clearing the
+browser's site data resets these choices; they do not move with the
+Lobby240p folder. (Lobby240p keeps this storage on because it also holds
+your key mapping.)
+
 ### Other EmulatorJS versions
 
 **SETTINGS → EMULATORJS VERSION** can be set globally or per system (for
@@ -622,6 +635,11 @@ them first and says so when an EmulatorJS version lacks them. Older Lobby240p
 usage that stored everything under EmulatorJS's historical default ID `1` is
 not automatically migrated to the current per-game IDs.
 
+EmulatorJS is licensed under GPL-3.0, and some cores have their own terms,
+some non-commercial (for example MAME 2003 and FBNeo). Lobby240p does not
+redistribute them: they come from the EmulatorJS CDN or are downloaded by
+you, and an installed runtime keeps its license files.
+
 ## Browser notes
 
 - **Current Chromium/Chrome** is the primary tested path. Current Edge uses the
@@ -654,46 +672,10 @@ not automatically migrated to the current per-game IDs.
 
 Launching through the EmulatorJS CDN necessarily makes ordinary network
 requests to that third party. Install a runtime in SETTINGS and select the
-OFFLINE source for a fully local launch path.
+OFFLINE source for a fully local launch path. The full security model is in
+[`docs/security.md`](docs/security.md).
 
-## Bundled assets, demo library and tests
-
-### System logos and metadata
-
-The optional system logos and metadata under
-`system/themes/default/systems_data/` were sourced from the
-[Canvas-ES theme](https://github.com/Siddy212/canvas-es), specifically its
-`_inc/systems/logos/` and `_inc/systems/metadata/` collections. They are
-third-party theme data, not Lobby240p code and not relicensed by Lobby240p's
-MIT license.
-
-Byte-level v1 verification found that all 327 distributed logos exactly match
-[Art Book Next](https://github.com/anthonycaccese/art-book-next-es) at revision
-`9a50ef366e750aabfab29e6915a2867607212971`; 219 also exactly match current
-Canvas-ES, while 108 are absent or different there. Art Book Next credits most
-logos to work by Dan Patrick, adapted by Anthony Caccese for EmulationStation
-SVG support, and states CC BY-NC-SA 2.0. Lobby240p preserves those credits and
-uses that more conservative treatment for the logo set.
-
-Canvas-ES itself currently presents two different license signals: its root
-`LICENSE` contains CC0 1.0, while its README and metadata documentation state
-CC BY-NC-SA 2.0. Lobby240p records both without guessing which statement
-overrides another. See [`docs/legal/asset-provenance.md`](docs/legal/asset-provenance.md)
-for exact revisions, byte-match counts and exceptions, and
-[`docs/legal/third-party-notices.md`](docs/legal/third-party-notices.md) before redistribution.
-
-### Splash artwork
-
-`system/img/splash.PNG` was custom-created specifically for Lobby240p through
-an AI image-generation workflow. It is a Lobby240p project asset, not an asset
-copied from Canvas-ES, ScreenScraper or another theme pack. Its inclusion does
-not imply affiliation with or ownership of third-party names, characters or
-marks that viewers may recognize. The image visibly references retro gaming,
-including Mario-, Sonic- and Toad-like characters, Super Mario Bros. gameplay
-and several game-title names; those references are documented, not claimed as
-Lobby240p trademarks or separately cleared character assets.
-
-### Demo library
+## Demo library
 
 The bundled demo library exists so the launcher does not greet a first-time
 user with a magnificent wall of nothing:
@@ -735,38 +717,6 @@ Then remove `games/demo/`, or replace those samples with your own scraper
 output. Do this before copying a personal library so the placeholder path is
 never confused with user content. Do **not** delete `games/roms/` itself.
 
-### Tests and release packages
-
-`tests/` contains the zero-dependency regression suite and tiny deterministic
-fixtures. The fixtures are deliberately non-playable and independent of the
-personal `games/` library.
-
-The tests should remain tracked in the open-source repository: they document
-the project's security and lifecycle contracts and let contributors verify
-changes. A separately curated, end-user convenience ZIP may omit `tests/` to
-reduce clutter; normal GitHub source archives will include them, which is
-expected. `tests/` should therefore **not** be added to `.gitignore`.
-
-### Packaging boundary
-
-- **Source repository:** application source, startup scripts, tests/fixtures,
-  `tools/` (maintainer tools), `TESTING.md`, `TODO.md`, demo content, README, `CHANGELOG.md`, root license,
-  third-party notices, provenance manifests and license copies.
-- **End-user convenience package:** `start.sh`, `start.bat`, `system/`,
-  `games/`, `settings/`, `saves/` and `runtime/` (each with only its
-  README), `README.md`, `CHANGELOG.md`, `LICENSE`,
-  `THIRD_PARTY_NOTICES.md`, `SYSTEM_ASSET_PROVENANCE.md`,
-  `DEMO_MEDIA_SOURCES.md` and `licenses/`. Tests may be omitted from this
-  convenience package; ordinary GitHub source archives correctly retain them.
-- **Internal only:** `PROJECT-DEVELOPMENT.md`, the audit/review reports, OS
-  debris, personal ROM/BIOS/media/save files, anything Lobby240p wrote to
-  `settings/`, `saves/` or `runtime/` (including downloaded EmulatorJS
-  runtimes) and local development artifacts.
-
-An offline EmulatorJS distribution is not part of the default package. If a
-release later bundles one, it needs a separate versioned inventory and the
-license/source obligations of EmulatorJS and its included cores.
-
 ## Troubleshooting
 
 - **Port already in use:** close the process using 8080 or start with a temporary
@@ -803,26 +753,26 @@ license/source obligations of EmulatorJS and its included cores.
   `settings/library-state.json` (a backup from EXPORT LIBRARY DATA can be
   imported again); until then changes are kept in the browser.
 
-## Development
+## Documentation and development
 
-There are no package-manager or build commands. Run the zero-dependency tests
-with Node's built-in test runner:
+The [technical documentation](docs/README.md) covers the architecture, the
+server and its API, the security model, every subsystem, testing, the
+maintainer tools, the decision log and the roadmap. There are no
+package-manager or build commands; the tests run with Node's built-in test
+runner:
 
 ```sh
 node --test tests/*.test.js
 ```
 
-The deterministic archives under `tests/fixtures/` do not use the personal
-`games/` library. For implementation history and load-bearing invariants,
-maintainers should also read the internal `PROJECT-DEVELOPMENT.md` file when it
-is available; it is deliberately excluded from public release packages.
-
 ## License and third-party material
 
 Original Lobby240p code and public project documentation are available under
 the root [MIT License](LICENSE). This is a mixed-license distribution:
-third-party system logos/metadata, ScreenScraper-obtained demo media,
-EmulatorJS, CRTFilterWebGL and Press Start 2P remain subject to their own
+third-party system logos/metadata (Canvas-ES / Art Book Next, CC BY-NC-SA),
+ScreenScraper-obtained demo media, the downloadable console frames (ckau-book,
+CC BY-NC-SA 4.0), EmulatorJS, CRTFilterWebGL and Press Start 2P remain subject
+to their own
 upstream notices or distribution terms. The MIT license does not relicense
 those materials, and their non-commercial/share-alike terms do not
 automatically convert Lobby240p's original source code to that license. Review

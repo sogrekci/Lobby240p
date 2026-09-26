@@ -2,9 +2,15 @@
 
 ## [Unreleased]
 
-Nothing yet. Next: Phase 7 (library and personality) and the release gate,
-then **1.0.0**, which will cover everything except LAN access and netplay
-(see `TODO.md`).
+### Changed
+
+- Documentation: the technical documentation moved to `docs/`, with a map
+  in `docs/README.md`; the root keeps the user README, `LICENSE` and this
+  file.
+
+Next: Phase 7 (library and personality) and the release gate, then
+**1.0.0**, which will cover everything except LAN access and netplay (see
+`docs/roadmap.md`).
 
 ## [0.9.0] - 2026-09-23
 

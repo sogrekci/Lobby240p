@@ -1,6 +1,6 @@
 // The only code that touches EmulatorJS internals (the controlled exception
-// to "documented EmulatorJS options only", TODO.md Phase 5 decision 6 and
-// 5b decision 2). Everything here is feature-detected at call time: a missing
+// to "documented EmulatorJS options only": docs/decisions.md, Phase 5
+// decision 6 and 5b decision 2). Everything here is feature-detected at call time: a missing
 // function makes the matching capability false and the feature built on it
 // is hidden or reports that it is unavailable. Written against the 4.2.3 source.
 //

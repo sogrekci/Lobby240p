@@ -37,7 +37,7 @@
     return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
   }
 
-  // Two levels (TODO.md Phase 6): "your library" lists only systems with
+  // Two levels (docs/decisions.md, Phase 6): "your library" lists only systems with
   // playable games, problems first (required before optional, worst status
   // first); "all systems" lists every BIOS file once with its members.
   // biosKeyFor maps a folder ID to its BIOS key (ps1 → psx), labelFor names

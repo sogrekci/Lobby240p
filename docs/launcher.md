@@ -2,7 +2,7 @@
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
-`system/js/discoveryViews.js`, `system/js/screenHost.js`,
+`system/js/discoveryViews.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
@@ -45,9 +45,30 @@ and a clickable help bar; see [roadmap.md](roadmap.md).)
 ## Screens
 
 A screen is a full view over the right column (the system and game
-panels), managed by `screenHost.js`. SETTINGS is the first
-([settings.md](settings.md#the-settings-screen)); the game menu and the
-save picker follow in Phase 7.0.
+panels), managed by `screenHost.js`: SETTINGS
+([settings.md](settings.md#the-settings-screen)) and the GAME MENU (below);
+the save picker covers the game panel only.
+
+### The GAME MENU
+
+G opens it for the selected game (not in a discovery view, which has no
+selected game) and closes it again. The header shows the box art, the name
+with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
+(PgUp / PgDn, L1 / R1, or a click):
+
+- **SAVES** (first when the game has saves): save cards with the
+  screenshot, AUTOSAVE / SAVE, the time and what made the state
+  (`4.2.3 / snes9x`, ⚠ when it may not load; see
+  [saves.md](saves.md#compatibility-of-states)). Arrows move through the
+  grid, Enter / A (or a second click) closes the menu and starts from the
+  save, Del / X (or ✕ DELETE) deletes after a second press.
+- **GAME SETTINGS**: every setting a single game can have, drawn and
+  changed exactly like SETTINGS at the THIS GAME level
+  (`renderSettingsRow` / `renderSettingsDetail` are shared), and RESET THIS
+  GAME.
+- **GAME INFO**: play time and plays, last played, the ROM file, the core
+  and EmulatorJS version and source a launch would use, the BIOS, and the
+  frame in use.
 
 - Opening one hides the system and game panels, dims the sidebar and makes
   it inactive (`#app-view.has-screen`), and stops the preview video and CRT

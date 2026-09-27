@@ -225,7 +225,7 @@ async function pollFramesInstall() {
 }
 
 function refreshFramesViews() {
-  refreshSettingsScreen();
+  refreshActiveScreen();
 }
 
 // ---------- Library Health ----------

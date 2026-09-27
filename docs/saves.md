@@ -99,7 +99,13 @@ SAVE & EXIT when states work for the core, and with
 emulator is resumed: some cores (PSP) write a state only between frames.
 If saving fails the dialog offers EXIT without saving or CANCEL.
 
-## In the launcher: CONTINUE and SAVES
+## In the launcher: CONTINUE, SAVES and the GAME MENU
+
+The GAME MENU's SAVES section shows the same states as cards (see
+[launcher.md](launcher.md#the-game-menu)); the cards and their start and
+delete actions (`renderSaveCards` in `saveViews.js`) are shared with the
+save picker.
+
 
 - **CONTINUE** appears on the game panel when the selected game has states;
   it starts the game from the newest one (manual or autosave).

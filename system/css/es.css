@@ -295,6 +295,35 @@
 .es-screen-report .es-diagnostic-detail{ font-family: var(--body-font); font-size: 14px; line-height: 1.55; }
 .es-screen-report .es-diagnostic-heading{ font-size: 11px; }
 
+/* GAME MENU: header with the box art, name, star and facts. */
+.es-game-menu-head{ gap: 16px; }
+.es-game-menu-cover{ height: 64px; max-width: 120px; object-fit: contain; border-radius: 4px; background: #0c0614; flex: none; }
+.es-game-menu-titles{ min-width: 0; }
+.es-game-menu-title{ display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 1.5; white-space: normal; }
+.es-game-menu-star{ flex: none; padding: 0; border: 0; background: none; cursor: pointer; color: #5b4870; font-size: 18px; }
+.es-game-menu-star.on{ color: var(--screen-gold); }
+.es-game-menu-facts{ margin: 8px 0 0; font-size: 9px; line-height: 1.5; color: var(--screen-muted); }
+span.es-screen-level{ cursor: default; }
+
+/* Save cards (GAME MENU, save picker). */
+.es-save-cards{ display: grid; grid-template-columns: repeat(var(--save-columns, 2), minmax(0, 1fr)); gap: 12px; }
+.es-save-card{
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; cursor: pointer;
+  border: 1px solid var(--screen-line); border-radius: 6px; font-size: 9px; line-height: 1.5;
+}
+.es-save-card:hover{ background: rgba(255, 255, 255, 0.05); }
+.es-save-card.active{ outline: 1px solid var(--accent-glow); background: rgba(232, 121, 249, 0.12); }
+.es-save-shot{ display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: #0c0614; }
+.es-save-delete{
+  position: absolute; top: 14px; right: 14px; padding: 6px 7px; border-radius: 4px; cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 8px;
+  color: #ff8fa3; background: rgba(10, 5, 20, 0.85); border: 1px solid rgba(255, 143, 163, 0.6);
+}
+.es-save-delete.confirm{ color: #fff; background: #c0264f; }
+.es-save-when, .es-save-made{ font-family: var(--body-font); font-size: 13px; text-transform: none; color: var(--screen-muted); }
+.es-save-made.is-other{ color: #ff8fa3; }
+.es-game-menu-saves .es-screen-keys{ margin-top: 14px; }
+
 /* One lightweight status/error surface. Startup, system-loading and popup
    errors share the same visual language; there is no separate modal/toast
    system. */

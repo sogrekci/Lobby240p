@@ -134,9 +134,15 @@ const SETTINGS_RESET_ROWS = {
   },
 };
 
+// The open view that edits settings: the settings screen or the game menu.
+// It holds { level, context, row, confirmReset }.
+function currentSettingsView() {
+  return state.settingsScreen || state.gameMenu || null;
+}
+
 // A reset needs a second ENTER within SETTINGS_RESET_CONFIRM_MS.
 function settingsResetConfirming(level) {
-  const pending = state.settingsScreen?.confirmReset;
+  const pending = currentSettingsView()?.confirmReset;
   return !!pending && pending.level === level && pending.until > Date.now();
 }
 
@@ -153,13 +159,13 @@ function settingsResetRow(level) {
 }
 
 function resetSettingsLevel(level) {
-  const screen = state.settingsScreen;
+  const screen = currentSettingsView();
   if (!screen) return state.settingsSaveChain;
   if (!settingsResetConfirming(level)) {
     screen.confirmReset = { level, until: Date.now() + SETTINGS_RESET_CONFIRM_MS };
-    refreshSettingsScreen();
+    refreshActiveScreen();
     setTimeout(() => {
-      if (state.settingsScreen === screen && !settingsResetConfirming(level)) refreshSettingsScreen();
+      if (currentSettingsView() === screen && !settingsResetConfirming(level)) refreshActiveScreen();
     }, SETTINGS_RESET_CONFIRM_MS + 50);
     return state.settingsSaveChain;
   }
@@ -283,7 +289,7 @@ function saveSettingChange(scope, key, value) {
 }
 
 function afterSettingsChanged(key) {
-  refreshSettingsScreen();
+  refreshActiveScreen();
   if (key.startsWith('emulatorjs.')) updatePlayAvailability();
   if (key === 'ui.fullscreenPrompt') cacheFullscreenPromptPreference();
   // Preview settings take effect immediately on the game still shown.

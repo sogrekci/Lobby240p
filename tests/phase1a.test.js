@@ -20,7 +20,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -485,7 +485,7 @@ function createHarness(options = {}) {
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
-    openSettingsScreen, toggleSettingsScreen, closeScreen, isScreenOpen, screenCommand, screenKeydown,
+    openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
@@ -3367,6 +3367,80 @@ test('CONTINUE skips states made by another EmulatorJS version or core', async (
   harness.savesServer.states[`nes|${SAVED_ROM}`] = states.slice(0, 2);
   await harness.api.refreshSaveButtons();
   assert.equal(harness.elements.get('es-continue-btn').hidden, true, 'no state loads with 4.2.3 / fceumm');
+});
+
+test('the GAME MENU shows the game\'s saves, its settings and its info', async () => {
+  const harness = await inlinePlayerHarness({
+    saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] },
+    settingsText: 'global.player.shader=crt-geom.glslp\n',
+  });
+  await flushAsync();
+  const key = (keyName, extra = {}) => harness.api.handleLauncherKeydown({ key: keyName, preventDefault() {}, ...extra });
+
+  key('g');
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('game-menu'), true);
+  assert.equal(harness.api.helpBarContext(), 'game-menu');
+  let text = screenText(harness);
+  assert.match(text, /Game ☆/);
+  assert.match(text, /GAME MENU/);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info']);
+  const cards = () => findNodes(harness.elements.get('es-screen'), hasClass('es-save-card'));
+  assert.equal(cards().length, 2);
+  assert.match(collectElementText(cards()[0]), /AUTOSAVE .* 4\.2\.3/, 'older states count as the reference version');
+
+  key('f');
+  assert.deepEqual(harness.favoriteCalls.map((call) => call.favorite), [true]);
+  assert.match(screenText(harness), /Game ★/);
+
+  // Delete the second card: the first press asks, the second deletes.
+  key('ArrowRight');
+  key('Delete');
+  assert.match(collectElementText(cards()[1]), /PRESS AGAIN/);
+  key('Delete');
+  await flushAsync();
+  assert.ok(harness.savesServer.requests.some((request) => request.method === 'DELETE' && request.url.includes('0000000002000-aaaa')));
+  assert.equal(cards().length, 1);
+
+  // GAME SETTINGS: every game-level setting, saved for this game.
+  key('PageDown');
+  const gameKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('game'));
+  assert.equal(screenRowTexts(harness).length, gameKeys.length + 1);
+  assert.equal(screenRowTexts(harness).at(-1), 'RESET THIS GAME ENTER');
+  assert.doesNotMatch(screenDetailText(harness), /TAB LEVEL/, 'the game menu has one level');
+  key('ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.deepEqual(harness.settingsServer.requests.at(-1).changes[0],
+    { level: 'game', systemId: 'nes', gamePath: 'Game.nes', key: gameKeys[0].key, value: gameKeys[0].type === 'boolean' ? true : gameKeys[0].values[0] });
+
+  // GAME INFO
+  key('PageDown');
+  text = screenText(harness);
+  assert.match(text, /PLAY TIME/);
+  assert.match(text, /\/games\/roms\/nes\/Game\.nes/);
+  assert.match(text, /EMULATORJS 4\.2\.3/);
+  assert.match(text, /FRAME/);
+
+  // Back to SAVES and start from the remaining save.
+  key('PageDown');
+  key('Enter');
+  assert.equal(harness.api.isScreenOpen(), false);
+  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.equal(query.get('state'), 'autosave');
+});
+
+test('G closes the GAME MENU, and it does not open without a selected game', async () => {
+  const harness = await inlinePlayerHarness();
+  await flushAsync();
+  harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
+  await flushAsync();
+  assert.equal(harness.api.state.gameMenu.section, 'settings', 'without saves it opens on GAME SETTINGS');
+  harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
+  assert.equal(harness.api.isScreenOpen(), false);
+  await harness.api.showDiscoveryGames('recent');
+  harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen(), false, 'a discovery view has no selected game');
 });
 
 test('a game without saves shows no CONTINUE and PLAY starts fresh', async () => {

@@ -209,8 +209,8 @@ The last row resets the edited level; it needs a second Enter within 4 s
 
 Favorites, play history, saves and downloads are never touched by a reset.
 
-(Phase 7.0 adds a game menu with the game-level settings and opens more
-settings to the game level; see [roadmap.md](roadmap.md).)
+The GAME MENU's GAME SETTINGS section edits the same game-level settings
+for the selected game (see [launcher.md](launcher.md#the-game-menu)).
 
 ## Adding a setting
 

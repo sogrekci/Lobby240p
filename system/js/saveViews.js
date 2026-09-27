@@ -219,3 +219,126 @@ async function deleteSaveStateRow() {
 
 el.continueBtn.addEventListener('click', continueActiveGame);
 el.savesBtn.addEventListener('click', () => { showSaveStates(); });
+
+// ---------- save cards (game menu, save picker) ----------
+// `view` is the screen's state: { save: selected index, confirmDelete: id }.
+// Cards show the screenshot, the kind, the time and what made the state;
+// ✕ DELETE (or Del / X) deletes after a second press.
+
+function saveKeysText() {
+  return currentInputDevice() === 'gamepad'
+    ? 'A START FROM THIS SAVE · X TWICE DELETE · B BACK'
+    : 'ENTER START FROM THIS SAVE · DEL TWICE DELETE · ESC BACK';
+}
+
+function renderSaveCards(view, rerender, { columns = 2 } = {}) {
+  const grid = screenNode('div', 'es-save-cards');
+  grid.style.setProperty('--save-columns', String(columns));
+  grid.setAttribute('role', 'listbox');
+  grid.setAttribute('aria-label', 'Saves');
+  const runtime = selectedSaveRuntime();
+  state.saves.states.forEach((entry, index) => {
+    const card = screenNode('div', 'es-save-card');
+    card.dataset.save = String(index);
+    card.setAttribute('role', 'option');
+    const active = index === view.save;
+    card.setAttribute('aria-selected', active ? 'true' : 'false');
+    card.classList.toggle('active', active);
+    const picture = screenNode(entry.screenshot ? 'img' : 'div', 'es-save-shot');
+    if (entry.screenshot) {
+      picture.src = savesClient.screenshotUrl(state.saves.game, entry.id);
+      picture.alt = '';
+    }
+    card.appendChild(picture);
+    const confirming = view.confirmDelete === entry.id;
+    const remove = screenNode('button', `es-save-delete${confirming ? ' confirm' : ''}`, confirming ? 'PRESS AGAIN' : '✕ DELETE');
+    remove.type = 'button';
+    remove.tabIndex = -1;
+    remove.setAttribute('aria-label', 'Delete this save');
+    remove.addEventListener('click', (event) => {
+      event?.stopPropagation?.();
+      view.save = index;
+      deleteSelectedSave(view, rerender);
+    });
+    card.appendChild(remove);
+    card.appendChild(screenNode('span', 'es-save-kind', entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'));
+    card.appendChild(screenNode('span', 'es-save-when', LobbySavesClient.formatSaveTime(entry.savedAt)));
+    if (runtime) {
+      const made = saveCompatibility(entry, runtime);
+      const madeNode = screenNode('span', `es-save-made${made.compatible ? '' : ' is-other'}`, `${made.compatible ? '' : '⚠ '}${made.text}`);
+      if (!made.compatible) madeNode.title = `Made with ${made.text}; this game now runs ${runtime.version}${runtime.core ? ` / ${runtime.core}` : ''}. It may not load.`;
+      card.appendChild(madeNode);
+    }
+    card.addEventListener('click', () => {
+      if (view.save === index) {
+        startSelectedSave(view);
+        return;
+      }
+      view.save = index;
+      view.confirmDelete = null;
+      rerender();
+    });
+    grid.appendChild(card);
+  });
+  return grid;
+}
+
+function moveSaveSelection(view, delta, rerender) {
+  const count = state.saves.states.length;
+  if (count === 0) return;
+  const next = Math.max(0, Math.min(count - 1, view.save + delta));
+  if (next === view.save && !view.confirmDelete) return;
+  view.save = next;
+  view.confirmDelete = null;
+  rerender();
+}
+
+function startSelectedSave(view) {
+  const entry = state.saves.states[view.save];
+  if (!entry) return;
+  closeScreen();
+  launchFromSave(entry.id);
+}
+
+async function deleteSelectedSave(view, rerender) {
+  const entry = state.saves.states[view.save];
+  if (!entry) return;
+  if (view.confirmDelete !== entry.id) {
+    view.confirmDelete = entry.id;
+    rerender();
+    return;
+  }
+  view.confirmDelete = null;
+  const saveGame = state.saves.game;
+  try {
+    const { states } = await savesClient.deleteState(saveGame, entry.id);
+    if (!sameSaveGame(state.saves.game, saveGame)) return;
+    state.saves.states = states;
+    view.save = Math.max(0, Math.min(view.save, states.length - 1));
+    renderSaveButtons();
+    showStatus('SAVE DELETED.', { scope: 'saves', transient: true });
+  } catch (error) {
+    console.error('Delete state failed:', error);
+    showStatus('THE SAVE COULD NOT BE DELETED.', { scope: 'saves' });
+  }
+  refreshActiveScreen();
+}
+
+// Reloads the selected game's states (a screen shows them fresh).
+async function reloadSaveStates() {
+  const saveGame = state.saves.game;
+  if (!saveGame) return false;
+  try {
+    const states = (await savesClient.list(saveGame))?.states || [];
+    if (!sameSaveGame(state.saves.game, saveGame)) return false;
+    state.saves.states = states;
+    renderSaveButtons();
+    return true;
+  } catch (error) {
+    console.error('Save list failed:', error);
+    showStatus(error.code === 'damaged-index'
+      ? "THIS GAME'S SAVE INDEX IS DAMAGED — CHECK ITS FOLDER UNDER saves/."
+      : 'THE SAVE LIST COULD NOT BE READ.', { scope: 'saves' });
+    return false;
+  }
+}

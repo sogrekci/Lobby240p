@@ -18,7 +18,7 @@ const HELP_BAR_TEXT = Object.freeze({
   },
   launcher: {
     keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY'], ['F', 'FAVORITE'], ['R', 'SURPRISE'],
-      ['PGUP/PGDN', 'VIEWS'], ['L', 'SAVES'], ['/', 'SEARCH'], ['H', 'HEALTH'], ['M', 'SETTINGS']],
+      ['PGUP/PGDN', 'VIEWS'], ['L', 'SAVES'], ['G', 'GAME MENU'], ['/', 'SEARCH'], ['H', 'HEALTH'], ['M', 'SETTINGS']],
     gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY'], ['Y', 'FAVORITE'], ['X', 'SURPRISE'],
       ['L1/R1', 'VIEWS'], ['R2', 'SAVES'], ['SELECT', 'HEALTH'], ['START', 'SETTINGS']],
   },
@@ -33,6 +33,10 @@ const HELP_BAR_TEXT = Object.freeze({
   states: {
     keyboard: [['↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
     gamepad: [['↑↓', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
+  },
+  'game-menu': {
+    keyboard: [['↑↓←→', 'SELECT'], ['ENTER', 'START / CHANGE'], ['DEL', 'DELETE'], ['PGUP/PGDN', 'SECTION'], ['F', 'FAVORITE'], ['ESC', 'CLOSE']],
+    gamepad: [['D-PAD', 'SELECT'], ['A', 'START / CHANGE'], ['X', 'DELETE'], ['L1/R1', 'SECTION'], ['Y', 'FAVORITE'], ['B', 'CLOSE']],
   },
   settings: {
     keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['PGUP/PGDN', 'SECTION'], ['TAB', 'LEVEL'], ['ESC', 'BACK']],
@@ -58,8 +62,8 @@ function noteInputDevice(device) {
   if (device !== 'keyboard' && device !== 'gamepad') return;
   if (helpBar.device === device) return;
   helpBar.device = device;
-  // The settings screen names the keys of the device in use.
-  refreshSettingsScreen();
+  // Screens name the keys of the device in use.
+  refreshActiveScreen();
 }
 
 function currentInputDevice() {
@@ -76,6 +80,7 @@ function helpBarContext() {
     return isPlayerFullscreen() ? null : 'player';
   }
   if (isScreenOpen('settings')) return currentSettingsSection()?.report ? 'health' : 'settings';
+  if (isScreenOpen('game-menu')) return 'game-menu';
   if (state.discoveryMode === 'states') return 'states';
   if (state.discoveryMode) return 'view';
   return 'launcher';

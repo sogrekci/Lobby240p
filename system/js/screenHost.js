@@ -4,10 +4,13 @@
 // and the gamepad actions (input.js) pass semantic commands to it before the
 // launcher sees them, and its own DOM handles the mouse.
 //
-// A screen is an object { id, commands, keys, onClose }:
+// A screen is an object { id, area, commands, keys, refresh, onClose }:
+//   area      'main' (the right column, default) or 'game' (the game panel
+//             only; the system panel stays)
 //   commands  up, down, left, right, primary, back, previousSection,
-//             nextSection, level (Tab / Shift+Tab: level(±1)), select and
-//             start (the gamepad's Select and Start buttons)
+//             nextSection, level (Tab / Shift+Tab: level(±1)), delete (Del,
+//             Backspace, the gamepad's X), favorite (the gamepad's Y), select
+//             and start (the gamepad's Select and Start buttons)
 //   keys      single letters it handles itself, e.g. { m: close }
 // A command the screen does not define does nothing: nothing falls through
 // to the launcher underneath.
@@ -27,6 +30,7 @@ function openScreen(screen) {
   el.screen.hidden = false;
   el.screen.dataset.screen = screen.id;
   el.appView?.classList.add('has-screen');
+  el.appView?.classList.toggle('has-screen-game', screen.area === 'game');
 }
 
 function closeScreen() {
@@ -36,10 +40,16 @@ function closeScreen() {
   el.screen.hidden = true;
   el.screen.replaceChildren();
   delete el.screen.dataset.screen;
-  el.appView?.classList.remove('has-screen');
+  el.appView?.classList.remove('has-screen', 'has-screen-game');
   screen.onClose?.();
   if (state.activeGame && !state.playerOpen) selectGame(state.activeGame, state.systemGeneration);
   focusLauncherList();
+}
+
+// Draws the open screen again (after settings, installs or the input device
+// changed).
+function refreshActiveScreen(options = {}) {
+  screenHost.active?.refresh?.(options);
 }
 
 // Runs a command on the open screen. Returns false when no screen is open.
@@ -59,6 +69,8 @@ const SCREEN_KEYS = Object.freeze({
   Escape: 'back',
   PageUp: 'previousSection',
   PageDown: 'nextSection',
+  Delete: 'delete',
+  Backspace: 'delete',
 });
 
 // The keyboard while a screen is open. Returns true when a screen is open

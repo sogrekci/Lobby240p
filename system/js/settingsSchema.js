@@ -190,6 +190,7 @@
       type: 'integer',
       min: 1,
       max: 50,
+      step: 1,
       default: 10,
       levels: ['global', 'game'],
       category: 'saves',

@@ -120,6 +120,7 @@ async function openSettingsScreen({ section = null } = {}) {
       m: closeScreen,
       h: () => toggleSettingsScreen('library-health'),
     },
+    refresh: (options) => renderSettingsScreen(options),
     onClose: () => {
       state.settingsScreen = null;
     },
@@ -269,12 +270,13 @@ function screenNode(tag, className = '', text = null) {
   return node;
 }
 
-function settingsKeysText(row) {
+function settingsKeysText(row, { levels = true } = {}) {
   const gamepad = currentInputDevice() === 'gamepad';
   if (row?.type === 'action') return gamepad ? 'A RUN · L1 / R1 SECTION · B BACK' : 'ENTER RUN · PGUP / PGDN SECTION · ESC BACK';
+  const level = levels ? (gamepad ? ' · SELECT LEVEL' : ' · TAB LEVEL') : '';
   return gamepad
-    ? '◀ ▶ CHANGE · L1 / R1 SECTION · SELECT LEVEL · B BACK'
-    : '← → CHANGE · PGUP / PGDN SECTION · TAB LEVEL · ESC BACK';
+    ? `◀ ▶ CHANGE · L1 / R1 SECTION${level} · B BACK`
+    : `← → CHANGE · PGUP / PGDN SECTION${level} · ESC BACK`;
 }
 
 function settingsTitleText() {
@@ -339,7 +341,9 @@ function renderSettingsSections(screen, current) {
   return list;
 }
 
-function renderSettingsRow(row, index, screen) {
+// One row of settings: `view` is { level, context, row } (the settings
+// screen or the game menu) and `rerender` draws that view again.
+function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) {
   const item = screenNode('li', 'es-screen-row');
   item.dataset.row = String(index);
   item.setAttribute('role', 'option');
@@ -348,7 +352,7 @@ function renderSettingsRow(row, index, screen) {
   item.classList.toggle('active', active);
   const select = () => {
     screen.row = index;
-    renderSettingsScreen();
+    rerender();
   };
 
   if (row.type === 'action') {
@@ -437,7 +441,7 @@ function settingPreview(definition, value, context, level) {
   return null;
 }
 
-function renderSettingsDetail(row, screen) {
+function renderSettingsDetail(row, screen, { levels = true } = {}) {
   const detail = screenNode('div', 'es-screen-detail');
   detail.setAttribute('aria-live', 'polite');
   if (!row) {
@@ -473,7 +477,7 @@ function renderSettingsDetail(row, screen) {
   else if (state.settings.issues.length > 0) {
     detail.appendChild(screenNode('p', 'es-screen-warning', '⚠ Some lines in settings/lobby240p.conf are ignored — see LIBRARY HEALTH.'));
   }
-  detail.appendChild(screenNode('p', 'es-screen-keys', settingsKeysText(row)));
+  detail.appendChild(screenNode('p', 'es-screen-keys', settingsKeysText(row, { levels })));
   return detail;
 }
 
@@ -523,7 +527,7 @@ function renderSettingsScreen({ keepReportScroll = false } = {}) {
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', section ? section.label : 'Settings');
-    rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, screen)));
+    rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, screen, renderSettingsScreen)));
     body.appendChild(list);
     body.appendChild(renderSettingsDetail(rows[screen.row] || null, screen));
   }

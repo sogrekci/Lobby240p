@@ -1,0 +1,292 @@
+// The GAME MENU (a screen: see screenHost.js) for the selected game. It
+// covers the right column like SETTINGS. The header shows the game's box
+// art, name, Favorite star and system · year · genre; three sections follow:
+//
+//   SAVES          save cards: start from one, delete one (twice)
+//   GAME SETTINGS  every setting a single game can have, as in SETTINGS at
+//                  the THIS GAME level, and RESET THIS GAME
+//   GAME INFO      play time, the ROM file, what runs it, the frame
+//
+//   ↑ ↓ ← → / D-pad   card or row; ← → change a setting
+//   Enter / A         start from the save, change the value, run the row
+//   Del / X (twice)   delete the save
+//   PgUp PgDn / L1 R1 section
+//   F / Y             Favorite
+//   Esc / B, G        close
+
+const GAME_MENU_SECTIONS = Object.freeze([
+  { id: 'saves', label: 'SAVES' },
+  { id: 'settings', label: 'GAME SETTINGS' },
+  { id: 'info', label: 'GAME INFO' },
+].map(Object.freeze));
+const GAME_MENU_SAVE_COLUMNS = 2;
+
+function gameMenuSettingsRows(menu) {
+  const rows = LobbySettingsSchema.DEFINITIONS
+    .filter((definition) => definition.levels.includes('game'))
+    .map((definition) => ({ type: 'setting', definition }));
+  return [...rows, settingsResetRow('game')];
+}
+
+// G: opens the menu for the selected game, or closes it.
+async function toggleGameMenu() {
+  if (isScreenOpen('game-menu')) {
+    closeScreen();
+    return;
+  }
+  const game = state.activeGame;
+  const system = state.systems[state.currentIndex];
+  if (!game?.romPath || !system || state.discoveryMode) return;
+  const context = settingsScreenContext();
+  if (!context.gamePath) return;
+  const menu = {
+    level: 'game',
+    context,
+    game,
+    systemId: system.id,
+    section: newestCompatibleSave() || state.saves.states.length ? 'saves' : 'settings',
+    row: 0,
+    save: 0,
+    confirmReset: null,
+    confirmDelete: null,
+  };
+  state.gameMenu = menu;
+  openScreen({
+    id: 'game-menu',
+    commands: {
+      up: () => gameMenuMove(-1, 'vertical'),
+      down: () => gameMenuMove(1, 'vertical'),
+      left: () => gameMenuMove(-1, 'horizontal'),
+      right: () => gameMenuMove(1, 'horizontal'),
+      primary: activateGameMenu,
+      back: closeScreen,
+      previousSection: () => stepGameMenuSection(-1),
+      nextSection: () => stepGameMenuSection(1),
+      favorite: toggleGameMenuFavorite,
+      delete: () => gameMenuDelete(),
+    },
+    keys: {
+      g: closeScreen,
+      f: toggleGameMenuFavorite,
+    },
+    refresh: renderGameMenu,
+    onClose: () => {
+      state.gameMenu = null;
+    },
+  });
+  renderGameMenu();
+  if (await reloadSaveStates() && state.gameMenu === menu) renderGameMenu();
+}
+
+function selectGameMenuSection(id) {
+  const menu = state.gameMenu;
+  if (!menu || menu.section === id) return;
+  menu.section = id;
+  menu.row = 0;
+  menu.confirmDelete = null;
+  renderGameMenu();
+}
+
+function stepGameMenuSection(delta) {
+  const index = GAME_MENU_SECTIONS.findIndex((section) => section.id === state.gameMenu.section);
+  const count = GAME_MENU_SECTIONS.length;
+  selectGameMenuSection(GAME_MENU_SECTIONS[(index + delta + count) % count].id);
+}
+
+function gameMenuMove(delta, axis) {
+  const menu = state.gameMenu;
+  if (menu.section === 'saves') {
+    moveSaveSelection(menu, axis === 'vertical' ? delta * GAME_MENU_SAVE_COLUMNS : delta, renderGameMenu);
+    return;
+  }
+  if (menu.section === 'info') {
+    if (axis === 'vertical') document.getElementById('es-screen-report')?.scrollBy?.({ top: delta * 80, behavior: 'smooth' });
+    return;
+  }
+  const rows = gameMenuSettingsRows(menu);
+  if (axis === 'horizontal') {
+    const row = rows[menu.row];
+    if (row?.type === 'setting') stepSetting(row.definition, 'game', menu.context, delta);
+    return;
+  }
+  const next = Math.max(0, Math.min(rows.length - 1, menu.row + delta));
+  if (next === menu.row) return;
+  menu.row = next;
+  renderGameMenu();
+}
+
+function activateGameMenu() {
+  const menu = state.gameMenu;
+  if (menu.section === 'saves') {
+    startSelectedSave(menu);
+    return;
+  }
+  if (menu.section !== 'settings') return;
+  const row = gameMenuSettingsRows(menu)[menu.row];
+  if (row?.type === 'action') row.run();
+  else if (row?.type === 'setting') stepSetting(row.definition, 'game', menu.context, 1);
+}
+
+function gameMenuDelete() {
+  const menu = state.gameMenu;
+  if (menu?.section === 'saves') deleteSelectedSave(menu, renderGameMenu);
+}
+
+function toggleGameMenuFavorite() {
+  toggleActiveFavorite();
+  renderGameMenu();
+}
+
+function gameMenuIsFavorite(menu) {
+  try {
+    return LobbyLibraryState.isFavorite(menu.systemId, menu.game.romPath);
+  } catch (error) {
+    return false;
+  }
+}
+
+// ---------- GAME INFO ----------
+
+function formatPlayTime(seconds) {
+  const minutes = Math.round((seconds || 0) / 60);
+  if (minutes < 60) return `${minutes} MIN`;
+  return `${Math.floor(minutes / 60)} H ${minutes % 60} MIN`;
+}
+
+function gameMenuFrameText(menu) {
+  const { systemId, game } = menu;
+  const frame = effectiveSetting('player.frame', systemId, game.romPath);
+  const label = getSystemInfo(systemId).label;
+  if (frame === 'console') {
+    const installed = installedConsoleFrame(systemId, game.romPath);
+    if (installed) {
+      const choice = effectiveSetting('player.consoleTv', systemId, game.romPath);
+      const tv = installed.tvFrame ? `, ${LobbySettingsSchema.getDefinition('player.consoleTv').labels[choice] || 'SHARED TV'}` : '';
+      return `CONSOLE + TV (${label} picture${tv})`;
+    }
+    return `CONSOLE + TV: NO PICTURE, SO THE ${consoleFallbackFrame(systemId) === 'arcade' ? 'ARCADE CABINET' : 'CRT TV'}`;
+  }
+  return { 'crt-tv': 'CRT TV', arcade: 'ARCADE CABINET', none: 'NONE' }[frame] || String(frame).toUpperCase();
+}
+
+function renderGameInfo(menu) {
+  const report = screenNode('div', 'es-screen-report es-game-info');
+  report.id = 'es-screen-report';
+  const root = screenNode('div', 'es-diagnostics');
+  const { systemId, game } = menu;
+  let record = null;
+  try {
+    record = LobbyLibraryState.load()?.games?.[LobbyLibraryState.createGameKey?.(systemId, game.romPath) || JSON.stringify([systemId, game.romPath])] || null;
+  } catch (error) {
+    record = null;
+  }
+  appendDiagnosticSection(root, 'PLAY TIME', record?.playCount > 0 ? [
+    `${formatPlayTime(record.playTime)} · PLAYED ${countOf(record.playCount, 'TIME')}`,
+    `LAST PLAYED ${LobbySavesClient.formatSaveTime(record.lastPlayed)}`,
+  ] : ['NEVER PLAYED']);
+  appendDiagnosticSection(root, 'FILE', [game.romPath]);
+  const info = getSystemInfo(systemId);
+  const runtime = info.core ? resolveLaunchRuntime(systemId, info.core, game.romPath) : null;
+  const core = runtime && state.runtime.loaded ? emulatorCoreFor(runtime.version, info.core) : null;
+  const bios = !info.bios
+    ? 'BIOS NOT NEEDED'
+    : state.biosSystemId === systemId && state.biosStatus === 'present'
+      ? `BIOS ${state.biosFileName || info.bios.file}`
+      : `BIOS ${info.bios.file}: ${state.biosStatus === 'checking' ? 'CHECKING' : 'MISSING'}`;
+  appendDiagnosticSection(root, 'EMULATION', runtime ? [
+    `CORE ${core || info.core} · EMULATORJS ${runtime.version} (${runtime.runtime === 'local' ? 'INSTALLED RUNTIME' : 'CDN'})`,
+    bios,
+  ] : ['NO EMULATORJS CORE FOR THIS SYSTEM']);
+  appendDiagnosticSection(root, 'FRAME', [gameMenuFrameText(menu)]);
+  report.appendChild(root);
+  return report;
+}
+
+// ---------- rendering ----------
+
+function renderGameMenuHead(menu) {
+  const head = screenNode('div', 'es-screen-head es-game-menu-head');
+  const cover = artworkCandidates(menu.game)[0];
+  if (cover) {
+    const image = screenNode('img', 'es-game-menu-cover');
+    image.alt = '';
+    image.src = encodeUrlPath(cover);
+    head.appendChild(image);
+  }
+  const titles = screenNode('div', 'es-game-menu-titles');
+  const title = screenNode('h2', 'es-screen-title es-game-menu-title', menu.game.name);
+  const favorite = gameMenuIsFavorite(menu);
+  const star = screenNode('button', `es-game-menu-star${favorite ? ' on' : ''}`, favorite ? '★' : '☆');
+  star.type = 'button';
+  star.tabIndex = -1;
+  star.setAttribute('aria-pressed', favorite ? 'true' : 'false');
+  star.setAttribute('aria-label', favorite ? 'Remove from favorites' : 'Add to favorites');
+  star.addEventListener('click', toggleGameMenuFavorite);
+  title.appendChild(star);
+  titles.appendChild(title);
+  const year = formatYear(menu.game.releaseDate);
+  const facts = [getSystemInfo(menu.systemId).label, year === '—' ? null : year, menu.game.genre || null].filter(Boolean);
+  titles.appendChild(screenNode('p', 'es-game-menu-facts', facts.join(' · ').toUpperCase()));
+  head.appendChild(titles);
+  const tag = screenNode('div', 'es-screen-levels');
+  tag.appendChild(screenNode('span', 'es-screen-level active', 'GAME MENU'));
+  tag.appendChild(screenNode('span', 'es-screen-key', currentInputDevice() === 'gamepad' ? 'B CLOSE' : 'G / ESC CLOSE'));
+  head.appendChild(tag);
+  return head;
+}
+
+function renderGameMenuSections(menu) {
+  const list = screenNode('ul', 'es-screen-sections');
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Sections');
+  for (const section of GAME_MENU_SECTIONS) {
+    const item = screenNode('li', 'es-screen-section');
+    item.dataset.section = section.id;
+    item.setAttribute('role', 'option');
+    const active = section.id === menu.section;
+    item.setAttribute('aria-selected', active ? 'true' : 'false');
+    item.classList.toggle('active', active);
+    item.appendChild(screenNode('span', '', section.label));
+    if (section.id === 'saves') item.appendChild(screenNode('span', 'es-screen-count', String(state.saves.states.length)));
+    if (section.id === 'settings') item.appendChild(screenNode('span', 'es-screen-count', String(gameMenuSettingsRows(menu).length)));
+    item.addEventListener('click', () => selectGameMenuSection(section.id));
+    list.appendChild(item);
+  }
+  return list;
+}
+
+function renderGameMenuSaves(menu) {
+  const area = screenNode('div', 'es-screen-report es-game-menu-saves');
+  area.id = 'es-screen-report';
+  if (state.saves.states.length === 0) {
+    area.appendChild(screenNode('p', 'es-screen-help', 'No saves yet. Save in the game with Save State, SAVE & EXIT or the autosave on exit; they appear here, and CONTINUE appears on the game panel.'));
+    return area;
+  }
+  menu.save = Math.max(0, Math.min(menu.save, state.saves.states.length - 1));
+  area.appendChild(renderSaveCards(menu, renderGameMenu, { columns: GAME_MENU_SAVE_COLUMNS }));
+  area.appendChild(screenNode('p', 'es-screen-keys', saveKeysText()));
+  return area;
+}
+
+function renderGameMenu() {
+  const menu = state.gameMenu;
+  if (!menu || !isScreenOpen('game-menu')) return;
+  const body = screenNode('div', 'es-screen-body');
+  body.appendChild(renderGameMenuSections(menu));
+  if (menu.section === 'settings') {
+    const rows = gameMenuSettingsRows(menu);
+    menu.row = Math.max(0, Math.min(menu.row, rows.length - 1));
+    const list = screenNode('ul', 'es-screen-rows');
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Game settings');
+    rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, menu, renderGameMenu)));
+    body.appendChild(list);
+    body.appendChild(renderSettingsDetail(rows[menu.row] || null, menu, { levels: false }));
+  } else {
+    body.classList.add('is-report');
+    body.appendChild(menu.section === 'saves' ? renderGameMenuSaves(menu) : renderGameInfo(menu));
+  }
+  el.screen.setAttribute('role', 'dialog');
+  el.screen.setAttribute('aria-label', `Game menu: ${menu.game.name}`);
+  el.screen.replaceChildren(renderGameMenuHead(menu), body);
+}

@@ -280,7 +280,7 @@ async function pollRuntimeInstall() {
 }
 
 function refreshRuntimeViews() {
-  refreshSettingsScreen();
+  refreshActiveScreen();
   updatePlayAvailability();
 }
 

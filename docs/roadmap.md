@@ -122,8 +122,9 @@ when all four steps are done and tested:
     the settings screen on it.
   - Rows stay generated from `settingsSchema.js` (add a UI category per
     setting); saving, confirmations and errors keep today's behaviour.
-- [ ] **Game menu** (new): the same screen in game mode, for the selected
-  game. Header: box art, game name, ★, `SUPER FAMICOM · 1993 · FIGHTING`
+- [x] **Game menu** (new): the same screen in game mode, for the selected
+  game. (7.0b: opened with G; the gamepad's Select follows with the key
+  table in 7.0c.) Header: box art, game name, ★, `SUPER FAMICOM · 1993 · FIGHTING`
   (pixel type, no system logo). Sections:
   - SAVES: save cards with screenshot, kind, date and "4.2.3 / snes9x"
     (needs the save metadata item); start from a save; ✕ DELETE on each card

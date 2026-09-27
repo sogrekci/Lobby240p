@@ -83,6 +83,9 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   r: surpriseShortcut,
   h: () => toggleSettingsShortcut('library-health'),
   m: () => toggleSettingsShortcut(),
+  g: () => {
+    toggleGameMenu().catch((error) => console.error('GAME MENU failed:', error));
+  },
   l: () => showSaveStates(),
 });
 

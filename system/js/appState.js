@@ -49,6 +49,7 @@ const state = {
   // the settingsSchema shape: { scope: { level, systemId, gamePath }, key, value }.
   settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
   settingsScreen: null, // the SETTINGS screen while it is open (settingsScreen.js)
+  gameMenu: null, // the GAME MENU while it is open (gameMenu.js)
   saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savesView: null, // { confirmDelete } while the SAVES view owns the sidebar

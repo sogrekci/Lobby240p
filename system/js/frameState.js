@@ -225,7 +225,7 @@ async function pollFramesInstall() {
 }
 
 function refreshFramesViews() {
-  if (state.discoveryMode === 'settings') renderSettingsMenu(state.activeDiscoveryIndex);
+  refreshSettingsScreen();
 }
 
 // ---------- Library Health ----------

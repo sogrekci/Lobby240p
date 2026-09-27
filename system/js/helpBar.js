@@ -27,16 +27,16 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['↑↓', 'SELECT'], ['A', 'GO'], ['L1/R1', 'VIEWS'], ['B', 'BACK']],
   },
   health: {
-    keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS'], ['H', 'CLOSE'], ['ESC', 'BACK']],
-    gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS'], ['SELECT', 'CLOSE'], ['B', 'BACK']],
+    keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS'], ['PGUP/PGDN', 'SECTION'], ['H', 'CLOSE'], ['ESC', 'BACK']],
+    gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS'], ['L1/R1', 'SECTION'], ['B', 'BACK']],
   },
   states: {
     keyboard: [['↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
     gamepad: [['↑↓', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
   },
   settings: {
-    keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['ESC', 'BACK']],
-    gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE'], ['B', 'BACK']],
+    keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['PGUP/PGDN', 'SECTION'], ['TAB', 'LEVEL'], ['ESC', 'BACK']],
+    gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE'], ['L1/R1', 'SECTION'], ['SELECT', 'LEVEL'], ['B', 'BACK']],
   },
   player: {
     keyboard: [['ESC', 'HOLD TO EXIT GAME']],
@@ -56,7 +56,14 @@ const helpBar = {
 
 function noteInputDevice(device) {
   if (device !== 'keyboard' && device !== 'gamepad') return;
+  if (helpBar.device === device) return;
   helpBar.device = device;
+  // The settings screen names the keys of the device in use.
+  refreshSettingsScreen();
+}
+
+function currentInputDevice() {
+  return helpBar.device;
 }
 
 function helpBarContext() {
@@ -68,9 +75,8 @@ function helpBarContext() {
     // In fullscreen (or the window-filling fallback) the game gets every pixel.
     return isPlayerFullscreen() ? null : 'player';
   }
-  if (state.discoveryMode === 'settings') return 'settings';
+  if (isScreenOpen('settings')) return currentSettingsSection()?.report ? 'health' : 'settings';
   if (state.discoveryMode === 'states') return 'states';
-  if (state.discoveryMode === 'diagnostics') return 'health';
   if (state.discoveryMode) return 'view';
   return 'launcher';
 }

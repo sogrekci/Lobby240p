@@ -1,6 +1,7 @@
 // Input: keyboard shortcuts, arrow buttons and the gamepad adapter wiring.
-// All input converges on the same semantic operations. Loaded last among the
-// launcher scripts because it also starts the application.
+// All input converges on the same semantic operations; while a screen (e.g.
+// SETTINGS) is open, it receives them first (screenHost.js). Loaded last
+// among the launcher scripts because it also starts the application.
 
 function isLauncherInputBlocked() {
   return isInlinePlayerActive() ||
@@ -14,16 +15,8 @@ function focusLauncherList() {
 
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
-  if (state.discoveryMode === 'settings') {
-    activateSettingsRow();
-    return;
-  }
   if (state.discoveryMode === 'states') {
     activateSaveStateRow();
-    return;
-  }
-  if (state.discoveryMode === 'diagnostics') {
-    toggleBiosAllSystems();
     return;
   }
   if (state.discoveryMode) {
@@ -40,10 +33,8 @@ function activateCurrentAction(source = 'keyboard') {
   }
 }
 
-// Left/Right: change the selected setting in SETTINGS, otherwise the system.
 function horizontalAction(delta) {
-  if (state.discoveryMode === 'settings') adjustActiveSetting(delta);
-  else stepSystem(delta);
+  stepSystem(delta);
 }
 
 function backNavigation() {
@@ -53,7 +44,7 @@ function backNavigation() {
 }
 
 // Library views stepped through with L1/R1 or PageUp/PageDown; null is the
-// normal game list. SETTINGS and LIBRARY HEALTH have their own buttons.
+// normal game list.
 const VIEW_CYCLE = Object.freeze([null, 'recent', 'favorites', 'most-played', 'never-played', 'forgotten']);
 
 function stepDiscoveryView(delta) {
@@ -64,11 +55,12 @@ function stepDiscoveryView(delta) {
   else discoveryButtons[next].click();
 }
 
-// SETTINGS (Start / M) and LIBRARY HEALTH (Select / H) open, or close when
-// already open.
-function toggleDiscoveryView(mode) {
-  if (state.discoveryMode === mode) exitDiscoveryMode();
-  else discoveryButtons[mode].click();
+// SETTINGS (Start / M) and LIBRARY HEALTH (Select / H, a section of
+// SETTINGS) open, or close when already shown.
+function toggleSettingsShortcut(section = null) {
+  toggleSettingsScreen(section).catch((error) => {
+    console.error('SETTINGS failed:', error);
+  });
 }
 
 function toggleFavoriteShortcut() {
@@ -89,8 +81,8 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   PageDown: () => stepDiscoveryView(1),
   f: toggleFavoriteShortcut,
   r: surpriseShortcut,
-  h: () => toggleDiscoveryView('diagnostics'),
-  m: () => toggleDiscoveryView('settings'),
+  h: () => toggleSettingsShortcut('library-health'),
+  m: () => toggleSettingsShortcut(),
   l: () => showSaveStates(),
 });
 
@@ -100,6 +92,8 @@ function handleLauncherKeydown(e) {
   // While the splash or fullscreen prompt is still in the DOM, the launcher's
   // keyboard shortcuts stay disabled; those overlays own the keyboard.
   if (isLauncherInputBlocked()) return;
+  // An open screen owns every key.
+  if (screenKeydown(e)) return;
 
   const inSearch = document.activeElement === el.searchInput;
 
@@ -144,10 +138,8 @@ function handleLauncherKeydown(e) {
   }
 
   // Left/Right change the system only when focus is NOT in the search box,
-  // so caret movement keeps working while typing. In SETTINGS they change the
-  // selected value instead.
+  // so caret movement keeps working while typing.
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inSearch) {
-    if (state.discoveryMode === 'settings') e.preventDefault();
     horizontalAction(e.key === 'ArrowLeft' ? -1 : 1);
     return;
   }
@@ -169,23 +161,25 @@ function initializeGamepadNavigation() {
     navigator: window.navigator,
     isBlocked: isLauncherInputBlocked,
     actions: Object.fromEntries(Object.entries({
-      onUp: () => { focusLauncherList(); moveGameSelection(-1); },
-      onDown: () => { focusLauncherList(); moveGameSelection(1); },
-      onLeft: () => { focusLauncherList(); horizontalAction(-1); },
-      onRight: () => { focusLauncherList(); horizontalAction(1); },
-      onPrimary: () => { focusLauncherList(); activateCurrentAction('gamepad'); },
-      onBack: () => { if (backNavigation()) focusLauncherList(); },
-      onFavorite: () => { focusLauncherList(); toggleFavoriteShortcut(); },
+      // Each action goes to an open screen first (screenCommand returns true).
+      onUp: () => screenCommand('up') || (focusLauncherList(), moveGameSelection(-1)),
+      onDown: () => screenCommand('down') || (focusLauncherList(), moveGameSelection(1)),
+      onLeft: () => screenCommand('left') || (focusLauncherList(), horizontalAction(-1)),
+      onRight: () => screenCommand('right') || (focusLauncherList(), horizontalAction(1)),
+      onPrimary: () => screenCommand('primary') || (focusLauncherList(), activateCurrentAction('gamepad')),
+      onBack: () => screenCommand('back') || (backNavigation() && focusLauncherList()),
+      onFavorite: () => screenCommand('favorite') || (focusLauncherList(), toggleFavoriteShortcut()),
       onSurprise: () => {
+        if (screenCommand('delete')) return;
         focusLauncherList();
         if (state.discoveryMode === 'states') deleteSaveStateRow();
         else surpriseShortcut();
       },
-      onSaves: () => { focusLauncherList(); showSaveStates(); },
-      onPreviousView: () => { focusLauncherList(); stepDiscoveryView(-1); },
-      onNextView: () => { focusLauncherList(); stepDiscoveryView(1); },
-      onHealth: () => { focusLauncherList(); toggleDiscoveryView('diagnostics'); },
-      onSettings: () => { focusLauncherList(); toggleDiscoveryView('settings'); },
+      onSaves: () => screenCommand('saves') || (focusLauncherList(), showSaveStates()),
+      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), stepDiscoveryView(-1)),
+      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), stepDiscoveryView(1)),
+      onHealth: () => screenCommand('select') || (focusLauncherList(), toggleSettingsShortcut('library-health')),
+      onSettings: () => screenCommand('start') || (focusLauncherList(), toggleSettingsShortcut()),
     }).map(([name, action]) => [name, () => { window.LobbyHelpBar?.noteInputDevice('gamepad'); action(); }])),
   });
   state.gamepadNavigation.start();

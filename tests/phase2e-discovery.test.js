@@ -16,10 +16,13 @@ test('launcher exposes compact native controls for every discovery mode', () => 
   const html = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
   for (const id of [
     'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn',
-    'es-never-played-btn', 'es-forgotten-btn', 'es-health-btn',
+    'es-never-played-btn', 'es-forgotten-btn',
   ]) {
     assert.match(html, new RegExp(`<button[^>]+id="${id}"[^>]+aria-pressed="false"`));
   }
+  // LIBRARY HEALTH and SETTINGS moved to the settings screen (Phase 7.0).
+  for (const id of ['es-health-btn', 'es-settings-btn']) assert.doesNotMatch(html, new RegExp(`id="${id}"`));
+  assert.match(html, /<section class="es-screen" id="es-screen" hidden><\/section>/);
   assert.ok(html.indexOf('js/libraryDiscovery.js') < html.indexOf('js/appState.js'));
 });
 

@@ -4,7 +4,8 @@
 `system/romPolicy.js`, `system/js/gamelistParser.js`,
 `system/js/libraryData.js`, `system/js/gameIdentity.js`,
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
-`system/js/libraryDiagnostics.js`, `system/js/discoveryViews.js`, the
+`system/js/libraryDiagnostics.js`, `system/js/discoveryViews.js`,
+`system/js/libraryHealth.js`, the
 library routes of `system/server.js`.
 **Related:** [launcher.md](launcher.md) (how views own the sidebar),
 [bios.md](bios.md).
@@ -179,8 +180,10 @@ only selects it.
 
 ## Library Health
 
-`LIBRARY HEALTH` (H / Select) is a read-only report built by
-`libraryDiagnostics.js` from `/api/systems`, the gamelists (checked with
+`LIBRARY HEALTH` is a section of the SETTINGS screen (H or the gamepad's
+Select open it directly; see [settings.md](settings.md#the-settings-screen)).
+It is a read-only report: `libraryHealth.js` collects and draws it,
+`libraryDiagnostics.js` derives it from `/api/systems`, the gamelists (checked with
 `/api/exists`), the scan diagnostics, `/api/bios`, the runtime and frame
 information and the settings issues:
 

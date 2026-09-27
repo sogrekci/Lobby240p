@@ -144,15 +144,7 @@ function recordLaunch(systemId, romPath) {
 // (src="" + load()).
 function suspendLauncher() {
   state.gamepadNavigation?.suspend();
-  ++state.mediaGeneration;
-  setPreviewSoundBlocked(false);
-  el.gameVideo.onended = null;
-  el.gameVideo.onerror = null;
-  el.gameVideo.pause();
-  window.CRTVideoEffect?.detach();
-  el.gameVideo.removeAttribute('src');
-  el.gameVideo.load();
-  el.gameVideo.classList.remove('visible');
+  stopPreviewMedia();
 }
 
 // When returning to the launcher (popup closed or tab visible again), rebuilds

@@ -1,0 +1,538 @@
+// The SETTINGS screen (a screen: see screenHost.js). It covers the right
+// column; the header chooses the level being edited (GLOBAL, THIS SYSTEM,
+// THIS GAME) and the body has three columns: the sections, the rows of the
+// current section and a detail panel for the selected row (help, where the
+// value comes from, a preview picture for frames and shaders). The LIBRARY
+// HEALTH section shows the report across the rows and detail columns.
+//
+//   ↑ ↓ / D-pad       row (in LIBRARY HEALTH: scroll the report)
+//   ← → / D-pad       change the value
+//   Enter / A         run an action row, or change the value
+//   PgUp PgDn / L1 R1 section
+//   Tab / Select      level
+//   Esc / B, M / Start close; H goes to LIBRARY HEALTH (or closes it)
+//
+// With the mouse: sections, level tabs and rows are clickable; ◀ and ▶ are
+// separate targets that change the value; an action row runs from its value
+// (or a second click). Rows come from settingsSchema.js (each setting's
+// category is its section) plus the action rows of the section.
+
+const SETTINGS_LEVEL_NAMES = Object.freeze({ global: 'GLOBAL', system: 'SYSTEM', game: 'GAME' });
+
+const LIBRARY_DATA_ROWS = Object.freeze([
+  {
+    type: 'action',
+    label: 'EXPORT LIBRARY DATA',
+    value: 'ENTER',
+    help: 'Save Favorites, play history and the last selection as a JSON file.',
+    run: exportLibraryData,
+  },
+  {
+    type: 'action',
+    label: 'IMPORT LIBRARY DATA',
+    value: 'ENTER',
+    help: 'Merge an exported file into this library. Nothing is removed: play counts keep the larger value and Favorites are combined.',
+    run: importLibraryData,
+  },
+]);
+
+// Sections in order. Setting rows come from the schema by category; actions
+// are added per section and level.
+const SETTINGS_SECTIONS = Object.freeze([
+  { id: 'previews', label: 'PREVIEWS' },
+  { id: 'player', label: 'PLAYER' },
+  { id: 'frames', label: 'FRAMES', actions: (level) => frameInstallRows(level) },
+  { id: 'shaders', label: 'SHADERS' },
+  { id: 'saves', label: 'SAVES' },
+  { id: 'emulatorjs', label: 'EMULATORJS', actions: (level, context) => runtimeInstallRows(level, context) },
+  { id: 'interface', label: 'INTERFACE' },
+  { id: 'library-data', label: 'LIBRARY DATA', actions: (level) => (level === 'global' && libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []) },
+  { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
+  { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },
+].map(Object.freeze));
+
+const FRAME_PICTURES = Object.freeze({
+  'crt-tv': 'img/frames/crt-tv.jpg',
+  arcade: 'img/frames/arcade-horizontal.jpg',
+  'arcade-vertical': 'img/frames/arcade-vertical.jpg',
+});
+
+function settingsSectionRows(section, level, context) {
+  if (section.report) return [];
+  const rows = LobbySettingsSchema.DEFINITIONS
+    .filter((definition) => definition.category === section.id && definition.levels.includes(level))
+    .map((definition) => ({ type: 'setting', definition }));
+  return [...rows, ...(section.actions?.(level, context) || [])];
+}
+
+function visibleSettingsSections(level, context) {
+  return SETTINGS_SECTIONS.filter((section) => (
+    section.report ? level === 'global' : settingsSectionRows(section, level, context).length > 0
+  ));
+}
+
+// ---------- opening, closing, commands ----------
+
+function settingsScreenContext() {
+  const system = state.systems[state.currentIndex] || null;
+  const romPath = state.activeGame?.romPath || null;
+  return {
+    systemId: system?.id || null,
+    systemLabel: system ? getSystemInfo(system.id).label : null,
+    gamePath: system && romPath ? LobbySettingsSchema.gamePathFor(system.id, romPath) : null,
+    gameName: state.activeGame?.name || null,
+  };
+}
+
+// Opens SETTINGS on a section (default: the first), or switches to that
+// section when it is already open.
+async function openSettingsScreen({ section = null } = {}) {
+  if (isScreenOpen('settings')) {
+    if (section) selectSettingsSection(section);
+    return;
+  }
+  const screen = {
+    level: 'global',
+    context: settingsScreenContext(),
+    section: section || SETTINGS_SECTIONS[0].id,
+    row: 0,
+    confirmReset: null,
+    health: { generation: 0, report: null, progress: null, failed: false },
+  };
+  state.settingsScreen = screen;
+  openScreen({
+    id: 'settings',
+    commands: {
+      up: () => moveSettingsRow(-1),
+      down: () => moveSettingsRow(1),
+      left: () => stepSelectedSetting(-1),
+      right: () => stepSelectedSetting(1),
+      primary: activateSettingsRow,
+      back: closeScreen,
+      start: closeScreen,
+      previousSection: () => stepSettingsSection(-1),
+      nextSection: () => stepSettingsSection(1),
+      level: (delta = 1) => stepSettingsLevel(delta),
+      select: () => stepSettingsLevel(1),
+    },
+    keys: {
+      m: closeScreen,
+      h: () => toggleSettingsScreen('library-health'),
+    },
+    onClose: () => {
+      state.settingsScreen = null;
+    },
+  });
+  renderSettingsScreen();
+
+  // Pick up hand edits and runtime or frame changes made since startup.
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo()]);
+  refreshSettingsScreen();
+}
+
+// M / Start: open or close. H / Select: open on LIBRARY HEALTH, go there, or
+// close when it is already shown.
+function toggleSettingsScreen(section = null) {
+  const screen = state.settingsScreen;
+  if (isScreenOpen('settings') && screen && (!section || currentSettingsSection()?.id === section)) {
+    closeScreen();
+    return Promise.resolve();
+  }
+  if (screen && section === 'library-health' && screen.level !== 'global') {
+    screen.level = 'global';
+  }
+  return openSettingsScreen({ section });
+}
+
+function refreshSettingsScreen(options = {}) {
+  if (isScreenOpen('settings') && state.settingsScreen) renderSettingsScreen(options);
+}
+
+function currentSettingsSection() {
+  const screen = state.settingsScreen;
+  if (!screen) return null;
+  const sections = visibleSettingsSections(screen.level, screen.context);
+  return sections.find((section) => section.id === screen.section) || sections[0] || null;
+}
+
+function currentSettingsRows() {
+  const screen = state.settingsScreen;
+  const section = currentSettingsSection();
+  return section ? settingsSectionRows(section, screen.level, screen.context) : [];
+}
+
+function selectSettingsSection(id) {
+  const screen = state.settingsScreen;
+  if (!screen || screen.section === id) return;
+  screen.section = id;
+  screen.row = 0;
+  renderSettingsScreen();
+}
+
+function stepSettingsSection(delta) {
+  const screen = state.settingsScreen;
+  const sections = visibleSettingsSections(screen.level, screen.context);
+  const index = Math.max(0, sections.findIndex((section) => section.id === currentSettingsSection()?.id));
+  selectSettingsSection(sections[(index + delta + sections.length) % sections.length].id);
+}
+
+function selectSettingsLevel(level) {
+  const screen = state.settingsScreen;
+  if (!screen || screen.level === level || !settingsLevelsFor(screen.context).includes(level)) return;
+  screen.level = level;
+  screen.row = 0;
+  screen.confirmReset = null;
+  renderSettingsScreen();
+}
+
+function stepSettingsLevel(delta) {
+  const screen = state.settingsScreen;
+  const levels = settingsLevelsFor(screen.context);
+  if (levels.length < 2) return;
+  const index = levels.indexOf(screen.level);
+  selectSettingsLevel(levels[(index + delta + levels.length) % levels.length]);
+}
+
+function moveSettingsRow(delta) {
+  const screen = state.settingsScreen;
+  if (currentSettingsSection()?.report) {
+    document.getElementById('es-screen-report')?.scrollBy?.({ top: delta * 80, behavior: 'smooth' });
+    return;
+  }
+  const rows = currentSettingsRows();
+  if (rows.length === 0) return;
+  const next = Math.max(0, Math.min(rows.length - 1, screen.row + delta));
+  if (next === screen.row) return;
+  screen.row = next;
+  renderSettingsScreen();
+}
+
+function selectedSettingsRow() {
+  const rows = currentSettingsRows();
+  return rows[Math.min(state.settingsScreen.row, rows.length - 1)] || null;
+}
+
+function stepSelectedSetting(delta) {
+  const row = selectedSettingsRow();
+  if (row?.type !== 'setting') return;
+  const { level, context } = state.settingsScreen;
+  stepSetting(row.definition, level, context, delta);
+}
+
+// Enter / A: run an action row, step a setting forward, or open the "all
+// systems" BIOS list in LIBRARY HEALTH.
+function activateSettingsRow() {
+  if (currentSettingsSection()?.report) {
+    if (state.settingsScreen.health.report) toggleBiosAllSystems();
+    return;
+  }
+  const row = selectedSettingsRow();
+  if (row?.type === 'action') row.run();
+  else if (row?.type === 'setting') stepSelectedSetting(1);
+}
+
+// ---------- LIBRARY HEALTH ----------
+
+// Builds the report once per opening of the screen; a newer run, closing
+// the screen or leaving the section makes an older run's result stale.
+async function loadSettingsHealth(screen) {
+  if (state.settingsScreen !== screen) return;
+  const health = screen.health;
+  const generation = ++health.generation;
+  health.progress = [0, 0];
+  health.failed = false;
+  const owns = () => state.settingsScreen === screen && health.generation === generation;
+  try {
+    const report = await collectLibraryHealth((done, total) => {
+      if (!owns()) return;
+      health.progress = [done, total];
+      refreshSettingsScreen();
+    });
+    if (!owns()) return;
+    health.report = report;
+  } catch (error) {
+    if (!owns()) return;
+    console.error('Library Health failed:', error);
+    health.failed = true;
+  }
+  health.progress = null;
+  refreshSettingsScreen();
+}
+
+// ---------- rendering ----------
+
+function screenNode(tag, className = '', text = null) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+function settingsKeysText(row) {
+  const gamepad = currentInputDevice() === 'gamepad';
+  if (row?.type === 'action') return gamepad ? 'A RUN · L1 / R1 SECTION · B BACK' : 'ENTER RUN · PGUP / PGDN SECTION · ESC BACK';
+  return gamepad
+    ? '◀ ▶ CHANGE · L1 / R1 SECTION · SELECT LEVEL · B BACK'
+    : '← → CHANGE · PGUP / PGDN SECTION · TAB LEVEL · ESC BACK';
+}
+
+function settingsTitleText() {
+  const { readError, issues } = state.settings;
+  if (readError) return 'SETTINGS · ⚠ FILE';
+  return issues.length > 0 ? `SETTINGS · ⚠ ${issues.length}` : 'SETTINGS';
+}
+
+function renderSettingsLevels(screen) {
+  const tabs = screenNode('div', 'es-screen-levels');
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Level');
+  for (const level of settingsLevelsFor(screen.context)) {
+    const tab = screenNode('button', 'es-screen-level');
+    tab.type = 'button';
+    tab.tabIndex = -1;
+    tab.dataset.level = level;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', level === screen.level ? 'true' : 'false');
+    tab.classList.toggle('active', level === screen.level);
+    if (level === 'system') {
+      // The system's logo (as on the system panel), or its name without one.
+      const logo = screenNode('img', 'es-screen-level-logo');
+      logo.alt = screen.context.systemLabel;
+      logo.addEventListener('error', () => logo.replaceWith?.(screenNode('span', 'es-screen-level-name', `${screen.context.systemLabel} ·\u00a0`)));
+      logo.src = `${THEME_DATA_BASE}/logo/${screen.context.systemId}.svg`;
+      tab.appendChild(logo);
+      tab.appendChild(screenNode('span', '', 'THIS SYSTEM'));
+      tab.title = screen.context.systemLabel;
+    } else if (level === 'game') {
+      tab.appendChild(screenNode('span', 'es-screen-level-game', `THIS GAME · ${screen.context.gameName}`));
+      tab.title = screen.context.gameName;
+    } else {
+      tab.appendChild(screenNode('span', '', 'GLOBAL'));
+    }
+    tab.addEventListener('click', () => selectSettingsLevel(level));
+    tabs.appendChild(tab);
+  }
+  if (settingsLevelsFor(screen.context).length > 1) {
+    tabs.appendChild(screenNode('span', 'es-screen-key', currentInputDevice() === 'gamepad' ? 'SELECT' : 'TAB'));
+  }
+  return tabs;
+}
+
+function renderSettingsSections(screen, current) {
+  const list = screenNode('ul', 'es-screen-sections');
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Sections');
+  for (const section of visibleSettingsSections(screen.level, screen.context)) {
+    const item = screenNode('li', 'es-screen-section');
+    item.dataset.section = section.id;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', section === current ? 'true' : 'false');
+    item.classList.toggle('active', section === current);
+    item.appendChild(screenNode('span', '', section.label));
+    if (!section.report) {
+      item.appendChild(screenNode('span', 'es-screen-count', String(settingsSectionRows(section, screen.level, screen.context).length)));
+    }
+    item.addEventListener('click', () => selectSettingsSection(section.id));
+    list.appendChild(item);
+  }
+  return list;
+}
+
+function renderSettingsRow(row, index, screen) {
+  const item = screenNode('li', 'es-screen-row');
+  item.dataset.row = String(index);
+  item.setAttribute('role', 'option');
+  const active = index === screen.row;
+  item.setAttribute('aria-selected', active ? 'true' : 'false');
+  item.classList.toggle('active', active);
+  const select = () => {
+    screen.row = index;
+    renderSettingsScreen();
+  };
+
+  if (row.type === 'action') {
+    item.classList.add('is-action');
+    item.appendChild(screenNode('span', 'es-screen-row-label', row.label));
+    const run = screenNode('button', 'es-screen-run', row.value || 'ENTER');
+    run.type = 'button';
+    run.tabIndex = -1;
+    run.addEventListener('click', (event) => {
+      event?.stopPropagation?.();
+      screen.row = index;
+      row.run();
+    });
+    item.appendChild(run);
+    item.setAttribute('aria-label', `${row.label}: ${row.value || 'ENTER'}`);
+    item.addEventListener('click', () => {
+      if (screen.row === index) row.run();
+      else select();
+    });
+    return item;
+  }
+
+  const { definition } = row;
+  const rowState = settingRowState(definition, screen.level, screen.context);
+  const valueText = rowState.inherited ? `${rowState.text} · ${String(rowState.source).toUpperCase()}` : rowState.text;
+  item.appendChild(screenNode('span', 'es-screen-row-label', definition.label.toUpperCase()));
+  const value = screenNode('span', rowState.inherited ? 'es-screen-row-value inherited' : 'es-screen-row-value');
+  const adjustable = settingChoices(definition, screen.level) !== null;
+  const step = (delta, symbol, label) => {
+    const button = screenNode('button', 'es-screen-step', symbol);
+    button.type = 'button';
+    button.tabIndex = -1;
+    button.dataset.delta = String(delta);
+    button.setAttribute('aria-label', label);
+    button.addEventListener('click', (event) => {
+      event?.stopPropagation?.();
+      screen.row = index;
+      stepSetting(definition, screen.level, screen.context, delta);
+    });
+    return button;
+  };
+  if (adjustable) value.appendChild(step(-1, '◀', 'Previous value'));
+  value.appendChild(screenNode('span', 'es-screen-value-text', valueText));
+  if (adjustable) value.appendChild(step(1, '▶', 'Next value'));
+  item.appendChild(value);
+  item.setAttribute('aria-label', `${definition.label}: ${valueText}`);
+  item.addEventListener('click', select);
+  return item;
+}
+
+function settingSourceText(rowState) {
+  if (!rowState.inherited && rowState.source !== 'default') return `Set here (${SETTINGS_LEVEL_NAMES[rowState.source] || 'GLOBAL'}).`;
+  if (rowState.source === 'default') return 'Built-in default.';
+  return `Inherited from ${SETTINGS_LEVEL_NAMES[rowState.source]}.`;
+}
+
+// A picture of what the setting's value looks like, or null.
+function settingPreview(definition, value, context) {
+  if (definition.key === 'player.shader') {
+    return {
+      src: `img/shaders/${String(value).replace(/\.glslp$/, '')}.webp`,
+      note: 'Drawn by EmulatorJS 4.2.3 at 3× the game\'s size; scanlines look a little different at other sizes.',
+      className: 'is-shader',
+    };
+  }
+  if (definition.key === 'player.arcadeScreen') {
+    return value === 'vertical'
+      ? { src: FRAME_PICTURES['arcade-vertical'] }
+      : { src: FRAME_PICTURES.arcade, note: value === 'auto' ? 'AUTO turns to the vertical monitor for games made for an upright screen.' : null };
+  }
+  if (definition.key === 'player.frame' || definition.key === 'player.consoleTv') {
+    const frame = definition.key === 'player.frame' ? value : 'console';
+    const label = context.systemLabel || 'this system';
+    if (frame === 'console') {
+      const installed = context.systemId ? installedConsoleFrame(context.systemId) : null;
+      if (installed) return { src: installed.url, note: `The console picture of ${label}. The TV is enlarged behind the console when a game runs.` };
+      const fallback = context.systemId ? consoleFallbackFrame(context.systemId) : 'crt-tv';
+      return {
+        src: FRAME_PICTURES[fallback],
+        note: `No console picture for ${label}${state.frames.installed.length ? '' : ' (INSTALL CONSOLE FRAMES below)'}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`,
+      };
+    }
+    if (FRAME_PICTURES[frame]) return { src: FRAME_PICTURES[frame] };
+    return { src: null, note: 'No frame: the game alone on a dark stage.' };
+  }
+  return null;
+}
+
+function renderSettingsDetail(row, screen) {
+  const detail = screenNode('div', 'es-screen-detail');
+  detail.setAttribute('aria-live', 'polite');
+  if (!row) {
+    detail.appendChild(screenNode('p', 'es-screen-help', 'Nothing to change here at this level.'));
+    return detail;
+  }
+  if (row.type === 'action') {
+    detail.appendChild(screenNode('h3', 'es-screen-detail-title', row.label));
+    detail.appendChild(screenNode('p', 'es-screen-help', row.help));
+  } else {
+    const { definition } = row;
+    const rowState = settingRowState(definition, screen.level, screen.context);
+    detail.appendChild(screenNode('h3', 'es-screen-detail-title', definition.label.toUpperCase()));
+    detail.appendChild(screenNode('p', 'es-screen-help', definition.help));
+    detail.appendChild(screenNode('p', 'es-screen-source', settingSourceText(rowState)));
+    if (definition.type === 'version') {
+      detail.appendChild(screenNode('p', 'es-screen-note', versionHint(rowState.value || state.runtime.reference)));
+    }
+    const preview = settingPreview(definition, rowState.value, screen.context);
+    if (preview) {
+      const figure = screenNode('figure', `es-screen-preview${preview.className ? ` ${preview.className}` : ''}`);
+      if (preview.src) {
+        const image = screenNode('img');
+        image.alt = '';
+        image.src = preview.src;
+        figure.appendChild(image);
+      }
+      if (preview.note) figure.appendChild(screenNode('figcaption', 'es-screen-note', preview.note));
+      detail.appendChild(figure);
+    }
+  }
+  if (state.settings.readError) detail.appendChild(screenNode('p', 'es-screen-warning', `⚠ ${state.settings.readError}`));
+  else if (state.settings.issues.length > 0) {
+    detail.appendChild(screenNode('p', 'es-screen-warning', '⚠ Some lines in settings/lobby240p.conf are ignored — see LIBRARY HEALTH.'));
+  }
+  detail.appendChild(screenNode('p', 'es-screen-keys', settingsKeysText(row)));
+  return detail;
+}
+
+function renderSettingsReport(screen) {
+  const report = screenNode('div', 'es-screen-report');
+  report.id = 'es-screen-report';
+  report.setAttribute('role', 'region');
+  report.setAttribute('aria-label', 'Library health report');
+  const { health } = screen;
+  if (health.report) {
+    report.appendChild(renderLibraryHealth(health.report));
+  } else if (health.failed) {
+    report.appendChild(screenNode('p', 'es-screen-help', 'LIBRARY HEALTH could not be built. Check the server, then open this section again.'));
+  } else {
+    const [done, total] = health.progress || [0, 0];
+    report.appendChild(screenNode('p', 'es-screen-help', `Checking the shelves… ${done}/${total}`));
+  }
+  return report;
+}
+
+function renderSettingsScreen({ keepReportScroll = false } = {}) {
+  const screen = state.settingsScreen;
+  if (!screen) return;
+  const previousScroll = keepReportScroll ? document.getElementById('es-screen-report')?.scrollTop : null;
+  const section = currentSettingsSection();
+  if (section && section.id !== screen.section) {
+    screen.section = section.id;
+    screen.row = 0;
+  }
+
+  const head = screenNode('div', 'es-screen-head');
+  head.appendChild(screenNode('h2', 'es-screen-title', settingsTitleText()));
+  head.appendChild(renderSettingsLevels(screen));
+
+  const body = screenNode('div', 'es-screen-body');
+  body.appendChild(renderSettingsSections(screen, section));
+  if (section?.report) {
+    body.classList.add('is-report');
+    if (!screen.health.report && !screen.health.progress && !screen.health.failed) {
+      screen.health.progress = [0, 0];
+      Promise.resolve().then(() => loadSettingsHealth(screen));
+    }
+    body.appendChild(renderSettingsReport(screen));
+  } else {
+    const rows = currentSettingsRows();
+    screen.row = Math.max(0, Math.min(screen.row, rows.length - 1));
+    const list = screenNode('ul', 'es-screen-rows');
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', section ? section.label : 'Settings');
+    rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, screen)));
+    body.appendChild(list);
+    body.appendChild(renderSettingsDetail(rows[screen.row] || null, screen));
+  }
+
+  el.screen.setAttribute('role', 'dialog');
+  el.screen.setAttribute('aria-label', 'Settings');
+  el.screen.replaceChildren(head, body);
+  if (previousScroll !== null && previousScroll !== undefined) {
+    const report = document.getElementById('es-screen-report');
+    if (report) report.scrollTop = previousScroll;
+  }
+  el.screen.querySelector?.('.es-screen-row.active')?.scrollIntoView?.({ block: 'nearest' });
+}

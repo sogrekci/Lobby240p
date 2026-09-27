@@ -14,8 +14,6 @@ const DISCOVERY_MODES = Object.freeze({
   'most-played': { label: 'MOST PLAYED', ariaLabel: 'Most played games' },
   'never-played': { label: 'NEVER PLAYED', ariaLabel: 'Never played games' },
   forgotten: { label: 'FORGOTTEN', ariaLabel: 'Forgotten games' },
-  diagnostics: { label: 'LIBRARY HEALTH', ariaLabel: 'Library health report' },
-  settings: { label: 'SETTINGS', ariaLabel: 'Settings' },
   states: { label: 'SAVES', ariaLabel: 'Saved states of the selected game' },
 });
 
@@ -50,9 +48,8 @@ const state = {
   // Client copy of settings/lobby240p.conf (see settingsView.js). Entries use
   // the settingsSchema shape: { scope: { level, systemId, gamePath }, key, value }.
   settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
-  settingsMenu: null, // { level, context } while the SETTINGS view owns the sidebar
+  settingsScreen: null, // the SETTINGS screen while it is open (settingsScreen.js)
   saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
-  diagnosticsReport: null, // last LIBRARY HEALTH report, re-rendered by the BIOS expander
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savesView: null, // { confirmDelete } while the SAVES view owns the sidebar
   settingsSaveChain: Promise.resolve(),
@@ -92,8 +89,6 @@ const el = {
   mostPlayedBtn: document.getElementById('es-most-played-btn'),
   neverPlayedBtn: document.getElementById('es-never-played-btn'),
   forgottenBtn: document.getElementById('es-forgotten-btn'),
-  healthBtn: document.getElementById('es-health-btn'),
-  settingsBtn: document.getElementById('es-settings-btn'),
   surpriseBtn: document.getElementById('es-surprise-btn'),
   sidebarList: document.getElementById('es-sidebar-list'),
 
@@ -118,7 +113,9 @@ const el = {
   statusAction: document.getElementById('es-status-action'),
   statusDismiss: document.getElementById('es-status-dismiss'),
 
+  appView: document.getElementById('app-view'),
   main: document.querySelector('.es-main'),
+  screen: document.getElementById('es-screen'),
   player: document.getElementById('es-player'),
   playerFrame: document.getElementById('es-player-frame'),
   playerScreen: document.getElementById('es-player-screen'),
@@ -141,8 +138,6 @@ const discoveryButtons = Object.freeze({
   'most-played': el.mostPlayedBtn,
   'never-played': el.neverPlayedBtn,
   forgotten: el.forgottenBtn,
-  diagnostics: el.healthBtn,
-  settings: el.settingsBtn,
 });
 
 function hideStatus(scope = null) {

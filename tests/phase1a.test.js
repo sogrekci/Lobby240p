@@ -20,7 +20,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'settingsView.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -135,7 +135,7 @@ function createHarness(options = {}) {
   const ids = [
     'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
     'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn', 'es-never-played-btn',
-    'es-forgotten-btn', 'es-surprise-btn', 'es-health-btn', 'es-settings-btn', 'es-sidebar-list', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
+    'es-forgotten-btn', 'es-surprise-btn', 'es-sidebar-list', 'app-view', 'es-screen', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
@@ -480,15 +480,15 @@ function createHarness(options = {}) {
     showRecentGames, navigateToRecentGame, renderRecentEntries,
     showDiscoveryGames, navigateToDiscoveryGame, renderDiscoveryEntries,
     resolveRecordedDiscovery, resolveNeverPlayedDiscovery,
-    showLibraryDiagnostics, renderDiagnosticsReport, analyzeDiagnosticSystem,
+    analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
-    showSettingsMenu, adjustActiveSetting, effectiveSetting, loadSettings,
-    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo, renderSettingsMenu,
-    pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall,
-    activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
+    openSettingsScreen, toggleSettingsScreen, closeScreen, isScreenOpen, screenCommand, screenKeydown,
+    currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
+    loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
+    pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
     playerSession, pollPlayerPad, showSaveStates, deleteSaveStateRow, refreshSaveButtons, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
@@ -1892,7 +1892,7 @@ test('discovery modes retain listbox semantics and controller primary/Back actio
   assert.equal(harness.elements.get('es-favorites-btn').textContent, 'FAVORITES');
 });
 
-test('Library Health lazily derives ROM, media, BIOS, and system status without mutating library state', async () => {
+test('LIBRARY HEALTH, a section of SETTINGS, derives ROM, media, BIOS and system status without changing anything', async () => {
   const harness = createHarness({
     infoFor(id) {
       if (id === 'nes') return { label: 'NES', core: 'nes', biosKey: 'nes', bios: { file: 'nes.zip', required: false } };
@@ -1959,11 +1959,11 @@ test('Library Health lazily derives ROM, media, BIOS, and system status without 
   ];
   harness.api.state.detectedSystems = harness.api.state.systems.slice();
 
-  await harness.api.showLibraryDiagnostics();
+  await openSettings(harness, 'library-health');
 
-  assert.equal(harness.api.state.discoveryMode, 'diagnostics');
-  assert.equal(harness.elements.get('es-sidebar-list').getAttribute('role'), 'region');
-  const reportText = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.equal(harness.api.currentSettingsSection().id, 'library-health');
+  const reportText = screenText(harness);
   assert.match(reportText, /2 DETECTED/);
   assert.match(reportText, /2 PLAYABLE/);
   assert.match(reportText, /2 PLAYABLE GAMES/);
@@ -1978,20 +1978,20 @@ test('Library Health lazily derives ROM, media, BIOS, and system status without 
   assert.match(reportText, /scph5502\.bin is loose/);
   assert.equal(harness.api.helpBarContext(), 'health');
 
-  harness.api.activateCurrentAction('keyboard');
-  const expanded = collectElementText(harness.elements.get('es-sidebar-list'));
+  pressKey(harness, 'Enter');
+  const expanded = screenText(harness);
   assert.match(expanded, /ALL SYSTEMS: 1 OF 2 BIOS FILES PRESENT · HIDE/);
   assert.match(expanded, /psx\.zip · GBA: PARTIAL/, 'per-system status of a present file');
   assert.match(expanded, /nes\.zip · NES: MISSING/);
   assert.match(expanded, /scph5501\.bin: OK/);
-  harness.api.activateCurrentAction('keyboard');
-  assert.doesNotMatch(collectElementText(harness.elements.get('es-sidebar-list')), /scph5501\.bin: OK/, 'Enter / A toggles');
+  pressKey(harness, 'Enter');
+  assert.doesNotMatch(screenText(harness), /scph5501\.bin: OK/, 'Enter / A toggles');
   assert.deepEqual(harness.libraryStateCalls, []);
   assert.deepEqual(harness.playHistoryCalls, []);
   assert.deepEqual(harness.favoriteCalls, []);
 });
 
-test('leaving Library Health invalidates late diagnostics and restores normal generation ownership', async () => {
+test('closing SETTINGS while LIBRARY HEALTH loads drops the late report and restores the launcher', async () => {
   const xml = deferred();
   const harness = createHarness({
     infoFor: () => ({ label: 'NES', core: 'nes', bios: null }),
@@ -2011,20 +2011,24 @@ test('leaving Library Health invalidates late diagnostics and restores normal ge
   harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
   harness.api.state.detectedSystems = harness.api.state.systems.slice();
   harness.api.state.cache.nes = { games: [current], source: 'gamelist', error: null };
-
-  const pending = harness.api.showLibraryDiagnostics();
-  await flushAsync();
-  assert.equal(harness.api.state.discoveryMode, 'diagnostics');
   harness.api.renderSystem(0);
   await flushAsync();
+
+  const pending = harness.api.openSettingsScreen({ section: 'library-health' });
+  await flushAsync();
+  assert.match(screenText(harness), /Checking the shelves/);
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.isScreenOpen(), false);
   xml.resolve('<gameList />');
   await pending;
-  await flushAsync();
+  await flushAsync(20);
 
-  assert.equal(harness.api.state.discoveryMode, null);
-  assert.equal(harness.elements.get('es-sidebar-list').getAttribute('role'), 'listbox');
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.equal(harness.api.state.settingsScreen, null);
+  assert.equal(harness.elements.get('es-screen').hidden, true);
+  assert.equal(harness.elements.get('es-screen').children.length, 0, 'the late report is not drawn');
   assert.equal(harness.api.state.activeGame.name, 'Current');
-  assert.doesNotMatch(collectElementText(harness.elements.get('es-sidebar-list')), /LIBRARY HEALTH|MISSING ROMS/);
+  assert.equal(harness.api.state.discoveryMode, null);
 });
 
 test('index.html loads the launcher scripts in dependency order after their helpers', () => {
@@ -2056,82 +2060,143 @@ async function settingsHarness(options = {}) {
   return { harness, video };
 }
 
-function pressKey(harness, key) {
-  for (const listener of harness.documentListeners.keydown || []) listener({ key, preventDefault() {} });
+function pressKey(harness, key, extra = {}) {
+  for (const listener of harness.documentListeners.keydown || []) listener({ key, preventDefault() {}, ...extra });
 }
 
-// Rows generated from the schema (not install or library-data action rows).
-function settingRowsOnly(rows) {
-  return rows.filter((row) => !/^(INSTALL|INSTALLING|EXPORT|IMPORT|RESET) /.test(row));
+// ---------- the SETTINGS screen (es-screen) ----------
+
+function findNodes(node, predicate, found = []) {
+  if (!node) return found;
+  if (predicate(node)) found.push(node);
+  for (const child of node.children || []) findNodes(child, predicate, found);
+  return found;
 }
 
-function settingsHintText(harness) {
-  return harness.elements.get('es-sidebar-list').children.at(-1).textContent;
+function hasClass(name) {
+  return (node) => String(node.className || '').split(' ').includes(name) || node.classList?.contains(name);
 }
 
-function settingsRowTexts(harness) {
-  return harness.elements.get('es-sidebar-list').children
-    .filter((child) => child.getAttribute('role') === 'option')
-    .map((row) => row.children.map((part) => part.textContent).join(' '));
+function screenText(harness) {
+  return collectElementText(harness.elements.get('es-screen'));
 }
 
-test('SETTINGS owns the sidebar, saves a changed value, and BACK restores the game list', async () => {
+function screenRowTexts(harness) {
+  return findNodes(harness.elements.get('es-screen'), hasClass('es-screen-row')).map(collectElementText);
+}
+
+function screenSectionIds(harness) {
+  return findNodes(harness.elements.get('es-screen'), hasClass('es-screen-section')).map((node) => node.dataset.section);
+}
+
+function screenLevelTexts(harness) {
+  return findNodes(harness.elements.get('es-screen'), hasClass('es-screen-level'))
+    .map((node) => `${collectElementText(node)}${node.classList.contains('active') ? ' *' : ''}`);
+}
+
+function screenDetailText(harness) {
+  return collectElementText(findNodes(harness.elements.get('es-screen'), hasClass('es-screen-detail'))[0]);
+}
+
+// Selects the row whose text matches and returns its index.
+function selectScreenRow(harness, pattern) {
+  const index = screenRowTexts(harness).findIndex((text) => pattern.test(text));
+  assert.ok(index >= 0, `${pattern}: ${screenRowTexts(harness).join(' | ')}`);
+  harness.api.state.settingsScreen.row = index;
+  harness.api.refreshSettingsScreen();
+  return index;
+}
+
+async function openSettings(harness, section = null) {
+  await harness.api.openSettingsScreen({ section });
+  await flushAsync(section === 'library-health' ? 40 : 6);
+}
+
+test('SETTINGS opens over the right column, saves a changed value, and Escape returns to the launcher', async () => {
   const { harness } = await settingsHarness();
-  await harness.api.showSettingsMenu();
+  await flushAsync();
+  assert.equal(harness.crt.attached.length, 1);
+  await openSettings(harness);
 
-  assert.equal(harness.api.state.discoveryMode, 'settings');
-  assert.equal(harness.elements.get('es-settings-btn').textContent, 'BACK');
-  const rows = settingsRowTexts(harness);
-  assert.equal(settingRowsOnly(rows).length, 1 + SettingsSchema.DEFINITIONS.length);
-  assert.match(rows[0], /EDITING .*GLOBAL · ALL SYSTEMS/);
-  assert.match(rows[1], /CRT PREVIEW EFFECT ◀ ON ▶/);
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.equal(harness.elements.get('es-screen').hidden, false);
+  assert.ok(harness.elements.get('app-view').classList.contains('has-screen'));
+  assert.equal(harness.video.src, '', 'the preview stops behind the screen');
+  assert.ok(harness.crt.detachCount > 0);
+  const sections = screenSectionIds(harness);
+  assert.deepEqual(sections.slice(0, 7), ['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface']);
+  assert.ok(sections.includes('library-health') && sections.at(-1) === 'reset', sections.join(' '));
+  assert.deepEqual(screenLevelTexts(harness), ['GLOBAL *', 'THIS SYSTEM', 'THIS GAME · Video Game']);
+  const rows = screenRowTexts(harness);
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0], 'CRT PREVIEW EFFECT ◀ ON ▶');
+  assert.match(screenDetailText(harness), /Apply the WebGL CRT filter/);
+  assert.match(screenDetailText(harness), /Built-in default\./);
 
-  pressKey(harness, 'ArrowDown');
   pressKey(harness, 'ArrowRight');
   await harness.api.state.settingsSaveChain;
-
   assert.deepEqual(harness.settingsServer.requests, [
     { changes: [{ level: 'global', key: 'preview.crt', value: false }] },
   ]);
   assert.match(harness.settingsServer.text, /\nglobal\.preview\.crt=false\n/);
   assert.equal(harness.api.effectiveSetting('preview.crt', 'nes'), false);
-  assert.match(settingsRowTexts(harness)[1], /◀ OFF ▶/);
-  assert.equal(harness.api.state.activeDiscoveryIndex, 1);
+  assert.equal(screenRowTexts(harness)[0], 'CRT PREVIEW EFFECT ◀ OFF ▶');
+  assert.match(screenDetailText(harness), /Set here \(GLOBAL\)\./);
+
+  pressKey(harness, 'PageDown');
+  assert.equal(harness.api.currentSettingsSection().id, 'player');
+  pressKey(harness, 'PageUp');
+  pressKey(harness, 'PageUp');
+  assert.equal(harness.api.currentSettingsSection().id, 'reset', 'sections wrap around');
 
   pressKey(harness, 'Escape');
-  assert.equal(harness.api.state.discoveryMode, null);
-  assert.equal(harness.elements.get('es-settings-btn').textContent, 'SETTINGS');
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.equal(harness.elements.get('es-screen').hidden, true);
+  assert.equal(harness.elements.get('app-view').classList.contains('has-screen'), false);
+  assert.ok(harness.video.src.endsWith('v.mp4'), 'the preview starts again');
 });
 
-test('THIS SYSTEM lists only system-level settings and INHERIT removes the override', async () => {
+test('THIS SYSTEM and THIS GAME list only their settings and INHERIT removes the override', async () => {
   const { harness } = await settingsHarness({ settingsText: 'global.preview.crt=false\n' });
-  await harness.api.showSettingsMenu();
+  await openSettings(harness);
 
-  harness.api.adjustActiveSetting(1);
-  let rows = settingsRowTexts(harness);
-  assert.match(rows[0], /SYSTEM · nes/);
-  const systemLevelKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('system'));
-  assert.equal(settingRowsOnly(rows).length, 1 + systemLevelKeys.length);
-  assert.match(rows[1], /CRT PREVIEW EFFECT ◀ INHERIT · OFF ▶/);
+  pressKey(harness, 'Tab');
+  assert.deepEqual(screenLevelTexts(harness), ['GLOBAL', 'THIS SYSTEM *', 'THIS GAME · Video Game']);
+  const sections = screenSectionIds(harness);
+  for (const globalOnly of ['interface', 'library-data', 'library-health']) assert.equal(sections.includes(globalOnly), false, globalOnly);
+  assert.equal(sections.at(-1), 'reset');
+  const systemPreviews = SettingsSchema.DEFINITIONS.filter((definition) => definition.category === 'previews' && definition.levels.includes('system'));
+  assert.equal(screenRowTexts(harness).length, systemPreviews.length);
+  assert.equal(screenRowTexts(harness)[0], 'CRT PREVIEW EFFECT ◀ OFF · GLOBAL ▶');
+  assert.match(screenDetailText(harness), /Inherited from GLOBAL\./);
 
-  harness.api.moveGameSelection(1);
-  harness.api.adjustActiveSetting(1);
+  pressKey(harness, 'ArrowRight');
   await harness.api.state.settingsSaveChain;
   assert.deepEqual(harness.settingsServer.requests.at(-1), {
     changes: [{ level: 'system', systemId: 'nes', key: 'preview.crt', value: true }],
   });
   assert.equal(harness.api.effectiveSetting('preview.crt', 'nes'), true);
   assert.equal(harness.api.effectiveSetting('preview.crt', 'snes'), false);
+  assert.match(screenDetailText(harness), /Set here \(SYSTEM\)\./);
 
-  harness.api.adjustActiveSetting(-1);
+  pressKey(harness, 'ArrowLeft');
   await harness.api.state.settingsSaveChain;
   assert.equal(harness.settingsServer.requests.at(-1).changes[0].value, null);
   assert.doesNotMatch(harness.settingsServer.text, /^nes\.preview\.crt=/m);
-  rows = settingsRowTexts(harness);
-  assert.match(rows[1], /INHERIT · OFF/);
+  assert.equal(screenRowTexts(harness)[0], 'CRT PREVIEW EFFECT ◀ OFF · GLOBAL ▶');
+
+  // THIS GAME: only the settings a single game can have.
+  pressKey(harness, 'Tab');
+  assert.match(screenLevelTexts(harness)[2], / \*$/);
+  assert.deepEqual(screenSectionIds(harness), ['frames', 'shaders', 'reset']);
+  pressKey(harness, 'PageDown');
+  assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT GEOM · DEFAULT ▶');
+  assert.match(screenDetailText(harness), /Built-in default\./);
+  pressKey(harness, 'Tab', { shiftKey: true });
+  assert.match(screenLevelTexts(harness)[1], / \*$/, 'Shift+Tab goes back');
 });
 
-test('preview settings control video autoplay and the CRT effect, including live changes', async () => {
+test('preview settings control video autoplay and the CRT effect; changes show when SETTINGS closes', async () => {
   const noCrt = await settingsHarness({ settingsText: 'global.preview.crt=false\n' });
   assert.ok(noCrt.harness.video.src.endsWith('v.mp4'));
   await flushAsync();
@@ -2144,29 +2209,68 @@ test('preview settings control video autoplay and the CRT effect, including live
   const live = await settingsHarness();
   await flushAsync();
   assert.equal(live.harness.crt.attached.length, 1);
-  await live.harness.api.showSettingsMenu();
-  live.harness.api.moveGameSelection(1);
-  live.harness.api.adjustActiveSetting(1);
+  await openSettings(live.harness);
+  pressKey(live.harness, 'ArrowRight'); // CRT preview effect: OFF
+  await live.harness.api.state.settingsSaveChain;
   await flushAsync();
-  assert.equal(live.harness.crt.attached.length, 1, 'CRT is not re-attached after being switched off');
-  assert.ok(live.harness.crt.detachCount > 0);
-  assert.equal(live.harness.api.state.discoveryMode, 'settings', 'the settings rows keep the sidebar');
+  assert.equal(live.harness.video.src, '', 'nothing plays behind the screen');
+  pressKey(live.harness, 'Escape');
+  await flushAsync();
+  assert.ok(live.harness.video.src.endsWith('v.mp4'));
+  assert.equal(live.harness.crt.attached.length, 1, 'CRT is not attached again after being switched off');
+});
+
+test('the gamepad and the mouse drive SETTINGS like the keyboard', async () => {
+  const { harness } = await settingsHarness({ gamepad: true });
+  const pad = harness.gamepadActions;
+
+  pad.onSettings(); // Start opens SETTINGS
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.match(screenDetailText(harness), /◀ ▶ CHANGE · L1 \/ R1 SECTION · SELECT LEVEL · B BACK/, 'gamepad names after gamepad input');
+  pad.onRight();
+  await harness.api.state.settingsSaveChain;
+  assert.equal(harness.api.effectiveSetting('preview.crt'), false);
+  pad.onNextView(); // R1: next section
+  assert.equal(harness.api.currentSettingsSection().id, 'player');
+  pad.onHealth(); // Select: next level
+  assert.match(screenLevelTexts(harness)[1], / \*$/);
+  pad.onFavorite();
+  pad.onSurprise();
+  assert.deepEqual(harness.favoriteCalls, [], 'launcher buttons do nothing on the screen');
+  pad.onSettings(); // Start closes
+  assert.equal(harness.api.isScreenOpen(), false);
+
+  // Mouse: sections, level tabs and the ◀ ▶ targets.
+  await openSettings(harness);
+  const screen = harness.elements.get('es-screen');
+  findNodes(screen, (node) => node.dataset?.section === 'shaders')[0].click();
+  assert.equal(harness.api.currentSettingsSection().id, 'shaders');
+  assert.match(screenDetailText(harness), /Drawn by EmulatorJS 4\.2\.3/);
+  const previewImage = () => findNodes(harness.elements.get('es-screen'), (node) => node.tagName === 'IMG' && String(node.src).startsWith('img/'))[0];
+  assert.equal(previewImage().src, 'img/shaders/crt-geom.webp');
+  findNodes(screen, (node) => node.dataset?.delta === '1')[0].click();
+  await harness.api.state.settingsSaveChain;
+  assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-aperture.glslp');
+  assert.equal(previewImage().src, 'img/shaders/crt-aperture.webp');
+  findNodes(harness.elements.get('es-screen'), (node) => node.dataset?.level === 'game')[0].click();
+  assert.match(screenLevelTexts(harness)[2], / \*$/);
+  assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT APERTURE · GLOBAL ▶');
 });
 
 test('a failed save reports a status and falls back to the saved settings', async () => {
   const { harness } = await settingsHarness({ settingsPutFails: true, console: QUIET_CONSOLE });
-  await harness.api.showSettingsMenu();
-  harness.api.moveGameSelection(1);
-  harness.api.adjustActiveSetting(1);
+  await openSettings(harness);
+  pressKey(harness, 'ArrowRight');
   assert.equal(harness.api.effectiveSetting('preview.crt'), false, 'the change applies locally first');
   await harness.api.state.settingsSaveChain;
 
   assert.match(harness.elements.get('es-status-text').textContent, /SETTINGS COULD NOT BE SAVED/);
   assert.equal(harness.api.effectiveSetting('preview.crt'), true);
-  assert.match(settingsRowTexts(harness)[1], /◀ ON ▶/);
+  assert.equal(screenRowTexts(harness)[0], 'CRT PREVIEW EFFECT ◀ ON ▶');
 });
 
-test('ignored settings lines are reported at startup and in Library Health', async () => {
+test('ignored settings lines are reported at startup, in the SETTINGS title and in LIBRARY HEALTH', async () => {
   const harness = createHarness({ settingsText: 'global.made.up=1\nglobal.preview.crt=false\n' });
   await harness.api.loadSettings({ report: true });
   assert.match(harness.elements.get('es-status-text').textContent, /1 SETTINGS LINE WAS IGNORED/);
@@ -2174,11 +2278,11 @@ test('ignored settings lines are reported at startup and in Library Health', asy
 
   harness.api.state.systems = [];
   harness.api.state.detectedSystems = [];
-  await harness.api.showLibraryDiagnostics();
-  const reportText = collectElementText(harness.elements.get('es-sidebar-list'));
-  assert.match(reportText, /SETTINGS/);
-  assert.match(reportText, /1 IGNORED LINE IN settings\/lobby240p\.conf/);
-  assert.match(reportText, /LINE 1: Unknown setting "made\.up"/);
+  await openSettings(harness, 'library-health');
+  const text = screenText(harness);
+  assert.match(text, /SETTINGS · ⚠ 1/);
+  assert.match(text, /1 IGNORED LINE IN settings\/lobby240p\.conf/);
+  assert.match(text, /LINE 1: Unknown setting "made\.up"/);
 });
 
 test('an unusable settings file keeps defaults and says so', async () => {
@@ -2321,66 +2425,62 @@ test('importing exported library data merges it and saves; foreign files are ref
   assert.equal(harness.libraryStateServer.puts.length, putsBefore);
 });
 
-test('the SETTINGS menu offers library data export and import at the global level only', async () => {
+test('SETTINGS offers library data export and import at the global level only', async () => {
   const harness = createHarness({ realLibraryState: true, localStorage: new FakeLocalStorage() });
   harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
   harness.api.state.cache.nes = { games: [game('A', { romPath: ROM_A })], source: 'gamelist', error: null };
   await harness.api.loadLibraryState();
   harness.api.renderSystem(0);
   await flushAsync();
-  await harness.api.showSettingsMenu();
+  await openSettings(harness, 'library-data');
 
-  let rows = settingsRowTexts(harness);
-  assert.match(rows.at(-3), /EXPORT LIBRARY DATA ENTER/);
-  assert.match(rows.at(-2), /IMPORT LIBRARY DATA ENTER/);
-  assert.match(rows.at(-1), /RESET ALL SETTINGS ENTER/);
-  harness.api.adjustActiveSetting(1); // switch to THIS SYSTEM
-  rows = settingsRowTexts(harness);
-  assert.equal(rows.some((row) => /LIBRARY DATA/.test(row)), false);
+  assert.deepEqual(screenRowTexts(harness), ['EXPORT LIBRARY DATA ENTER', 'IMPORT LIBRARY DATA ENTER']);
+  assert.match(screenDetailText(harness), /Save Favorites, play history/);
+  pressKey(harness, 'Tab'); // THIS SYSTEM
+  assert.equal(screenSectionIds(harness).includes('library-data'), false);
+  assert.equal(harness.api.currentSettingsSection().id, 'previews', 'a section the level lacks falls back to the first');
 });
 
 test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', async () => {
   const { harness } = await settingsHarness({ settingsText: 'global.player.shader=crt-geom.glslp\n' });
-  await harness.api.showSettingsMenu();
-  let rows = settingsRowTexts(harness);
-  const index = rows.indexOf('RESET ALL SETTINGS ENTER');
-  assert.ok(index >= 0, rows.join(' | '));
-  harness.api.state.activeDiscoveryIndex = index;
-  harness.api.activateSettingsRow();
-  assert.equal(settingsRowTexts(harness)[index], 'RESET ALL SETTINGS PRESS AGAIN');
+  await openSettings(harness, 'reset');
+  assert.deepEqual(screenRowTexts(harness), ['RESET ALL SETTINGS ENTER']);
+  pressKey(harness, 'Enter');
+  assert.deepEqual(screenRowTexts(harness), ['RESET ALL SETTINGS PRESS AGAIN']);
   assert.deepEqual(harness.settingsServer.resets, [], 'nothing is reset on the first ENTER');
 
-  harness.api.activateSettingsRow();
+  pressKey(harness, 'Enter');
   await harness.api.state.settingsSaveChain;
   assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
   assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-geom.glslp');
   assert.equal(harness.api.effectiveSetting('player.shader', 'gba'), 'crt-zfast');
   assert.match(harness.elements.get('es-status-text').textContent, /BACK TO THE DEFAULTS/);
-  assert.equal(settingsRowTexts(harness)[index], 'RESET ALL SETTINGS ENTER');
+  assert.deepEqual(screenRowTexts(harness), ['RESET ALL SETTINGS ENTER']);
 
-  // THIS SYSTEM resets only its own scope.
-  harness.api.state.activeDiscoveryIndex = 0;
-  harness.api.adjustActiveSetting(1);
-  rows = settingsRowTexts(harness);
-  harness.api.state.activeDiscoveryIndex = rows.indexOf('RESET THIS SYSTEM ENTER');
-  harness.api.activateSettingsRow();
-  harness.api.activateSettingsRow();
+  // THIS SYSTEM resets only its own scope; the section stays.
+  pressKey(harness, 'Tab');
+  assert.equal(harness.api.currentSettingsSection().id, 'reset');
+  assert.deepEqual(screenRowTexts(harness), ['RESET THIS SYSTEM ENTER']);
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
   await harness.api.state.settingsSaveChain;
   assert.deepEqual(harness.settingsServer.resets.at(-1), { level: 'system', systemId: 'nes' });
 });
 
-test('opening SETTINGS from a discovery view disables the stale Favorite button', async () => {
+test('SETTINGS opened from a discovery view keeps the view and offers no game level', async () => {
   const romPath = '/games/roms/nes/A.nes';
   const harness = createHarness({ favoriteKeys: [JSON.stringify(['nes', romPath])], libraryRecords: [] });
   harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
   harness.api.state.cache.nes = { games: [game('A', { romPath })], source: 'gamelist', error: null };
   await harness.api.showDiscoveryGames('favorites');
   await flushAsync();
-  assert.equal(harness.elements.get('es-favorite-btn').disabled, false);
 
-  await harness.api.showSettingsMenu();
-  assert.equal(harness.api.state.activeGame, null);
-  assert.equal(harness.elements.get('es-favorite-btn').disabled, true);
+  await openSettings(harness);
+  assert.equal(harness.api.state.discoveryMode, 'favorites', 'the dimmed sidebar keeps the view');
+  assert.deepEqual(screenLevelTexts(harness), ['GLOBAL *', 'THIS SYSTEM']);
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.equal(harness.api.state.discoveryMode, 'favorites', 'Escape closed SETTINGS only');
 });
 
 test('PLAY passes the EmulatorJS version and runtime selection to the player', async () => {
@@ -2495,41 +2595,37 @@ test('a per-system version is used, and a version without the core blocks PLAY i
 test('the version row lists reference, downloadable and installed versions with their state', async () => {
   const installed = [INSTALLED_423_NES, { version: '4.3.0-pre', label: 'unverified', bytes: 1, sharedComplete: true, cores: [], issues: [] }];
   const harness = await runtimeHarness({ info: runtimeInfo({ installed }) });
-  await harness.api.showSettingsMenu();
-  const rows = settingsRowTexts(harness);
-  const versionRow = rows.findIndex((row) => row.startsWith('EMULATORJS VERSION'));
-  assert.match(rows[versionRow], /◀ 4\.2\.3 ▶/);
-  harness.api.state.activeDiscoveryIndex = versionRow;
-  harness.api.renderSettingsMenu(versionRow);
-  assert.match(settingsHintText(harness), /4\.2\.3: REFERENCE · tested with Lobby240p · 0\.0 MB on disk, 1 cores/);
+  await openSettings(harness, 'emulatorjs');
+  const versionRow = selectScreenRow(harness, /^EMULATORJS VERSION/);
+  assert.match(screenRowTexts(harness)[versionRow], /◀ 4\.2\.3 ▶/);
+  assert.match(screenDetailText(harness), /4\.2\.3: REFERENCE · tested with Lobby240p · 0\.0 MB on disk, 1 cores/);
 
-  harness.api.state.activeDiscoveryIndex = versionRow;
   // Choices run newest first: 4.3.0-pre, 4.2.3, 4.2.1.
-  harness.api.adjustActiveSetting(-1);
+  pressKey(harness, 'ArrowLeft');
   await harness.api.state.settingsSaveChain;
-  assert.match(settingsRowTexts(harness)[versionRow], /◀ 4\.3\.0-pre ▶/);
-  assert.match(settingsHintText(harness), /4\.3\.0-pre: UNVERIFIED · not tested with Lobby240p/);
+  assert.match(screenRowTexts(harness)[versionRow], /◀ 4\.3\.0-pre ▶/);
+  assert.match(screenDetailText(harness), /4\.3\.0-pre: UNVERIFIED · not tested with Lobby240p/);
   assert.match(harness.settingsServer.text, /^global\.emulatorjs\.version=4\.3\.0-pre$/m);
-  harness.api.adjustActiveSetting(-1); // wraps around to the oldest
+  pressKey(harness, 'ArrowLeft'); // wraps around to the oldest
   await harness.api.state.settingsSaveChain;
-  assert.match(settingsRowTexts(harness)[versionRow], /◀ 4\.2\.1 ▶/);
-  assert.match(settingsHintText(harness), /4\.2\.1: NOT INSTALLED/);
+  assert.match(screenRowTexts(harness)[versionRow], /◀ 4\.2\.1 ▶/);
+  assert.match(screenDetailText(harness), /4\.2\.1: NOT INSTALLED/);
 });
 
 test('SETTINGS offers installs with remaining sizes, starts one and reports completion', async () => {
   const info = runtimeInfo({ installed: [] });
   info.downloadable = [{ version: '4.2.3', totalBytes: 9e6, sharedBytes: 1048576, coreBytes: { fceumm: 2097152, ppsspp: 4194304 } }];
   const harness = await runtimeHarness({ info });
-  await harness.api.showSettingsMenu();
-  let rows = settingsRowTexts(harness);
-  assert.ok(rows.some((row) => row === 'INSTALL MY SYSTEMS 3.0 MB'), rows.join(' | '));
+  await openSettings(harness, 'emulatorjs');
+  let rows = screenRowTexts(harness);
+  assert.ok(rows.includes('INSTALL MY SYSTEMS 3.0 MB'), rows.join(' | '));
   assert.ok(rows.includes('INSTALL ALL CORES 7.0 MB'));
 
-  harness.api.state.activeDiscoveryIndex = rows.indexOf('INSTALL MY SYSTEMS 3.0 MB');
-  harness.api.activateSettingsRow();
+  selectScreenRow(harness, /^INSTALL MY SYSTEMS /);
+  pressKey(harness, 'Enter');
   await flushAsync();
   assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.3', scope: 'mine', systems: ['nes'] }]);
-  rows = settingsRowTexts(harness);
+  rows = screenRowTexts(harness);
   assert.ok(rows.includes('INSTALLING 4.2.3 0%'), rows.join(' | '));
 
   harness.runtimeServer.job = { ...harness.runtimeServer.job, status: 'done', doneFiles: 10, doneBytes: 1000 };
@@ -2537,23 +2633,20 @@ test('SETTINGS offers installs with remaining sizes, starts one and reports comp
   harness.runtimeServer.info.downloadable = info.downloadable;
   await harness.api.pollRuntimeInstall();
   assert.match(harness.elements.get('es-status-text').textContent, /EMULATORJS 4\.2\.3 INSTALLED AND VERIFIED — 1 CORE READY/);
-  rows = settingsRowTexts(harness);
+  rows = screenRowTexts(harness);
   assert.ok(rows.includes('INSTALL MY SYSTEMS INSTALLED'), rows.join(' | '));
 });
 
 test('a version Lobby240p cannot download points to a manual install', async () => {
   const harness = await runtimeHarness({ settingsText: 'global.emulatorjs.version=4.3.0-pre\n' });
-  await harness.api.showSettingsMenu();
-  const rows = settingsRowTexts(harness);
-  const index = rows.indexOf('INSTALL 4.3.0-pre MANUAL');
-  assert.ok(index >= 0, rows.join(' | '));
-  harness.api.state.activeDiscoveryIndex = index;
-  harness.api.activateSettingsRow();
+  await openSettings(harness, 'emulatorjs');
+  selectScreenRow(harness, /^INSTALL 4\.3\.0-pre MANUAL$/);
+  pressKey(harness, 'Enter');
   assert.match(harness.elements.get('es-status-text').textContent, /RUNTIME\/EMULATORJS\/4\.3\.0-PRE\//);
   assert.deepEqual(harness.runtimeServer.posts, []);
 });
 
-test('Library Health reports runtimes and which systems are ready for offline play', async () => {
+test('LIBRARY HEALTH reports runtimes and which systems are ready for offline play', async () => {
   const cores = { nes: 'nes', psp: 'psp', dos: 'dos' };
   const tables = { '4.2.3': RUNTIME_TABLE };
   const harness = createHarness({
@@ -2562,9 +2655,9 @@ test('Library Health reports runtimes and which systems are ready for offline pl
   });
   harness.api.state.systems = Object.keys(cores).map((id) => ({ id, hasGamelist: true, hasGames: true }));
   harness.api.state.detectedSystems = [];
-  await harness.api.showLibraryDiagnostics();
+  await openSettings(harness, 'library-health');
 
-  const text = collectElementText(harness.elements.get('es-sidebar-list'));
+  const text = screenText(harness);
   assert.match(text, /SOURCE AUTO · VERSION 4\.2\.3 \(REFERENCE\)/);
   assert.match(text, /4\.2\.3 · REFERENCE · 0\.0 MB · 1 CORES/);
   assert.match(text, /OFFLINE READY: 1 OF 3 SYSTEMS/);
@@ -2574,59 +2667,56 @@ test('Library Health reports runtimes and which systems are ready for offline pl
 
 // ---------- console frames ----------
 
-test('SETTINGS installs the console frames and Library Health reports them', async () => {
+test('SETTINGS installs the console frames and LIBRARY HEALTH reports them', async () => {
   const { harness } = await settingsHarness();
-  await harness.api.showSettingsMenu();
-  let rows = settingsRowTexts(harness);
-  const index = rows.findIndex((row) => /^INSTALL CONSOLE FRAMES \d+\.\d MB$/.test(row));
-  assert.ok(index >= 0, rows.join(' | '));
-  harness.api.state.activeDiscoveryIndex = index;
-  harness.api.renderSettingsMenu(index);
-  assert.match(settingsHintText(harness), /CC BY-NC-SA 4\.0, non-commercial use only/);
+  await openSettings(harness, 'frames');
+  selectScreenRow(harness, /^INSTALL CONSOLE FRAMES \d+\.\d MB$/);
+  assert.match(screenDetailText(harness), /CC BY-NC-SA 4\.0, non-commercial use only/);
 
-  harness.api.activateSettingsRow();
+  pressKey(harness, 'Enter');
   await flushAsync();
   assert.equal(harness.framesServer.posts, 1);
-  rows = settingsRowTexts(harness);
+  let rows = screenRowTexts(harness);
   assert.ok(rows.includes('INSTALLING CONSOLE FRAMES 0%'), rows.join(' | '));
 
   harness.framesServer.job.status = 'done';
   harness.framesServer.installed = Object.keys(JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'frames.json'), 'utf8')).files);
   await harness.api.pollFramesInstall();
   assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE FRAMES INSTALLED AND VERIFIED/);
-  assert.ok(settingsRowTexts(harness).includes('INSTALL CONSOLE FRAMES INSTALLED'));
+  rows = screenRowTexts(harness);
+  assert.ok(rows.includes('INSTALL CONSOLE FRAMES INSTALLED'), rows.join(' | '));
 
+  pressKey(harness, 'Escape');
   harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }, { id: 'mame', hasGamelist: true, hasGames: true }];
   harness.api.state.detectedSystems = [];
-  await harness.api.showLibraryDiagnostics();
-  let text = collectElementText(harness.elements.get('es-sidebar-list'));
+  await openSettings(harness, 'library-health');
+  let text = screenText(harness);
   assert.match(text, /CONSOLE FRAMES/);
   assert.match(text, /1 OF 2 SYSTEMS HAVE A CONSOLE FRAME/);
   assert.match(text, /mame: CRT TV FRAME \(NO CONSOLE PICTURE\)/);
   assert.match(text, /27 PICTURES VERIFIED \(SHA-256\)/);
 
   harness.framesServer.damaged = ['nes.png'];
-  await harness.api.showLibraryDiagnostics(); // closes Library Health
-  await harness.api.showLibraryDiagnostics();
-  text = collectElementText(harness.elements.get('es-sidebar-list'));
+  pressKey(harness, 'h'); // closes LIBRARY HEALTH
+  assert.equal(harness.api.isScreenOpen(), false);
+  pressKey(harness, 'h'); // opens a fresh report
+  await flushAsync(40);
+  text = screenText(harness);
   assert.match(text, /nes\.png: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN/);
 });
 
 test('REMOVE CONSOLE FRAMES deletes the pictures after a second ENTER', async () => {
   const { harness } = await settingsHarness({ framesInstalled: ['nes.png', 'famicom.png'] });
-  await harness.api.showSettingsMenu();
-  let rows = settingsRowTexts(harness);
-  const index = rows.findIndex((row) => row.startsWith('REMOVE CONSOLE FRAMES '));
-  assert.match(rows[index], /REMOVE CONSOLE FRAMES \d+\.\d MB/);
-  harness.api.state.activeDiscoveryIndex = index;
-  harness.api.activateSettingsRow();
-  assert.equal(settingsRowTexts(harness)[index], 'REMOVE CONSOLE FRAMES PRESS AGAIN');
+  await openSettings(harness, 'frames');
+  const index = selectScreenRow(harness, /^REMOVE CONSOLE FRAMES /);
+  assert.match(screenRowTexts(harness)[index], /REMOVE CONSOLE FRAMES \d+\.\d MB/);
+  pressKey(harness, 'Enter');
+  assert.equal(screenRowTexts(harness)[index], 'REMOVE CONSOLE FRAMES PRESS AGAIN');
   assert.equal(harness.framesServer.removed, undefined, 'nothing is removed on the first ENTER');
-  harness.api.activateSettingsRow();
+  pressKey(harness, 'Enter');
   await flushAsync(10);
   assert.equal(harness.framesServer.removed, 1);
-  rows = settingsRowTexts(harness);
-  assert.equal(rows.some((row) => row.startsWith('REMOVE CONSOLE FRAMES')), false);
+  assert.equal(screenRowTexts(harness).some((row) => row.startsWith('REMOVE CONSOLE FRAMES')), false);
   assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE FRAMES WERE REMOVED/);
 });
 
@@ -3073,13 +3163,18 @@ test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise wi
   key('Escape');
 
   key('M');
-  assert.equal(harness.api.state.discoveryMode, 'settings');
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.equal(key('Tab'), true, 'Tab changes the level inside SETTINGS');
+  assert.equal(key('f'), false, 'launcher letters do nothing inside SETTINGS');
+  assert.deepEqual(harness.favoriteCalls, []);
   key('m');
-  assert.equal(harness.api.state.discoveryMode, null, 'M closes SETTINGS again');
+  assert.equal(harness.api.isScreenOpen(), false, 'M closes SETTINGS again');
   key('h');
-  assert.equal(harness.api.state.discoveryMode, 'diagnostics');
+  await flushAsync();
+  assert.equal(harness.api.currentSettingsSection()?.id, 'library-health');
   key('Escape');
   await flushAsync();
+  assert.equal(harness.api.isScreenOpen(), false);
 
   key('f');
   assert.deepEqual(harness.favoriteCalls.map((call) => call.favorite), [true]);
@@ -3089,7 +3184,7 @@ test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise wi
 
   harness.document.activeElement = harness.elements.get('es-search-input');
   assert.equal(key('m'), false, 'letters type into search');
-  assert.equal(harness.api.state.discoveryMode, null);
+  assert.equal(harness.api.isScreenOpen(), false);
 });
 
 test('the help bar context follows the screen', async () => {
@@ -3097,8 +3192,11 @@ test('the help bar context follows the screen', async () => {
   assert.equal(harness.api.helpBarContext(), 'launcher');
   harness.api.stepDiscoveryView(1);
   assert.equal(harness.api.helpBarContext(), 'view');
-  harness.api.showSettingsMenu();
+  harness.api.openSettingsScreen();
   assert.equal(harness.api.helpBarContext(), 'settings');
+  harness.api.selectSettingsSection('library-health');
+  assert.equal(harness.api.helpBarContext(), 'health');
+  harness.api.closeScreen();
   harness.api.backNavigation();
   await flushAsync();
   assert.equal(harness.api.helpBarContext(), 'launcher');

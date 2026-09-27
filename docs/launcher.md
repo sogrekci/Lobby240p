@@ -2,8 +2,8 @@
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
-`system/js/discoveryViews.js`, `system/js/launcher.js`,
-`system/js/input.js`, `system/js/gamepadNavigation.js`,
+`system/js/discoveryViews.js`, `system/js/screenHost.js`,
+`system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
 **Related:** [architecture.md](architecture.md) (script order),
@@ -30,17 +30,40 @@
   wrap-around.
 - The **sidebar** shows the system's game list, filtered by the search box
   (case-insensitive substring of the name). A **view** (RECENT, FAVORITES,
-  MOST PLAYED, NEVER PLAYED, FORGOTTEN, LIBRARY HEALTH, SETTINGS, SAVES)
-  temporarily owns the sidebar; the game panel keeps showing the selected
-  game.
+  MOST PLAYED, NEVER PLAYED, FORGOTTEN, SAVES) temporarily owns the
+  sidebar; the game panel keeps showing the selected game.
+- A **screen** (SETTINGS) covers the right column; see [Screens](#screens).
 - The **game panel** shows the selected game; PLAY is disabled while the
   BIOS check is running or when the system has no core (see
   [bios.md](bios.md)).
 - The **status line** shows messages; a message may carry one action
   (RETRY, SCAN FOLDER…); messages without an action disappear after 5 s.
 
-(Phase 7.0 replaces this layout with the three-column interface shell; see
-[roadmap.md](roadmap.md).)
+(Phase 7.0 continues with a game menu, a save picker, a simpler game panel
+and a clickable help bar; see [roadmap.md](roadmap.md).)
+
+## Screens
+
+A screen is a full view over the right column (the system and game
+panels), managed by `screenHost.js`. SETTINGS is the first
+([settings.md](settings.md#the-settings-screen)); the game menu and the
+save picker follow in Phase 7.0.
+
+- Opening one hides the system and game panels, dims the sidebar and makes
+  it inactive (`#app-view.has-screen`), and stops the preview video and CRT
+  effect (`stopPreviewMedia`); closing it selects the game again, which
+  restarts the preview with the current settings.
+- While a screen is open it owns the input. `handleLauncherKeydown` passes
+  every key to `screenKeydown`, which maps them to commands (arrows,
+  Enter = `primary`, Esc = `back`, PgUp / PgDn = sections, Tab / Shift+Tab
+  = `level`) or to the screen's own letters (SETTINGS: M closes, H goes to
+  LIBRARY HEALTH). The gamepad actions call `screenCommand` first (Select =
+  `select`, Start = `start`, L1 / R1 = sections). A command the screen does
+  not define does nothing: nothing falls through to the launcher.
+- The mouse uses the screen's own buttons and rows. Its buttons take no
+  keyboard focus (`tabIndex = -1`), and Space's keyup is swallowed while a
+  screen is open, so releasing Space never clicks what the mouse touched
+  last (see [lessons-and-studies.md](lessons-and-studies.md)).
 
 ## Shared state and generations
 
@@ -118,15 +141,15 @@ All three input methods call the same semantic operations (`input.js`).
 | Operation | Keyboard | Gamepad (standard mapping) | Mouse |
 |---|---|---|---|
 | Previous / next game or row | ↑ ↓ | D-pad / left stick ↑ ↓ | click a row |
-| Previous / next system (in SETTINGS: change value) | ← → | D-pad / stick ← → | ◀ ▶ |
+| Previous / next system | ← → | D-pad / stick ← → | ◀ ▶ |
 | Play / activate row | Enter | A (0) | PLAY / row |
 | Back (close a view) | Esc | B (1) | the view's button again |
 | Favorite | F | Y (3) | ♥ |
 | Surprise (in SAVES: delete) | R (Del / Backspace / X in SAVES) | X (2) | SURPRISE |
 | Previous / next view | PageUp / PageDown | L1 / R1 (4 / 5) | view buttons |
 | SAVES of the selected game | L | R2 (7) | SAVES |
-| LIBRARY HEALTH (toggle) | H | Select (8) | LIBRARY HEALTH |
-| SETTINGS (toggle) | M | Start (9) | SETTINGS |
+| LIBRARY HEALTH (a SETTINGS section; toggle) | H | Select (8) | — (7.0c: help bar) |
+| SETTINGS (toggle) | M | Start (9) | runtime badge; 7.0c: help bar |
 | Search | / (Esc clears, then leaves) | — | the search box |
 
 Rules:
@@ -137,6 +160,8 @@ Rules:
 - ← → move the caret in the search box instead of changing the system.
 - Views cycle: the game list → RECENT → FAVORITES → MOST PLAYED → NEVER
   PLAYED → FORGOTTEN → back to the game list.
+- Inside a screen the keys are those of the screen (see
+  [Screens](#screens)).
 - Keys are ignored while the splash, the fullscreen prompt or the in-page
   player is up; the player has its own keys (see
   [player-and-frames.md](player-and-frames.md)).
@@ -190,7 +215,7 @@ CRTFilterWebGL (MIT, `system/js/vendor/`) over the preview video:
 ## Styles
 
 - `style.css`: the page frame, splash, fullscreen prompt, help bar.
-- `es.css`: the launcher, views, SETTINGS, the in-page player and the frame
+- `es.css`: the launcher, views, screens (SETTINGS), the in-page player and the frame
   layers.
 - The pixel font is Press Start 2P (`system/fonts/`), with `--body-font`
   as fallback.

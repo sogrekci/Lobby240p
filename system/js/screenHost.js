@@ -1,0 +1,94 @@
+// Screens: full views that cover the right column (the system and game
+// panels), such as SETTINGS. The sidebar stays visible but dimmed and
+// inactive. While a screen is open it owns the input: the keyboard handler
+// and the gamepad actions (input.js) pass semantic commands to it before the
+// launcher sees them, and its own DOM handles the mouse.
+//
+// A screen is an object { id, commands, keys, onClose }:
+//   commands  up, down, left, right, primary, back, previousSection,
+//             nextSection, level (Tab / Shift+Tab: level(±1)), select and
+//             start (the gamepad's Select and Start buttons)
+//   keys      single letters it handles itself, e.g. { m: close }
+// A command the screen does not define does nothing: nothing falls through
+// to the launcher underneath.
+
+const screenHost = { active: null };
+
+function isScreenOpen(id = null) {
+  return !!screenHost.active && (id === null || screenHost.active.id === id);
+}
+
+function openScreen(screen) {
+  if (screenHost.active && screenHost.active !== screen) closeScreen();
+  screenHost.active = screen;
+  // The preview stops behind the screen (it would play unseen, with sound).
+  stopPreviewMedia();
+  if (document.activeElement === el.searchInput) el.searchInput.blur?.();
+  el.screen.hidden = false;
+  el.screen.dataset.screen = screen.id;
+  el.appView?.classList.add('has-screen');
+}
+
+function closeScreen() {
+  const screen = screenHost.active;
+  if (!screen) return;
+  screenHost.active = null;
+  el.screen.hidden = true;
+  el.screen.replaceChildren();
+  delete el.screen.dataset.screen;
+  el.appView?.classList.remove('has-screen');
+  screen.onClose?.();
+  if (state.activeGame && !state.playerOpen) selectGame(state.activeGame, state.systemGeneration);
+  focusLauncherList();
+}
+
+// Runs a command on the open screen. Returns false when no screen is open.
+function screenCommand(command, ...args) {
+  const screen = screenHost.active;
+  if (!screen) return false;
+  screen.commands?.[command]?.(...args);
+  return true;
+}
+
+const SCREEN_KEYS = Object.freeze({
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  Enter: 'primary',
+  Escape: 'back',
+  PageUp: 'previousSection',
+  PageDown: 'nextSection',
+});
+
+// The keyboard while a screen is open. Returns true when a screen is open
+// (the key never reaches the launcher); browser shortcuts with Ctrl, Cmd or
+// Alt keep working.
+function screenKeydown(event) {
+  const screen = screenHost.active;
+  if (!screen) return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return true;
+  if (event.key === 'Tab') {
+    event.preventDefault?.();
+    screenCommand('level', event.shiftKey ? -1 : 1);
+    return true;
+  }
+  const command = SCREEN_KEYS[event.key];
+  if (command) {
+    event.preventDefault?.();
+    screenCommand(command);
+    return true;
+  }
+  const letter = event.key.length === 1 ? event.key.toLowerCase() : null;
+  if (letter && screen.keys?.[letter]) {
+    event.preventDefault?.();
+    screen.keys[letter]();
+  }
+  return true;
+}
+
+// Releasing Space clicks the focused button in browsers; on a screen that
+// would run whatever row or tab the mouse last touched.
+document.addEventListener('keyup', (event) => {
+  if (screenHost.active && event.key === ' ') event.preventDefault?.();
+});

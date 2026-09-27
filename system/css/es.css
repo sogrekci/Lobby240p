@@ -160,19 +160,6 @@
 .es-library-btn:hover:not(:disabled),
 .es-library-btn.active{ color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.2); }
 .es-library-btn:disabled{ cursor: default; opacity: 0.55; }
-.es-health-btn{ grid-column: span 2; }
-
-/* SETTINGS view rows: label on the left, the value (with change arrows) on
-   the right. Inherited values are dimmed. */
-.es-settings-row{
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 13px 12px; font-size: 11px;
-}
-.es-settings-label{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.es-settings-value{ flex: none; color: #fff; }
-.es-settings-value.inherited{ color: var(--card-ink-muted); }
-.es-settings-row:first-child{ margin-bottom: 10px; border: 1px solid rgba(232, 121, 249, 0.35); }
-.es-settings-hint{ font-size: 9px; white-space: pre-line; }
 
 .es-sidebar-list{
   flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
@@ -222,6 +209,91 @@
   border: 1px solid rgba(232, 121, 249, 0.35); background: rgba(255, 255, 255, 0.04);
 }
 .es-diagnostic-toggle:hover, .es-diagnostic-toggle:focus-visible{ border-color: var(--accent-glow); outline: none; }
+
+/* ---------- screens (SETTINGS): cover the right column ---------- */
+#app-view.has-screen .es-system-panel,
+#app-view.has-screen .es-game-panel{ display: none; }
+#app-view.has-screen .es-sidebar{ opacity: 0.45; pointer-events: none; }
+.es-screen{
+  --screen-line: rgba(232, 121, 249, 0.18);
+  --screen-line-strong: rgba(232, 121, 249, 0.55);
+  --screen-muted: #a98bc0;
+  --screen-gold: #ffd166;
+  flex: 1 1 0; min-height: 0; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+  background: var(--panel-bg);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(232, 121, 249, 0.2); border-radius: 8px;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.6);
+}
+.es-screen[hidden]{ display: none; }
+.es-screen-head{
+  display: flex; align-items: center; gap: 18px; padding: 16px 20px;
+  border-bottom: 1px solid var(--screen-line);
+}
+.es-screen-title{ margin: 0; font-size: 15px; font-weight: normal; letter-spacing: 1px; white-space: nowrap; }
+.es-screen-levels{ display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.es-screen-level[data-level="global"], .es-screen-level[data-level="system"]{ flex-shrink: 0; }
+.es-screen-level-logo{ height: 14px; max-width: 90px; margin-right: 8px; object-fit: contain; filter: brightness(0) invert(1); }
+.es-screen-level{
+  flex: 0 1 auto; display: flex; align-items: center; min-width: 0; max-width: 340px; padding: 10px 11px; cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: var(--screen-muted);
+  background: transparent; border: 1px solid var(--screen-line); border-radius: 6px;
+}
+.es-screen-level span{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-screen-level:hover{ color: #fff; border-color: var(--screen-line-strong); }
+.es-screen-level.active{ color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.14); }
+.es-screen-key{ font-size: 9px; color: var(--screen-gold); margin-left: 4px; white-space: nowrap; }
+.es-screen-body{ display: grid; grid-template-columns: 22% 43% minmax(0, 1fr); min-height: 0; }
+.es-screen-sections, .es-screen-rows{
+  list-style: none; margin: 0; padding: 12px 10px; overflow-y: auto; min-height: 0;
+  border-right: 1px solid var(--screen-line);
+}
+.es-screen-section, .es-screen-row{
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 12px; border-radius: 6px; cursor: pointer; line-height: 1.5;
+}
+.es-screen-section{ font-size: 9px; color: var(--screen-muted); }
+.es-screen-section:hover, .es-screen-row:hover{ background: rgba(255, 255, 255, 0.06); }
+.es-screen-section.active, .es-screen-row.active{
+  color: #fff; background: rgba(232, 121, 249, 0.16); outline: 1px solid var(--screen-line-strong);
+}
+.es-screen-count{ color: #6f5a86; }
+.es-screen-row{ font-size: 9px; }
+.es-screen-row-label{ min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.es-screen-row-value{ flex: none; display: flex; align-items: center; gap: 4px; color: #fff; white-space: nowrap; }
+.es-screen-row-value.inherited{ color: #8d76a6; }
+.es-screen-step, .es-screen-run{
+  padding: 4px 5px; border: 0; background: none; cursor: pointer; color: inherit;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px;
+}
+.es-screen-step:hover{ color: var(--screen-gold); }
+.es-screen-run{ color: var(--screen-gold); white-space: nowrap; }
+.es-screen-run:hover{ color: #fff; }
+.es-screen-detail{ padding: 18px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.es-screen-detail-title{ margin: 0; font-size: 11px; font-weight: normal; line-height: 1.6; color: #fff; }
+/* Long explanatory text uses the body font (easier to read than the pixel font). */
+.es-screen-help, .es-screen-source, .es-screen-note, .es-screen-warning, .es-screen-keys{
+  margin: 0; font-family: var(--body-font); line-height: 1.55; text-transform: none;
+}
+.es-screen-help{ font-size: 14px; color: var(--card-ink-muted); }
+.es-screen-source{ font-size: 14px; color: var(--screen-gold); }
+.es-screen-note{ font-size: 13px; color: var(--screen-muted); }
+.es-screen-warning{ font-size: 13px; color: #ff8fa3; }
+.es-screen-keys{ font-size: 12px; color: #8d76a6; margin-top: auto; }
+.es-screen-preview{ margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.es-screen-preview img{
+  display: block; width: 100%; max-width: 480px; aspect-ratio: 4 / 3; object-fit: contain;
+  background: #0c0614; border-radius: 6px;
+}
+/* The shader pictures are 3x renders meant for one image pixel per screen
+   pixel on 2x displays: 480 CSS pixels wide. */
+.es-screen-preview.is-shader img{ object-fit: cover; image-rendering: auto; }
+.es-screen-body.is-report{ grid-template-columns: 22% minmax(0, 1fr); }
+.es-screen-report{ padding: 16px 18px; overflow-y: auto; min-height: 0; }
+.es-screen-report .es-diagnostic-line,
+.es-screen-report .es-diagnostic-detail{ font-family: var(--body-font); font-size: 14px; line-height: 1.55; }
+.es-screen-report .es-diagnostic-heading{ font-size: 11px; }
 
 /* One lightweight status/error surface. Startup, system-loading and popup
    errors share the same visual language; there is no separate modal/toast

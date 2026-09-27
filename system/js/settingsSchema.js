@@ -17,7 +17,10 @@
   'use strict';
 
   const LEVELS = Object.freeze(['global', 'system', 'game']);
-  const CATEGORIES = Object.freeze(['display', 'player', 'saves', 'runtime', 'general']);
+  // The sections of the settings screen (and of the default file), in order.
+  // The screen adds its own sections for actions and reports (library data,
+  // Library Health, reset).
+  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // labels: optional display names for enum values
@@ -53,7 +56,7 @@
       type: 'boolean',
       default: true,
       levels: ['global', 'system'],
-      category: 'display',
+      category: 'previews',
       label: 'CRT preview effect',
       help: 'Apply the WebGL CRT filter to preview videos.',
     },
@@ -62,7 +65,7 @@
       type: 'boolean',
       default: true,
       levels: ['global', 'system'],
-      category: 'display',
+      category: 'previews',
       label: 'Autoplay preview video',
       help: 'Play a game\'s preview video when it is selected.',
     },
@@ -71,7 +74,7 @@
       type: 'boolean',
       default: false,
       levels: ['global'],
-      category: 'display',
+      category: 'previews',
       label: 'Preview video sound',
       help: 'Play preview videos with sound.',
     },
@@ -104,7 +107,7 @@
       labels: { console: 'CONSOLE + TV', 'crt-tv': 'CRT TV', arcade: 'ARCADE CABINET', none: 'NONE' },
       default: 'console',
       levels: ['global', 'system', 'game'],
-      category: 'player',
+      category: 'frames',
       label: 'Frame',
       help: 'The frame drawn around the game screen. CONSOLE + TV shows the system\'s console in front of a TV once the console frames are installed (SETTINGS); arcade systems use the arcade cabinet and other systems the CRT TV.',
     },
@@ -115,7 +118,7 @@
       labels: { auto: 'AUTO', horizontal: 'HORIZONTAL', vertical: 'VERTICAL' },
       default: 'auto',
       levels: ['global', 'system', 'game'],
-      category: 'player',
+      category: 'frames',
       label: 'Arcade monitor',
       help: 'The monitor of the arcade cabinet frame. AUTO turns it for games made for an upright screen once the game starts; set a game to HORIZONTAL or VERTICAL if AUTO picks the wrong one.',
     },
@@ -126,7 +129,7 @@
       labels: { nes: 'NES TV', mastersystem: 'MASTER SYSTEM TV', own: 'EACH SYSTEM\'S OWN TV' },
       default: 'nes',
       levels: ['global', 'system'],
-      category: 'player',
+      category: 'frames',
       label: 'Console frame TV',
       help: 'Which television the CONSOLE + TV frame uses. One TV for every system keeps the size of the screen the same everywhere; the console and its pads always come from the system\'s own picture.',
     },
@@ -139,7 +142,7 @@
       // their own lines in the default file (SYSTEM_DEFAULTS).
       default: 'crt-geom.glslp',
       levels: ['global', 'system', 'game'],
-      category: 'player',
+      category: 'shaders',
       label: 'Game shader',
       help: 'EmulatorJS video shader applied to the running game.',
     },
@@ -169,7 +172,7 @@
       type: 'boolean',
       default: false,
       levels: ['global', 'system'],
-      category: 'player',
+      category: 'saves',
       label: 'Autosave on exit',
       help: 'Leaving a game saves it to its autosave slot (CONTINUE starts from the newest save).',
     },
@@ -199,7 +202,7 @@
       values: ['auto', 'online', 'offline'],
       default: 'auto',
       levels: ['global'],
-      category: 'runtime',
+      category: 'emulatorjs',
       label: 'EmulatorJS source',
       help: 'AUTO uses an installed runtime when it has the core, else the CDN. ONLINE always uses the CDN. OFFLINE never uses the network.',
     },
@@ -208,7 +211,7 @@
       type: 'version',
       default: runtime.REFERENCE_VERSION,
       levels: ['global', 'system'],
-      category: 'runtime',
+      category: 'emulatorjs',
       label: 'EmulatorJS version',
       help: `Version used to run games. ${runtime.REFERENCE_VERSION} is the one Lobby240p is tested with.`,
     },
@@ -217,7 +220,7 @@
       type: 'boolean',
       default: true,
       levels: ['global'],
-      category: 'general',
+      category: 'interface',
       label: 'Fullscreen prompt',
       help: 'Offer fullscreen on the start screen.',
     },
@@ -226,7 +229,7 @@
       type: 'boolean',
       default: true,
       levels: ['global'],
-      category: 'general',
+      category: 'interface',
       label: 'Controls help bar',
       help: 'Show the keys and gamepad buttons of the current screen at the bottom.',
     },
@@ -236,7 +239,7 @@
       values: ['en'],
       default: 'en',
       levels: ['global'],
-      category: 'general',
+      category: 'interface',
       label: 'Language',
       help: 'Interface language.',
     },

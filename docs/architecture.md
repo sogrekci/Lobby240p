@@ -158,7 +158,8 @@ after another in the global scope, in the order of `index.html`:
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
    `savesClient.js`, `consoleFrames.js`.
 2. Launcher scripts: `appState.js`, `libraryData.js`, `systemView.js`,
-   `gamePanel.js`, `discoveryViews.js`, `settingsView.js`,
+   `gamePanel.js`, `discoveryViews.js`, `libraryHealth.js`,
+   `screenHost.js`, `settingsView.js`, `settingsScreen.js`,
    `runtimeState.js`, `frameState.js`, `saveViews.js`, `playerHost.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
 3. Independent: `splash.js`, then `crtVideoEffect.js` (an ES module).

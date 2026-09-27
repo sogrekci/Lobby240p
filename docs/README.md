@@ -26,8 +26,8 @@ the document is a bug.
 | [server-and-api.md](server-and-api.md) | The zero-dependency Node server: static serving, headers, every `/api/…` endpoint with its requests, responses and limits. |
 | [security.md](security.md) | The security model: loopback only, path containment and the no-symlink rule, the data areas, content security for offline play. |
 | [library.md](library.md) | Library discovery: system folders and IDs, gamelists, the fallback scan and ROM policy, media, game identity, library state (Favorites, history), discovery views, Library Health. |
-| [launcher.md](launcher.md) | The browser application: the ordered launcher scripts, shared state and generations, input (keyboard, gamepad, mouse), the help bar, the splash screen, the preview CRT effect. |
-| [settings.md](settings.md) | The settings file format, the schema, levels and resolution, system defaults, the SETTINGS menu, reset, and how to add a setting. |
+| [launcher.md](launcher.md) | The browser application: the ordered launcher scripts, shared state and generations, screens, input (keyboard, gamepad, mouse), the help bar, the splash screen, the preview CRT effect. |
+| [settings.md](settings.md) | The settings file format, the schema, levels and resolution, system defaults, the SETTINGS screen (sections, levels, previews, Library Health), reset, and how to add a setting. |
 | [player-and-frames.md](player-and-frames.md) | The in-page player: layouts, fullscreen, exit and pause, and the frames: console + TV pictures in layers, handhelds, the Nintendo DS, the arcade cabinet, the CRT TV. |
 | [saves.md](saves.md) | Save states and save files: storage layout, API, the in-game hooks, CONTINUE and the SAVES list. |
 | [bios.md](bios.md) | BIOS verification: the manifest, the ZIP reader, the checks, the Library Health report and the badge. |

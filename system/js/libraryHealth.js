@@ -1,0 +1,264 @@
+// LIBRARY HEALTH: a read-only report on the library, built on demand when the
+// LIBRARY HEALTH section of the settings screen opens (settingsScreen.js
+// shows it and owns its async generation). It checks gamelists, scanned
+// folders, media, BIOS files, EmulatorJS runtimes, console frames and the
+// settings file; it never reads ROM contents or changes anything.
+
+function emptyDiagnosticMedia() {
+  return {
+    gamesWithoutArtwork: 0,
+    gamesWithoutVideo: 0,
+    missingReferences: { image: 0, thumbnail: 0, marquee: 0, video: 0 },
+  };
+}
+
+async function analyzeDiagnosticMedia(games, pathsAreKnownPresent = false) {
+  const media = emptyDiagnosticMedia();
+  const fields = LobbyLibraryDiagnostics.MEDIA_FIELDS;
+  const paths = games.flatMap((game) => fields.map((field) => game[field]).filter(Boolean));
+  const exists = pathsAreKnownPresent ? null : await checkExistingPaths(paths);
+  const isPresent = (path) => !!path && (pathsAreKnownPresent || exists[path] === true);
+
+  for (const game of games) {
+    const artworkPresent = ['image', 'thumbnail', 'marquee'].some((field) => isPresent(game[field]));
+    if (!artworkPresent) media.gamesWithoutArtwork++;
+    if (!isPresent(game.video)) media.gamesWithoutVideo++;
+    if (!pathsAreKnownPresent) {
+      for (const field of fields) {
+        if (game[field] && exists[game[field]] !== true) media.missingReferences[field]++;
+      }
+    }
+  }
+  return media;
+}
+
+async function analyzeGamelistSystem(system, info) {
+  const systemUrlBase = `/games/roms/${system.id}`;
+  const response = await fetch(`${systemUrlBase}/gamelist.xml`);
+  if (!response.ok) throw createLoadError('gamelist-http', `HTTP ${response.status}`);
+  const parsed = parseGamelist(await response.text(), systemUrlBase);
+  const romExists = await checkExistingPaths(parsed.map((game) => game.romPath));
+  const currentGames = parsed.filter((game) => game.romPath && romExists[game.romPath] === true);
+  return {
+    id: system.id,
+    label: info.label,
+    core: info.core,
+    status: 'ok',
+    gamesCount: currentGames.length,
+    ignoredFiles: 0,
+    unsupportedFiles: 0,
+    missingRoms: parsed.length - currentGames.length,
+    media: await analyzeDiagnosticMedia(currentGames),
+  };
+}
+
+async function analyzeScannedSystem(system, info) {
+  const cached = state.cache[system.id];
+  let entry = cached ? await Promise.resolve(cached) : null;
+  if (!entry || entry.error || !entry.scanDiagnostics) {
+    const scan = await requestSystemScan(system.id);
+    entry = { games: scan.games, source: 'scan', error: null, scanDiagnostics: scan.diagnostics };
+    if (state.systems.some((candidate) => candidate.id === system.id)) state.cache[system.id] = entry;
+  }
+  return {
+    id: system.id,
+    label: info.label,
+    core: info.core,
+    status: 'ok',
+    gamesCount: entry.games.length,
+    ignoredFiles: entry.scanDiagnostics.ignoredFiles,
+    unsupportedFiles: entry.scanDiagnostics.unsupportedFiles,
+    missingRoms: 0,
+    media: await analyzeDiagnosticMedia(entry.games, true),
+  };
+}
+
+async function analyzeDiagnosticSystem(system) {
+  const info = getSystemInfo(system.id);
+  try {
+    return system.hasGamelist
+      ? await analyzeGamelistSystem(system, info)
+      : await analyzeScannedSystem(system, info);
+  } catch (error) {
+    return {
+      id: system.id,
+      label: info.label,
+      core: info.core,
+      status: 'error',
+      gamesCount: 0,
+      error: system.hasGamelist
+        ? 'GAMELIST UNAVAILABLE OR MALFORMED'
+        : 'FOLDER SCAN UNAVAILABLE',
+      media: emptyDiagnosticMedia(),
+    };
+  }
+}
+
+// The server's BIOS report (/api/bios); null when it cannot be read.
+async function analyzeDiagnosticBios() {
+  try {
+    return await readJsonResponse(await fetch('/api/bios'), 'BIOS check');
+  } catch (error) {
+    console.error('BIOS check failed:', error);
+    return null;
+  }
+}
+
+const BIOS_STATUS_TEXT = Object.freeze({
+  missing: 'MISSING',
+  unreadable: 'UNREADABLE',
+  incomplete: 'INCOMPLETE',
+  partial: 'PARTIAL',
+  'unknown-version': 'UNKNOWN VERSION',
+  present: 'OK',
+});
+const BIOS_MEMBER_TEXT = Object.freeze({
+  ok: 'OK', 'unknown-version': 'UNKNOWN VERSION', unchecked: 'PRESENT (NO CHECKSUM)', missing: 'MISSING', unreadable: 'UNREADABLE',
+});
+
+function biosLibraryLine(entry) {
+  const status = entry.status === 'missing'
+    ? `${entry.required ? 'REQUIRED' : 'OPTIONAL'} BIOS MISSING`
+    : `${BIOS_STATUS_TEXT[entry.status]}${entry.required || entry.status === 'present' ? '' : ' (OPTIONAL)'}`;
+  return `${entry.label} · ${entry.file}: ${status}${entry.notes.length ? ` — ${entry.notes.join('; ')}` : ''}`;
+}
+
+// "Your library" is always shown; "all systems" is one line that expands
+// (click, Enter or A while the LIBRARY HEALTH section is open).
+function appendBiosDiagnostics(root, bios) {
+  if (bios.error) {
+    appendDiagnosticSection(root, 'BIOS', ['THE BIOS CHECK FAILED — CHECK THE SERVER.']);
+    return;
+  }
+  const headline = bios.library.length === 0
+    ? 'NO SYSTEM IN YOUR LIBRARY USES BIOS FILES'
+    : bios.needsAttention > 0
+      ? `⚠ ${bios.needsAttention} ${bios.needsAttention === 1 ? 'SYSTEM NEEDS' : 'SYSTEMS NEED'} BIOS FILES`
+      : 'BIOS FOR YOUR GAMES: NOTHING REQUIRED IS MISSING';
+  appendDiagnosticSection(root, 'BIOS · YOUR LIBRARY', [headline], bios.library.map(biosLibraryLine));
+
+  const section = document.createElement('section');
+  section.className = 'es-diagnostic-section';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'es-diagnostic-toggle';
+  toggle.id = 'es-bios-all-toggle';
+  toggle.setAttribute('aria-expanded', state.biosAllExpanded ? 'true' : 'false');
+  // (The pixel font has no triangle arrows, hence SHOW / HIDE.)
+  toggle.textContent = `ALL SYSTEMS: ${bios.filesPresent} OF ${bios.files.length} BIOS FILES PRESENT · ${state.biosAllExpanded ? 'HIDE' : 'SHOW'}`;
+  toggle.addEventListener('click', toggleBiosAllSystems);
+  section.appendChild(toggle);
+  if (state.biosAllExpanded) {
+    for (const file of bios.files) {
+      const line = document.createElement('p');
+      line.className = 'es-diagnostic-line';
+      // A present file can still be incomplete for one system (nes.zip without
+      // disksys.rom is fine for NES, not for the Disk System).
+      const statuses = file.status === 'missing'
+        ? `${file.systems.map((system) => system.label).join(', ')}: MISSING`
+        : file.systems.map((system) => `${system.label}: ${BIOS_STATUS_TEXT[system.status]}`).join(' · ');
+      line.textContent = `${file.file} · ${statuses}${file.caseVariant ? ` (FOUND AS ${file.caseVariant})` : ''}`;
+      section.appendChild(line);
+      if (file.status === 'missing' || file.kind === 'file') continue;
+      for (const member of file.members) {
+        const detail = document.createElement('p');
+        detail.className = 'es-diagnostic-detail';
+        detail.textContent = `${member.name}: ${BIOS_MEMBER_TEXT[member.status]}`;
+        section.appendChild(detail);
+      }
+    }
+  }
+  root.appendChild(section);
+
+  if (bios.hints.length) appendDiagnosticSection(root, 'BIOS HINTS', [], bios.hints);
+}
+
+// The expander of the "all systems" BIOS list.
+function toggleBiosAllSystems() {
+  state.biosAllExpanded = !state.biosAllExpanded;
+  refreshSettingsScreen({ keepReportScroll: true });
+  document.getElementById('es-bios-all-toggle')?.focus?.({ preventScroll: true });
+}
+
+// "1 GAME", "2 GAMES": count + noun, singular for one.
+function countOf(count, singular, plural = `${singular}S`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function appendDiagnosticSection(root, heading, lines, details = []) {
+  const section = document.createElement('section');
+  section.className = 'es-diagnostic-section';
+  const title = document.createElement('h3');
+  title.className = 'es-diagnostic-heading';
+  title.textContent = heading;
+  section.appendChild(title);
+  for (const line of lines) {
+    const paragraph = document.createElement('p');
+    paragraph.className = 'es-diagnostic-line';
+    paragraph.textContent = line;
+    section.appendChild(paragraph);
+  }
+  for (const detailText of details) {
+    const detail = document.createElement('p');
+    detail.className = 'es-diagnostic-detail';
+    detail.textContent = detailText;
+    section.appendChild(detail);
+  }
+  root.appendChild(section);
+}
+
+// Collects the report: every detected system (onProgress(done, total) after
+// each), the BIOS check, and fresh settings, runtime and frame information.
+async function collectLibraryHealth(onProgress = null) {
+  const systems = (state.detectedSystems.length ? state.detectedSystems : state.systems).slice();
+  let completed = 0;
+  onProgress?.(0, systems.length);
+  const systemResults = await Promise.all(systems.map(async (system) => {
+    const result = await analyzeDiagnosticSystem(system);
+    onProgress?.(++completed, systems.length);
+    return result;
+  }));
+  const biosReport = await analyzeDiagnosticBios();
+  // The "all systems" BIOS list names systems that are not in the library;
+  // their display names are loaded like the library's own.
+  const biosSystemIds = Object.keys(biosReport?.systems || {})
+    .flatMap((id) => getSystemInfo(id).aliases || [id]);
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo().then(loadFrameVerification), loadSystemLabels(biosSystemIds)]);
+  return LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
+    biosKeyFor: (id) => getSystemInfo(id).biosKey || id,
+    labelFor: (id) => getSystemInfo(id).label,
+  });
+}
+
+// The report as a DOM tree.
+function renderLibraryHealth(report) {
+  const root = document.createElement('div');
+  root.className = 'es-diagnostics';
+  appendDiagnosticSection(root, 'SYSTEMS', [
+    `${report.systems.detected} DETECTED`,
+    `${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE`,
+  ], report.systems.errorSystems.map((system) => `${system.label}: ${system.message}`));
+  appendDiagnosticSection(root, 'ROM CHECK', [
+    countOf(report.roms.playableGames, 'PLAYABLE GAME'),
+    `${countOf(report.roms.ignoredFiles, 'IGNORED FILE')} · ${countOf(report.roms.unsupportedFiles, 'UNSUPPORTED FILE')}`,
+  ]);
+  appendDiagnosticSection(root, 'MISSING ROMS', [
+    report.missingRoms.total === 0 ? 'NO BROKEN GAMELIST ROM REFERENCES' : countOf(report.missingRoms.total, 'MISSING GAMELIST ENTRY', 'MISSING GAMELIST ENTRIES'),
+  ], report.missingRoms.systems.map((system) => `${system.label}: ${system.count} MISSING`));
+  const brokenMediaRefs = Object.values(report.media.missingReferences).reduce((sum, value) => sum + value, 0);
+  appendDiagnosticSection(root, 'MEDIA', [
+    `${countOf(report.media.gamesWithoutArtwork, 'GAME')} WITHOUT PREVIEW ART`,
+    `${countOf(report.media.gamesWithoutVideo, 'GAME')} WITHOUT VIDEO · ${countOf(brokenMediaRefs, 'BROKEN MEDIA REFERENCE')}`,
+  ], brokenMediaRefs === 0 ? [] : [
+    `IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`,
+    `MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`,
+  ]);
+  appendBiosDiagnostics(root, report.bios);
+  appendDiagnosticSection(root, 'UNSUPPORTED', [
+    report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`,
+  ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
+  appendRuntimeDiagnostics(root);
+  appendFrameDiagnostics(root);
+  appendSettingsDiagnostics(root);
+  return root;
+}

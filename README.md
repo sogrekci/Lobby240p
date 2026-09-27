@@ -81,21 +81,25 @@ overwritten.
 
 ### Settings
 
-**SETTINGS** opens in the sidebar. Up/Down select a row, Left/Right or Enter
-change it, Escape (or BACK) leaves. The first row chooses what you are
-editing:
+**SETTINGS** (M, or Start on a gamepad) opens over the right side of the
+launcher. The tabs at the top choose what you are editing (Tab, or Select on
+a gamepad):
 
 - **GLOBAL** — all systems;
-- **SYSTEM** — only the current system; each value can also be **INHERIT**,
-  which falls back to the global value;
-- **GAME** — only the selected game, for the settings that support it.
+- **THIS SYSTEM** — only the current system; a value you have not set here
+  shows, dimmed, the value it inherits and where from (for example
+  `OFF · GLOBAL`); choosing that first value again removes your setting;
+- **THIS GAME** — only the selected game, for the settings that support it.
 
-Available settings: CRT preview effect, preview autoplay, preview sound,
-EmulatorJS source and version (see [EmulatorJS](#emulatorjs)), the player
-settings (see [Playing](#playing)), the fullscreen prompt on the start
-screen, and interface language. Changes apply
-immediately. The install rows for EmulatorJS runtimes and the library-data
-export/import rows are in SETTINGS too.
+The settings are grouped in sections on the left: PREVIEWS, PLAYER, FRAMES,
+SHADERS, SAVES, EMULATORJS, INTERFACE, LIBRARY DATA, LIBRARY HEALTH and
+RESET (PageUp/PageDown, or L1/R1). Up/Down select a row, Left/Right or
+Enter change it; with the mouse, click ◀ or ▶. The panel on the right
+explains the selected setting, says where its value comes from, and shows
+a picture of frames and shaders. Changes are saved immediately; Escape (or
+M, B, Start) closes SETTINGS. The install rows for EmulatorJS runtimes and
+console frames and the library-data export/import rows are in their
+sections.
 
 Settings are saved in `settings/lobby240p.conf`, a Batocera-style text file
 you can also edit by hand while Lobby240p is not running:
@@ -134,7 +138,9 @@ second Enter. Favorites, play history, saves and downloads are not touched.
 
 ### Library Health
 
-**Library Health** is a read-only, on-demand diagnostics view. It reports:
+**Library Health** is a read-only, on-demand diagnostics report, a section
+of SETTINGS (press **H**, or Select on a gamepad, to go straight to it). It
+reports:
 
 - detected, playable, empty and unavailable systems;
 - playable games and files ignored by fallback ROM scanning;
@@ -479,14 +485,15 @@ generator. Their edges fade into the background.
 - Press **/** to focus search. Arrow Left/Right keep normal caret behavior while
   the search field owns focus.
 - Press **Escape** to clear search, return focus to the game list, or leave a
-  discovery/health/settings view.
+  discovery view or SETTINGS.
 - **PageUp/PageDown** step through the library views: all games → RECENT →
   FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN.
-- **M** opens or closes SETTINGS, **H** LIBRARY HEALTH, **L** the selected
+- **M** opens or closes SETTINGS, **H** its LIBRARY HEALTH section, **L** the selected
   game's SAVES, **F** toggles Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
   search and together with Ctrl/Cmd/Alt, and avoid the keys games commonly
   use (A S D Z X C).
-- In **SETTINGS**, Up/Down select a row and Left/Right or Enter change it.
+- In **SETTINGS**, Up/Down select a row, Left/Right or Enter change it,
+  PageUp/PageDown change the section and Tab the level.
 - On the start screen, **Enter** or **Space** enters; in the fullscreen
   question Up/Down choose and Enter confirms.
 - All library actions and PLAY remain ordinary focusable buttons.
@@ -503,13 +510,16 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - D-pad or left stick **Up/Down**: game/discovery selection
 - D-pad or left stick **Left/Right**: previous/next system (in SETTINGS:
   change the selected value)
+- In SETTINGS: **L1/R1** change the section, **Select** the level, **B** or
+  **Start** close
 - **A / Cross** (button 0): primary action / PLAY
-- **B / Circle** (button 1): back from discovery/health/settings mode
+- **B / Circle** (button 1): back from a discovery view or SETTINGS
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
 - **L1 / R1** (buttons 4, 5): previous/next library view
 - **R2** (button 7): the selected game's SAVES (in SAVES, **X** deletes)
-- **Select** (button 8): LIBRARY HEALTH; **Start** (button 9): SETTINGS
+- **Select** (button 8): SETTINGS on its LIBRARY HEALTH section; **Start**
+  (button 9): SETTINGS
 - On the start screen: Up/Down choose, **A** confirms or enters. Browsers do
   not let a gamepad switch to fullscreen; press Enter, click, or use the
   browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).

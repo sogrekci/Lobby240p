@@ -173,6 +173,20 @@ function playPreviewVideo(game, mediaGeneration, { crt, audio }) {
   start(!el.gameVideo.muted);
 }
 
+// Stops the preview (video, sound, CRT effect) and releases the video's
+// media; the next selectGame starts it again.
+function stopPreviewMedia() {
+  ++state.mediaGeneration;
+  setPreviewSoundBlocked(false);
+  el.gameVideo.onended = null;
+  el.gameVideo.onerror = null;
+  el.gameVideo.pause();
+  window.CRTVideoEffect?.detach();
+  el.gameVideo.removeAttribute('src');
+  el.gameVideo.load();
+  el.gameVideo.classList.remove('visible');
+}
+
 function selectGame(game, systemGeneration = state.systemGeneration) {
   if (!game) { clearGamePanel(); return; }
   const currentSystem = state.systems[state.currentIndex];
@@ -190,7 +204,8 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   // The library may finish loading beneath the entry artwork, but media decode,
   // autoplay, and CRT work wait until the user actually enters the launcher.
   // The lobby:entered handler below resumes this same generation-owned path.
-  if (!isLauncherInputBlocked()) {
+  // A screen (e.g. SETTINGS) covers the panel; closing it selects again.
+  if (!isLauncherInputBlocked() && !isScreenOpen()) {
     // When a video exists (and autoplay is on) it is shown immediately instead
     // of the image and plays once to the end (no loop); when it ends or fails
     // to load, the image is shown and stays.

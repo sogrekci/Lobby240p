@@ -1,10 +1,9 @@
 // Settings: the client copy of settings/lobby240p.conf, effective-value
-// lookups used by the rest of the launcher, and the SETTINGS view. The view
-// temporarily owns the sidebar like the discovery modes (discoveryMode =
-// 'settings'): Up/Down select a row, Left/Right or Enter/A change its value,
-// Escape/B/BACK leave. The first row picks the level being edited (GLOBAL,
-// THIS SYSTEM, THIS GAME). Every change is saved immediately through
-// PUT /api/settings; the menu is generated from LobbySettingsSchema.
+// lookups used by the rest of the launcher, and the data side of the
+// SETTINGS screen (settingsScreen.js draws it): the values a setting cycles
+// through, what a row shows at a level, saving, reset, and library data
+// export / import. Every change is saved immediately through PUT
+// /api/settings.
 
 const FULLSCREEN_PROMPT_CACHE_KEY = 'lobby240p_skip_fullscreen_prompt';
 
@@ -84,9 +83,11 @@ function effectiveSetting(key, systemId = null, romPath = null) {
   return resolved[key]?.value;
 }
 
-// ---------- SETTINGS view ----------
+// ---------- levels and scopes ----------
 
-function settingsMenuScope(level, context = state.settingsMenu.context) {
+// The level being edited: GLOBAL, SYSTEM (the current system) or GAME (the
+// selected game). `context` is { systemId, systemLabel, gamePath, gameName }.
+function settingsScope(level, context) {
   if (level === 'system') return { level, systemId: context.systemId, gamePath: null };
   if (level === 'game') return { level, systemId: context.systemId, gamePath: context.gamePath };
   return { level: 'global', systemId: null, gamePath: null };
@@ -108,44 +109,8 @@ function settingsLevelsFor(context) {
   return levels;
 }
 
-function settingsLevelLabel(level, context) {
-  if (level === 'system') return `SYSTEM · ${context.systemLabel}`;
-  if (level === 'game') return `GAME · ${context.gameName}`;
-  return 'GLOBAL · ALL SYSTEMS';
-}
-
 function libraryDataActionsAvailable() {
   return typeof LobbyLibraryState.mergeStates === 'function' && typeof LobbyLibraryState.load === 'function';
-}
-
-function settingsMenuRows() {
-  const { level } = state.settingsMenu;
-  const rows = [
-    { type: 'level' },
-    ...LobbySettingsSchema.DEFINITIONS
-      .filter((definition) => definition.levels.includes(level))
-      .map((definition) => ({ type: 'setting', definition })),
-    ...runtimeInstallRows(level, state.settingsMenu.context),
-    ...frameInstallRows(level),
-  ];
-  if (level === 'global' && libraryDataActionsAvailable()) {
-    rows.push(
-      {
-        type: 'action',
-        label: 'EXPORT LIBRARY DATA',
-        help: 'Save Favorites, play history and the last selection as a JSON file.',
-        run: exportLibraryData,
-      },
-      {
-        type: 'action',
-        label: 'IMPORT LIBRARY DATA',
-        help: 'Merge an exported file into this library. Nothing is removed: play counts keep the larger value and Favorites are combined.',
-        run: importLibraryData,
-      },
-    );
-  }
-  rows.push(settingsResetRow(level));
-  return rows;
 }
 
 // ---------- reset to defaults ----------
@@ -171,7 +136,7 @@ const SETTINGS_RESET_ROWS = {
 
 // A reset needs a second ENTER within SETTINGS_RESET_CONFIRM_MS.
 function settingsResetConfirming(level) {
-  const pending = state.settingsMenu?.confirmReset;
+  const pending = state.settingsScreen?.confirmReset;
   return !!pending && pending.level === level && pending.until > Date.now();
 }
 
@@ -188,17 +153,18 @@ function settingsResetRow(level) {
 }
 
 function resetSettingsLevel(level) {
-  const menu = state.settingsMenu;
+  const screen = state.settingsScreen;
+  if (!screen) return state.settingsSaveChain;
   if (!settingsResetConfirming(level)) {
-    menu.confirmReset = { level, until: Date.now() + SETTINGS_RESET_CONFIRM_MS };
-    renderSettingsMenu(state.activeDiscoveryIndex);
+    screen.confirmReset = { level, until: Date.now() + SETTINGS_RESET_CONFIRM_MS };
+    refreshSettingsScreen();
     setTimeout(() => {
-      if (state.settingsMenu === menu && !settingsResetConfirming(level)) renderSettingsMenu(state.activeDiscoveryIndex);
+      if (state.settingsScreen === screen && !settingsResetConfirming(level)) refreshSettingsScreen();
     }, SETTINGS_RESET_CONFIRM_MS + 50);
     return state.settingsSaveChain;
   }
-  menu.confirmReset = null;
-  const scope = settingsMenuScope(level);
+  screen.confirmReset = null;
+  const scope = settingsScope(level, screen.context);
   const body = { level: scope.level };
   if (scope.systemId) body.systemId = scope.systemId;
   if (scope.gamePath) body.gamePath = scope.gamePath;
@@ -254,187 +220,34 @@ function explicitSettingValue(key, scope) {
   return value;
 }
 
-// What the row shows: the value set at this level, or the inherited one.
-function settingRowState(definition) {
-  const { level, context } = state.settingsMenu;
-  const scope = settingsMenuScope(level);
+// What a row shows at a level: the value set there, or the value it
+// inherits and where from (source: default, global or system). `current` is
+// the value the row's choices step from (null = inherit).
+function settingRowState(definition, level, context) {
+  const scope = settingsScope(level, context);
   const explicit = explicitSettingValue(definition.key, scope);
-  if (explicit !== undefined) return { current: explicit, text: formatSettingDisplay(definition, explicit), inherited: false };
-
+  if (explicit !== undefined) {
+    return { current: explicit, value: explicit, text: formatSettingDisplay(definition, explicit), inherited: false, source: level };
+  }
   const entries = state.settings.entries.filter((entry) => !sameSettingsScope(entry.scope, scope));
   const resolved = LobbySettingsSchema.resolveSettings(entries, {
     systemId: level === 'global' ? null : context.systemId,
     gamePath: level === 'game' ? context.gamePath : null,
   })[definition.key];
   const text = formatSettingDisplay(definition, resolved.value);
-  if (level === 'global') return { current: resolved.value, text, inherited: false };
-  return { current: null, text: `INHERIT · ${text}`, inherited: true };
+  if (level === 'global') return { current: resolved.value, value: resolved.value, text, inherited: false, source: resolved.source };
+  return { current: null, value: resolved.value, text, inherited: true, source: resolved.source };
 }
 
-function createSettingsRow(index, label, valueText, { inherited = false, help = '', adjustable = true } = {}) {
-  const row = document.createElement('div');
-  row.className = 'es-game-row es-discovery-row es-settings-row';
-  row.id = `es-settings-option-${state.systemGeneration}-${index}`;
-  row.setAttribute('role', 'option');
-  row.setAttribute('aria-selected', 'false');
-  row.setAttribute('tabindex', '-1');
-  row.setAttribute('aria-label', `${label}: ${valueText}`);
-  row.title = help ? `${label} — ${help}` : label;
-
-  const labelNode = document.createElement('span');
-  labelNode.className = 'es-settings-label';
-  labelNode.textContent = label;
-  const valueNode = document.createElement('span');
-  valueNode.className = inherited ? 'es-settings-value inherited' : 'es-settings-value';
-  valueNode.textContent = adjustable ? `◀ ${valueText} ▶` : valueText;
-  row.appendChild(labelNode);
-  row.appendChild(valueNode);
-
-  row.addEventListener('click', () => {
-    state.activeDiscoveryIndex = index;
-    setActiveListRow(index);
-    updateSettingsHint();
-    activateSettingsRow();
-  });
-  return row;
-}
-
-function settingsTitle() {
-  const { readError, issues } = state.settings;
-  if (readError) return 'SETTINGS · ⚠ FILE';
-  return issues.length > 0 ? `SETTINGS · ⚠ ${issues.length}` : 'SETTINGS';
-}
-
-function renderSettingsMenu(activeIndex = 0) {
-  if (state.discoveryMode !== 'settings' || !state.settingsMenu) return;
-  const { level, context } = state.settingsMenu;
-  const rows = settingsMenuRows();
-
-  el.sidebarTitle.textContent = settingsTitle();
-  el.sidebarList.setAttribute('role', 'listbox');
-  el.sidebarList.setAttribute('aria-label', DISCOVERY_MODES.settings.ariaLabel);
-  el.sidebarList.innerHTML = '';
-  state.discoveryEntries = rows;
-
-  rows.forEach((row, index) => {
-    if (row.type === 'level') {
-      const adjustable = settingsLevelsFor(context).length > 1;
-      el.sidebarList.appendChild(createSettingsRow(index, 'EDITING', settingsLevelLabel(level, context), {
-        help: 'Choose which level these settings apply to.',
-        adjustable,
-      }));
-      return;
-    }
-    if (row.type === 'action') {
-      el.sidebarList.appendChild(createSettingsRow(index, row.label, row.value || 'ENTER', { help: row.help, adjustable: false }));
-      return;
-    }
-    const rowState = settingRowState(row.definition);
-    el.sidebarList.appendChild(createSettingsRow(index, row.definition.label.toUpperCase(), rowState.text, {
-      inherited: rowState.inherited,
-      help: row.definition.help,
-      adjustable: settingChoices(row.definition, level) !== null,
-    }));
-  });
-
-  const hint = document.createElement('p');
-  hint.className = 'es-sidebar-hint es-settings-hint';
-  hint.id = 'es-settings-hint';
-  el.sidebarList.appendChild(hint);
-
-  state.activeDiscoveryIndex = Math.max(0, Math.min(rows.length - 1, activeIndex));
-  setActiveListRow(state.activeDiscoveryIndex);
-  updateSettingsHint();
-}
-
-function updateSettingsHint() {
-  if (state.discoveryMode !== 'settings') return;
-  const hint = el.sidebarList.children[el.sidebarList.children.length - 1];
-  if (!hint || hint.id !== 'es-settings-hint') return;
-  const row = state.discoveryEntries[state.activeDiscoveryIndex];
-  const lines = [];
-  if (row?.type === 'setting') {
-    lines.push(row.definition.help);
-    if (row.definition.type === 'version') {
-      const { level, context } = state.settingsMenu;
-      lines.push(versionHint(effectiveSetting('emulatorjs.version', level === 'global' ? null : context.systemId)
-        || state.runtime.reference));
-    }
-  }
-  else if (row?.type === 'action') lines.push(row.help);
-  else if (row?.type === 'level') lines.push('Choose which level these settings apply to.');
-  lines.push(row?.type === 'action' ? 'ENTER RUN · ESC BACK' : '◀ ▶ / ENTER CHANGE · ESC BACK');
-  if (state.settings.readError) lines.push(`⚠ ${state.settings.readError}`);
-  else if (state.settings.issues.length > 0) lines.push('⚠ SOME LINES IN settings/lobby240p.conf ARE IGNORED — SEE LIBRARY HEALTH.');
-  hint.textContent = lines.join('\n');
-}
-
-async function showSettingsMenu() {
-  if (state.discoveryMode === 'settings') {
-    exitDiscoveryMode();
-    return;
-  }
-  const system = state.systems[state.currentIndex] || null;
-  const romPath = state.activeGame?.romPath || null;
-  const context = {
-    systemId: system?.id || null,
-    systemLabel: system ? getSystemInfo(system.id).label : null,
-    gamePath: system && romPath ? LobbySettingsSchema.gamePathFor(system.id, romPath) : null,
-    gameName: state.activeGame?.name || null,
-  };
-
-  // Settings is a sidebar owner like the discovery views: late system loads
-  // must not overwrite it. The game panel stays, so preview changes show live.
-  const generation = ++state.systemGeneration;
-  setDiscoveryModeActive('settings');
-  hideStatus('discovery');
-  el.searchInput.disabled = true;
-  // Coming from a discovery view there is no shown game; its Favorite state
-  // must not linger on the button.
-  if (!state.activeGame) setFavoriteButtonState(false, true);
-  state.settingsMenu = { level: 'global', context };
-  renderSettingsMenu(0);
-
-  // Pick up hand edits and runtime changes made since startup.
-  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo()]);
-  if (state.discoveryMode === 'settings' && generation === state.systemGeneration) {
-    renderSettingsMenu(state.activeDiscoveryIndex);
-  }
-}
-
-// Enter / A / click: run an action row, otherwise step the value forward.
-function activateSettingsRow() {
-  if (state.discoveryMode !== 'settings' || !state.settingsMenu) return;
-  const row = state.discoveryEntries[state.activeDiscoveryIndex];
-  if (row?.type === 'action') {
-    row.run();
-    return;
-  }
-  adjustActiveSetting(1);
-}
-
-function adjustActiveSetting(delta) {
-  if (state.discoveryMode !== 'settings' || !state.settingsMenu) return;
-  const row = state.discoveryEntries[state.activeDiscoveryIndex];
-  if (!row || row.type === 'action') return;
-
-  if (row.type === 'level') {
-    const levels = settingsLevelsFor(state.settingsMenu.context);
-    if (levels.length < 2) return;
-    const index = levels.indexOf(state.settingsMenu.level);
-    state.settingsMenu.level = levels[(index + delta + levels.length) % levels.length];
-    renderSettingsMenu(0);
-    return;
-  }
-
-  const { definition } = row;
-  const { level } = state.settingsMenu;
+// Steps a setting to its previous (-1) or next (+1) value at a level and
+// saves it. At the system and game levels the first choice is "inherit".
+function stepSetting(definition, level, context, delta) {
   const choices = settingChoices(definition, level);
-  if (!choices) return;
-  const { current } = settingRowState(definition);
+  if (!choices) return state.settingsSaveChain;
+  const { current } = settingRowState(definition, level, context);
   const index = Math.max(0, choices.indexOf(current));
   const next = choices[(index + delta + choices.length) % choices.length];
-  saveSettingChange(settingsMenuScope(level), definition.key, next);
+  return saveSettingChange(settingsScope(level, context), definition.key, next);
 }
 
 // Applies a change locally first (so fast repeated input builds on it), then
@@ -470,7 +283,7 @@ function saveSettingChange(scope, key, value) {
 }
 
 function afterSettingsChanged(key) {
-  if (state.discoveryMode === 'settings') renderSettingsMenu(state.activeDiscoveryIndex);
+  refreshSettingsScreen();
   if (key.startsWith('emulatorjs.')) updatePlayAvailability();
   if (key === 'ui.fullscreenPrompt') cacheFullscreenPromptPreference();
   // Preview settings take effect immediately on the game still shown.

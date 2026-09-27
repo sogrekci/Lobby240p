@@ -81,7 +81,25 @@ Designed with an interactive mockup (`system/mockups/ui.html`, kept locally,
 not tracked) that the user reviewed and approved. Everything below is
 decided; build it as described.
 
-- [ ] **Settings screen** (replaces SETTINGS in the sidebar). Opens over the
+Implementation plan (agreed 2026-09-26), one branch `phase-7.0`, merged
+when all four steps are done and tested:
+
+- [x] **7.0a** Screen host and the settings screen (done 2026-09-28):
+  `screenHost.js` (screens own the input), `settingsScreen.js`,
+  `libraryHealth.js`; schema categories are the sections; shader preview
+  pictures rendered with `tools/shader-previews.js` (checked against
+  EmulatorJS: identical output). Until 7.0c a mouse can open SETTINGS
+  only through a runtime badge.
+- [ ] **7.0b** Save metadata (`ejsVersion`, `core`; pulled in from the
+  release gate), the game menu, the save picker, the simpler game panel;
+  7 settings opened to the game level (`emulatorjs.version` resolved per
+  game).
+- [ ] **7.0c** Input: the key table, holds (Space / L2), the clickable help
+  bar, the on-screen keyboard. L1/R1 keep cycling the views until 7.1.
+- [ ] **7.0d** The pause menu; `player.confirmExit` and DON'T ASK AGAIN
+  are removed (a leftover line is ignored silently).
+
+- [x] **Settings screen** (replaces SETTINGS in the sidebar). Opens over the
   whole right column (system panel + game panel); the sidebar stays visible,
   dimmed.
   - Header: `SETTINGS` and level tabs GLOBAL · THIS SYSTEM (system logo) ·
@@ -98,7 +116,8 @@ decided; build it as described.
   - Detail panel: the setting's help, where the value comes from ("Set here
     (GLOBAL)" / "Inherited from …" / "Built-in default"), and a preview where
     it helps: the frame picture for `player.frame`, a sample picture with the
-    shader's look for `player.shader`.
+    shader's look for `player.shader` (rendered once from the splash with
+    the shaders' own GLSL code; decided 2026-09-26).
   - LIBRARY HEALTH is a category (the report gets the full width); H opens
     the settings screen on it.
   - Rows stay generated from `settingsSchema.js` (add a UI category per
@@ -170,8 +189,8 @@ decided; build it as described.
   "press twice". L2/R2 count when pressed past half. L3/R3 stay free.
   Implementation note: releasing Space clicks the focused button in browsers
   (the mockup hit this), so Space must not leave focus on a button.
-- [ ] Remove the sidebar buttons whose functions moved: LIBRARY HEALTH and
-  SETTINGS here; the discovery buttons with 7.1.
+- [~] Remove the sidebar buttons whose functions moved: LIBRARY HEALTH and
+  SETTINGS here (done in 7.0a); the discovery buttons with 7.1.
 
 ### 7.1 Virtual system cards (auto collections)
 

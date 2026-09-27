@@ -37,7 +37,7 @@ releasing it, closed the picker again.
 **Cause:** browsers click a focused `<button>` on Space **keyup**.
 **Rule:** a key handler that acts on Space also prevents the default on
 keyup, and navigation buttons that should not take focus get
-`tabIndex = -1`. Recorded for Phase 7.0.
+`tabIndex = -1`. Done for every screen in `screenHost.js` (Phase 7.0).
 
 ## Paths and URLs
 

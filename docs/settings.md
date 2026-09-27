@@ -2,8 +2,10 @@
 
 **Covers:** `system/js/settingsConf.js` (file format),
 `system/js/settingsSchema.js` (definitions), `system/js/settingsView.js`
-(the SETTINGS view), the settings routes of `system/server.js`.
+(values, saving, reset, library data), `system/js/settingsScreen.js` (the
+SETTINGS screen), the settings routes of `system/server.js`.
 **Related:** [server-and-api.md](server-and-api.md) (endpoints),
+[launcher.md](launcher.md) (screens and input),
 [player-and-frames.md](player-and-frames.md), [emulatorjs.md](emulatorjs.md).
 
 ## The file
@@ -133,30 +135,66 @@ the runtime settings: [emulatorjs.md](emulatorjs.md); saves:
   player page as URL parameters (`shader`, `volume`, `keep`, `host`,
   `fullscreen`, `coreopt`…). The player never reads the settings file; see
   [player-and-frames.md](player-and-frames.md).
-- Preview settings take effect at once on the game still shown;
-  `emulatorjs.*` changes update PLAY availability; `ui.fullscreenPrompt` is
-  also cached in `localStorage` for the next start.
+- Preview settings take effect when SETTINGS closes (the preview stops
+  while the screen covers it); `emulatorjs.*` changes update PLAY
+  availability; `ui.fullscreenPrompt` is also cached in `localStorage` for
+  the next start.
 
-## The SETTINGS view
+## The SETTINGS screen
 
-SETTINGS (M, Start or the button) takes over the sidebar like the other
-views. The game panel stays visible, so preview changes show live.
+SETTINGS (M, Start, or a runtime badge) opens a screen over the right
+column (see [launcher.md](launcher.md#screens)); the sidebar stays visible,
+dimmed. It is reloaded from the server on every opening, so hand edits are
+picked up.
 
-- The first row, **EDITING**, picks the level: GLOBAL · ALL SYSTEMS,
-  SYSTEM · <current system>, GAME · <selected game>. Only settings allowed
-  at that level are listed.
-- ← → or Enter change a value; the change is saved at once (`PUT
-  /api/settings`). At the system and game levels the first choice is
-  **INHERIT**, which removes the line; an inherited row shows
-  `INHERIT · <value>`.
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ SETTINGS · ⚠ n        [GLOBAL] [logo THIS SYSTEM] [THIS GAME · …] TAB│
+├──────────────┬──────────────────────────┬────────────────────────┤
+│ PREVIEWS   3 │ CRT PREVIEW EFFECT ◀ ON ▶│ CRT PREVIEW EFFECT     │
+│ PLAYER     5 │ AUTOPLAY …         ◀ ON ▶│ help text              │
+│ FRAMES     5 │ …                        │ Built-in default.      │
+│ …            │                          │ [preview picture]      │
+│ LIBRARY HEALTH (the report spans the two right columns)          │
+│ RESET      1 │                          │ key hints              │
+└──────────────┴──────────────────────────┴────────────────────────┘
+```
+
+- **Levels** (header tabs): GLOBAL, THIS SYSTEM (the current system, with
+  its logo) and THIS GAME (the selected game). A tab appears only when
+  there is a system or game to edit. Tab / Shift+Tab or the gamepad's
+  Select step through them.
+- **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
+  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE) plus LIBRARY DATA,
+  LIBRARY HEALTH and RESET. A level shows only the sections that have rows
+  there (THIS GAME: FRAMES, SHADERS, RESET today); a section the new level
+  lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,
+  wrapping around.
+- **Rows** (middle): `LABEL ◀ value ▶`. At the system and game levels an
+  inherited value is dimmed and names its source (`OFF · GLOBAL`,
+  `CRT GEOM · DEFAULT`); the first choice is inherit, which removes the
+  line. ← → or ◀ ▶ (mouse) change the value, Enter steps it forward.
+  Action rows (installs, export / import, reset) run with Enter or a click
+  on their value.
+- **Detail** (right): the help text, where the value comes from ("Set here
+  (SYSTEM).", "Inherited from GLOBAL.", "Built-in default."), notes such as
+  the state of an EmulatorJS version, and a **preview**: the frame picture
+  for `player.frame` / `player.consoleTv` (the current system's console
+  picture when installed, else the CRT TV or cabinet it falls back to), the
+  cabinet monitor for `player.arcadeScreen`, and the shader preview picture
+  for `player.shader` (`system/img/shaders/`, made with
+  `tools/shader-previews.js`; see [maintenance.md](maintenance.md)).
+  Explanatory text uses the body font; labels stay in the pixel font.
+- **LIBRARY HEALTH** is a section (global level): the report is built when
+  the section first opens (once per opening of the screen) and drawn across
+  the rows and detail columns. ↑ ↓ scroll it, Enter / A opens the "all
+  systems" BIOS list. H opens SETTINGS on it, or closes it when it is
+  already shown. See [library.md](library.md#library-health).
 - Changes are applied locally first (so quick presses build on each other)
-  and saved in order; the server's answer replaces the local copy. A failed
-  save shows a message and reloads the file.
-- Further rows: EmulatorJS runtime installs (see
-  [emulatorjs.md](emulatorjs.md)), the console frame pack (see
-  [player-and-frames.md](player-and-frames.md)), EXPORT / IMPORT LIBRARY
-  DATA (global; see [library.md](library.md)) and the reset row.
-- A hint below the list explains the selected row.
+  and saved in order (`PUT /api/settings`); the server's answer replaces
+  the local copy. A failed save shows a message and reloads the file.
+- Esc, B, M or Start close the screen; the launcher's other shortcuts do
+  nothing while it is open.
 
 ### Reset
 
@@ -171,16 +209,18 @@ The last row resets the edited level; it needs a second Enter within 4 s
 
 Favorites, play history, saves and downloads are never touched by a reset.
 
-(Phase 7.0 moves SETTINGS to a full-screen view with a game-level settings
-panel; see [roadmap.md](roadmap.md).)
+(Phase 7.0 adds a game menu with the game-level settings and opens more
+settings to the game level; see [roadmap.md](roadmap.md).)
 
 ## Adding a setting
 
 1. Add one definition to `DEFINITIONS` in `settingsSchema.js`: `key`,
    `type` (`boolean`, `integer` with `min`/`max`/`step`, `enum` with
-   `values`/`labels`, `string`, `version`), `default`, `levels`, `category`,
-   `label`, `help`. Validation, the menu, the default file and the API
-   follow from it.
+   `values`/`labels`, `string`, `version`), `default`, `levels`, `category`
+   (the section of the settings screen, one of `CATEGORIES`), `label`,
+   `help`. Validation, the screen, the default file and the API follow
+   from it. A preview picture for it goes in `settingPreview`
+   (`settingsScreen.js`).
 2. Read it with `effectiveSetting(key, systemId, romPath)`; a player
    setting is passed to `player.html` as a URL parameter in `launchGame`
    and validated again in `player.js`.

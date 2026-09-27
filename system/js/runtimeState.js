@@ -117,7 +117,7 @@ function updateRuntimeBadge(systemId, ejsSystem) {
 }
 
 el.runtimeBadge.addEventListener('click', () => {
-  if (state.discoveryMode !== 'settings') showSettingsMenu();
+  openSettingsScreen({ section: 'emulatorjs' });
 });
 
 // ---------- installing runtimes (SETTINGS) ----------
@@ -158,8 +158,10 @@ function remainingInstallBytes(version, ejsSystems) {
   return bytes;
 }
 
+// Install rows of the settings screen: the global level installs for the
+// library or every core, the system level for that system; none per game.
 function runtimeInstallRows(level, context) {
-  if (!state.runtime.loaded) return [];
+  if (!state.runtime.loaded || level === 'game') return [];
   const version = level === 'global'
     ? effectiveSetting('emulatorjs.version') || state.runtime.reference
     : effectiveSetting('emulatorjs.version', context.systemId) || state.runtime.reference;
@@ -278,7 +280,7 @@ async function pollRuntimeInstall() {
 }
 
 function refreshRuntimeViews() {
-  if (state.discoveryMode === 'settings') renderSettingsMenu(state.activeDiscoveryIndex);
+  refreshSettingsScreen();
   updatePlayAvailability();
 }
 

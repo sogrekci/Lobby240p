@@ -292,10 +292,9 @@ function afterSettingsChanged(key) {
   refreshActiveScreen();
   if (key.startsWith('emulatorjs.')) updatePlayAvailability();
   if (key === 'ui.fullscreenPrompt') cacheFullscreenPromptPreference();
-  // Preview settings take effect immediately on the game still shown.
-  if (key.startsWith('preview.') && state.activeGame && !state.playerOpen) {
-    selectGame(state.activeGame, state.systemGeneration);
-  }
+  // Preview settings take effect on the game still shown (at once, or when
+  // the screen that changed them closes).
+  if (key.startsWith('preview.')) restartGamePreview();
 }
 
 function appendSettingsDiagnostics(root) {

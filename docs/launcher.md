@@ -19,7 +19,7 @@
 │  sidebar             │  game panel                          │
 │  title / search      │  preview video or artwork (CRT)      │
 │  view buttons        │  title, description, meta chips      │
-│  game list or view   │  PLAY  ♥  CONTINUE  SAVES            │
+│  game list or view   │  PLAY  CONTINUE ▼ (title has ☆)      │
 ├──────────────────────┴──────────────────────────────────────┤
 │  status line (messages with an optional action)             │
 │  help bar (controls of the current screen)                  │
@@ -30,11 +30,13 @@
   wrap-around.
 - The **sidebar** shows the system's game list, filtered by the search box
   (case-insensitive substring of the name). A **view** (RECENT, FAVORITES,
-  MOST PLAYED, NEVER PLAYED, FORGOTTEN, SAVES) temporarily owns the
+  MOST PLAYED, NEVER PLAYED, FORGOTTEN) temporarily owns the
   sidebar; the game panel keeps showing the selected game.
 - A **screen** (SETTINGS) covers the right column; see [Screens](#screens).
-- The **game panel** shows the selected game; PLAY is disabled while the
-  BIOS check is running or when the system has no core (see
+- The **game panel** shows the selected game with a ☆ / ★ after its title
+  (Favorite), and ▶ PLAY alone or ▶ PLAY and ▶ CONTINUE ▼ side by side, as
+  wide as the picture column (see [saves.md](saves.md)). PLAY is disabled
+  while the BIOS check is running or when the system has no core (see
   [bios.md](bios.md)).
 - The **status line** shows messages; a message may carry one action
   (RETRY, SCAN FOLDER…); messages without an action disappear after 5 s.
@@ -46,8 +48,9 @@ and a clickable help bar; see [roadmap.md](roadmap.md).)
 
 A screen is a full view over the right column (the system and game
 panels), managed by `screenHost.js`: SETTINGS
-([settings.md](settings.md#the-settings-screen)) and the GAME MENU (below);
-the save picker covers the game panel only.
+([settings.md](settings.md#the-settings-screen)) and the GAME MENU (below).
+The save picker ([saves.md](saves.md)) covers the game panel only
+(`area: 'game'`); the system panel stays, inactive.
 
 ### The GAME MENU
 
@@ -72,8 +75,8 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
 
 - Opening one hides the system and game panels, dims the sidebar and makes
   it inactive (`#app-view.has-screen`), and stops the preview video and CRT
-  effect (`stopPreviewMedia`); closing it selects the game again, which
-  restarts the preview with the current settings.
+  effect (`stopPreviewMedia`); closing it restarts the preview with the
+  current settings (`restartGamePreview`), nothing else.
 - While a screen is open it owns the input. `handleLauncherKeydown` passes
   every key to `screenKeydown`, which maps them to commands (arrows,
   Enter = `primary`, Esc = `back`, PgUp / PgDn = sections, Tab / Shift+Tab
@@ -165,10 +168,11 @@ All three input methods call the same semantic operations (`input.js`).
 | Previous / next system | ← → | D-pad / stick ← → | ◀ ▶ |
 | Play / activate row | Enter | A (0) | PLAY / row |
 | Back (close a view) | Esc | B (1) | the view's button again |
-| Favorite | F | Y (3) | ♥ |
-| Surprise (in SAVES: delete) | R (Del / Backspace / X in SAVES) | X (2) | SURPRISE |
+| Favorite | F | Y (3) | ☆ after the title |
+| Surprise | R | X (2) | SURPRISE |
 | Previous / next view | PageUp / PageDown | L1 / R1 (4 / 5) | view buttons |
-| SAVES of the selected game | L | R2 (7) | SAVES |
+| Save picker of the selected game | L | R2 (7) | ▼ next to CONTINUE |
+| GAME MENU of the selected game | G | — (7.0c: Select) | — (7.0c: help bar) |
 | LIBRARY HEALTH (a SETTINGS section; toggle) | H | Select (8) | — (7.0c: help bar) |
 | SETTINGS (toggle) | M | Start (9) | runtime badge; 7.0c: help bar |
 | Search | / (Esc clears, then leaves) | — | the search box |

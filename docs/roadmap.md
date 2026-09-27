@@ -90,7 +90,7 @@ when all four steps are done and tested:
   pictures rendered with `tools/shader-previews.js` (checked against
   EmulatorJS: identical output). Until 7.0c a mouse can open SETTINGS
   only through a runtime badge.
-- [ ] **7.0b** Save metadata (`ejsVersion`, `core`; pulled in from the
+- [x] **7.0b** Save metadata (`ejsVersion`, `core`; pulled in from the
   release gate), the game menu, the save picker, the simpler game panel;
   7 settings opened to the game level (`emulatorjs.version` resolved per
   game).
@@ -138,7 +138,7 @@ when all four steps are done and tested:
     `emulatorjs.source`, `ui.*`.
   - GAME INFO: play time and sessions, last played, ROM file, core and
     EmulatorJS version, frame in use.
-- [ ] **Launcher simplification.**
+- [x] **Launcher simplification.** (7.0b)
   - Game panel: only ▶ PLAY and, when the game has saves, ▶ CONTINUE (a split
     button with ▼ that opens the save picker). The two buttons together are
     exactly as wide as the picture column; PLAY alone takes that width. Lower
@@ -146,9 +146,10 @@ when all four steps are done and tested:
   - ☆/★ next to the game title replaces the FAV button (click toggles; F / Y).
   - SAVES button removed (the save picker and the game menu replace it).
   - Game description stays in the pixel type.
-- [ ] **Save picker** (new): tap CONTINUE = newest save; hold CONTINUE
+- [~] **Save picker** (new): tap CONTINUE = newest save; hold CONTINUE
   (Space / L2, 0.6 s, a progress line fills) or ▼ or L = picker over the game
   panel only (system panel stays): save cards, start, delete (as above).
+  (7.0b: ▼, L and R2; the holds come with 7.0c.)
 - [ ] **Clickable help bar:** its action items (PLAY, CONTINUE, HOLD … SAVES,
   FAVORITE, SURPRISE, GAME MENU, SEARCH, SETTINGS, BACK …) are buttons for the
   mouse; direction hints are not. Keyboard or gamepad labels as today.

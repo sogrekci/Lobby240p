@@ -60,7 +60,11 @@
       </section>
 
       <section class="es-game-panel" id="es-game-panel">
-        <h2 class="es-game-title" id="es-game-title"></h2>
+        <div class="es-game-title-row">
+          <h2 class="es-game-title" id="es-game-title"></h2>
+          <button class="es-favorite-btn" id="es-favorite-btn" type="button" aria-pressed="false"
+            aria-label="Add selected game to favorites" title="Favorite (F / Y)" disabled>☆</button>
+        </div>
         <div class="es-game-body">
           <div class="es-game-media-col">
             <div class="es-game-media-wrap">
@@ -70,10 +74,10 @@
             </div>
             <div class="es-game-actions">
               <button class="es-play-btn" id="es-play-btn" disabled>▶ PLAY</button>
-              <button class="es-continue-btn" id="es-continue-btn" type="button" hidden>▶ CONTINUE</button>
-              <button class="es-saves-btn" id="es-saves-btn" type="button" hidden>SAVES</button>
-              <button class="es-favorite-btn" id="es-favorite-btn" type="button"
-                aria-pressed="false" aria-label="Add selected game to favorites" disabled>☆ FAV</button>
+              <div class="es-continue" id="es-continue" hidden>
+                <button class="es-continue-btn" id="es-continue-btn" type="button" title="Continue from the newest save">▶ CONTINUE</button>
+                <button class="es-continue-more" id="es-continue-more" type="button" aria-label="Choose a save" title="Choose a save (L)">▼</button>
+              </div>
             </div>
           </div>
           <div class="es-game-info">

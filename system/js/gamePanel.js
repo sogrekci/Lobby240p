@@ -7,7 +7,7 @@ function setFavoriteButtonState(favorite, disabled = false) {
   el.favoriteBtn.setAttribute('aria-label', favorite
     ? 'Remove selected game from favorites'
     : 'Add selected game to favorites');
-  el.favoriteBtn.textContent = favorite ? '★ FAV' : '☆ FAV';
+  el.favoriteBtn.textContent = favorite ? '★' : '☆';
 }
 
 function updateFavoriteButton(game, systemGeneration = state.systemGeneration) {
@@ -38,7 +38,7 @@ function toggleActiveFavorite() {
         generation !== state.systemGeneration) return;
     const entries = state.discoveryEntries.filter((candidate) => candidate !== entry);
     if (entries.length === 0) {
-      showDiscoveryEmpty('favorites', 'NO FAVORITES YET — MARK A GAME WITH ☆ FAV.');
+      showDiscoveryEmpty('favorites', 'NO FAVORITES YET — MARK A GAME WITH ☆ (F).');
       return;
     }
     renderDiscoveryEntries('favorites', entries, generation);
@@ -173,6 +173,34 @@ function playPreviewVideo(game, mediaGeneration, { crt, audio }) {
   start(!el.gameVideo.muted);
 }
 
+// The preview of the selected game: when a video exists (and autoplay is on)
+// it is shown instead of the image and plays once to the end (no loop); when
+// it ends or fails to load, the image is shown and stays. The library may
+// finish loading beneath the entry artwork, but media decode, autoplay and
+// CRT work wait until the user enters the launcher (the lobby:entered
+// handler selects again), and a screen (e.g. SETTINGS) covering the panel
+// holds it until it closes (restartGamePreview).
+function startGamePreview(game, mediaGeneration, systemId) {
+  if (isLauncherInputBlocked() || isScreenOpen()) return;
+  if (game.video && effectiveSetting('preview.autoplay', systemId)) {
+    playPreviewVideo(game, mediaGeneration, {
+      crt: effectiveSetting('preview.crt', systemId),
+      audio: effectiveSetting('preview.audio'),
+    });
+  } else {
+    showGameImage(game, mediaGeneration);
+  }
+}
+
+// Starts the selected game's preview again (e.g. after a screen closed),
+// with the current preview settings, without reloading anything else.
+function restartGamePreview() {
+  const game = state.activeGame;
+  const system = state.systems[state.currentIndex];
+  if (!game || !system || state.playerOpen) return;
+  startGamePreview(game, resetGameMedia(), system.id);
+}
+
 // Stops the preview (video, sound, CRT effect) and releases the video's
 // media; the next selectGame starts it again.
 function stopPreviewMedia() {
@@ -201,23 +229,7 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   // A sidebar view (e.g. SETTINGS) may own the list while the game stays shown.
   if (!state.discoveryMode) setActiveListRow(state.filteredGames.indexOf(game));
 
-  // The library may finish loading beneath the entry artwork, but media decode,
-  // autoplay, and CRT work wait until the user actually enters the launcher.
-  // The lobby:entered handler below resumes this same generation-owned path.
-  // A screen (e.g. SETTINGS) covers the panel; closing it selects again.
-  if (!isLauncherInputBlocked() && !isScreenOpen()) {
-    // When a video exists (and autoplay is on) it is shown immediately instead
-    // of the image and plays once to the end (no loop); when it ends or fails
-    // to load, the image is shown and stays.
-    if (game.video && effectiveSetting('preview.autoplay', currentSystem.id)) {
-      playPreviewVideo(game, mediaGeneration, {
-        crt: effectiveSetting('preview.crt', currentSystem.id),
-        audio: effectiveSetting('preview.audio'),
-      });
-    } else {
-      showGameImage(game, mediaGeneration);
-    }
-  }
+  startGamePreview(game, mediaGeneration, currentSystem.id);
 
   el.gameTitle.textContent = game.name;
   el.gameTitle.setAttribute('title', game.name);

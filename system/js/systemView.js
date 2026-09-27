@@ -135,7 +135,6 @@ function moveGameSelection(delta) {
     setActiveListRow(nextIdx);
     el.sidebarList.children[nextIdx]?.scrollIntoView({ block: 'nearest' });
     updateDiscoveryFavoriteButton();
-    if (state.discoveryMode === 'states') onSaveStatesSelectionMoved();
     return;
   }
   if (state.filteredGames.length === 0) return;

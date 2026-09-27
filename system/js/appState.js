@@ -14,7 +14,6 @@ const DISCOVERY_MODES = Object.freeze({
   'most-played': { label: 'MOST PLAYED', ariaLabel: 'Most played games' },
   'never-played': { label: 'NEVER PLAYED', ariaLabel: 'Never played games' },
   forgotten: { label: 'FORGOTTEN', ariaLabel: 'Forgotten games' },
-  states: { label: 'SAVES', ariaLabel: 'Saved states of the selected game' },
 });
 
 const state = {
@@ -52,7 +51,7 @@ const state = {
   gameMenu: null, // the GAME MENU while it is open (gameMenu.js)
   saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
-  savesView: null, // { confirmDelete } while the SAVES view owns the sidebar
+  savePicker: null, // the save picker while it is open (saveViews.js)
   settingsSaveChain: Promise.resolve(),
   // Client copy of GET /api/runtime (see runtimeState.js).
   runtime: {
@@ -107,7 +106,8 @@ const el = {
   playBtn: document.getElementById('es-play-btn'),
   favoriteBtn: document.getElementById('es-favorite-btn'),
   continueBtn: document.getElementById('es-continue-btn'),
-  savesBtn: document.getElementById('es-saves-btn'),
+  continue: document.getElementById('es-continue'),
+  continueMore: document.getElementById('es-continue-more'),
 
   status: document.getElementById('es-status'),
   statusText: document.getElementById('es-status-text'),

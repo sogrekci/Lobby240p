@@ -42,7 +42,7 @@ function closeScreen() {
   delete el.screen.dataset.screen;
   el.appView?.classList.remove('has-screen', 'has-screen-game');
   screen.onClose?.();
-  if (state.activeGame && !state.playerOpen) selectGame(state.activeGame, state.systemGeneration);
+  restartGamePreview();
   focusLauncherList();
 }
 

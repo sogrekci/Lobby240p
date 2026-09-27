@@ -489,7 +489,8 @@ generator. Their edges fade into the background.
 - **PageUp/PageDown** step through the library views: all games → RECENT →
   FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN.
 - **M** opens or closes SETTINGS, **H** its LIBRARY HEALTH section, **L** the selected
-  game's SAVES, **F** toggles Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
+  game's saves (to continue from one), **G** its GAME MENU (saves, settings
+  for this game, play time and details), **F** toggles Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
   search and together with Ctrl/Cmd/Alt, and avoid the keys games commonly
   use (A S D Z X C).
 - In **SETTINGS**, Up/Down select a row, Left/Right or Enter change it,
@@ -517,7 +518,7 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
 - **L1 / R1** (buttons 4, 5): previous/next library view
-- **R2** (button 7): the selected game's SAVES (in SAVES, **X** deletes)
+- **R2** (button 7): the selected game's saves (there, **X** deletes)
 - **Select** (button 8): SETTINGS on its LIBRARY HEALTH section; **Start**
   (button 9): SETTINGS
 - On the start screen: Up/Down choose, **A** confirms or enters. Browsers do
@@ -629,8 +630,12 @@ layout), so they survive clearing browser data and move with the folder:
   states (newest first, with screenshot and time): Up/Down or the D-pad
   choose, Enter/A loads, Delete/X twice deletes, Escape/B closes.
 - In the launcher, **▶ CONTINUE** starts the selected game from its newest
-  state (manual or autosave). **SAVES** (key **L**, gamepad **R2**) lists the
-  states in the sidebar to start from any of them or delete them.
+  state (manual or autosave) that its EmulatorJS version and core can load.
+  **▼** next to it (key **L**, gamepad **R2**) shows all its states as
+  cards, to start from any of them or delete one (press twice). The GAME
+  MENU (key **G**) shows them too. Each state names the EmulatorJS version
+  and core that made it; a state made by another one is marked ⚠ and may not
+  load.
 - Up to `saves.keepStates` manual states are kept per game (oldest removed);
   the autosave is one extra slot, overwritten on each exit.
 - **Export Save File** copies the game's battery save (SRAM) into the game's

@@ -131,7 +131,7 @@ function exitDiscoveryMode() {
 }
 
 async function showDiscoveryGames(mode) {
-  if (!DISCOVERY_MODES[mode] || mode === 'states' || state.systems.length === 0) return;
+  if (!DISCOVERY_MODES[mode] || state.systems.length === 0) return;
   if (state.discoveryMode === mode) {
     exitDiscoveryMode();
     return;
@@ -165,7 +165,7 @@ async function showDiscoveryGames(mode) {
   if (mode !== 'never-played' && selectedRecords.length === 0) {
     const emptyMessages = {
       recent: 'NO PLAYS YET — LAUNCH A GAME FIRST.',
-      favorites: 'NO FAVORITES YET — MARK A GAME WITH ☆ FAV.',
+      favorites: 'NO FAVORITES YET — MARK A GAME WITH ☆ (F).',
       'most-played': 'NO PLAY HISTORY YET — LAUNCH A GAME FIRST.',
       forgotten: `NO FORGOTTEN GAMES — NOTHING IS OLDER THAN ${LobbyLibraryDiscovery.FORGOTTEN_DAYS} DAYS.`,
     };

@@ -99,21 +99,23 @@ SAVE & EXIT when states work for the core, and with
 emulator is resumed: some cores (PSP) write a state only between frames.
 If saving fails the dialog offers EXIT without saving or CANCEL.
 
-## In the launcher: CONTINUE, SAVES and the GAME MENU
+## In the launcher: CONTINUE, the save picker and the GAME MENU
 
-The GAME MENU's SAVES section shows the same states as cards (see
-[launcher.md](launcher.md#the-game-menu)); the cards and their start and
-delete actions (`renderSaveCards` in `saveViews.js`) are shared with the
-save picker.
-
-
-- **CONTINUE** appears on the game panel when the selected game has states;
-  it starts the game from the newest one (manual or autosave).
-- **SAVES** (L, R2 or the button) opens the game's states in the sidebar,
-  with screenshots. Enter / A starts from the chosen state; Delete /
-  Backspace / X (gamepad X) twice deletes it; Esc / B goes back.
+- **▶ CONTINUE** (next to PLAY; the two share the picture column's width)
+  appears when the selected game has a compatible state and starts from the
+  newest one (manual or autosave).
+- **▼** next to it, L or the gamepad's R2 open the **save picker**: a screen
+  over the game panel only (the system panel stays), with the game's states
+  as cards in three columns. The GAME MENU's SAVES section shows the same
+  cards (see [launcher.md](launcher.md#the-game-menu)).
+- On the cards: arrows / D-pad choose, Enter / A (or a second click) starts
+  from the state, Del / Backspace / X (or ✕ DELETE) deletes it after a
+  second press; moving cancels the first press. L / R2 / Esc / B close the
+  picker; deleting the last state closes it too. The cards and their
+  actions (`renderSaveCards` in `saveViews.js`) are shared by both screens.
 - The buttons refresh on every selection, so they are current after the
-  player closes. A slower answer for a previous selection is dropped.
+  player closes. A slower answer for a previous selection is dropped;
+  closing a screen restarts only the preview, not the list.
 
 **Starting from a state:** the launcher passes `state=<id>` to the player.
 EmulatorJS's own `EJS_loadStateURL` loads 10 ms after the game starts,

@@ -1,12 +1,13 @@
-// Save states in the launcher (Phase 5b): ▶ CONTINUE starts the selected
-// game from its newest save (manual or autosave), SAVES opens the game's
-// save list in the sidebar (L / R2). In the list Enter/A starts from the
-// chosen save, Delete/X twice deletes it, Escape/B goes back. Starting from a
+// Save states in the launcher. ▶ CONTINUE starts the selected game from its
+// newest state that loads with the game's EmulatorJS version and core; ▼
+// (or L, the gamepad's R2) opens the save picker over the game panel, and
+// the GAME MENU shows the same save cards. In both, Enter / A starts from the
+// chosen save and Del / X deletes it after a second press. Starting from a
 // save passes its id to the player, which loads it once the game runs
 // (playerSaves.js continueFrom), so this also works in popup mode.
 
 const savesClient = LobbySavesClient.create((...args) => fetch(...args));
-const SAVE_DELETE_KEYS = Object.freeze(['Delete', 'Backspace', 'x', 'X']);
+const SAVE_PICKER_COLUMNS = 3;
 
 function currentSaveGame(game = state.activeGame) {
   const system = state.systems[state.currentIndex];
@@ -34,7 +35,6 @@ async function refreshSaveButtons(game = state.activeGame) {
   if (!sameSaveGame(state.saves.game, saveGame)) return;
   state.saves.states = states;
   renderSaveButtons();
-  if (state.discoveryMode === 'states') renderSaveStates();
 }
 
 // ---------- which states can load ----------
@@ -69,14 +69,11 @@ function newestCompatibleSave(states = state.saves.states) {
   return runtime ? states.find((entry) => saveCompatibility(entry, runtime).compatible) || null : null;
 }
 
+// PLAY alone, or PLAY and the CONTINUE ▼ split button side by side.
 function renderSaveButtons() {
-  const hasSaves = !!newestCompatibleSave();
-  el.continueBtn.hidden = !hasSaves;
-  // Two rows (PLAY · CONTINUE / SAVES · FAV) when CONTINUE is shown.
-  el.continueBtn.parentElement?.classList.toggle('has-saves', hasSaves);
-  el.savesBtn.hidden = !state.saves.game;
+  el.continue.hidden = !newestCompatibleSave();
   el.continueBtn.disabled = el.playBtn.disabled;
-  el.savesBtn.disabled = !state.saves.game;
+  el.continueMore.disabled = el.playBtn.disabled || state.saves.states.length === 0;
 }
 
 function launchFromSave(stateId) {
@@ -98,127 +95,69 @@ function continueActiveGame() {
   launchFromSave(newestCompatibleSave()?.id);
 }
 
-// ---------- SAVES sidebar view ----------
+// ---------- the save picker (a screen over the game panel) ----------
 
-function saveStateLabel(entry) {
-  const runtime = selectedSaveRuntime();
-  const made = runtime ? saveCompatibility(entry, runtime) : null;
-  const madeText = made ? ` · ${made.compatible ? '' : '⚠ '}${made.text}` : '';
-  return `${entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'} · ${LobbySavesClient.formatSaveTime(entry.savedAt)}${madeText}`;
-}
-
-function createSaveStateRow(entry, index) {
-  const row = document.createElement('div');
-  row.className = 'es-game-row es-discovery-row es-state-row';
-  row.id = `es-states-option-${state.systemGeneration}-${index}`;
-  row.setAttribute('role', 'option');
-  row.setAttribute('aria-selected', 'false');
-  row.setAttribute('tabindex', '-1');
-  const picture = document.createElement(entry.screenshot ? 'img' : 'span');
-  picture.className = 'es-state-shot';
-  if (entry.screenshot) {
-    picture.src = savesClient.screenshotUrl(state.saves.game, entry.id);
-    picture.alt = '';
+// ▼, L or R2: opens the picker for the selected game, or closes it.
+async function toggleSavePicker() {
+  if (isScreenOpen('save-picker')) {
+    closeScreen();
+    return;
   }
-  const label = document.createElement('span');
-  label.className = 'es-state-label';
-  label.textContent = index === state.activeDiscoveryIndex && state.savesView?.confirmDelete
-    ? 'DEL / X AGAIN TO DELETE'
-    : saveStateLabel(entry);
-  row.appendChild(picture);
-  row.appendChild(label);
-  row.addEventListener('click', () => {
-    state.activeDiscoveryIndex = index;
-    activateSaveStateRow();
+  if (!state.saves.game || !state.activeGame || state.discoveryMode) return;
+  if (state.saves.states.length === 0) {
+    showStatus('NO SAVES FOR THIS GAME YET.', { scope: 'saves', transient: true });
+    return;
+  }
+  const picker = { save: 0, confirmDelete: null };
+  state.savePicker = picker;
+  const rerender = () => renderSavePicker();
+  openScreen({
+    id: 'save-picker',
+    area: 'game',
+    commands: {
+      up: () => moveSaveSelection(picker, -SAVE_PICKER_COLUMNS, rerender),
+      down: () => moveSaveSelection(picker, SAVE_PICKER_COLUMNS, rerender),
+      left: () => moveSaveSelection(picker, -1, rerender),
+      right: () => moveSaveSelection(picker, 1, rerender),
+      primary: () => startSelectedSave(picker),
+      delete: () => deleteSelectedSave(picker, rerender),
+      back: closeScreen,
+      saves: closeScreen,
+    },
+    keys: { l: closeScreen },
+    refresh: rerender,
+    onClose: () => {
+      state.savePicker = null;
+    },
   });
-  return row;
+  renderSavePicker();
+  if (await reloadSaveStates() && state.savePicker === picker) renderSavePicker();
 }
 
-function renderSaveStates(activeIndex = state.activeDiscoveryIndex) {
-  if (state.discoveryMode !== 'states') return;
-  const entries = state.saves.states;
-  el.sidebarTitle.textContent = `SAVES · ${entries.length}`;
-  el.sidebarList.setAttribute('role', 'listbox');
-  el.sidebarList.setAttribute('aria-label', DISCOVERY_MODES.states.ariaLabel);
-  el.sidebarList.innerHTML = '';
-  state.discoveryEntries = entries;
-  if (entries.length === 0) {
-    state.activeDiscoveryIndex = -1;
-    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">NO SAVED STATES FOR THIS GAME YET. SAVE IN GAME WITH SAVE STATE, SAVE &amp; EXIT OR AUTOSAVE ON EXIT.</p>';
+function renderSavePicker() {
+  const picker = state.savePicker;
+  if (!picker || !isScreenOpen('save-picker')) return;
+  const count = state.saves.states.length;
+  // Deleting the last save leaves nothing to pick.
+  if (count === 0) {
+    closeScreen();
     return;
   }
-  state.activeDiscoveryIndex = Math.max(0, Math.min(entries.length - 1, activeIndex < 0 ? 0 : activeIndex));
-  entries.forEach((entry, index) => el.sidebarList.appendChild(createSaveStateRow(entry, index)));
-  setActiveListRow(state.activeDiscoveryIndex);
-}
-
-async function showSaveStates() {
-  if (state.discoveryMode === 'states') {
-    exitDiscoveryMode();
-    return;
-  }
-  if (!state.saves.game || !state.activeGame) return;
-  const generation = ++state.systemGeneration;
-  setDiscoveryModeActive('states');
-  hideStatus('discovery');
-  el.searchInput.disabled = true;
-  state.savesView = { confirmDelete: false };
-  renderSaveStates(0);
-  try {
-    const states = (await savesClient.list(state.saves.game))?.states || [];
-    if (state.discoveryMode !== 'states' || generation !== state.systemGeneration) return;
-    state.saves.states = states;
-    renderSaveButtons();
-    renderSaveStates(0);
-  } catch (error) {
-    console.error('Save list failed:', error);
-    if (state.discoveryMode === 'states') {
-      showStatus(error.code === 'damaged-index'
-        ? "THIS GAME'S SAVE INDEX IS DAMAGED — CHECK ITS FOLDER UNDER saves/."
-        : 'THE SAVE LIST COULD NOT BE READ.', { scope: 'discovery' });
-    }
-  }
-}
-
-function activateSaveStateRow() {
-  const entry = state.discoveryEntries[state.activeDiscoveryIndex];
-  if (entry) launchFromSave(entry.id);
-}
-
-function onSaveStatesSelectionMoved() {
-  if (state.savesView?.confirmDelete) {
-    state.savesView.confirmDelete = false;
-    renderSaveStates();
-  }
-}
-
-async function deleteSaveStateRow() {
-  if (state.discoveryMode !== 'states' || !state.savesView) return;
-  const entry = state.discoveryEntries[state.activeDiscoveryIndex];
-  if (!entry) return;
-  if (!state.savesView.confirmDelete) {
-    state.savesView.confirmDelete = true;
-    renderSaveStates();
-    return;
-  }
-  state.savesView.confirmDelete = false;
-  const saveGame = state.saves.game;
-  try {
-    const { states } = await savesClient.deleteState(saveGame, entry.id);
-    if (!sameSaveGame(state.saves.game, saveGame)) return;
-    state.saves.states = states;
-    renderSaveButtons();
-    renderSaveStates();
-    showStatus('SAVE DELETED.', { scope: 'discovery', transient: true });
-  } catch (error) {
-    console.error('Delete state failed:', error);
-    showStatus('THE SAVE COULD NOT BE DELETED.', { scope: 'discovery' });
-    renderSaveStates();
-  }
+  picker.save = Math.max(0, Math.min(picker.save, count - 1));
+  const head = screenNode('div', 'es-screen-head');
+  head.appendChild(screenNode('h2', 'es-screen-title es-save-picker-title', `CONTINUE ${String(state.activeGame?.name || '').toUpperCase()} FROM…`));
+  head.appendChild(screenNode('span', 'es-screen-note es-save-picker-count', `${count} ${count === 1 ? 'save' : 'saves'}`));
+  const body = screenNode('div', 'es-screen-report es-save-picker');
+  body.id = 'es-screen-report';
+  body.appendChild(renderSaveCards(picker, renderSavePicker, { columns: SAVE_PICKER_COLUMNS }));
+  const foot = screenNode('p', 'es-screen-keys es-save-picker-keys', saveKeysText());
+  el.screen.setAttribute('role', 'dialog');
+  el.screen.setAttribute('aria-label', 'Choose a save');
+  el.screen.replaceChildren(head, body, foot);
 }
 
 el.continueBtn.addEventListener('click', continueActiveGame);
-el.savesBtn.addEventListener('click', () => { showSaveStates(); });
+el.continueMore.addEventListener('click', () => { toggleSavePicker(); });
 
 // ---------- save cards (game menu, save picker) ----------
 // `view` is the screen's state: { save: selected index, confirmDelete: id }.

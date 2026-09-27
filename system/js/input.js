@@ -15,10 +15,6 @@ function focusLauncherList() {
 
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
-  if (state.discoveryMode === 'states') {
-    activateSaveStateRow();
-    return;
-  }
   if (state.discoveryMode) {
     const entry = state.discoveryEntries[state.activeDiscoveryIndex];
     if (entry) navigateToDiscoveryGame(entry.record);
@@ -86,7 +82,7 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   g: () => {
     toggleGameMenu().catch((error) => console.error('GAME MENU failed:', error));
   },
-  l: () => showSaveStates(),
+  l: () => { toggleSavePicker(); },
 });
 
 el.arrowLeft.addEventListener('click', () => stepSystem(-1));
@@ -122,13 +118,6 @@ function handleLauncherKeydown(e) {
   if (e.key === '/' && !inSearch) {
     e.preventDefault();
     el.searchInput.focus();
-    return;
-  }
-
-  // In the SAVES list Delete / Backspace / X delete (after a second press).
-  if (state.discoveryMode === 'states' && SAVE_DELETE_KEYS.includes(e.key) && !inSearch) {
-    e.preventDefault();
-    deleteSaveStateRow();
     return;
   }
 
@@ -172,13 +161,8 @@ function initializeGamepadNavigation() {
       onPrimary: () => screenCommand('primary') || (focusLauncherList(), activateCurrentAction('gamepad')),
       onBack: () => screenCommand('back') || (backNavigation() && focusLauncherList()),
       onFavorite: () => screenCommand('favorite') || (focusLauncherList(), toggleFavoriteShortcut()),
-      onSurprise: () => {
-        if (screenCommand('delete')) return;
-        focusLauncherList();
-        if (state.discoveryMode === 'states') deleteSaveStateRow();
-        else surpriseShortcut();
-      },
-      onSaves: () => screenCommand('saves') || (focusLauncherList(), showSaveStates()),
+      onSurprise: () => screenCommand('delete') || (focusLauncherList(), surpriseShortcut()),
+      onSaves: () => screenCommand('saves') || (focusLauncherList(), toggleSavePicker()),
       onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), stepDiscoveryView(-1)),
       onNextView: () => screenCommand('nextSection') || (focusLauncherList(), stepDiscoveryView(1)),
       onHealth: () => screenCommand('select') || (focusLauncherList(), toggleSettingsShortcut('library-health')),

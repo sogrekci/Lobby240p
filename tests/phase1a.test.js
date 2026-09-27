@@ -142,7 +142,7 @@ function createHarness(options = {}) {
     'es-player', 'es-player-frame', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
-    'es-continue-btn', 'es-saves-btn',
+    'es-continue-btn', 'es-continue', 'es-continue-more',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -489,7 +489,7 @@ function createHarness(options = {}) {
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
-    playerSession, pollPlayerPad, showSaveStates, deleteSaveStateRow, refreshSaveButtons, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -3336,8 +3336,7 @@ test('CONTINUE appears for a game with saves and starts from the newest one', as
   const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
   await flushAsync();
   const continueBtn = harness.elements.get('es-continue-btn');
-  assert.equal(continueBtn.hidden, false);
-  assert.equal(harness.elements.get('es-saves-btn').hidden, false);
+  assert.equal(harness.elements.get('es-continue').hidden, false);
   continueBtn.click();
   const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
   assert.equal(query.get('state'), 'autosave');
@@ -3357,7 +3356,7 @@ test('CONTINUE skips states made by another EmulatorJS version or core', async (
   });
   await harness.api.loadRuntimeInfo();
   await harness.api.refreshSaveButtons();
-  assert.equal(harness.elements.get('es-continue-btn').hidden, false);
+  assert.equal(harness.elements.get('es-continue').hidden, false);
   harness.elements.get('es-continue-btn').click();
   const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
   assert.equal(query.get('state'), '0000000001000-aaaa', 'older states count as the reference version, any core');
@@ -3366,7 +3365,7 @@ test('CONTINUE skips states made by another EmulatorJS version or core', async (
   await flushAsync();
   harness.savesServer.states[`nes|${SAVED_ROM}`] = states.slice(0, 2);
   await harness.api.refreshSaveButtons();
-  assert.equal(harness.elements.get('es-continue-btn').hidden, true, 'no state loads with 4.2.3 / fceumm');
+  assert.equal(harness.elements.get('es-continue').hidden, true, 'no state loads with 4.2.3 / fceumm');
 });
 
 test('the GAME MENU shows the game\'s saves, its settings and its info', async () => {
@@ -3446,43 +3445,69 @@ test('G closes the GAME MENU, and it does not open without a selected game', asy
 test('a game without saves shows no CONTINUE and PLAY starts fresh', async () => {
   const harness = await inlinePlayerHarness();
   await flushAsync();
-  assert.equal(harness.elements.get('es-continue-btn').hidden, true);
-  assert.equal(harness.elements.get('es-saves-btn').hidden, false, 'SAVES can still show the empty list');
+  assert.equal(harness.elements.get('es-continue').hidden, true);
+  harness.api.handleLauncherKeydown({ key: 'l', preventDefault() {} });
+  assert.equal(harness.api.isScreenOpen(), false, 'no picker without saves');
+  assert.match(harness.elements.get('es-status-text').textContent, /NO SAVES FOR THIS GAME YET/);
   harness.elements.get('es-play-btn').click();
   assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).has('state'), false);
 });
 
-test('the SAVES list starts from the chosen save and deletes after a second press', async () => {
+test('the save picker opens over the game panel, starts from the chosen save and deletes after a second press', async () => {
   const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
   await flushAsync();
   const key = (keyName) => harness.api.handleLauncherKeydown({ key: keyName, preventDefault() {} });
+  const cards = () => findNodes(harness.elements.get('es-screen'), hasClass('es-save-card'));
 
   key('l');
   await flushAsync();
-  assert.equal(harness.api.state.discoveryMode, 'states');
-  assert.equal(harness.elements.get('es-sidebar-title').textContent, 'SAVES · 2');
-  assert.equal(harness.api.helpBarContext(), 'states');
-  const list = harness.elements.get('es-sidebar-list');
-  assert.equal(list.children[0].children[0].tagName, 'IMG', 'screenshot thumbnail');
-  assert.match(collectElementText(list.children[0]), /AUTOSAVE · /);
+  assert.equal(harness.api.isScreenOpen('save-picker'), true);
+  assert.equal(harness.api.helpBarContext(), 'save-picker');
+  assert.ok(harness.elements.get('app-view').classList.contains('has-screen-game'), 'the system panel stays');
+  assert.match(screenText(harness), /CONTINUE GAME FROM… 2 saves/);
+  assert.equal(cards().length, 2);
+  assert.equal(cards()[0].children[0].tagName, 'IMG', 'screenshot');
+  assert.match(collectElementText(cards()[0]), /AUTOSAVE/);
 
-  key('ArrowDown');
+  key('ArrowRight');
   key('Delete');
-  assert.match(collectElementText(list.children[1]), /DEL \/ X AGAIN TO DELETE/);
+  assert.match(collectElementText(cards()[1]), /PRESS AGAIN/);
   assert.equal(harness.savesServer.requests.some((request) => request.method === 'DELETE'), false);
-  key('ArrowUp');
-  assert.doesNotMatch(collectElementText(list.children[1]), /AGAIN/, 'moving cancels the delete');
-  key('ArrowDown');
-  key('x');
-  key('x');
+  key('ArrowLeft');
+  assert.doesNotMatch(collectElementText(cards()[1]), /PRESS AGAIN/, 'moving cancels the delete');
+  key('ArrowRight');
+  key('Backspace');
+  key('Delete');
   await flushAsync();
   const deleted = harness.savesServer.requests.filter((request) => request.method === 'DELETE');
   assert.equal(deleted.length, 1);
   assert.match(deleted[0].url, /id=0000000002000-aaaa/);
-  assert.equal(harness.elements.get('es-sidebar-title').textContent, 'SAVES · 1');
+  assert.equal(cards().length, 1);
+  assert.match(screenText(harness), /1 save\b/);
 
   key('Enter');
+  assert.equal(harness.api.isScreenOpen(), false);
   assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
+});
+
+test('▼ and the gamepad open the save picker; L, R2 and deleting the last save close it', async () => {
+  const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [SAVED_STATES[0]] }, gamepad: true });
+  await flushAsync();
+  harness.elements.get('es-continue-more').click();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('save-picker'), true);
+  harness.api.handleLauncherKeydown({ key: 'l', preventDefault() {} });
+  assert.equal(harness.api.isScreenOpen(), false);
+
+  harness.gamepadActions.onSaves(); // R2
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('save-picker'), true);
+  harness.gamepadActions.onSurprise(); // X: delete, twice
+  harness.gamepadActions.onSurprise();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen(), false, 'nothing left to pick');
+  assert.equal(harness.elements.get('es-continue').hidden, true);
+  assert.equal(harness.api.state.activeGame.name, 'Game', 'Surprise did not run');
 });
 
 test('a slower save list for a previous game cannot change the current buttons', async () => {
@@ -3492,7 +3517,7 @@ test('a slower save list for a previous game cannot change the current buttons',
   harness.api.refreshSaveButtons(harness.api.state.activeGame);
   await pending;
   await flushAsync();
-  assert.equal(harness.elements.get('es-continue-btn').hidden, false);
+  assert.equal(harness.elements.get('es-continue').hidden, false);
 });
 
 // ---------- Phase 6: BIOS badge ----------

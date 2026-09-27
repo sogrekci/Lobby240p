@@ -30,9 +30,9 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS'], ['PGUP/PGDN', 'SECTION'], ['H', 'CLOSE'], ['ESC', 'BACK']],
     gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS'], ['L1/R1', 'SECTION'], ['B', 'BACK']],
   },
-  states: {
-    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
-    gamepad: [['↑↓', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
+  'save-picker': {
+    keyboard: [['←→↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
+    gamepad: [['D-PAD', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
   },
   'game-menu': {
     keyboard: [['↑↓←→', 'SELECT'], ['ENTER', 'START / CHANGE'], ['DEL', 'DELETE'], ['PGUP/PGDN', 'SECTION'], ['F', 'FAVORITE'], ['ESC', 'CLOSE']],
@@ -81,7 +81,7 @@ function helpBarContext() {
   }
   if (isScreenOpen('settings')) return currentSettingsSection()?.report ? 'health' : 'settings';
   if (isScreenOpen('game-menu')) return 'game-menu';
-  if (state.discoveryMode === 'states') return 'states';
+  if (isScreenOpen('save-picker')) return 'save-picker';
   if (state.discoveryMode) return 'view';
   return 'launcher';
 }

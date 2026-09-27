@@ -60,6 +60,7 @@ async function toggleGameMenu() {
       right: () => gameMenuMove(1, 'horizontal'),
       primary: activateGameMenu,
       back: closeScreen,
+      select: closeScreen,
       previousSection: () => stepGameMenuSection(-1),
       nextSection: () => stepGameMenuSection(1),
       favorite: toggleGameMenuFavorite,

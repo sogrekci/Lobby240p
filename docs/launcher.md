@@ -171,11 +171,12 @@ All three input methods call the same semantic operations (`input.js`).
 | Favorite | F | Y (3) | ☆ after the title |
 | Surprise | R | X (2) | SURPRISE |
 | Previous / next view | PageUp / PageDown | L1 / R1 (4 / 5) | view buttons |
-| Save picker of the selected game | L | R2 (7) | ▼ next to CONTINUE |
-| GAME MENU of the selected game | G | — (7.0c: Select) | — (7.0c: help bar) |
-| LIBRARY HEALTH (a SETTINGS section; toggle) | H | Select (8) | — (7.0c: help bar) |
+| CONTINUE from the newest compatible save | Space (tap) | L2 (6, tap) | CONTINUE |
+| Save picker of the selected game | hold Space 0.6 s, L | hold L2 0.6 s | ▼ next to CONTINUE |
+| GAME MENU of the selected game (toggle) | G | Select (8) | — (7.0c: help bar) |
 | SETTINGS (toggle) | M | Start (9) | runtime badge; 7.0c: help bar |
-| Search | / (Esc clears, then leaves) | — | the search box |
+| LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | — (7.0c: help bar) |
+| Search | / (Esc clears, then leaves) | R2 (7) | the search box |
 
 Rules:
 
@@ -200,7 +201,16 @@ only turns controller state into callbacks; the launcher keeps all state.
   `mapping === 'standard'` is connected (the first one by index).
 - Directions come from the D-pad buttons or the left stick (threshold
   0.55) and repeat: first after 360 ms, then every 115 ms. Other buttons act
-  once per press (edge-triggered).
+  once per press (edge-triggered). L2 and R2 count when pressed past half.
+- **Holds:** L2 is a tap-or-hold button (`HOLD_BUTTONS`). The adapter
+  reports the hold's start and end (the launcher fills a line under
+  CONTINUE), then either the tap on an early release or the hold after
+  600 ms while the trigger is still down; a reset (block, reconnection)
+  ends a hold without either. Space does the same on the keyboard with a
+  timer (`startContinueHold` / `endContinueHold` in `saveViews.js`); its
+  keyup is swallowed so it never clicks a focused button. Holds are used
+  only for the save picker and, in game, the pause menu; destructive
+  actions keep "press twice".
 - After a block (splash, player), a reconnection or another pad becoming
   active, it waits until every input is released, so a button held while
   leaving a game does not also act in the launcher.

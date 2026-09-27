@@ -17,10 +17,10 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['A', 'START']],
   },
   launcher: {
-    keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY'], ['F', 'FAVORITE'], ['R', 'SURPRISE'],
-      ['PGUP/PGDN', 'VIEWS'], ['L', 'SAVES'], ['G', 'GAME MENU'], ['/', 'SEARCH'], ['H', 'HEALTH'], ['M', 'SETTINGS']],
-    gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY'], ['Y', 'FAVORITE'], ['X', 'SURPRISE'],
-      ['L1/R1', 'VIEWS'], ['R2', 'SAVES'], ['SELECT', 'HEALTH'], ['START', 'SETTINGS']],
+    keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY'], ['SPACE', 'CONTINUE', 'saves'], ['HOLD SPACE', 'SAVES', 'saves'],
+      ['F', 'FAVORITE'], ['R', 'SURPRISE'], ['PGUP/PGDN', 'VIEWS'], ['G', 'GAME MENU'], ['/', 'SEARCH'], ['M', 'SETTINGS']],
+    gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY'], ['L2', 'CONTINUE', 'saves'], ['HOLD L2', 'SAVES', 'saves'],
+      ['Y', 'FAVORITE'], ['X', 'SURPRISE'], ['L1/R1', 'VIEWS'], ['SELECT', 'GAME MENU'], ['R2', 'SEARCH'], ['START', 'SETTINGS']],
   },
   view: {
     keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO'], ['PGUP/PGDN', 'VIEWS'], ['ESC', 'BACK']],
@@ -32,11 +32,11 @@ const HELP_BAR_TEXT = Object.freeze({
   },
   'save-picker': {
     keyboard: [['←→↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
-    gamepad: [['D-PAD', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['R2', 'CLOSE'], ['B', 'BACK']],
+    gamepad: [['D-PAD', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['SELECT', 'CLOSE'], ['B', 'BACK']],
   },
   'game-menu': {
     keyboard: [['↑↓←→', 'SELECT'], ['ENTER', 'START / CHANGE'], ['DEL', 'DELETE'], ['PGUP/PGDN', 'SECTION'], ['F', 'FAVORITE'], ['ESC', 'CLOSE']],
-    gamepad: [['D-PAD', 'SELECT'], ['A', 'START / CHANGE'], ['X', 'DELETE'], ['L1/R1', 'SECTION'], ['Y', 'FAVORITE'], ['B', 'CLOSE']],
+    gamepad: [['D-PAD', 'SELECT'], ['A', 'START / CHANGE'], ['X', 'DELETE'], ['L1/R1', 'SECTION'], ['Y', 'FAVORITE'], ['B SELECT', 'CLOSE']],
   },
   settings: {
     keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['PGUP/PGDN', 'SECTION'], ['TAB', 'LEVEL'], ['ESC', 'BACK']],
@@ -93,8 +93,11 @@ function helpBarEnabled() {
 function renderHelpBar() {
   if (!helpBar.element) return;
   const context = helpBarEnabled() ? helpBarContext() : null;
-  const items = context ? HELP_BAR_TEXT[context][helpBar.device] : [];
-  const key = `${context}|${helpBar.device}`;
+  // CONTINUE and SAVES show only for a game that has saves.
+  const hasSaves = state.saves.states.length > 0;
+  const items = (context ? HELP_BAR_TEXT[context][helpBar.device] : [])
+    .filter(([, , needs]) => needs !== 'saves' || hasSaves);
+  const key = `${context}|${helpBar.device}|${hasSaves}`;
   if (key === helpBar.rendered) return;
   helpBar.rendered = key;
 
@@ -102,9 +105,9 @@ function renderHelpBar() {
   for (const [keys, action] of items) {
     const item = document.createElement('span');
     item.className = 'help-bar-item';
-    // Each key is its own label; gamepad face buttons are drawn as badges
-    // (the pixel font has no circled letters).
-    for (const key of keys.split(' ')) {
+    // Each key is its own label ("HOLD SPACE" and "HOLD L2" are one); gamepad
+    // face buttons are drawn as badges (the pixel font has no circled letters).
+    for (const key of keys.split(/ (?!(?:SPACE|L2)$)/)) {
       const keyLabel = document.createElement('b');
       keyLabel.textContent = key;
       if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';

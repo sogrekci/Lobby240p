@@ -12,6 +12,7 @@
   const AXIS_THRESHOLD = 0.55;
   const REPEAT_DELAY_MS = 360;
   const REPEAT_INTERVAL_MS = 115;
+  const HOLD_MS = 600;
 
   const DIRECTIONS = {
     up: { button: 12, axis: 1, sign: -1, action: 'onUp' },
@@ -27,9 +28,18 @@
     favorite: { button: 3, action: 'onFavorite' },
     previousView: { button: 4, action: 'onPreviousView' },
     nextView: { button: 5, action: 'onNextView' },
-    saves: { button: 7, action: 'onSaves' },
-    health: { button: 8, action: 'onHealth' },
+    search: { button: 7, action: 'onSearch' },
+    gameMenu: { button: 8, action: 'onGameMenu' },
     settings: { button: 9, action: 'onSettings' },
+  };
+
+  // Buttons with a tap and a hold action (HOLD_MS): the hold fires while the
+  // button is still down; a release before that is the tap. holdStart and
+  // holdEnd let the launcher draw the hold's progress.
+  const HOLD_BUTTONS = {
+    continue: {
+      button: 6, tap: 'onContinue', hold: 'onSavePicker', holdStart: 'onContinueHoldStart', holdEnd: 'onContinueHoldEnd',
+    },
   };
 
   function isPressed(button) {
@@ -49,7 +59,7 @@
     for (const [name, definition] of Object.entries(DIRECTIONS)) {
       snapshot[name] = readDirection(gamepad, definition, axisThreshold);
     }
-    for (const [name, definition] of Object.entries(EDGE_BUTTONS)) {
+    for (const [name, definition] of Object.entries({ ...EDGE_BUTTONS, ...HOLD_BUTTONS })) {
       snapshot[name] = isPressed(gamepad?.buttons?.[definition.button]);
     }
     return snapshot;
@@ -69,12 +79,19 @@
     const repeatInterval = Number.isFinite(options.repeatInterval)
       ? Math.max(1, options.repeatInterval)
       : REPEAT_INTERVAL_MS;
+    const holdMs = Number.isFinite(options.holdMs) ? Math.max(0, options.holdMs) : HOLD_MS;
 
     let previous = {};
     let nextRepeat = {};
+    let holds = {}; // name -> { since, fired }
     let awaitingNeutral = false;
 
     function reset(requireNeutral = true) {
+      // A hold in progress ends without its tap or hold action.
+      for (const name of Object.keys(holds)) {
+        if (!holds[name].fired) actions[HOLD_BUTTONS[name].holdEnd]?.();
+      }
+      holds = {};
       previous = {};
       nextRepeat = {};
       awaitingNeutral = requireNeutral;
@@ -110,6 +127,23 @@
 
       for (const [name, definition] of Object.entries(EDGE_BUTTONS)) {
         if (snapshot[name] && !previous[name]) actions[definition.action]?.();
+      }
+      for (const [name, definition] of Object.entries(HOLD_BUTTONS)) {
+        const hold = holds[name];
+        if (snapshot[name] && !previous[name]) {
+          holds[name] = { since: now, fired: false };
+          actions[definition.holdStart]?.();
+        } else if (snapshot[name] && hold && !hold.fired && now - hold.since >= holdMs) {
+          hold.fired = true;
+          actions[definition.holdEnd]?.();
+          actions[definition.hold]?.();
+        } else if (!snapshot[name] && hold) {
+          delete holds[name];
+          if (!hold.fired) {
+            actions[definition.holdEnd]?.();
+            actions[definition.tap]?.();
+          }
+        }
       }
 
       previous = snapshot;
@@ -212,6 +246,7 @@
     AXIS_THRESHOLD,
     REPEAT_DELAY_MS,
     REPEAT_INTERVAL_MS,
+    HOLD_MS,
     createInputProcessor,
     create,
   };

@@ -480,7 +480,10 @@ span.es-screen-level{ cursor: default; }
    as the picture column. */
 .es-game-actions > .es-play-btn, .es-continue{ flex: 1 1 0; min-width: 0; }
 .es-play-btn{ padding: 12px 4px; font-size: 11px; white-space: nowrap; }
-.es-continue{ display: flex; }
+.es-continue{ position: relative; display: flex; }
+/* Holding Space / L2 on CONTINUE opens the save picker: a line fills. */
+.es-continue-hold{ position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: #ffd166; pointer-events: none; }
+.es-continue-hold.running{ width: 100%; transition: width 0.6s linear; }
 .es-continue[hidden]{ display: none; }
 .es-continue-btn{
   flex: 1 1 auto; min-width: 0; border: 2px solid #e879f9; border-right-width: 1px; border-radius: 6px 0 0 6px;

@@ -122,7 +122,8 @@ async function toggleSavePicker() {
       primary: () => startSelectedSave(picker),
       delete: () => deleteSelectedSave(picker, rerender),
       back: closeScreen,
-      saves: closeScreen,
+      select: closeScreen,
+      savePicker: closeScreen,
     },
     keys: { l: closeScreen },
     refresh: rerender,
@@ -154,6 +155,38 @@ function renderSavePicker() {
   el.screen.setAttribute('role', 'dialog');
   el.screen.setAttribute('aria-label', 'Choose a save');
   el.screen.replaceChildren(head, body, foot);
+}
+
+// ---------- tap or hold: Space / L2 ----------
+// A tap continues from the newest compatible save; holding for
+// CONTINUE_HOLD_MS opens the save picker, while a line fills under CONTINUE.
+// The gamepad adapter times L2 itself and reports start, end, tap and hold.
+
+const CONTINUE_HOLD_MS = 600;
+const continueHold = { timer: null };
+
+function showContinueHold(running) {
+  el.continueHold?.classList.toggle('running', running);
+}
+
+// Space pressed (not a key repeat).
+function startContinueHold() {
+  if (continueHold.timer || !state.saves.game || state.saves.states.length === 0 || el.playBtn.disabled) return;
+  showContinueHold(true);
+  continueHold.timer = setTimeout(() => {
+    continueHold.timer = null;
+    showContinueHold(false);
+    toggleSavePicker();
+  }, CONTINUE_HOLD_MS);
+}
+
+// Space released: before the hold fired, it was a tap.
+function endContinueHold() {
+  if (!continueHold.timer) return;
+  clearTimeout(continueHold.timer);
+  continueHold.timer = null;
+  showContinueHold(false);
+  continueActiveGame();
 }
 
 el.continueBtn.addEventListener('click', continueActiveGame);

@@ -65,6 +65,12 @@ function toggleFavoriteShortcut() {
   }
 }
 
+// R2: search. The on-screen keyboard for the gamepad replaces this.
+function openSearchKeyboard() {
+  if (state.discoveryMode || isLauncherInputBlocked()) return;
+  el.searchInput.focus();
+}
+
 function surpriseShortcut() {
   if (!el.surpriseBtn.disabled) el.surpriseBtn.click();
 }
@@ -115,6 +121,13 @@ function handleLauncherKeydown(e) {
     return;
   }
 
+  // Space: tap continues, holding opens the save picker (see saveViews.js).
+  if (e.key === ' ' && !inSearch) {
+    e.preventDefault();
+    if (!e.repeat) startContinueHold();
+    return;
+  }
+
   if (e.key === '/' && !inSearch) {
     e.preventDefault();
     el.searchInput.focus();
@@ -145,6 +158,12 @@ function handleLauncherKeydown(e) {
   }
 }
 document.addEventListener('keydown', handleLauncherKeydown);
+document.addEventListener('keyup', (e) => {
+  if (e.key !== ' ' || isScreenOpen() || document.activeElement === el.searchInput) return;
+  // Releasing Space would click a focused button (e.g. PLAY).
+  e.preventDefault?.();
+  endContinueHold();
+});
 
 function initializeGamepadNavigation() {
   if (state.gamepadNavigation || !window.LobbyGamepadNavigation?.create) return;
@@ -162,10 +181,14 @@ function initializeGamepadNavigation() {
       onBack: () => screenCommand('back') || (backNavigation() && focusLauncherList()),
       onFavorite: () => screenCommand('favorite') || (focusLauncherList(), toggleFavoriteShortcut()),
       onSurprise: () => screenCommand('delete') || (focusLauncherList(), surpriseShortcut()),
-      onSaves: () => screenCommand('saves') || (focusLauncherList(), toggleSavePicker()),
+      onContinue: () => screenCommand('continue') || (focusLauncherList(), continueActiveGame()),
+      onSavePicker: () => screenCommand('savePicker') || (focusLauncherList(), toggleSavePicker()),
+      onContinueHoldStart: () => { if (!isScreenOpen() && state.saves.states.length > 0) showContinueHold(true); },
+      onContinueHoldEnd: () => showContinueHold(false),
+      onSearch: () => screenCommand('search') || (focusLauncherList(), openSearchKeyboard()),
       onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), stepDiscoveryView(-1)),
       onNextView: () => screenCommand('nextSection') || (focusLauncherList(), stepDiscoveryView(1)),
-      onHealth: () => screenCommand('select') || (focusLauncherList(), toggleSettingsShortcut('library-health')),
+      onGameMenu: () => screenCommand('select') || (focusLauncherList(), toggleGameMenu()),
       onSettings: () => screenCommand('start') || (focusLauncherList(), toggleSettingsShortcut()),
     }).map(([name, action]) => [name, () => { window.LobbyHelpBar?.noteInputDevice('gamepad'); action(); }])),
   });

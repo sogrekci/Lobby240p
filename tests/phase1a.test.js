@@ -142,7 +142,7 @@ function createHarness(options = {}) {
     'es-player', 'es-player-frame', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
-    'es-continue-btn', 'es-continue', 'es-continue-more',
+    'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -2236,7 +2236,7 @@ test('the gamepad and the mouse drive SETTINGS like the keyboard', async () => {
   assert.equal(harness.api.effectiveSetting('preview.crt'), false);
   pad.onNextView(); // R1: next section
   assert.equal(harness.api.currentSettingsSection().id, 'player');
-  pad.onHealth(); // Select: next level
+  pad.onGameMenu(); // Select: next level inside SETTINGS
   assert.match(screenLevelTexts(harness)[1], / \*$/);
   pad.onFavorite();
   pad.onSurprise();
@@ -3490,7 +3490,7 @@ test('the save picker opens over the game panel, starts from the chosen save and
   assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
 });
 
-test('▼ and the gamepad open the save picker; L, R2 and deleting the last save close it', async () => {
+test('▼ and the gamepad open the save picker; L, Select and deleting the last save close it', async () => {
   const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [SAVED_STATES[0]] }, gamepad: true });
   await flushAsync();
   harness.elements.get('es-continue-more').click();
@@ -3499,15 +3499,61 @@ test('▼ and the gamepad open the save picker; L, R2 and deleting the last save
   harness.api.handleLauncherKeydown({ key: 'l', preventDefault() {} });
   assert.equal(harness.api.isScreenOpen(), false);
 
-  harness.gamepadActions.onSaves(); // R2
+  harness.gamepadActions.onSavePicker(); // held L2
   await flushAsync();
   assert.equal(harness.api.isScreenOpen('save-picker'), true);
+  harness.gamepadActions.onGameMenu(); // Select closes
+  assert.equal(harness.api.isScreenOpen(), false);
+  harness.gamepadActions.onSavePicker();
+  await flushAsync();
   harness.gamepadActions.onSurprise(); // X: delete, twice
   harness.gamepadActions.onSurprise();
   await flushAsync();
   assert.equal(harness.api.isScreenOpen(), false, 'nothing left to pick');
   assert.equal(harness.elements.get('es-continue').hidden, true);
   assert.equal(harness.api.state.activeGame.name, 'Game', 'Surprise did not run');
+});
+
+test('Space: a tap continues, a hold opens the save picker; the gamepad maps Select, Start and L2', async () => {
+  const timers = [];
+  const harness = await inlinePlayerHarness({
+    saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] },
+    gamepad: true,
+    setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; },
+  });
+  await flushAsync();
+  const hold = harness.elements.get('es-continue-hold');
+  const keyup = () => { for (const listener of harness.documentListeners.keyup || []) listener({ key: ' ', preventDefault() {} }); };
+
+  harness.api.handleLauncherKeydown({ key: ' ', preventDefault() {} });
+  assert.ok(hold.classList.contains('running'), 'the hold line fills');
+  harness.api.handleLauncherKeydown({ key: ' ', repeat: true, preventDefault() {} });
+  keyup();
+  assert.equal(hold.classList.contains('running'), false);
+  assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave', 'a tap continues');
+  harness.api.closeInlinePlayer();
+  await flushAsync();
+
+  harness.api.handleLauncherKeydown({ key: ' ', preventDefault() {} });
+  timers.find((timer) => timer.ms === 600).callback();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('save-picker'), true, 'a hold opens the picker');
+  keyup();
+  assert.equal(harness.api.isScreenOpen('save-picker'), true, 'releasing after the hold does nothing');
+  harness.api.closeScreen();
+
+  const pad = harness.gamepadActions;
+  pad.onContinueHoldStart();
+  assert.ok(hold.classList.contains('running'));
+  pad.onContinueHoldEnd();
+  pad.onGameMenu();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('game-menu'), true, 'Select opens the game menu');
+  pad.onGameMenu();
+  assert.equal(harness.api.isScreenOpen(), false, 'and closes it');
+  pad.onSettings();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('settings'), true, 'Start opens SETTINGS');
 });
 
 test('a slower save list for a previous game cannot change the current buttons', async () => {

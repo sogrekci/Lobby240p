@@ -488,8 +488,10 @@ generator. Their edges fade into the background.
   discovery view or SETTINGS.
 - **PageUp/PageDown** step through the library views: all games → RECENT →
   FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN.
-- **M** opens or closes SETTINGS, **H** its LIBRARY HEALTH section, **L** the selected
-  game's saves (to continue from one), **G** its GAME MENU (saves, settings
+- **Space** continues the selected game from its newest save; **hold
+  Space** (or press **L**) to choose a save.
+- **M** opens or closes SETTINGS, **H** its LIBRARY HEALTH section, **G** the selected
+  game's GAME MENU (saves, settings
   for this game, play time and details), **F** toggles Favorite, **R** is Surprise. Letter shortcuts are ignored while typing in
   search and together with Ctrl/Cmd/Alt, and avoid the keys games commonly
   use (A S D Z X C).
@@ -514,13 +516,14 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - In SETTINGS: **L1/R1** change the section, **Select** the level, **B** or
   **Start** close
 - **A / Cross** (button 0): primary action / PLAY
+- **L2** (button 6): CONTINUE; **hold L2** for a moment: choose a save
 - **B / Circle** (button 1): back from a discovery view or SETTINGS
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
 - **L1 / R1** (buttons 4, 5): previous/next library view
-- **R2** (button 7): the selected game's saves (there, **X** deletes)
-- **Select** (button 8): SETTINGS on its LIBRARY HEALTH section; **Start**
-  (button 9): SETTINGS
+- **R2** (button 7): search
+- **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):
+  SETTINGS (LIBRARY HEALTH is one of its sections)
 - On the start screen: Up/Down choose, **A** confirms or enters. Browsers do
   not let a gamepad switch to fullscreen; press Enter, click, or use the
   browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).

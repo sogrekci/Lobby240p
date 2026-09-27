@@ -108,6 +108,7 @@ const el = {
   continueBtn: document.getElementById('es-continue-btn'),
   continue: document.getElementById('es-continue'),
   continueMore: document.getElementById('es-continue-more'),
+  continueHold: document.getElementById('es-continue-hold'),
 
   status: document.getElementById('es-status'),
   statusText: document.getElementById('es-status-text'),

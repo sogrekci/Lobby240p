@@ -169,13 +169,14 @@ test('suspend and resume prevent a held primary button from becoming a phantom a
   assert.equal(calls, 2);
 });
 
-test('shoulder, Select and Start buttons map to views, health and settings', () => {
+test('shoulder, Select, Start and R2 map to views, the game menu, settings and search', () => {
   const calls = [];
   const processor = GamepadNavigation.createInputProcessor({
     onPreviousView: () => calls.push('previous-view'),
     onNextView: () => calls.push('next-view'),
-    onHealth: () => calls.push('health'),
+    onGameMenu: () => calls.push('game-menu'),
     onSettings: () => calls.push('settings'),
+    onSearch: () => calls.push('search'),
   });
   processor.update(pad(), 0);
   processor.update(pad({ buttons: { 4: true } }), 1);
@@ -183,5 +184,43 @@ test('shoulder, Select and Start buttons map to views, health and settings', () 
   processor.update(pad(), 3);
   processor.update(pad({ buttons: { 8: true } }), 4);
   processor.update(pad({ buttons: { 9: true } }), 5);
-  assert.deepEqual(calls, ['previous-view', 'next-view', 'health', 'settings']);
+  processor.update(pad({ buttons: { 7: true } }), 6);
+  assert.deepEqual(calls, ['previous-view', 'next-view', 'game-menu', 'settings', 'search']);
+});
+
+test('L2 is a tap (CONTINUE) or a hold (the save picker), with the hold drawn while it runs', () => {
+  const calls = [];
+  const processor = GamepadNavigation.createInputProcessor({
+    onContinue: () => calls.push('continue'),
+    onSavePicker: () => calls.push('picker'),
+    onContinueHoldStart: () => calls.push('start'),
+    onContinueHoldEnd: () => calls.push('end'),
+  }, { holdMs: 600 });
+  const l2 = (value) => {
+    const state = pad();
+    state.buttons[6] = { pressed: value >= 0.5, value };
+    return state;
+  };
+  processor.update(pad(), 0);
+  processor.update(l2(0.4), 10);
+  assert.deepEqual(calls, [], 'a trigger counts only past half');
+  processor.update(l2(1), 20);
+  processor.update(l2(1), 300);
+  processor.update(pad(), 400);
+  assert.deepEqual(calls, ['start', 'end', 'continue'], 'released early: a tap');
+
+  calls.length = 0;
+  processor.update(l2(1), 1000);
+  processor.update(l2(1), 1599);
+  assert.deepEqual(calls, ['start']);
+  processor.update(l2(1), 1600);
+  assert.deepEqual(calls, ['start', 'end', 'picker'], 'the hold fires while the trigger is down');
+  processor.update(l2(1), 2000);
+  processor.update(pad(), 2100);
+  assert.deepEqual(calls, ['start', 'end', 'picker'], 'releasing after a hold does nothing more');
+
+  calls.length = 0;
+  processor.update(l2(1), 3000);
+  processor.reset(true);
+  assert.deepEqual(calls, ['start', 'end'], 'a reset ends the hold without an action');
 });

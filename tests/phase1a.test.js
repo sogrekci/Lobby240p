@@ -2188,7 +2188,10 @@ test('THIS SYSTEM and THIS GAME list only their settings and INHERIT removes the
   // THIS GAME: only the settings a single game can have.
   pressKey(harness, 'Tab');
   assert.match(screenLevelTexts(harness)[2], / \*$/);
-  assert.deepEqual(screenSectionIds(harness), ['frames', 'shaders', 'reset']);
+  assert.deepEqual(screenSectionIds(harness), ['player', 'frames', 'shaders', 'saves', 'emulatorjs', 'reset']);
+  assert.deepEqual(screenRowTexts(harness).map((row) => row.split(' ◀')[0]),
+    ['PLAYER LAYOUT', 'FULLSCREEN ON LAUNCH', 'GAME VOLUME'], 'only what a single game can have');
+  pressKey(harness, 'PageDown');
   pressKey(harness, 'PageDown');
   assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT GEOM · DEFAULT ▶');
   assert.match(screenDetailText(harness), /Built-in default\./);
@@ -2590,6 +2593,21 @@ test('a per-system version is used, and a version without the core blocks PLAY i
   // Core names are accepted as well as system keys (mame2003 → mame table).
   harness = await runtimeHarness({ systemId: 'mame', core: 'mame2003' });
   assert.equal(harness.elements.get('es-play-btn').disabled, false);
+});
+
+test('game-level settings reach the launch of that game only', async () => {
+  const settingsText = [
+    'nes["Game.bin"].emulatorjs.version=4.2.1',
+    'nes["Game.bin"].player.volume=20',
+    'nes["Game.bin"].saves.keepStates=3',
+  ].join('\n') + '\n';
+  const harness = await runtimeHarness({ settingsText });
+  harness.elements.get('es-play-btn').click();
+  const query = launchQuery(harness);
+  assert.equal(query.get('ejs'), '4.2.1');
+  assert.equal(query.get('volume'), '20');
+  assert.equal(query.get('keep'), '3');
+  assert.equal(harness.api.effectiveSetting('emulatorjs.version', 'nes'), '4.2.3', 'the system keeps the reference version');
 });
 
 test('the version row lists reference, downloadable and installed versions with their state', async () => {

@@ -14,7 +14,9 @@ function updatePlayAvailability() {
     return;
   }
   const info = getSystemInfo(currentSystem.id);
-  const runtimeBlocked = info.core ? updateRuntimeBadge(currentSystem.id, info.core) : updateRuntimeBadge(null, null);
+  const runtimeBlocked = info.core
+    ? updateRuntimeBadge(currentSystem.id, info.core, state.activeGame.romPath)
+    : updateRuntimeBadge(null, null);
   el.playBtn.disabled = !info.core || !isBiosReady(info, currentSystem.id) || !!runtimeBlocked;
   renderSaveButtons();
 }

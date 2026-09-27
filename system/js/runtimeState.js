@@ -67,8 +67,8 @@ function versionTag(version) {
 
 // Decides how to launch a game of `systemId` (folder id) whose EmulatorJS
 // system id is `ejsSystem`. `blocked` explains why PLAY must stay disabled.
-function resolveLaunchRuntime(systemId, ejsSystem) {
-  const version = effectiveSetting('emulatorjs.version', systemId) || LobbyEmulatorJsRuntime.REFERENCE_VERSION;
+function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
+  const version = effectiveSetting('emulatorjs.version', systemId, romPath) || LobbyEmulatorJsRuntime.REFERENCE_VERSION;
   const source = effectiveSetting('emulatorjs.source') || 'auto';
   const result = { version, source, runtime: 'cdn', fallback: source === 'auto', blocked: null };
 
@@ -105,8 +105,8 @@ function resolveLaunchRuntime(systemId, ejsSystem) {
 
 // Reflects the current system's runtime state on the badge; returns the
 // blocking reason for PLAY, if any.
-function updateRuntimeBadge(systemId, ejsSystem) {
-  const resolution = systemId && ejsSystem ? resolveLaunchRuntime(systemId, ejsSystem) : null;
+function updateRuntimeBadge(systemId, ejsSystem, romPath = null) {
+  const resolution = systemId && ejsSystem ? resolveLaunchRuntime(systemId, ejsSystem, romPath) : null;
   const blocked = resolution?.blocked || null;
   el.runtimeBadge.hidden = !blocked;
   if (blocked) {

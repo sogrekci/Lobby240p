@@ -151,7 +151,7 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
 
   clearConsoleFrame();
   el.player.dataset.layout = layout === 'panel' ? 'panel' : 'scene';
-  const consoleFrame = frame === 'console' ? installedConsoleFrame(systemId) : null;
+  const consoleFrame = frame === 'console' ? installedConsoleFrame(systemId, romPath) : null;
   if (consoleFrame) {
     el.player.dataset.frame = 'console';
     applyConsoleFrame(consoleFrame);

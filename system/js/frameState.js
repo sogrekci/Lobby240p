@@ -55,12 +55,12 @@ function frameUrl(file) {
 // else null. player.consoleTv picks the television: one shared frame's TV
 // for every system, or each system's own. A shared TV whose picture is not
 // installed falls back to the system's own.
-function installedConsoleFrame(systemId) {
+function installedConsoleFrame(systemId, romPath = null) {
   if (!state.frames.loaded) return null;
   const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);
   if (!frame || !state.frames.installed.includes(frame.file)) return null;
   // A handheld is its own frame: it has no television to replace.
-  const choice = frame.handheld ? 'own' : (effectiveSetting('player.consoleTv', systemId) || 'nes');
+  const choice = frame.handheld ? 'own' : (effectiveSetting('player.consoleTv', systemId, romPath) || 'nes');
   const tvFrame = choice === 'own' ? null : LobbyConsoleFrames.tvFrameFor(state.frames.manifest, choice);
   const shared = tvFrame && tvFrame.key !== frame.key && state.frames.installed.includes(tvFrame.file) ? tvFrame : null;
   return { frame, url: frameUrl(frame.file), tvFrame: shared, tvUrl: shared ? frameUrl(shared.file) : null };

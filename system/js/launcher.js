@@ -20,7 +20,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // in the UI so that awaiting does not lose user activation (popup
   // permission); this guard also blocks programmatic/stale handler calls.
   if (!isBiosReady(info, currentSystem.id)) return;
-  const runtime = resolveLaunchRuntime(currentSystem.id, info.core);
+  const runtime = resolveLaunchRuntime(currentSystem.id, info.core, game.romPath);
   if (runtime.blocked) {
     showStatus(runtime.blocked.message, { scope: 'system' });
     return;
@@ -59,7 +59,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
 
   // A console frame may need the core to draw the game to match its picture
   // (the DS screens with the hinge gap between them).
-  const consoleFrame = inline && setting('player.frame') === 'console' ? installedConsoleFrame(currentSystem.id) : null;
+  const consoleFrame = inline && setting('player.frame') === 'console' ? installedConsoleFrame(currentSystem.id, game.romPath) : null;
   for (const [key, value] of Object.entries(consoleFrame?.frame.coreOptions || {})) {
     params.append('coreopt', `${key}=${value}`);
   }

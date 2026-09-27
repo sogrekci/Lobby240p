@@ -101,18 +101,18 @@ not reach the handhelds), and the user can see, change or delete them.
 | `preview.autoplay` | on/off (on) | global, system | play the preview video on selection |
 | `preview.audio` | on/off (off) | global | preview video sound |
 | `player.mode` | `inline`, `popup` (inline) | global | in-page player or a popup window |
-| `player.layout` | `panel`, `scene` (scene) | global, system | GAME PANEL or FULL SCENE |
+| `player.layout` | `panel`, `scene` (scene) | global, system, game | GAME PANEL or FULL SCENE |
 | `player.frame` | `console`, `crt-tv`, `arcade`, `none` (console) | global, system, game | the frame around the screen |
 | `player.arcadeScreen` | `auto`, `horizontal`, `vertical` (auto) | global, system, game | the arcade cabinet's monitor orientation |
-| `player.consoleTv` | `nes`, `mastersystem`, `own` (nes) | global, system | the TV of the CONSOLE + TV frame |
+| `player.consoleTv` | `nes`, `mastersystem`, `own` (nes) | global, system, game | the TV of the CONSOLE + TV frame |
 | `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-geom.glslp`) | global, system, game | the in-game shader |
-| `player.fullscreenOnLaunch` | on/off (off) | global, system | start games in fullscreen |
-| `player.volume` | 0–100, step 10 (50) | global | starting game volume |
-| `player.autosaveOnExit` | on/off (off) | global, system | save to the autosave slot on exit |
+| `player.fullscreenOnLaunch` | on/off (off) | global, system, game | start games in fullscreen |
+| `player.volume` | 0–100, step 10 (50) | global, game | starting game volume |
+| `player.autosaveOnExit` | on/off (off) | global, system, game | save to the autosave slot on exit |
 | `player.confirmExit` | on/off (on) | global | ask before leaving a game |
-| `saves.keepStates` | 1–50 (10) | global | manual save states kept per game |
+| `saves.keepStates` | 1–50 (10) | global, game | manual save states kept per game |
 | `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
-| `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system | the EmulatorJS version |
+| `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
 | `ui.language` | `en` (en) | global | interface language (English only for now) |
@@ -167,7 +167,7 @@ picked up.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
   FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE) plus LIBRARY DATA,
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
-  there (THIS GAME: FRAMES, SHADERS, RESET today); a section the new level
+  there (THIS GAME: PLAYER, FRAMES, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,
   wrapping around.
 - **Rows** (middle): `LABEL ◀ value ▶`. At the system and game levels an

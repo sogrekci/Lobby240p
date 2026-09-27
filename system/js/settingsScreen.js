@@ -81,6 +81,7 @@ function settingsScreenContext() {
     systemLabel: system ? getSystemInfo(system.id).label : null,
     gamePath: system && romPath ? LobbySettingsSchema.gamePathFor(system.id, romPath) : null,
     gameName: state.activeGame?.name || null,
+    romPath: system ? romPath : null,
   };
 }
 
@@ -405,7 +406,7 @@ function settingSourceText(rowState) {
 }
 
 // A picture of what the setting's value looks like, or null.
-function settingPreview(definition, value, context) {
+function settingPreview(definition, value, context, level) {
   if (definition.key === 'player.shader') {
     return {
       src: `img/shaders/${String(value).replace(/\.glslp$/, '')}.webp`,
@@ -422,7 +423,7 @@ function settingPreview(definition, value, context) {
     const frame = definition.key === 'player.frame' ? value : 'console';
     const label = context.systemLabel || 'this system';
     if (frame === 'console') {
-      const installed = context.systemId ? installedConsoleFrame(context.systemId) : null;
+      const installed = context.systemId ? installedConsoleFrame(context.systemId, level === 'game' ? context.romPath : null) : null;
       if (installed) return { src: installed.url, note: `The console picture of ${label}. The TV is enlarged behind the console when a game runs.` };
       const fallback = context.systemId ? consoleFallbackFrame(context.systemId) : 'crt-tv';
       return {
@@ -455,7 +456,7 @@ function renderSettingsDetail(row, screen) {
     if (definition.type === 'version') {
       detail.appendChild(screenNode('p', 'es-screen-note', versionHint(rowState.value || state.runtime.reference)));
     }
-    const preview = settingPreview(definition, rowState.value, screen.context);
+    const preview = settingPreview(definition, rowState.value, screen.context, screen.level);
     if (preview) {
       const figure = screenNode('figure', `es-screen-preview${preview.className ? ` ${preview.className}` : ''}`);
       if (preview.src) {

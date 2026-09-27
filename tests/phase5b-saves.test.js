@@ -105,6 +105,23 @@ test('a state with a screenshot is stored compressed, listed and read back uncha
   assert.equal(Buffer.from(await image.arrayBuffer()).toString(), 'fake-png');
 });
 
+test('a state records the EmulatorJS version and core that made it', async () => {
+  const other = { rom: '/games/roms/nes/Other.nes' };
+  const saved = await postState({ ...other, kind: 'manual', ejs: '4.2.3', core: 'fceumm' }, Buffer.from('state'));
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.entry.ejsVersion, '4.2.3');
+  assert.equal(saved.body.entry.core, 'fceumm');
+  const plain = await postState({ ...other, kind: 'autosave' }, Buffer.from('state'));
+  assert.equal(Object.hasOwn(plain.body.entry, 'ejsVersion'), false, 'older players send nothing');
+  const listed = await getJson('/api/saves', other);
+  assert.deepEqual(listed.body.states.map((entry) => [entry.id === 'autosave', entry.ejsVersion, entry.core]),
+    [[true, undefined, undefined], [false, '4.2.3', 'fceumm']]);
+  for (const bad of [{ ejs: '3.1.5' }, { ejs: 'stable' }, { core: 'Snes9x!' }]) {
+    const refused = await postState({ ...other, kind: 'manual', ...bad }, Buffer.from('state'));
+    assert.equal(refused.status, 400, JSON.stringify(bad));
+  }
+});
+
 test('manual states rotate to keep; the autosave is one slot outside the rotation', async () => {
   fs.rmSync(SAVES, { recursive: true, force: true });
   const ids = [];

@@ -284,7 +284,7 @@ test('the player installs disk saves and continues from a chosen state', () => {
   const calls = [];
   const harness = createPlayerHarness('&system=nes&keep=7&state=0000000002000-aaaa', { saves: calls });
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
-    { systemId: 'nes', romPath: '/games/roms/nes/Game.zip', name: 'Game', keep: '7' },
+    { systemId: 'nes', romPath: '/games/roms/nes/Game.zip', name: 'Game', keep: '7', ejsVersion: '4.2.3' },
     { continueFrom: '0000000002000-aaaa' },
   ]);
   assert.equal(harness.window.EJS_loadStateURL, undefined, 'EmulatorJS would load it too early');

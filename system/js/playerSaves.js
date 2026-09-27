@@ -19,7 +19,7 @@
   const client = root.LobbySavesClient.create();
   const adapter = root.LobbyEmulatorAdapter.create(() => root.EJS_emulator);
 
-  let game = null; // { systemId, romPath, name, keep }
+  let game = null; // { systemId, romPath, name, keep, ejsVersion }
   let toastTimer = null;
   const overlay = {
     open: false,
@@ -47,7 +47,9 @@
     if (!game) throw new Error('No game');
     const bytes = state || adapter.getState();
     const screenshot = await adapter.screenshot();
-    return client.saveState(game, { state: bytes, screenshot, kind, name: game.name, keep: game.keep });
+    return client.saveState(game, {
+      state: bytes, screenshot, kind, name: game.name, keep: game.keep, ejsVersion: game.ejsVersion, core: adapter.coreName(),
+    });
   }
 
   // ---------- LOAD STATE overlay ----------
@@ -266,8 +268,8 @@
 
   // ---------- EmulatorJS menu hooks ----------
 
-  function install({ systemId, romPath, name = '', keep = null }) {
-    game = { systemId, romPath, name, keep };
+  function install({ systemId, romPath, name = '', keep = null, ejsVersion = null }) {
+    game = { systemId, romPath, name, keep, ejsVersion };
 
     root.EJS_onSaveState = ({ state } = {}) => {
       if (!state) return;

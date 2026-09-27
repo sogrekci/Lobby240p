@@ -47,7 +47,8 @@
     }
 
     // kind: 'manual' | 'autosave'; screenshot: { bytes, format } or null.
-    async function saveState(game, { state, screenshot = null, kind = 'manual', name = '', keep = null }) {
+    // ejsVersion and core record what made the state (see saveStore.js).
+    async function saveState(game, { state, screenshot = null, kind = 'manual', name = '', keep = null, ejsVersion = null, core = null }) {
       const stateBytes = toBytes(state);
       const shotBytes = screenshot?.bytes ? toBytes(screenshot.bytes) : null;
       const headers = { 'Content-Type': 'application/octet-stream' };
@@ -59,7 +60,7 @@
         headers['X-Screenshot-Bytes'] = String(shotBytes.length);
         headers['X-Screenshot-Type'] = screenshot.format === 'jpg' ? 'jpeg' : String(screenshot.format || 'png');
       }
-      const response = await fetchImpl(`/api/saves/state?${query(game, { kind, name, keep })}`, {
+      const response = await fetchImpl(`/api/saves/state?${query(game, { kind, name, keep, ejs: ejsVersion, core })}`, {
         method: 'POST', headers, body,
       });
       return readJson(response, 'Save state');

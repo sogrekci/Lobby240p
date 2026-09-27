@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, video: false, saveFile: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, video: false, saveFile: false, core: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, video: false, saveFile: true });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, video: false, saveFile: true, core: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -113,6 +113,13 @@ test('the adapter detects each capability separately and never throws on a missi
   assert.equal(files.get('/data'), 'dir');
   assert.ok(calls.includes('loadSaveFiles'));
   assert.deepEqual(calls.filter((call) => typeof call === 'string'), ['pause', 'play', 'loadSaveFiles']);
+});
+
+test('the adapter names the core that runs, or null', () => {
+  assert.equal(EmulatorAdapter.create(() => ({ getCore: () => 'snes9x' })).coreName(), 'snes9x');
+  assert.equal(EmulatorAdapter.create(() => ({ getCore: () => 'not a core!' })).coreName(), null);
+  assert.equal(EmulatorAdapter.create(() => ({ getCore() { throw new Error('no'); } })).coreName(), null);
+  assert.equal(EmulatorAdapter.create(() => null).coreName(), null);
 });
 
 test('the adapter reads the aspect of the picture the core outputs', () => {

@@ -8,6 +8,8 @@
 // new folder; the old one is left alone.
 //
 //   index.json               system, ROM path, name, states[], savs[]
+//                            (a state records the EmulatorJS version and
+//                            core that made it, when the player knew them)
 //   states/<id>.state.gz     gzip-compressed EmulatorJS state
 //   states/<id>.<png|jpg|webp> screenshot (optional)
 //   sav/<id>.sav             exported save file (SRAM)
@@ -36,6 +38,9 @@ const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
 const MAX_SLUG_LENGTH = 60;
 const MAX_NAME_LENGTH = 200;
 const SCREENSHOT_TYPES = Object.freeze({ png: 'png', jpeg: 'jpg', webp: 'webp' });
+// What made a state: an EmulatorJS 4.x version and a core name.
+const EJS_VERSION = /^4\.\d{1,3}\.\d{1,3}(?:-[a-z0-9]{1,16})?$/;
+const CORE_NAME = /^[a-z0-9_]{1,40}$/;
 const SCREENSHOT_MIME = Object.freeze({ png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' });
 
 class SaveStoreError extends Error {
@@ -98,6 +103,8 @@ function normalizeStateEntry(entry) {
     savedAt: entry.savedAt,
     bytes: Number.isSafeInteger(entry.bytes) ? entry.bytes : 0,
     screenshot: Object.hasOwn(SCREENSHOT_TYPES, entry.screenshot) ? entry.screenshot : null,
+    ...(EJS_VERSION.test(entry.ejsVersion) ? { ejsVersion: entry.ejsVersion } : {}),
+    ...(CORE_NAME.test(entry.core) ? { core: entry.core } : {}),
   };
 }
 
@@ -188,10 +195,15 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     return { folder, states: index?.states || [], savs: index?.savs || [] };
   }
 
-  function saveState(systemId, romPath, { kind = 'manual', name = '', state, screenshot = null, screenshotType = null, keep } = {}) {
+  function saveState(systemId, romPath, {
+    kind = 'manual', name = '', state, screenshot = null, screenshotType = null, keep, ejsVersion = null, core = null,
+  } = {}) {
     const folder = gameFolder(systemId, romPath);
     if (!Buffer.isBuffer(state) || state.length === 0) throw new SaveStoreError('invalid-content', 'Empty state');
     if (kind !== 'manual' && kind !== 'autosave') throw new SaveStoreError('invalid-kind', 'Invalid save kind');
+    if ((ejsVersion && !EJS_VERSION.test(ejsVersion)) || (core && !CORE_NAME.test(core))) {
+      throw new SaveStoreError('invalid-content', 'Invalid EmulatorJS version or core');
+    }
     if (screenshot && !Object.hasOwn(SCREENSHOT_TYPES, screenshotType)) {
       throw new SaveStoreError('invalid-content', 'Unsupported screenshot type');
     }
@@ -206,6 +218,8 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
         savedAt,
         bytes: state.length,
         screenshot: screenshot && screenshot.length > 0 ? screenshotType : null,
+        ...(ejsVersion ? { ejsVersion } : {}),
+        ...(core ? { core } : {}),
       };
       const previousAutosave = index.states.find((item) => item.id === entry.id);
       const paths = statePaths(folder, entry);

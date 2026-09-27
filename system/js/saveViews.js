@@ -37,8 +37,40 @@ async function refreshSaveButtons(game = state.activeGame) {
   if (state.discoveryMode === 'states') renderSaveStates();
 }
 
+// ---------- which states can load ----------
+
+// What launching the game would run: the EmulatorJS version and the core it
+// uses for the system (null when the core table is unknown).
+function launchRuntimeFor(systemId, romPath) {
+  const version = effectiveSetting('emulatorjs.version', systemId, romPath) || state.runtime.reference;
+  const ejsSystem = getSystemInfo(systemId).core;
+  const core = ejsSystem && state.runtime.loaded ? emulatorCoreFor(version, ejsSystem) : null;
+  return { version, core: core || null };
+}
+
+// A state is a memory image of one core build: another EmulatorJS version or
+// another core often cannot load it. States saved before Lobby240p recorded
+// this count as the reference version; an unknown core is not held against
+// them.
+function saveCompatibility(entry, runtime) {
+  const version = entry.ejsVersion || LobbyEmulatorJsRuntime.REFERENCE_VERSION;
+  const core = entry.core || null;
+  const compatible = version === runtime.version && (!core || !runtime.core || core === runtime.core);
+  return { compatible, version, core, text: core ? `${version} / ${core}` : version };
+}
+
+function selectedSaveRuntime() {
+  return state.saves.game ? launchRuntimeFor(state.saves.game.systemId, state.saves.game.romPath) : null;
+}
+
+// The newest state the game would load as it is set up now, or null.
+function newestCompatibleSave(states = state.saves.states) {
+  const runtime = selectedSaveRuntime();
+  return runtime ? states.find((entry) => saveCompatibility(entry, runtime).compatible) || null : null;
+}
+
 function renderSaveButtons() {
-  const hasSaves = state.saves.states.length > 0;
+  const hasSaves = !!newestCompatibleSave();
   el.continueBtn.hidden = !hasSaves;
   // Two rows (PLAY · CONTINUE / SAVES · FAV) when CONTINUE is shown.
   el.continueBtn.parentElement?.classList.toggle('has-saves', hasSaves);
@@ -51,17 +83,28 @@ function launchFromSave(stateId) {
   const game = state.activeGame;
   const system = state.systems[state.currentIndex];
   if (!game || !system || !stateId || el.playBtn.disabled) return;
+  const entry = state.saves.states.find((candidate) => candidate.id === stateId);
+  const runtime = selectedSaveRuntime();
+  if (entry && runtime && !saveCompatibility(entry, runtime).compatible) {
+    const made = saveCompatibility(entry, runtime).text;
+    showStatus(`THIS SAVE WAS MADE WITH ${made.toUpperCase()} — IT MAY NOT LOAD WITH ${runtime.version}${runtime.core ? ` / ${runtime.core.toUpperCase()}` : ''}.`, { scope: 'saves' });
+  }
   launchGame(game, getSystemInfo(system.id), state.systemGeneration, { stateId });
 }
 
+// CONTINUE: the newest state that loads with the game's current EmulatorJS
+// version and core.
 function continueActiveGame() {
-  launchFromSave(state.saves.states[0]?.id);
+  launchFromSave(newestCompatibleSave()?.id);
 }
 
 // ---------- SAVES sidebar view ----------
 
 function saveStateLabel(entry) {
-  return `${entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'} · ${LobbySavesClient.formatSaveTime(entry.savedAt)}`;
+  const runtime = selectedSaveRuntime();
+  const made = runtime ? saveCompatibility(entry, runtime) : null;
+  const madeText = made ? ` · ${made.compatible ? '' : '⚠ '}${made.text}` : '';
+  return `${entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'} · ${LobbySavesClient.formatSaveTime(entry.savedAt)}${madeText}`;
 }
 
 function createSaveStateRow(entry, index) {

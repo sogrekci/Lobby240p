@@ -11,6 +11,7 @@
 //   pause      pause() / play()                             game halted under menus
 //   frames     gameManager.getFrameNum()                     CONTINUE waits for running frames
 //   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
+//   core       getCore()                                   the core that runs, recorded with states
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
 
@@ -47,6 +48,7 @@
         video: isFunction(gm?.getVideoDimensions),
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
+        core: isFunction(ejs?.getCore),
       };
     }
 
@@ -116,6 +118,17 @@
       }
     }
 
+    // The name of the core that runs (e.g. snes9x), or null.
+    function coreName() {
+      if (!capabilities().core) return null;
+      try {
+        const name = String(emulator().getCore());
+        return /^[a-z0-9_]{1,40}$/.test(name) ? name : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
     function saveFileName() {
       if (!capabilities().saveFile) return '';
       try {
@@ -142,7 +155,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

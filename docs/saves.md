@@ -40,6 +40,9 @@ saves/<system id>/<ROM file name>--<8 hex>/
 - A renamed or moved ROM starts a new folder; the old one is left alone.
 - Ids: `autosave`, or `<13-digit milliseconds>-<4 hex>`; times come from the
   server clock and strictly increase within a server process.
+- A state entry: `id`, `kind`, `savedAt`, `bytes`, `screenshot` (type or
+  null) and, when the player knew them, `ejsVersion` and `core` (see
+  [Compatibility of states](#compatibility-of-states)).
 - `index.json` has `version: 1`. A damaged or unknown index answers 409 and
   is **never overwritten**; the user can inspect or remove it.
 
@@ -118,7 +121,27 @@ player does the loading, this works in popup mode too.
 
 ## Compatibility of states
 
-A state is the memory image of one core build. A state made with one
-EmulatorJS version or core may not load in another. The planned v1.0.0 work
-records the EmulatorJS version and core in each state's metadata and warns
-before loading a mismatch (see [roadmap.md](roadmap.md)).
+A state is the memory image of one core build: a state made with another
+EmulatorJS version, or another core, often does not load (the game then
+starts from the beginning). So each state records what made it:
+
+- the player sends the EmulatorJS version it runs (`ejs`) and the core
+  that runs (`core`, from `getCore()` through the adapter, which respects a
+  core chosen in EmulatorJS's own menu); the store keeps them in the index
+  entry as `ejsVersion` and `core` (validated: a 4.x version, a core name);
+- states saved before this count as the reference version (4.2.3), with an
+  unknown core that is not held against them.
+
+The launcher compares each state with what launching the game would run
+now (`launchRuntimeFor`: the game's `emulatorjs.version` and that version's
+core for the system; `saveCompatibility` in `saveViews.js`):
+
+- **CONTINUE** starts from the newest *compatible* state, and is hidden
+  when none is;
+- the save lists show `4.2.3 / snes9x` on every state and mark the others
+  with ⚠;
+- starting from an incompatible state is allowed (it may still work) but a
+  message says what made it and what runs now.
+
+Save files (SRAM) are the game's own format and move between versions and
+cores freely; they record nothing.

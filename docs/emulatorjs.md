@@ -179,6 +179,7 @@ or reports that it is unavailable, instead of breaking.
 | `frames` | `gameManager.getFrameNum()` | CONTINUE waits for 30 running frames |
 | `video` | `gameManager.getVideoDimensions('aspect')` (or width/height) | the AUTO arcade monitor |
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
+| `core` | `getCore()` | the core that runs, recorded with each save state |
 
 ## Adopting a new EmulatorJS version
 

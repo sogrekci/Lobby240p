@@ -119,7 +119,7 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
   if (systemId && window.LobbyPlayerSaves) {
-    window.LobbyPlayerSaves.install({ systemId, romPath: rom, name, keep: keepStates });
+    window.LobbyPlayerSaves.install({ systemId, romPath: rom, name, keep: keepStates, ejsVersion });
   }
   // CONTINUE / the SAVES list: playerSaves.js loads the state once the game
   // runs (EJS_loadStateURL loads too early for some cores, e.g. PSP).

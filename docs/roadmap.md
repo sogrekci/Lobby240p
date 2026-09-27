@@ -312,7 +312,8 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
 
 **EmulatorJS work for v1.0.0** (decided 2026-09-23, outside Phase 7):
 
-- [ ] **Save states record their EmulatorJS version and core.** A state is
+- [x] **Save states record their EmulatorJS version and core.** (Done in
+  7.0b, 2026-09-28; see [saves.md](saves.md#compatibility-of-states).) A state is
   a core memory snapshot: another core version, or another core, often
   cannot load it, and today `index.json` does not say what made it (a
   version switch makes CONTINUE start the game afresh without a word). Add

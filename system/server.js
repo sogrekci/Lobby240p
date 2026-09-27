@@ -958,6 +958,8 @@ function handleSaves(req, res, requestPath) {
         kind: params.get('kind') || 'manual',
         name: params.get('name') || '',
         keep: params.get('keep'),
+        ejsVersion: params.get('ejs') || null,
+        core: params.get('core') || null,
         screenshot: screenshotBytes > 0 ? body.subarray(0, screenshotBytes) : null,
         screenshotType: screenshotBytes > 0 ? String(req.headers['x-screenshot-type'] || '') : null,
         state: body.subarray(screenshotBytes),

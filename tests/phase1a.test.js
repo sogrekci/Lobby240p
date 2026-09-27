@@ -3327,6 +3327,30 @@ test('CONTINUE appears for a game with saves and starts from the newest one', as
   assert.deepEqual(harness.playHistoryCalls.length, 1, 'CONTINUE counts as a play');
 });
 
+test('CONTINUE skips states made by another EmulatorJS version or core', async () => {
+  const states = [
+    { id: '0000000003000-cccc', kind: 'manual', savedAt: 3000, bytes: 1, screenshot: null, ejsVersion: '4.2.2', core: 'fceumm' },
+    { id: '0000000002000-bbbb', kind: 'manual', savedAt: 2000, bytes: 1, screenshot: null, ejsVersion: '4.2.3', core: 'nestopia' },
+    { id: '0000000001000-aaaa', kind: 'manual', savedAt: 1000, bytes: 1, screenshot: null },
+  ];
+  const harness = await inlinePlayerHarness({
+    saveStates: { [`nes|${SAVED_ROM}`]: states },
+    runtimeInfo: { reference: '4.2.3', downloadable: [], installed: [], coreTables: { '4.2.3': { nes: ['fceumm', 'nestopia'] } } },
+  });
+  await harness.api.loadRuntimeInfo();
+  await harness.api.refreshSaveButtons();
+  assert.equal(harness.elements.get('es-continue-btn').hidden, false);
+  harness.elements.get('es-continue-btn').click();
+  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.equal(query.get('state'), '0000000001000-aaaa', 'older states count as the reference version, any core');
+
+  harness.api.closeInlinePlayer();
+  await flushAsync();
+  harness.savesServer.states[`nes|${SAVED_ROM}`] = states.slice(0, 2);
+  await harness.api.refreshSaveButtons();
+  assert.equal(harness.elements.get('es-continue-btn').hidden, true, 'no state loads with 4.2.3 / fceumm');
+});
+
 test('a game without saves shows no CONTINUE and PLAY starts fresh', async () => {
   const harness = await inlinePlayerHarness();
   await flushAsync();

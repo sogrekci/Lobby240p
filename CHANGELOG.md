@@ -2,11 +2,37 @@
 
 ## [Unreleased]
 
+### Added
+
+- SETTINGS is a screen over the right side: level tabs, sections, and a
+  detail panel that explains each setting, says where its value comes from
+  and shows a picture of frames and shaders. LIBRARY HEALTH is one of its
+  sections.
+- A GAME MENU for the selected game (G, Select): its saves as cards, its
+  own settings, and its play time and details. Seven more settings can be
+  set per game.
+- A save picker (▼ next to CONTINUE, L, or holding Space / L2) and
+  tap-to-continue with Space / L2.
+- Save states record the EmulatorJS version and core that made them;
+  CONTINUE skips states that may not load, and the save lists mark them.
+- A pause menu on the TV screen: RESUME, SAVE & EXIT, EXIT and the two
+  fullscreen modes.
+- A clickable help bar and an on-screen keyboard for search (R2), so the
+  mouse alone, the keyboard alone and a gamepad alone reach everything.
+
 ### Changed
 
+- The game panel shows PLAY and CONTINUE ▼ side by side and a ☆ after the
+  title; the sidebar's SETTINGS, LIBRARY HEALTH and SAVES buttons and the
+  SAVES list are gone. Gamepad: Select opens the GAME MENU, R2 searches.
 - Documentation: the technical documentation moved to `docs/`, with a map
   in `docs/README.md`; the root keeps the user README, `LICENSE` and this
   file.
+
+### Removed
+
+- `player.confirmExit` and DON'T ASK AGAIN (the pause menu replaced the exit
+  question); a leftover line in the settings file is ignored.
 
 Next: Phase 7 (library and personality) and the release gate, then
 **1.0.0**, which will cover everything except LAN access and netplay (see

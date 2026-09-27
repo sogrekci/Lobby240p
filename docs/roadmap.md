@@ -94,7 +94,7 @@ when all four steps are done and tested:
   release gate), the game menu, the save picker, the simpler game panel;
   7 settings opened to the game level (`emulatorjs.version` resolved per
   game).
-- [ ] **7.0c** Input: the key table, holds (Space / L2), the clickable help
+- [x] **7.0c** Input: the key table, holds (Space / L2), the clickable help
   bar, the on-screen keyboard. L1/R1 keep cycling the views until 7.1.
 - [ ] **7.0d** The pause menu; `player.confirmExit` and DON'T ASK AGAIN
   are removed (a leftover line is ignored silently).
@@ -159,14 +159,15 @@ when all four steps are done and tested:
   group with TV + GAME and GAME ONLY (the ⛶ and GAME corner buttons, now
   reachable without a mouse); a line under the menu explains the selected
   item. ↑↓ walk the items, ←→ switch within the fullscreen pair.
-- [ ] **On-screen keyboard for search** (moved up from 7.3): R2 opens search
+- [x] **On-screen keyboard for search** (moved up from 7.3): R2 opens search
   with it, so search works with a gamepad alone.
 - [ ] **Type:** pixel type everywhere except long explanatory text, which
   uses the body font: the settings detail panel (help, value source, key
   hints), the frame preview notes, the Library Health report and GAME INFO
   bodies, the empty-saves message, save card dates, the save picker's count
   and key hints, and the pause menu's explanation line.
-- [ ] **Keys** (decided 2026-09-26):
+- [x] **Keys** (decided 2026-09-26; done in 7.0c except the pause menu, 7.0d,
+  and L1/R1 as "page through the list", 7.1):
 
   | Where | Action | Gamepad | Keyboard |
   |---|---|---|---|

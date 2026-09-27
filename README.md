@@ -522,7 +522,8 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
 - **L1 / R1** (buttons 4, 5): previous/next library view
-- **R2** (button 7): search
+- **R2** (button 7): search with an on-screen keyboard (A types, X deletes,
+  Y adds a space, B or R2 closes it)
 - **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):
   SETTINGS (LIBRARY HEALTH is one of its sections)
 - On the start screen: Up/Down choose, **A** confirms or enters. Browsers do

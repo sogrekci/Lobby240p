@@ -7,6 +7,8 @@
 // A screen is an object { id, area, commands, keys, refresh, onClose }:
 //   area      'main' (the right column, default) or 'game' (the game panel
 //             only; the system panel stays)
+//   liveSidebar  the sidebar stays lit (still inactive), e.g. to show search
+//             results while the on-screen keyboard types
 //   commands  up, down, left, right, primary, back, previousSection,
 //             nextSection, level (Tab / Shift+Tab: level(±1)), delete (Del,
 //             Backspace, the gamepad's X), favorite (the gamepad's Y), select
@@ -31,6 +33,7 @@ function openScreen(screen) {
   el.screen.dataset.screen = screen.id;
   el.appView?.classList.add('has-screen');
   el.appView?.classList.toggle('has-screen-game', screen.area === 'game');
+  el.appView?.classList.toggle('has-screen-live', !!screen.liveSidebar);
 }
 
 function closeScreen() {
@@ -40,7 +43,7 @@ function closeScreen() {
   el.screen.hidden = true;
   el.screen.replaceChildren();
   delete el.screen.dataset.screen;
-  el.appView?.classList.remove('has-screen', 'has-screen-game');
+  el.appView?.classList.remove('has-screen', 'has-screen-game', 'has-screen-live');
   screen.onClose?.();
   restartGamePreview();
   focusLauncherList();

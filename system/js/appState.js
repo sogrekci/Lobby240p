@@ -52,6 +52,7 @@ const state = {
   saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savePicker: null, // the save picker while it is open (saveViews.js)
+  searchKeyboard: null, // the on-screen keyboard while it is open (searchKeyboard.js)
   settingsSaveChain: Promise.resolve(),
   // Client copy of GET /api/runtime (see runtimeState.js).
   runtime: {

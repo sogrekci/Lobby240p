@@ -65,12 +65,6 @@ function toggleFavoriteShortcut() {
   }
 }
 
-// R2: search. The on-screen keyboard for the gamepad replaces this.
-function openSearchKeyboard() {
-  if (state.discoveryMode || isLauncherInputBlocked()) return;
-  el.searchInput.focus();
-}
-
 function surpriseShortcut() {
   if (!el.surpriseBtn.disabled) el.surpriseBtn.click();
 }

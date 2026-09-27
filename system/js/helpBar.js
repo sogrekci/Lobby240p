@@ -57,6 +57,11 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }],
       ['SELECT', 'LEVEL', { action: 'level' }], ['B', 'BACK', { action: 'back' }]],
   },
+  'search-keyboard': {
+    keyboard: [['A-Z 0-9', 'TYPE'], ['BACKSPACE', 'DELETE', { action: 'delete' }], ['ESC', 'DONE', { action: 'back' }]],
+    gamepad: [['D-PAD', 'KEY'], ['A', 'TYPE', { action: 'primary' }], ['X', 'DELETE', { action: 'delete' }],
+      ['Y', 'SPACE', { action: 'favorite' }], ['B R2', 'DONE', { action: 'back' }]],
+  },
   player: {
     keyboard: [['ESC', 'HOLD TO EXIT GAME', { action: 'exit' }]],
     gamepad: [['SELECT+START', 'HOLD TO EXIT GAME', { action: 'exit' }]],
@@ -76,7 +81,9 @@ const HELP_BAR_ACTIONS = Object.freeze({
   surprise: () => surpriseShortcut(),
   views: () => stepDiscoveryView(1),
   gameMenu: () => toggleGameMenu(),
-  search: () => openSearchKeyboard(),
+  // The search box for mouse and keyboard, the on-screen keyboard after
+  // gamepad input.
+  search: () => (helpBar.device === 'gamepad' ? openSearchKeyboard() : el.searchInput.focus()),
   settings: () => toggleSettingsShortcut(),
   go: () => activateCurrentAction('mouse'),
   back: () => screenCommand('back') || backNavigation(),
@@ -119,6 +126,7 @@ function helpBarContext() {
   if (isScreenOpen('settings')) return currentSettingsSection()?.report ? 'health' : 'settings';
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';
+  if (isScreenOpen('search-keyboard')) return 'search-keyboard';
   if (state.discoveryMode) return 'view';
   return 'launcher';
 }

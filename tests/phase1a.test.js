@@ -20,7 +20,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -487,7 +487,7 @@ function createHarness(options = {}) {
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
-    openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, isScreenOpen, screenCommand, screenKeydown,
+    openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
@@ -3244,6 +3244,50 @@ test('the help bar\'s actions are buttons for the mouse; direction hints are not
   harness.api.renderHelpBar();
   item('START FROM SAVE').click();
   assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
+});
+
+test('R2 opens the on-screen keyboard: the gamepad, the keyboard and the mouse search with it', async () => {
+  const harness = createHarness({ gamepad: true, playerMode: 'inline' });
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = {
+    games: [game('Castlevania', { romPath: '/games/roms/nes/C.nes' }), game('Metroid', { romPath: '/games/roms/nes/M.nes' })],
+    source: 'gamelist',
+    error: null,
+  };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  const pad = harness.gamepadActions;
+  const search = harness.elements.get('es-search-input');
+  const listed = () => harness.api.state.filteredGames.map((entry) => entry.name);
+
+  pad.onSearch(); // R2
+  assert.equal(harness.api.isScreenOpen('search-keyboard'), true);
+  assert.equal(harness.api.helpBarContext(), 'search-keyboard');
+  assert.ok(harness.elements.get('app-view').classList.contains('has-screen-live'), 'the results stay lit');
+  pad.onRight();
+  pad.onRight(); // C
+  pad.onPrimary();
+  assert.equal(search.value, 'c');
+  assert.deepEqual(listed(), ['Castlevania']);
+  assert.match(screenText(harness), /SEARCH C_ 1 game/);
+  pad.onSurprise(); // X deletes
+  assert.equal(search.value, '');
+  assert.deepEqual(listed(), ['Castlevania', 'Metroid']);
+
+  // Down from the 13-key rows lands on the four wide keys, keeping the column.
+  pad.onDown();
+  pad.onDown();
+  pad.onDown();
+  assert.equal(findNodes(harness.elements.get('es-screen'), hasClass('active'))[0].dataset.key, 'SPACE');
+
+  pressKey(harness, 'm'); // a physical keyboard types too
+  pressKey(harness, 'e');
+  assert.equal(search.value, 'me');
+  assert.deepEqual(listed(), ['Metroid']);
+  findNodes(harness.elements.get('es-screen'), (node) => node.dataset?.key === 'DONE')[0].click();
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.equal(search.value, 'me', 'the search stays');
+  assert.equal(harness.api.state.activeGame.name, 'Metroid');
 });
 
 test('the help bar context follows the screen', async () => {

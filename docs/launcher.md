@@ -3,6 +3,7 @@
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
 `system/js/discoveryViews.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
+`system/js/searchKeyboard.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
@@ -49,8 +50,19 @@ and a clickable help bar; see [roadmap.md](roadmap.md).)
 A screen is a full view over the right column (the system and game
 panels), managed by `screenHost.js`: SETTINGS
 ([settings.md](settings.md#the-settings-screen)) and the GAME MENU (below).
-The save picker ([saves.md](saves.md)) covers the game panel only
-(`area: 'game'`); the system panel stays, inactive.
+The save picker ([saves.md](saves.md)) and the on-screen keyboard cover
+the game panel only (`area: 'game'`); the system panel stays, inactive.
+
+### The on-screen keyboard
+
+R2 (or the help bar's SEARCH after gamepad input) opens a keyboard over the
+game panel so a gamepad alone can search: letters, digits, `-`, `'`, `.`
+and SPACE, DELETE, CLEAR, DONE. The D-pad chooses a key (between rows of
+different lengths the column keeps its place), A types it, X deletes, Y
+adds a space, B / R2 / DONE close it and keep the text. The typed text
+goes into the search box and the sidebar, which stays lit
+(`liveSidebar`), filters as it changes. A physical keyboard types letters
+and digits too; with a mouse, click the keys (or use the search box).
 
 ### The GAME MENU
 
@@ -176,7 +188,7 @@ All three input methods call the same semantic operations (`input.js`).
 | GAME MENU of the selected game (toggle) | G | Select (8) | help bar |
 | SETTINGS (toggle) | M | Start (9) | help bar, runtime badge |
 | LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | through SETTINGS |
-| Search | / (Esc clears, then leaves) | R2 (7) | the search box |
+| Search | / (Esc clears, then leaves) | R2 (7): on-screen keyboard | the search box, help bar |
 
 Rules:
 

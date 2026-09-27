@@ -334,6 +334,18 @@ span.es-screen-level{ cursor: default; }
 .es-save-when, .es-save-made{ font-family: var(--body-font); font-size: 13px; text-transform: none; color: var(--screen-muted); }
 .es-save-made.is-other{ color: #ff8fa3; }
 .es-game-menu-saves .es-screen-keys{ margin-top: 14px; }
+#app-view.has-screen.has-screen-live .es-sidebar{ opacity: 1; }
+/* The on-screen keyboard (search with a gamepad). */
+.es-search-keyboard-text{ margin: 0; flex: 1; min-width: 0; font-size: 13px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.es-search-keyboard{ display: flex; flex-direction: column; gap: 8px; }
+.es-search-keyboard-row{ display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 8px; }
+.es-search-keyboard-row.is-actions{ grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.es-search-key{
+  padding: 12px 0; border: 1px solid var(--screen-line); border-radius: 6px; cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 11px; color: var(--card-ink); background: rgba(255, 255, 255, 0.04);
+}
+.es-search-key:hover{ background: rgba(232, 121, 249, 0.16); }
+.es-search-key.active{ color: #fff; border-color: var(--accent-glow); background: linear-gradient(90deg, var(--card-red), var(--accent-glow)); }
 .es-save-picker-title{ font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .es-save-picker-count{ margin-left: auto; white-space: nowrap; }
 .es-save-picker-keys{ padding: 0 18px 14px; }

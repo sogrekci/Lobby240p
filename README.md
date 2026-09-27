@@ -502,7 +502,8 @@ generator. Their edges fade into the background.
 - All library actions and PLAY remain ordinary focusable buttons.
 
 A thin help bar at the bottom lists the controls of the current screen, with
-keyboard or gamepad names depending on what you used last. Turn it off with
+keyboard or gamepad names depending on what you used last. Click an item to
+do the same with the mouse (for example SETTINGS or GAME MENU). Turn it off with
 SETTINGS → Controls help bar (`ui.helpBar=false`).
 
 ### Standard gamepads

@@ -88,7 +88,14 @@
   font-family: 'Press Start 2P', var(--body-font); font-size: 8px; color: var(--card-ink-muted);
 }
 .help-bar[hidden]{ display: none; }
+.help-bar-item{ display: inline-flex; align-items: center; gap: 6px; }
 .help-bar-item b{ color: #fff; font-weight: normal; }
+/* Items that do something are buttons for the mouse. */
+button.help-bar-item{
+  padding: 3px 6px; margin: 0 -6px; border: 0; border-radius: 4px; cursor: pointer;
+  font: inherit; color: inherit; background: none;
+}
+button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); }
 .help-bar-item b.help-bar-button{
   display: inline-block; width: 14px; height: 14px; line-height: 14px; text-align: center;
   border-radius: 50%; background: rgba(232, 121, 249, 0.3); border: 1px solid var(--accent-glow); font-size: 7px;

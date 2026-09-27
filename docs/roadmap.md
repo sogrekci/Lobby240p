@@ -150,7 +150,7 @@ when all four steps are done and tested:
   (Space / L2, 0.6 s, a progress line fills) or ▼ or L = picker over the game
   panel only (system panel stays): save cards, start, delete (as above).
   (7.0b: ▼, L and R2; the holds come with 7.0c.)
-- [ ] **Clickable help bar:** its action items (PLAY, CONTINUE, HOLD … SAVES,
+- [x] **Clickable help bar:** its action items (PLAY, CONTINUE, HOLD … SAVES,
   FAVORITE, SURPRISE, GAME MENU, SEARCH, SETTINGS, BACK …) are buttons for the
   mouse; direction hints are not. Keyboard or gamepad labels as today.
 - [ ] **Pause menu** (the exit dialog grown): opened as today (hold Esc, hold

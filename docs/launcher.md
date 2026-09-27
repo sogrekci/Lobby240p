@@ -173,9 +173,9 @@ All three input methods call the same semantic operations (`input.js`).
 | Previous / next view | PageUp / PageDown | L1 / R1 (4 / 5) | view buttons |
 | CONTINUE from the newest compatible save | Space (tap) | L2 (6, tap) | CONTINUE |
 | Save picker of the selected game | hold Space 0.6 s, L | hold L2 0.6 s | ▼ next to CONTINUE |
-| GAME MENU of the selected game (toggle) | G | Select (8) | — (7.0c: help bar) |
-| SETTINGS (toggle) | M | Start (9) | runtime badge; 7.0c: help bar |
-| LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | — (7.0c: help bar) |
+| GAME MENU of the selected game (toggle) | G | Select (8) | help bar |
+| SETTINGS (toggle) | M | Start (9) | help bar, runtime badge |
+| LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | through SETTINGS |
 | Search | / (Esc clears, then leaves) | R2 (7) | the search box |
 
 Rules:
@@ -223,10 +223,17 @@ only turns controller state into callbacks; the launcher keeps all state.
 ## Help bar
 
 `helpBar.js` draws a strip at the bottom listing the controls of the
-current screen: fullscreen prompt, splash, launcher, a view, LIBRARY
-HEALTH, SAVES, SETTINGS, the in-page game (hold to exit) and the exit
-dialog. It shows keyboard or gamepad names depending on the last input
-used. The context is derived from the DOM and `state` every 250 ms and the
+current screen: fullscreen prompt, splash, launcher, a view, SETTINGS and
+its LIBRARY HEALTH section, the GAME MENU, the save picker, the in-page
+game (hold to exit) and the exit dialog. It shows keyboard or gamepad
+names depending on the last input used.
+
+Items that do something (PLAY, CONTINUE, SAVES, FAVORITE, SURPRISE, VIEWS,
+GAME MENU, SEARCH, SETTINGS, SECTION, LEVEL, BACK, …) are **buttons** for
+the mouse (`HELP_BAR_ACTIONS`, the same operations as their keys); direction
+hints are plain text. This is how a mouse reaches the functions whose
+sidebar buttons were removed. The buttons take no keyboard focus. CONTINUE
+and SAVES appear only for a game with saves. The context is derived from the DOM and `state` every 250 ms and the
 DOM is touched only when the text changes, so no screen has to report its
 changes. `ui.helpBar=false` hides it; in fullscreen play it hides itself.
 

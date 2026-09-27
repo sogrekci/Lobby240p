@@ -1,12 +1,16 @@
 // Help bar: a thin strip at the bottom of the window listing the controls of
-// the current screen (start screen, launcher, views, SETTINGS, game, exit
+// the current screen (start screen, launcher, views, screens, game, exit
 // dialog), with keyboard or gamepad names depending on the last input used.
+// Items that do something are buttons for the mouse (direction hints are
+// not), so every function stays reachable without a keyboard or gamepad.
 // ui.helpBar=false hides it. The context is derived from the DOM and state,
 // so no screen has to report its changes: a cheap timer re-checks it and the
 // DOM is only touched when the text changes.
 
 const HELP_BAR_REFRESH_MS = 250;
 
+// An item: [keys, label, options]; options.action names HELP_BAR_ACTIONS,
+// options.saves shows it only for a game with saves.
 const HELP_BAR_TEXT = Object.freeze({
   prompt: {
     keyboard: [['↑↓', 'CHOOSE'], ['ENTER', 'CONFIRM']],
@@ -17,39 +21,72 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['A', 'START']],
   },
   launcher: {
-    keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY'], ['SPACE', 'CONTINUE', 'saves'], ['HOLD SPACE', 'SAVES', 'saves'],
-      ['F', 'FAVORITE'], ['R', 'SURPRISE'], ['PGUP/PGDN', 'VIEWS'], ['G', 'GAME MENU'], ['/', 'SEARCH'], ['M', 'SETTINGS']],
-    gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY'], ['L2', 'CONTINUE', 'saves'], ['HOLD L2', 'SAVES', 'saves'],
-      ['Y', 'FAVORITE'], ['X', 'SURPRISE'], ['L1/R1', 'VIEWS'], ['SELECT', 'GAME MENU'], ['R2', 'SEARCH'], ['START', 'SETTINGS']],
+    keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY', { action: 'play' }],
+      ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
+      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }], ['PGUP/PGDN', 'VIEWS', { action: 'views' }],
+      ['G', 'GAME MENU', { action: 'gameMenu' }], ['/', 'SEARCH', { action: 'search' }], ['M', 'SETTINGS', { action: 'settings' }]],
+    gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY', { action: 'play' }],
+      ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
+      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'VIEWS', { action: 'views' }],
+      ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
   },
   view: {
-    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO'], ['PGUP/PGDN', 'VIEWS'], ['ESC', 'BACK']],
-    gamepad: [['↑↓', 'SELECT'], ['A', 'GO'], ['L1/R1', 'VIEWS'], ['B', 'BACK']],
+    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO', { action: 'go' }], ['PGUP/PGDN', 'VIEWS', { action: 'views' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['↑↓', 'SELECT'], ['A', 'GO', { action: 'go' }], ['L1/R1', 'VIEWS', { action: 'views' }], ['B', 'BACK', { action: 'back' }]],
   },
   health: {
-    keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS'], ['PGUP/PGDN', 'SECTION'], ['H', 'CLOSE'], ['ESC', 'BACK']],
-    gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS'], ['L1/R1', 'SECTION'], ['B', 'BACK']],
+    keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }],
+      ['H', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }], ['B', 'BACK', { action: 'back' }]],
   },
   'save-picker': {
-    keyboard: [['←→↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE'], ['DEL', 'DELETE'], ['L', 'CLOSE'], ['ESC', 'BACK']],
-    gamepad: [['D-PAD', 'SELECT'], ['A', 'START FROM SAVE'], ['X', 'DELETE'], ['SELECT', 'CLOSE'], ['B', 'BACK']],
+    keyboard: [['←→↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE', { action: 'primary' }], ['DEL', 'DELETE', { action: 'delete' }],
+      ['L', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['D-PAD', 'SELECT'], ['A', 'START FROM SAVE', { action: 'primary' }], ['X', 'DELETE', { action: 'delete' }],
+      ['SELECT', 'CLOSE', { action: 'back' }], ['B', 'BACK', { action: 'back' }]],
   },
   'game-menu': {
-    keyboard: [['↑↓←→', 'SELECT'], ['ENTER', 'START / CHANGE'], ['DEL', 'DELETE'], ['PGUP/PGDN', 'SECTION'], ['F', 'FAVORITE'], ['ESC', 'CLOSE']],
-    gamepad: [['D-PAD', 'SELECT'], ['A', 'START / CHANGE'], ['X', 'DELETE'], ['L1/R1', 'SECTION'], ['Y', 'FAVORITE'], ['B SELECT', 'CLOSE']],
+    keyboard: [['↑↓←→', 'SELECT'], ['ENTER', 'START / CHANGE', { action: 'primary' }], ['DEL', 'DELETE', { action: 'delete' }],
+      ['PGUP/PGDN', 'SECTION', { action: 'section' }], ['F', 'FAVORITE', { action: 'favorite' }], ['ESC', 'CLOSE', { action: 'back' }]],
+    gamepad: [['D-PAD', 'SELECT'], ['A', 'START / CHANGE', { action: 'primary' }], ['X', 'DELETE', { action: 'delete' }],
+      ['L1/R1', 'SECTION', { action: 'section' }], ['Y', 'FAVORITE', { action: 'favorite' }], ['B SELECT', 'CLOSE', { action: 'back' }]],
   },
   settings: {
-    keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE'], ['PGUP/PGDN', 'SECTION'], ['TAB', 'LEVEL'], ['ESC', 'BACK']],
-    gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE'], ['L1/R1', 'SECTION'], ['SELECT', 'LEVEL'], ['B', 'BACK']],
+    keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }],
+      ['TAB', 'LEVEL', { action: 'level' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }],
+      ['SELECT', 'LEVEL', { action: 'level' }], ['B', 'BACK', { action: 'back' }]],
   },
   player: {
-    keyboard: [['ESC', 'HOLD TO EXIT GAME']],
-    gamepad: [['SELECT+START', 'HOLD TO EXIT GAME']],
+    keyboard: [['ESC', 'HOLD TO EXIT GAME', { action: 'exit' }]],
+    gamepad: [['SELECT+START', 'HOLD TO EXIT GAME', { action: 'exit' }]],
   },
   dialog: {
-    keyboard: [['←→', 'CHOOSE'], ['ENTER', 'CONFIRM'], ['ESC', 'CANCEL']],
-    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM'], ['B', 'CANCEL']],
+    keyboard: [['←→', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'confirm' }], ['ESC', 'CANCEL', { action: 'cancel' }]],
+    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM', { action: 'confirm' }], ['B', 'CANCEL', { action: 'cancel' }]],
   },
+});
+
+// What a click on a help bar item does: the same operation as its keys.
+const HELP_BAR_ACTIONS = Object.freeze({
+  play: () => { if (!el.playBtn.disabled) el.playBtn.click(); },
+  continue: () => continueActiveGame(),
+  saves: () => toggleSavePicker(),
+  favorite: () => screenCommand('favorite') || toggleFavoriteShortcut(),
+  surprise: () => surpriseShortcut(),
+  views: () => stepDiscoveryView(1),
+  gameMenu: () => toggleGameMenu(),
+  search: () => openSearchKeyboard(),
+  settings: () => toggleSettingsShortcut(),
+  go: () => activateCurrentAction('mouse'),
+  back: () => screenCommand('back') || backNavigation(),
+  primary: () => screenCommand('primary'),
+  section: () => screenCommand('nextSection'),
+  level: () => screenCommand('level', 1),
+  delete: () => screenCommand('delete'),
+  exit: () => requestPlayerExit(),
+  confirm: () => activatePlayerDialogSelection(),
+  cancel: () => closePlayerDialog(),
 });
 
 const helpBar = {
@@ -96,27 +133,37 @@ function renderHelpBar() {
   // CONTINUE and SAVES show only for a game that has saves.
   const hasSaves = state.saves.states.length > 0;
   const items = (context ? HELP_BAR_TEXT[context][helpBar.device] : [])
-    .filter(([, , needs]) => needs !== 'saves' || hasSaves);
+    .filter(([, , options]) => !options?.saves || hasSaves);
   const key = `${context}|${helpBar.device}|${hasSaves}`;
   if (key === helpBar.rendered) return;
   helpBar.rendered = key;
 
-  const fragment = document.createDocumentFragment();
-  for (const [keys, action] of items) {
-    const item = document.createElement('span');
-    item.className = 'help-bar-item';
+  const nodes = items.map(([keys, label, options = {}]) => {
+    const action = HELP_BAR_ACTIONS[options.action];
+    const item = document.createElement(action ? 'button' : 'span');
+    item.className = action ? 'help-bar-item is-action' : 'help-bar-item';
+    if (action) {
+      item.type = 'button';
+      item.tabIndex = -1;
+      item.title = `Click: ${label}`;
+      // A click must not move the keyboard focus (Space would click it again).
+      item.addEventListener('mousedown', (event) => event.preventDefault?.());
+      item.addEventListener('click', () => action());
+    }
     // Each key is its own label ("HOLD SPACE" and "HOLD L2" are one); gamepad
     // face buttons are drawn as badges (the pixel font has no circled letters).
     for (const key of keys.split(/ (?!(?:SPACE|L2)$)/)) {
       const keyLabel = document.createElement('b');
       keyLabel.textContent = key;
       if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';
-      item.append(keyLabel, ' ');
+      item.appendChild(keyLabel);
     }
-    item.append(action);
-    fragment.append(item);
-  }
-  helpBar.element.replaceChildren(fragment);
+    const text = document.createElement('span');
+    text.textContent = label;
+    item.appendChild(text);
+    return item;
+  });
+  helpBar.element.replaceChildren(...nodes);
   helpBar.element.hidden = items.length === 0;
   document.body.classList.toggle('has-help-bar', helpBarEnabled());
 }

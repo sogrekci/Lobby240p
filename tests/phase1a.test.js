@@ -155,6 +155,7 @@ function createHarness(options = {}) {
   });
   elements.get('es-player-frame').appendChild(elements.get('es-player-screen'));
   if (options.overlay) elements.set(options.overlay, new FakeElement(options.overlay));
+  if (options.helpBar) elements.set('help-bar', new FakeElement('help-bar'));
   elements.get('es-status').hidden = true;
   elements.get('es-status-action').hidden = true;
   const video = new FakeVideo('es-game-video');
@@ -181,6 +182,7 @@ function createHarness(options = {}) {
     hidden: false,
     getElementById(id) { return elements.get(id) || null; },
     querySelector(selector) { return selector === '.es-main' ? main : null; },
+    body: new FakeElement('', 'BODY'),
     fullscreenElement: null,
     createElement(tagName = 'div') { return new FakeElement('', String(tagName).toUpperCase()); },
     addEventListener(type, listener) { (documentListeners[type] ||= []).push(listener); },
@@ -489,7 +491,7 @@ function createHarness(options = {}) {
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
-    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, stepDiscoveryView, helpBarContext, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, stepDiscoveryView, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -3203,6 +3205,45 @@ test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise wi
   harness.document.activeElement = harness.elements.get('es-search-input');
   assert.equal(key('m'), false, 'letters type into search');
   assert.equal(harness.api.isScreenOpen(), false);
+});
+
+test('the help bar\'s actions are buttons for the mouse; direction hints are not', async () => {
+  const harness = await inlinePlayerHarness({ helpBar: true, saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
+  await flushAsync();
+  const bar = harness.elements.get('help-bar');
+  const item = (label) => bar.children.find((node) => collectElementText(node).endsWith(label));
+  harness.api.renderHelpBar();
+  assert.equal(item('GAME').tagName, 'SPAN', 'a direction hint');
+  assert.equal(item('SETTINGS').tagName, 'BUTTON');
+  assert.equal(item('SETTINGS').tabIndex, -1, 'takes no keyboard focus');
+  assert.ok(item('CONTINUE'), 'CONTINUE shows for a game with saves');
+
+  item('SETTINGS').click();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  harness.api.renderHelpBar();
+  item('SECTION').click();
+  assert.equal(harness.api.currentSettingsSection().id, 'player');
+  item('BACK').click();
+  assert.equal(harness.api.isScreenOpen(), false);
+
+  harness.api.renderHelpBar();
+  item('GAME MENU').click();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('game-menu'), true);
+  harness.api.renderHelpBar();
+  item('FAVORITE').click();
+  assert.deepEqual(harness.favoriteCalls.map((call) => call.favorite), [true]);
+  item('CLOSE').click();
+  assert.equal(harness.api.isScreenOpen(), false);
+
+  harness.api.renderHelpBar();
+  item('SAVES').click();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('save-picker'), true);
+  harness.api.renderHelpBar();
+  item('START FROM SAVE').click();
+  assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
 });
 
 test('the help bar context follows the screen', async () => {

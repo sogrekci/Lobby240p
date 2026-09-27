@@ -109,13 +109,16 @@ not reach the handhelds), and the user can see, change or delete them.
 | `player.fullscreenOnLaunch` | on/off (off) | global, system, game | start games in fullscreen |
 | `player.volume` | 0–100, step 10 (50) | global, game | starting game volume |
 | `player.autosaveOnExit` | on/off (off) | global, system, game | save to the autosave slot on exit |
-| `player.confirmExit` | on/off (on) | global | ask before leaving a game |
 | `saves.keepStates` | 1–50 (10) | global, game | manual save states kept per game |
 | `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
 | `ui.language` | `en` (en) | global | interface language (English only for now) |
+
+A retired setting (today `player.confirmExit`, removed with the pause
+menu) is ignored without an issue when a line still names it
+(`RETIRED_KEYS`).
 
 Shaders: `none`, `crt-easymode.glslp`, `crt-geom.glslp`,
 `crt-aperture.glslp`, `crt-mattias.glslp`, `crt-beam`, `crt-caligari`,

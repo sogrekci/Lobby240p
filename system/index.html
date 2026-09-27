@@ -110,17 +110,25 @@
           <button class="es-player-control es-player-control-game" id="es-player-game-fullscreen" type="button" aria-label="Fullscreen game only" title="Fullscreen game only (no frame)">GAME</button>
           <button class="es-player-control" id="es-player-exit" type="button" aria-label="Exit game" title="Exit game (or hold Esc / Select+Start)">✕</button>
         </div>
+        <!-- The pause menu: over the frame's screen, the game paused beneath. -->
         <div class="es-player-dialog" id="es-player-dialog" role="dialog" aria-modal="true" aria-labelledby="es-player-dialog-title">
           <div class="es-player-dialog-card">
-            <h2 id="es-player-dialog-title">EXIT GAME?</h2>
-            <p id="es-player-dialog-text">UNSAVED PROGRESS WILL BE LOST.</p>
+            <h2 id="es-player-dialog-title">PAUSED</h2>
+            <p class="es-player-dialog-game" id="es-player-dialog-game"></p>
+            <p class="es-player-dialog-text" id="es-player-dialog-text" hidden></p>
             <div class="es-player-dialog-actions">
-              <button class="es-player-dialog-button" id="es-player-dialog-save" type="button" hidden>SAVE &amp; EXIT</button>
-              <button class="es-player-dialog-button" id="es-player-dialog-exit" type="button">EXIT</button>
-              <button class="es-player-dialog-button" id="es-player-dialog-cancel" type="button">CANCEL</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-resume" type="button" tabindex="-1">RESUME</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-save" type="button" tabindex="-1" hidden>SAVE &amp; EXIT</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-exit" type="button" tabindex="-1">EXIT</button>
             </div>
-            <button class="es-player-dialog-toggle" id="es-player-dialog-dont-ask" type="button"
-              role="checkbox" aria-checked="false">DON'T ASK AGAIN</button>
+            <div class="es-player-dialog-fullscreen" id="es-player-dialog-fullscreen">
+              <p class="es-player-dialog-group">FULLSCREEN</p>
+              <div class="es-player-dialog-pair">
+                <button class="es-player-dialog-button" id="es-player-dialog-tv" type="button" tabindex="-1">TV + GAME</button>
+                <button class="es-player-dialog-button" id="es-player-dialog-game-only" type="button" tabindex="-1">GAME ONLY</button>
+              </div>
+            </div>
+            <p class="es-player-dialog-help" id="es-player-dialog-help"></p>
           </div>
         </div>
       </section>

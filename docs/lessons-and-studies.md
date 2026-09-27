@@ -114,7 +114,7 @@ PRESS START needs a key or click.
   toolbar and the notch strip, so the page is not `fullscreenElement`: the
   start screen treats a window of full screen width within 48 px of its
   height as fullscreen.
-- A held Escape repeats; the exit dialog ignores key repeat, or the hold
+- A held Escape repeats; the pause menu ignores key repeat, or the hold
   that opened it would close it at once.
 
 ### The in-app test browser pauses hidden tabs

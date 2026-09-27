@@ -408,20 +408,19 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.shader` | `crt-geom.glslp` (default; the handhelds get `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
-| `player.confirmExit` | `true` (ask EXIT / CANCEL, default) · `false` (leave at once) | global |
 | `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
 | `saves.keepStates` | 1–50 manual save states kept per game (default 10) | global |
 
-To leave a game: move the mouse and click **✕** in the corner, hold
-**Escape** for 1.5 seconds, or hold **Select+Start** on a standard gamepad
-for 1.5 seconds. A dialog asks **SAVE & EXIT**, **EXIT** or **CANCEL**
-(arrow keys or the D-pad choose, Enter/A confirms, Escape/B cancels); the
-game is paused meanwhile. SAVE & EXIT stores a save state first; with
+To pause or leave a game: hold **Escape** for 1.5 seconds, hold
+**Select+Start** on a standard gamepad for 1.5 seconds, or move the mouse
+and click **✕** in the corner. The pause menu appears on the TV screen, with
+the game paused: **RESUME**, **SAVE & EXIT** (stores a save state first),
+**EXIT**, and **TV + GAME** or **GAME ONLY** to switch to fullscreen with or
+without the frame. Arrow keys or the D-pad choose, Enter/A confirms,
+Escape/B resumes; a line under the menu explains each item. With
 `player.autosaveOnExit` EXIT updates the game's autosave slot instead of
-losing progress. Ticking **DON'T ASK AGAIN** before leaving turns the
-question off (`player.confirmExit`, back on in SETTINGS). Exiting stops the
-emulator and returns to the launcher. The **⛶** button switches the player,
-frame included, to fullscreen; **GAME** shows the game alone in fullscreen.
+losing progress. Exiting stops the emulator and returns to the launcher.
+The **⛶** and **GAME** buttons in the corner switch fullscreen too.
 Fullscreen on launch works when PLAY is pressed with a mouse or keyboard;
 browsers refuse it for a gamepad press.
 

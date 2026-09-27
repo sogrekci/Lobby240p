@@ -131,8 +131,12 @@ const el = {
   playerDialogText: document.getElementById('es-player-dialog-text'),
   playerDialogSave: document.getElementById('es-player-dialog-save'),
   playerDialogExit: document.getElementById('es-player-dialog-exit'),
-  playerDialogCancel: document.getElementById('es-player-dialog-cancel'),
-  playerDialogDontAsk: document.getElementById('es-player-dialog-dont-ask'),
+  playerDialogResume: document.getElementById('es-player-dialog-resume'),
+  playerDialogGame: document.getElementById('es-player-dialog-game'),
+  playerDialogFullscreen: document.getElementById('es-player-dialog-fullscreen'),
+  playerDialogTv: document.getElementById('es-player-dialog-tv'),
+  playerDialogGameOnly: document.getElementById('es-player-dialog-game-only'),
+  playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };
 
 const discoveryButtons = Object.freeze({

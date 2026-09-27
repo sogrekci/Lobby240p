@@ -93,11 +93,11 @@ adapter takes its own (`takeScreenshot`).
 
 ## Exit with saving
 
-The exit dialog (see [player-and-frames.md](player-and-frames.md)) offers
+The pause menu (see [player-and-frames.md](player-and-frames.md#the-pause-menu)) offers
 SAVE & EXIT when states work for the core, and with
 `player.autosaveOnExit` EXIT updates the autosave. Before saving, the
 emulator is resumed: some cores (PSP) write a state only between frames.
-If saving fails the dialog offers EXIT without saving or CANCEL.
+If saving fails the menu offers EXIT without saving or RESUME.
 
 ## In the launcher: CONTINUE, the save picker and the GAME MENU
 

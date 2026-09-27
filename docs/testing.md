@@ -131,13 +131,23 @@ n/a.
 3. Up/Down game selection, `/` search, Escape behavior.
 4. Preview: video plays once and falls back to art; CRT effect visible; art
    fallback for a game without video.
-5. RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE, LIBRARY
-   HEALTH, and BACK from each.
-6. SETTINGS: change a global and a per-system value, INHERIT, export library
-   data, import it back; the changes survive a reload.
-7. PLAY opens the in-page player (FULL SCENE, CONSOLE + TV); ✕, holding
-   Escape and EXIT return to the launcher and restore the preview; CANCEL
-   returns to the game.
+5. RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE, and
+   BACK from each.
+6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
+   a system and a game value, inheriting again (the first value), the
+   frame and shader previews, LIBRARY HEALTH (H), export library data and
+   import it back; the changes survive a reload; Esc closes it and the
+   preview restarts.
+7. PLAY opens the in-page player (FULL SCENE, CONSOLE + TV); ✕ and holding
+   Escape open the pause menu on the TV glass; RESUME returns to the game,
+   EXIT to the launcher with the preview restored; TV + GAME and GAME ONLY
+   switch fullscreen.
+7a. GAME MENU (G): the save cards (start, delete twice), GAME SETTINGS
+   (a change reaches only this game), GAME INFO, the ☆; the game panel's
+   ☆ after the title and PLAY / CONTINUE ▼.
+7b. Space: a tap continues, a hold fills the line and opens the save
+   picker; ▼ and L open it too; after switching a game's EmulatorJS
+   version, its older states show ⚠ and CONTINUE skips them.
 8. Every frame (`console` with and without the pack installed, `crt-tv`,
    `arcade` with AUTO on a vertical game, `none`) in both layouts; the ⛶
    and GAME buttons and `player.fullscreenOnLaunch`; `player.shader` and
@@ -148,16 +158,19 @@ n/a.
     preview. Popup blocked: the status message appears and no play is
     recorded.
 11. Repeated launch/exit (10×) of a heavy core does not grow memory.
-12. Hold Escape 1.5 s in a windowed game: the exit dialog opens and stays.
+12. Hold Escape 1.5 s in a windowed game: the pause menu opens and stays.
     Safari after GO FULLSCREEN: ⛶ fills the window.
 13. Preview sound on in Safari: CLICK FOR SOUND appears; a click or key turns
     the sound on.
-14. Without a mouse: PageUp/PageDown, M, H, F, R; the help bar matches each
-    screen; DON'T ASK AGAIN skips the next exit question.
+14. Without a mouse: PageUp/PageDown, M, H, G, F, R, Space, L; the help bar
+    matches each screen.
+14a. Without a keyboard: every help bar action is clickable (SETTINGS,
+    GAME MENU, SEARCH, SAVES, SECTION, LEVEL, BACK …) and reaches every
+    function.
 15. Saves (a light core and PSP): in-game Save State shows STATE SAVED and
     appears with a screenshot in Load State; loading works; SAVE & EXIT;
-    `player.autosaveOnExit` on EXIT and with DON'T ASK AGAIN; CONTINUE and
-    the SAVES list (L / R2) start from the chosen state, also in popup mode;
+    `player.autosaveOnExit` on EXIT; CONTINUE and the save picker start
+    from the chosen state, also in popup mode;
     deleting needs a second press; Export/Import Save File round-trips;
     saves survive clearing browser data.
 16. Console frames: INSTALL CONSOLE FRAMES, Library Health verification,
@@ -174,10 +187,12 @@ n/a.
 2. A = PLAY, B = BACK, X = SURPRISE, Y = FAVORITE; in SETTINGS, Left/Right
    and A change values.
 3. A gamepad PLAY opens the in-page player; holding Select+Start opens the
-   exit dialog, D-pad chooses, A confirms, B cancels.
+   pause menu, D-pad chooses, A confirms, B resumes.
 4. Start screen with a gamepad only: Up/Down and A in the fullscreen
-   question, A enters; L1/R1, Start and Select in the launcher; the help bar
-   switches to gamepad labels.
+   question, A enters; in the launcher L1/R1 (views), Start (SETTINGS;
+   L1/R1 sections, Select levels), Select (GAME MENU), L2 (tap: CONTINUE,
+   hold: the save picker), R2 (the on-screen keyboard: type, X deletes,
+   Y space, B done); the help bar switches to gamepad labels.
 5. In popup mode, a gamepad PLAY either opens the player or shows the
    keyboard/mouse confirmation message (browser-dependent), never a silent
    failure.

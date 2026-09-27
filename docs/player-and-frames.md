@@ -84,36 +84,46 @@ container allows (`min(width, height × ratio)`, container query units).
 
 | Action | Keyboard | Gamepad | Mouse |
 |---|---|---|---|
-| Exit (opens the dialog) | hold Esc 1.5 s | hold Select + Start 1.5 s | ✕ |
-| Fullscreen with the frame | — | — | ⛶ |
-| Fullscreen game only | — | — | GAME |
-| Dialog: choose / confirm / cancel | ← → / Enter / Esc | D-pad / A / B | click |
+| Pause menu | hold Esc 1.5 s | hold Select + Start 1.5 s | ✕ |
+| Fullscreen with the frame | pause menu | pause menu | ⛶ |
+| Fullscreen game only | pause menu | pause menu | GAME |
+| Pause menu: rows / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad / A / B | click |
 
 - The ✕ ⛶ GAME buttons appear in the frame's corner when the mouse moves
   (2.5 s).
 - Every other key and button goes to the game. The host listens to key
   events inside the iframe (same origin, capture phase) only to time the
-  held Esc; while the dialog is open, dialog keys are consumed.
+  held Esc; while the pause menu is open, its keys are consumed.
 - The gamepad is polled by the host itself (`requestAnimationFrame`, first
-  standard pad). A Select + Start still held when the dialog closes cannot
+  standard pad). A Select + Start still held when the menu closes cannot
   reopen it.
 - A hint shows the exit keys for 4 s when the help bar is off.
 
-## Exit and the exit dialog
+## The pause menu
 
-`player.confirmExit` (default on) asks before leaving:
+Holding Esc or Select + Start, or ✕, opens the pause menu over the frame's
+screen (centred on the TV glass by `placePauseMenu`; on the whole player
+when that screen is under 300 px). The game is paused beneath it when the
+adapter allows it.
 
-- **confirm:** EXIT GAME? with SAVE & EXIT (only when save states work for
-  this core, see [saves.md](saves.md)), EXIT, CANCEL and DON'T ASK AGAIN
-  (which saves `player.confirmExit=false`). The game is paused behind the
-  dialog when the adapter allows it.
-- **saving:** no buttons; the emulator is resumed first, because some cores
+- **menu:** PAUSED and the game's name, then RESUME · SAVE & EXIT (only
+  when save states work for this core, see [saves.md](saves.md)) · EXIT,
+  then the FULLSCREEN pair TV + GAME · GAME ONLY (the ⛶ and GAME corner
+  buttons, reachable without a mouse). RESUME is selected first; ↑ ↓ walk
+  the rows, ← → switch within the pair, and a line under the menu explains
+  the selected item. The pair closes the menu and switches that fullscreen.
+- **saving:** no items; the emulator is resumed first, because some cores
   (PSP) write states only between frames.
-- **failed:** SAVE FAILED, EXIT without saving or CANCEL.
+- **failed:** SAVE FAILED, EXIT without saving · RESUME.
 
-With `player.autosaveOnExit` on, EXIT (and exit without confirmation) saves
-the autosave slot first. Leaving a fullscreen game first leaves
-fullscreen, so the dialog is visible.
+With `player.autosaveOnExit` on, EXIT saves the autosave slot first (its
+explanation says so). Opening the menu from GAME fullscreen leaves that
+fullscreen first, so the menu is visible.
+
+The menu replaced the exit dialog in Phase 7.0d; `player.confirmExit` and
+its DON'T ASK AGAIN toggle went with it (the menu is not a question). A
+leftover `player.confirmExit` line in the settings file is ignored without
+an issue (`RETIRED_KEYS` in `settingsSchema.js`).
 
 On close the iframe is removed, the play time is recorded (from `started`,
 sessions under 3 s ignored; see [library.md](library.md)) and the launcher

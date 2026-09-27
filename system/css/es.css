@@ -693,34 +693,34 @@ span.es-screen-level{ cursor: default; }
 
 .es-player-dialog{
   position: absolute; inset: 0; z-index: 4; display: none; align-items: center; justify-content: center;
-  background: rgba(5, 2, 10, 0.72);
+  overflow: hidden; background: rgba(5, 2, 10, 0.72);
 }
 .es-player-dialog.open{ display: flex; }
+/* The pause menu, centred on the frame's screen (placePauseMenu). */
 .es-player-dialog-card{
-  min-width: 280px; padding: 22px 26px; text-align: center; border-radius: 8px;
-  border: 2px solid var(--accent-glow); background: #140a22; font-family: 'Press Start 2P', var(--body-font);
+  width: min(360px, 88%); display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+  padding: 18px 20px; text-align: center; border-radius: 8px;
+  border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.9); font-family: 'Press Start 2P', var(--body-font);
 }
-.es-player-dialog-card h2{ margin: 0 0 12px; font-size: 14px; color: #ffd166; }
-.es-player-dialog-card p{ margin: 0 0 18px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
-.es-player-dialog-actions{ display: flex; gap: 10px; justify-content: center; }
+.es-player-dialog-card h2{ margin: 0; font-size: 13px; letter-spacing: 2px; color: #ffd166; }
+.es-player-dialog-game{ margin: 0 0 6px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
+.es-player-dialog-text{ margin: 0 0 6px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
+.es-player-dialog-text[hidden], .es-player-dialog-fullscreen[hidden]{ display: none; }
+.es-player-dialog-actions{ display: flex; flex-direction: column; gap: 8px; }
 .es-player-dialog-button{
-  min-width: 100px; padding: 10px 12px; cursor: pointer; border-radius: 4px;
-  font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: var(--card-ink);
-  border: 1px solid rgba(232, 121, 249, 0.4); background: rgba(255,255,255,0.08);
+  padding: 11px 10px; cursor: pointer; border-radius: 6px;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: #fff;
+  border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.85);
 }
-.es-player-dialog-button[hidden], .es-player-dialog-toggle[hidden]{ display: none; }
-.es-player-dialog-toggle{
-  display: block; margin: 16px auto 0; padding: 6px 8px; cursor: pointer; border-radius: 4px;
-  font-family: 'Press Start 2P', var(--body-font); font-size: 7px; color: var(--card-ink-muted);
-  border: 1px solid transparent; background: none;
-}
-.es-player-dialog-toggle::before{
-  content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; vertical-align: -1px;
-  border: 1px solid currentColor; border-radius: 1px;
-}
-.es-player-dialog-toggle[aria-checked="true"]{ color: var(--card-ink); }
-.es-player-dialog-toggle[aria-checked="true"]::before{ background: var(--accent-glow); border-color: var(--accent-glow); }
-.es-player-dialog-toggle.selected, .es-player-dialog-toggle:focus-visible{ border-color: var(--accent-glow); outline: none; }
+.es-player-dialog-button[hidden]{ display: none; }
 .es-player-dialog-button.selected, .es-player-dialog-button:focus-visible{
-  color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.25); outline: none;
+  border-color: #fff; background: linear-gradient(90deg, var(--card-red), var(--accent-glow)); outline: none;
+}
+.es-player-dialog-fullscreen{ margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(232, 121, 249, 0.18); }
+.es-player-dialog-group{ margin: 0 0 8px; font-size: 7px; color: var(--card-ink-muted); }
+.es-player-dialog-pair{ display: flex; gap: 8px; }
+.es-player-dialog-pair .es-player-dialog-button{ flex: 1 1 0; min-width: 0; padding: 9px 6px; font-size: 8px; }
+.es-player-dialog-help{
+  min-height: 3.2em; margin: 6px 0 0; font-family: var(--body-font); font-size: 13px; line-height: 1.5;
+  text-transform: none; color: var(--card-ink-muted);
 }

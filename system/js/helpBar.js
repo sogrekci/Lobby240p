@@ -1,6 +1,6 @@
 // Help bar: a thin strip at the bottom of the window listing the controls of
-// the current screen (start screen, launcher, views, screens, game, exit
-// dialog), with keyboard or gamepad names depending on the last input used.
+// the current screen (start screen, launcher, views, screens, game, pause
+// menu), with keyboard or gamepad names depending on the last input used.
 // Items that do something are buttons for the mouse (direction hints are
 // not), so every function stays reachable without a keyboard or gamepad.
 // ui.helpBar=false hides it. The context is derived from the DOM and state,
@@ -66,9 +66,9 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['ESC', 'HOLD TO EXIT GAME', { action: 'exit' }]],
     gamepad: [['SELECT+START', 'HOLD TO EXIT GAME', { action: 'exit' }]],
   },
-  dialog: {
-    keyboard: [['←→', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'confirm' }], ['ESC', 'CANCEL', { action: 'cancel' }]],
-    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM', { action: 'confirm' }], ['B', 'CANCEL', { action: 'cancel' }]],
+  pause: {
+    keyboard: [['↑↓←→', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'confirm' }], ['ESC', 'RESUME', { action: 'cancel' }]],
+    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM', { action: 'confirm' }], ['B', 'RESUME', { action: 'cancel' }]],
   },
 });
 
@@ -119,7 +119,7 @@ function helpBarContext() {
   if (prompt && !prompt.classList.contains('pending')) return 'prompt';
   if (document.getElementById('splash-screen')) return 'splash';
   if (isInlinePlayerActive()) {
-    if (playerSession.dialogOpen) return 'dialog';
+    if (playerSession.dialogOpen) return 'pause';
     // In fullscreen (or the window-filling fallback) the game gets every pixel.
     return isPlayerFullscreen() ? null : 'player';
   }

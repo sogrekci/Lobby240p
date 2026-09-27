@@ -140,7 +140,8 @@ function createHarness(options = {}) {
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-frame', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
-    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-cancel', 'es-player-dialog-dont-ask', 'es-sound-hint',
+    'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
+    'es-player-dialog-tv', 'es-player-dialog-game-only', 'es-player-dialog-help', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold',
   ];
@@ -490,7 +491,7 @@ function createHarness(options = {}) {
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
-    pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer,
+    pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, stepDiscoveryView, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
@@ -2920,17 +2921,20 @@ test('popup mode keeps the popup launch and passes fullscreen to the player', as
   assert.equal(query.get('volume'), '50');
 });
 
-test('the exit dialog cancels back to the game or closes the player and resumes the launcher', async () => {
+test('the pause menu resumes the game or closes the player and resumes the launcher', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   const dialog = harness.elements.get('es-player-dialog');
 
   harness.elements.get('es-player-exit').click();
   assert.ok(dialog.classList.contains('open'));
-  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'EXIT is preselected');
-  harness.elements.get('es-player-dialog-cancel').click();
+  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), 'RESUME is preselected');
+  assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'PAUSED');
+  assert.equal(harness.elements.get('es-player-dialog-game').textContent, 'GAME');
+  assert.equal(harness.elements.get('es-player-dialog-help').textContent, 'Back to the game.');
+  harness.elements.get('es-player-dialog-resume').click();
   assert.equal(dialog.classList.contains('open'), false);
-  assert.equal(harness.api.isInlinePlayerActive(), true, 'CANCEL keeps the game running');
+  assert.equal(harness.api.isInlinePlayerActive(), true, 'RESUME keeps the game running');
 
   harness.api.requestPlayerExit();
   harness.elements.get('es-player-dialog-exit').click();
@@ -2941,7 +2945,24 @@ test('the exit dialog cancels back to the game or closes the player and resumes 
   assert.equal(harness.api.isLauncherInputBlocked(), false);
 });
 
-test('dialog keys navigate and confirm while the game keeps every other key', async () => {
+test('the pause menu\'s fullscreen pair closes the menu and switches that fullscreen', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const player = harness.elements.get('es-player');
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-tv').click();
+  assert.equal(harness.elements.get('es-player-dialog').classList.contains('open'), false);
+  assert.ok(player.classList.contains('is-filled'), 'TV + GAME: the player with its frame fills the screen');
+  harness.api.requestPlayerExit();
+  assert.match(harness.elements.get('es-player-dialog-help').textContent, /Back to the game/);
+  harness.api.movePlayerDialogSelection(-1); // up from RESUME wraps to the pair
+  assert.equal(harness.elements.get('es-player-dialog-help').textContent, 'Leave fullscreen.');
+  harness.elements.get('es-player-dialog-game-only').click();
+  assert.ok(player.classList.contains('is-game-filled'), 'GAME ONLY: the game alone');
+  assert.equal(harness.api.isInlinePlayerActive(), true);
+});
+
+test('pause menu keys navigate and confirm while the game keeps every other key', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   const keydown = (key) => {
@@ -2959,19 +2980,26 @@ test('dialog keys navigate and confirm while the game keeps every other key', as
     return event;
   };
 
-  assert.equal(keydown('ArrowRight').prevented, false, 'game keys pass through while no dialog is open');
+  assert.equal(keydown('ArrowRight').prevented, false, 'game keys pass through while no menu is open');
   harness.api.requestPlayerExit();
-  assert.equal(keydown('ArrowRight').prevented, true);
-  assert.ok(harness.elements.get('es-player-dialog-cancel').classList.contains('selected'));
+  assert.equal(keydown('ArrowRight').prevented, true, 'menu keys stay in the menu');
+  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), '←→ only switch within the fullscreen pair');
   keydown('Enter');
-  assert.equal(harness.api.isInlinePlayerActive(), true, 'Enter on CANCEL returns to the game');
+  assert.equal(harness.api.isInlinePlayerActive(), true, 'Enter on RESUME returns to the game');
 
   harness.api.requestPlayerExit();
+  keydown('ArrowDown'); // EXIT (no SAVE & EXIT without the adapter)
+  keydown('ArrowDown'); // the fullscreen pair
+  assert.ok(harness.elements.get('es-player-dialog-tv').classList.contains('selected'));
+  keydown('ArrowRight');
+  assert.ok(harness.elements.get('es-player-dialog-game-only').classList.contains('selected'));
+  assert.match(harness.elements.get('es-player-dialog-help').textContent, /game alone/);
+  keydown('ArrowUp');
   keydown('Enter');
   assert.equal(harness.api.isInlinePlayerActive(), false, 'Enter on EXIT closes the player');
 });
 
-test('holding Select+Start opens the exit dialog and the pad drives it', async () => {
+test('holding Select+Start opens the pause menu and the pad drives it', async () => {
   let pad = standardPad([]);
   const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [null, pad] } });
   harness.elements.get('es-play-btn').click();
@@ -2982,20 +3010,22 @@ test('holding Select+Start opens the exit dialog and the pad drives it', async (
   harness.api.pollPlayerPad(2000);
   assert.equal(dialog.classList.contains('open'), false, 'a short hold does nothing');
   harness.api.pollPlayerPad(2600);
-  assert.ok(dialog.classList.contains('open'), 'a 1.5 s hold asks to exit');
+  assert.ok(dialog.classList.contains('open'), 'a 1.5 s hold opens the pause menu');
 
   pad = standardPad([]);
   harness.api.pollPlayerPad(2700);
-  pad = standardPad([15]);
+  pad = standardPad([13]);
   harness.api.pollPlayerPad(2800);
-  assert.ok(harness.elements.get('es-player-dialog-cancel').classList.contains('selected'));
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'the D-pad walks the menu');
   pad = standardPad([1]);
   harness.api.pollPlayerPad(2900);
-  assert.equal(dialog.classList.contains('open'), false, 'B closes the dialog');
+  assert.equal(dialog.classList.contains('open'), false, 'B resumes');
 
   pad = standardPad([8, 9]);
   harness.api.pollPlayerPad(3000);
   harness.api.pollPlayerPad(4600);
+  pad = standardPad([13]);
+  harness.api.pollPlayerPad(4650);
   pad = standardPad([0]);
   harness.api.pollPlayerPad(4700);
   assert.equal(harness.api.isInlinePlayerActive(), false, 'A on EXIT closes the player');
@@ -3068,7 +3098,7 @@ test('informational status messages hide after 5 s unless replaced; actionable o
   assert.equal(timers.length, count, 'messages with an action never auto-hide');
 });
 
-test('a held Escape that opened the exit dialog cannot close it through key repeat', async () => {
+test('a held Escape that opened the pause menu cannot close it through key repeat', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   harness.api.requestPlayerExit();
@@ -3137,30 +3167,14 @@ test('a preview forced muted turns its sound on at the next click or key press',
   assert.equal(hint.classList.contains('visible'), false);
 });
 
-test("DON'T ASK AGAIN saves player.confirmExit=false and later exits skip the dialog", async () => {
-  const harness = await inlinePlayerHarness();
-  const toggle = harness.elements.get('es-player-dialog-dont-ask');
-  harness.elements.get('es-play-btn').click();
-
-  harness.api.requestPlayerExit();
-  toggle.click();
-  assert.equal(toggle.getAttribute('aria-checked'), 'true');
-  harness.elements.get('es-player-dialog-cancel').click();
-  assert.equal(harness.api.effectiveSetting('player.confirmExit'), true, 'CANCEL does not save the choice');
-
-  harness.api.requestPlayerExit();
-  assert.equal(toggle.getAttribute('aria-checked'), 'false', 'the toggle starts unchecked each time');
-  toggle.click();
-  harness.elements.get('es-player-dialog-exit').click();
-  assert.equal(harness.api.isInlinePlayerActive(), false);
-  assert.equal(harness.api.effectiveSetting('player.confirmExit'), false);
-  await flushAsync();
-  assert.match(harness.settingsServer.text, /^global\.player\.confirmExit=false$/m);
-
+test('the pause menu always opens; a leftover player.confirmExit line is ignored without an issue', async () => {
+  const harness = await inlinePlayerHarness({ settingsText: 'global.player.confirmExit=false\n' });
+  assert.deepEqual(harness.api.state.settings.issues, [], 'no issue for a retired setting');
+  assert.equal(SettingsSchema.getDefinition('player.confirmExit'), null);
   harness.elements.get('es-play-btn').click();
   harness.api.requestPlayerExit();
-  assert.equal(harness.api.isInlinePlayerActive(), false, 'the next exit request leaves at once');
-  assert.equal(harness.elements.get('es-player-dialog').classList.contains('open'), false);
+  assert.ok(harness.elements.get('es-player-dialog').classList.contains('open'));
+  assert.equal(harness.api.isInlinePlayerActive(), true);
 });
 
 test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise without a mouse', async () => {
@@ -3307,8 +3321,8 @@ test('the help bar context follows the screen', async () => {
   harness.elements.get('es-play-btn').click();
   assert.equal(harness.api.helpBarContext(), 'player');
   harness.api.requestPlayerExit();
-  assert.equal(harness.api.helpBarContext(), 'dialog');
-  harness.elements.get('es-player-dialog-cancel').click();
+  assert.equal(harness.api.helpBarContext(), 'pause');
+  harness.elements.get('es-player-dialog-resume').click();
   harness.api.togglePlayerFullscreen();
   assert.equal(harness.api.helpBarContext(), null, 'hidden while the game is fullscreen');
 });
@@ -3344,14 +3358,17 @@ test('SAVE & EXIT saves a manual state, shows SAVING… and then closes the play
   harness.api.requestPlayerExit();
   const save = harness.elements.get('es-player-dialog-save');
   assert.equal(save.hidden, false, 'offered when the adapter can read states');
-  assert.ok(save.classList.contains('selected'), 'SAVE & EXIT is preselected');
-  assert.ok(saves.calls.includes('pause'), 'the game stands still behind the dialog');
+  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), 'RESUME stays first');
+  harness.api.movePlayerDialogSelection(1);
+  assert.ok(save.classList.contains('selected'), 'SAVE & EXIT comes next');
+  assert.match(harness.elements.get('es-player-dialog-help').textContent, /a save state/);
+  assert.ok(saves.calls.includes('pause'), 'the game stands still behind the menu');
 
   save.click();
   assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVING…');
   assert.equal(harness.elements.get('es-player-dialog-exit').hidden, true);
   harness.api.requestPlayerExit();
-  harness.elements.get('es-player-dialog-cancel').click();
+  harness.elements.get('es-player-dialog-resume').click();
   assert.equal(harness.api.isInlinePlayerActive(), true, 'nothing interrupts a save');
   assert.equal(saves.calls.at(-2), 'play', 'the game runs while it is saved');
   assert.equal(saves.calls.at(-1), 'save:manual');
@@ -3360,35 +3377,28 @@ test('SAVE & EXIT saves a manual state, shows SAVING… and then closes the play
   assert.equal(harness.api.isInlinePlayerActive(), false);
 });
 
-test('without the adapter the dialog has no SAVE & EXIT', async () => {
+test('without the adapter the pause menu has no SAVE & EXIT', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   harness.api.requestPlayerExit();
   assert.equal(harness.elements.get('es-player-dialog-save').hidden, true);
-  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'));
-  harness.elements.get('es-player-dialog-cancel').click();
+  harness.api.movePlayerDialogSelection(1);
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'RESUME, then EXIT');
+  harness.elements.get('es-player-dialog-resume').click();
 });
 
-test('player.autosaveOnExit saves the autosave slot on EXIT and without a dialog', async () => {
+test('player.autosaveOnExit saves the autosave slot on EXIT', async () => {
   let harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\n' });
   harness.elements.get('es-play-btn').click();
   let saves = attachFakeSaves(harness);
   harness.api.requestPlayerExit();
-  assert.equal(harness.elements.get('es-player-dialog-text').textContent, 'EXIT UPDATES THE AUTOSAVE.');
+  harness.api.movePlayerDialogSelection(1);
+  harness.api.movePlayerDialogSelection(1);
+  assert.equal(harness.elements.get('es-player-dialog-help').textContent, 'Return to the library. The autosave is updated first.');
   harness.elements.get('es-player-dialog-exit').click();
   saves.release();
   await flushAsync();
   assert.ok(saves.calls.includes('save:autosave'));
-  assert.equal(harness.api.isInlinePlayerActive(), false);
-
-  harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\nglobal.player.confirmExit=false\n' });
-  harness.elements.get('es-play-btn').click();
-  saves = attachFakeSaves(harness);
-  harness.api.requestPlayerExit();
-  assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVING…', 'no question, only SAVING…');
-  saves.release();
-  await flushAsync();
-  assert.deepEqual(saves.calls.filter((call) => call.startsWith('save:')), ['save:autosave']);
   assert.equal(harness.api.isInlinePlayerActive(), false);
 });
 
@@ -3403,7 +3413,8 @@ test('a failed save keeps the game and offers EXIT without saving', async () => 
   assert.equal(harness.api.isInlinePlayerActive(), true);
   assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVE FAILED');
   assert.equal(harness.elements.get('es-player-dialog-save').hidden, true);
-  assert.equal(harness.elements.get('es-player-dialog-dont-ask').hidden, true);
+  assert.equal(harness.elements.get('es-player-dialog-fullscreen').hidden, true);
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'EXIT first after a failed save');
   harness.elements.get('es-player-dialog-exit').click();
   assert.equal(harness.api.isInlinePlayerActive(), false, 'EXIT now leaves without another save');
   assert.equal(saves.calls.filter((call) => call.startsWith('save:')).length, 1);
@@ -3723,8 +3734,8 @@ test('GAME makes the game alone fullscreen, falls back to filling the window and
   assert.ok(harness.main.classList.contains('is-game-filled'));
 
   harness.api.requestPlayerExit();
-  assert.equal(player.classList.contains('is-game-filled'), false, 'the exit dialog is never hidden behind the game');
-  harness.elements.get('es-player-dialog-cancel').click();
+  assert.equal(player.classList.contains('is-game-filled'), false, 'the pause menu is never hidden behind the game');
+  harness.elements.get('es-player-dialog-resume').click();
 
   gameButton.click();
   harness.elements.get('es-player-fullscreen').click();

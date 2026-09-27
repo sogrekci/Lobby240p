@@ -5,13 +5,13 @@
 // cabinet has a horizontal and a vertical monitor (player.arcadeScreen); AUTO
 // picks one from the aspect ratio of the picture the core outputs.
 //
-// Exit paths: the ✕ button (shown on mouse movement), holding Escape, or
-// holding Select+Start on a standard gamepad for EXIT_HOLD_MS. Each opens the
-// EXIT / CANCEL dialog (skipped with player.confirmExit=false, which its
-// DON'T ASK AGAIN toggle saves); exiting removes the iframe, which tears EmulatorJS
-// down, and resumes the launcher. Because the iframe is same-origin, the host
-// listens to keys inside it; the game still receives every key except while
-// the dialog is open.
+// The pause menu: the ✕ button (shown on mouse movement), holding Escape, or
+// holding Select+Start on a standard gamepad for EXIT_HOLD_MS opens it
+// (RESUME · SAVE & EXIT · EXIT · fullscreen with or without the frame);
+// exiting removes the iframe, which tears EmulatorJS down, and resumes the
+// launcher. Because the iframe is same-origin, the host listens to keys
+// inside it; the game still receives every key except while the menu is
+// open.
 
 const EXIT_HOLD_MS = 1500;
 const PLAYER_CONTROLS_MS = 2500;
@@ -37,7 +37,9 @@ const playerSession = {
   padFrame: null,
   dialogOpen: false,
   dialogMode: null,
-  dialogIndex: 0,
+  dialogRow: 0,
+  dialogColumn: 0,
+  name: '',
   controlsTimer: null,
   hintTimer: null,
   arcadeScreenTimer: null,
@@ -186,6 +188,7 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
     iframe,
     systemId,
     romPath,
+    name: state.activeGame?.romPath === romPath ? state.activeGame.name : '',
     openedAt: Date.now(),
     startedAt: 0,
     padHoldSince: null,
@@ -266,8 +269,10 @@ function pollPlayerPad(now) {
   if (playerSession.dialogOpen) {
     // A combo still held when the dialog closes must not reopen it.
     playerSession.padHoldSince = pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START] ? Infinity : null;
-    if (edge(12) || edge(14)) movePlayerDialogSelection(-1);
-    if (edge(13) || edge(15)) movePlayerDialogSelection(1);
+    if (edge(12)) movePlayerDialogSelection(-1, 'vertical');
+    if (edge(13)) movePlayerDialogSelection(1, 'vertical');
+    if (edge(14)) movePlayerDialogSelection(-1, 'horizontal');
+    if (edge(15)) movePlayerDialogSelection(1, 'horizontal');
     if (edge(0)) activatePlayerDialogSelection();
     if (edge(1)) closePlayerDialog();
     return;
@@ -283,19 +288,13 @@ function pollPlayerPad(now) {
   }
 }
 
-// ---------- exit dialog ----------
+// ---------- pause menu ----------
 
-// Dialog modes: 'confirm' (SAVE & EXIT · EXIT · CANCEL · DON'T ASK AGAIN),
-// 'saving' (no buttons) and 'failed' (EXIT without saving · CANCEL).
-// Items in navigation order, visible ones only: Left/Up and Right/Down step.
-function playerDialogButtons() {
-  return [el.playerDialogSave, el.playerDialogExit, el.playerDialogCancel, el.playerDialogDontAsk]
-    .filter((button) => !button.hidden);
-}
-
-function setDontAskAgain(checked) {
-  el.playerDialogDontAsk.setAttribute('aria-checked', checked ? 'true' : 'false');
-}
+// Opened by holding Esc or Select+Start, or with ✕. The game is paused
+// beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT, then the
+// fullscreen pair TV + GAME · GAME ONLY), 'saving' (no items) and 'failed'
+// (EXIT without saving · RESUME). ↑↓ walk the rows, ←→ switch within the
+// pair; a line under the menu explains the selected item.
 
 function playerSetting(key) {
   return effectiveSetting(key, playerSession.systemId, playerSession.romPath);
@@ -315,50 +314,79 @@ function autosaveOnExit() {
   return playerSetting('player.autosaveOnExit') === true && !!playerSaves();
 }
 
+// Visible items as rows; the fullscreen pair is one row.
+function pauseMenuRows() {
+  const visible = (button) => !button.hidden;
+  const rows = playerSession.dialogMode === 'failed'
+    ? [[el.playerDialogExit], [el.playerDialogResume]]
+    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogTv, el.playerDialogGameOnly]];
+  return rows.map((row) => row.filter(visible)).filter((row) => row.length > 0);
+}
+
+function pauseMenuHelp(button) {
+  if (playerSession.dialogMode === 'failed') {
+    return button === el.playerDialogExit ? 'Return to the library without saving.' : 'Back to the game.';
+  }
+  switch (button) {
+    case el.playerDialogResume: return 'Back to the game.';
+    case el.playerDialogSave: return 'Save the game where it is (a save state), then return to the library.';
+    case el.playerDialogExit: return autosaveOnExit()
+      ? 'Return to the library. The autosave is updated first.'
+      : 'Return to the library. Progress since the last save is lost; the game\'s own save file is kept.';
+    case el.playerDialogTv: return isPlayerFullscreen()
+      ? 'Leave fullscreen.'
+      : 'Fullscreen with the frame: the whole screen shows the TV or cabinet and the game, as you see them now.';
+    case el.playerDialogGameOnly: return 'Fullscreen, game only: the whole screen shows the game alone, without the frame. Choose again to go back.';
+    default: return '';
+  }
+}
+
+// Centres the menu on the frame's screen, or on the whole player when that
+// screen is too small to hold it.
+function placePauseMenu() {
+  const player = el.player.getBoundingClientRect?.();
+  const screen = el.playerScreen.getBoundingClientRect?.();
+  const fits = player && screen && screen.width >= 300 && screen.height >= 300;
+  Object.assign(el.playerDialog.style, fits ? {
+    left: `${screen.left - player.left}px`,
+    top: `${screen.top - player.top}px`,
+    width: `${screen.width}px`,
+    height: `${screen.height}px`,
+  } : { left: '', top: '', width: '', height: '' });
+}
+
 function showPlayerDialog(mode) {
   playerSession.dialogMode = mode;
-  const canSave = !!playerSaves();
-  const texts = {
-    confirm: ['EXIT GAME?', autosaveOnExit() ? 'EXIT UPDATES THE AUTOSAVE.' : 'UNSAVED PROGRESS WILL BE LOST.'],
-    saving: ['SAVING…', 'PLEASE WAIT.'],
-    failed: ['SAVE FAILED', 'EXIT WITHOUT SAVING?'],
-  };
-  [el.playerDialogTitle.textContent, el.playerDialogText.textContent] = texts[mode];
-  el.playerDialogSave.hidden = mode !== 'confirm' || !canSave;
+  const texts = { menu: 'PAUSED', saving: 'SAVING…', failed: 'SAVE FAILED' };
+  el.playerDialogTitle.textContent = texts[mode];
+  el.playerDialogGame.textContent = mode === 'menu' ? String(playerSession.name || '').toUpperCase() : '';
+  el.playerDialogText.textContent = mode === 'saving' ? 'PLEASE WAIT.' : mode === 'failed' ? 'EXIT WITHOUT SAVING?' : '';
+  el.playerDialogText.hidden = mode === 'menu';
+  el.playerDialogResume.hidden = mode === 'saving';
+  el.playerDialogSave.hidden = mode !== 'menu' || !playerSaves();
   el.playerDialogExit.hidden = mode === 'saving';
-  el.playerDialogCancel.hidden = mode === 'saving';
-  el.playerDialogDontAsk.hidden = mode !== 'confirm';
+  el.playerDialogFullscreen.hidden = mode !== 'menu';
   if (!playerSession.dialogOpen) {
     playerSession.dialogOpen = true;
-    // The game stands still behind the dialog (when EmulatorJS allows it).
-    if (mode === 'confirm') playerEmulatorAdapter()?.pause();
+    // The game stands still beneath the menu (when EmulatorJS allows it).
+    if (mode === 'menu') playerEmulatorAdapter()?.pause();
   }
+  placePauseMenu();
   el.playerDialog.classList.add('open');
-  playerSession.dialogIndex = 0;
+  playerSession.dialogRow = 0;
+  playerSession.dialogColumn = 0;
   updatePlayerDialogSelection();
 }
 
 function requestPlayerExit() {
   if (!playerSession.active || playerSession.dialogOpen) return;
-  // A fullscreen game would hide the dialog.
+  // A fullscreen game would hide the menu.
   exitGameFullscreen();
-  if (playerSetting('player.confirmExit') === false) {
-    if (autosaveOnExit()) exitWithSave('autosave');
-    else closeInlinePlayer();
-    return;
-  }
-  setDontAskAgain(false);
-  showPlayerDialog('confirm');
-}
-
-function rememberDontAsk() {
-  if (el.playerDialogDontAsk.getAttribute('aria-checked') === 'true' && !el.playerDialogDontAsk.hidden) {
-    saveSettingChange({ level: 'global', systemId: null, gamePath: null }, 'player.confirmExit', false);
-  }
+  showPlayerDialog('menu');
 }
 
 // Saves (manual state or the autosave slot) and closes the player; when the
-// save fails the dialog offers EXIT without saving or CANCEL.
+// save fails the menu offers EXIT without saving or RESUME.
 async function exitWithSave(kind) {
   const saves = playerSaves();
   if (!saves || playerSession.dialogMode === 'saving') return;
@@ -379,33 +407,50 @@ async function exitWithSave(kind) {
 
 function confirmPlayerExit() {
   if (playerSession.dialogMode === 'saving') return;
-  rememberDontAsk();
-  if (playerSession.dialogMode === 'confirm' && autosaveOnExit()) exitWithSave('autosave');
+  if (playerSession.dialogMode === 'menu' && autosaveOnExit()) exitWithSave('autosave');
   else closeInlinePlayer();
 }
 
 function saveAndExit() {
-  if (playerSession.dialogMode !== 'confirm') return;
-  rememberDontAsk();
-  exitWithSave('manual');
+  if (playerSession.dialogMode === 'menu') exitWithSave('manual');
+}
+
+// TV + GAME / GAME ONLY: closes the menu, then switches that fullscreen.
+function pauseMenuFullscreen(toggle) {
+  if (playerSession.dialogMode !== 'menu') return;
+  closePlayerDialog();
+  toggle();
 }
 
 function updatePlayerDialogSelection() {
-  playerDialogButtons().forEach((button, index) => {
-    button.classList.toggle('selected', index === playerSession.dialogIndex);
-  });
-  playerDialogButtons()[playerSession.dialogIndex]?.focus?.({ preventScroll: true });
+  const rows = pauseMenuRows();
+  playerSession.dialogRow = Math.max(0, Math.min(playerSession.dialogRow, rows.length - 1));
+  const row = rows[playerSession.dialogRow] || [];
+  playerSession.dialogColumn = Math.max(0, Math.min(playerSession.dialogColumn, row.length - 1));
+  const selected = row[playerSession.dialogColumn] || null;
+  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogTv, el.playerDialogGameOnly]) {
+    button.classList.toggle('selected', button === selected);
+  }
+  el.playerDialogHelp.textContent = selected ? pauseMenuHelp(selected) : '';
 }
 
-function movePlayerDialogSelection(delta) {
-  const count = playerDialogButtons().length;
-  if (count === 0) return;
-  playerSession.dialogIndex = (playerSession.dialogIndex + delta + count) % count;
+// ↑↓ (axis 'vertical') walk the rows; ←→ switch within the fullscreen pair.
+function movePlayerDialogSelection(delta, axis = 'vertical') {
+  const rows = pauseMenuRows();
+  if (rows.length === 0) return;
+  if (axis === 'horizontal') {
+    const row = rows[playerSession.dialogRow];
+    if (row.length < 2) return;
+    playerSession.dialogColumn = (playerSession.dialogColumn + delta + row.length) % row.length;
+  } else {
+    playerSession.dialogRow = (playerSession.dialogRow + delta + rows.length) % rows.length;
+  }
   updatePlayerDialogSelection();
 }
 
 function activatePlayerDialogSelection() {
-  playerDialogButtons()[playerSession.dialogIndex]?.click();
+  const row = pauseMenuRows()[playerSession.dialogRow] || [];
+  row[playerSession.dialogColumn]?.click();
 }
 
 function closePlayerDialog() {
@@ -418,15 +463,17 @@ function closePlayerDialog() {
 }
 
 function handlePlayerDialogKey(event) {
-  // Auto-repeat of a key held while the dialog opened (the Escape hold that
-  // opened it) must not act on the dialog; nothing acts while saving.
+  // Auto-repeat of a key held while the menu opened (the Escape hold that
+  // opened it) must not act on it; nothing acts while saving.
   if (event.repeat || playerSession.dialogMode === 'saving') {
     event.preventDefault?.();
     event.stopPropagation?.();
     return;
   }
-  const keys = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
-  if (event.key in keys) movePlayerDialogSelection(keys[event.key]);
+  const vertical = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
+  const horizontal = { ArrowLeft: -1, ArrowRight: 1 };
+  if (event.key in vertical) movePlayerDialogSelection(vertical[event.key], 'vertical');
+  else if (event.key in horizontal) movePlayerDialogSelection(horizontal[event.key], 'horizontal');
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
   else if (event.key === 'Escape') closePlayerDialog();
   else return;
@@ -557,10 +604,9 @@ el.playerFullscreen.addEventListener('click', togglePlayerFullscreen);
 el.playerGameFullscreen.addEventListener('click', toggleGameFullscreen);
 el.playerDialogSave.addEventListener('click', saveAndExit);
 el.playerDialogExit.addEventListener('click', confirmPlayerExit);
-el.playerDialogDontAsk.addEventListener('click', () => {
-  setDontAskAgain(el.playerDialogDontAsk.getAttribute('aria-checked') !== 'true');
-});
-el.playerDialogCancel.addEventListener('click', () => closePlayerDialog());
+el.playerDialogResume.addEventListener('click', () => closePlayerDialog());
+el.playerDialogTv.addEventListener('click', () => pauseMenuFullscreen(togglePlayerFullscreen));
+el.playerDialogGameOnly.addEventListener('click', () => pauseMenuFullscreen(toggleGameFullscreen));
 el.player.addEventListener('mousemove', showPlayerControls);
 // Keys typed while focus is in the launcher document (e.g. after using the
 // frame buttons) follow the same rules as keys inside the game.

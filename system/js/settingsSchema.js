@@ -177,15 +177,6 @@
       help: 'Leaving a game saves it to its autosave slot (CONTINUE starts from the newest save).',
     },
     {
-      key: 'player.confirmExit',
-      type: 'boolean',
-      default: true,
-      levels: ['global'],
-      category: 'player',
-      label: 'Confirm game exit',
-      help: 'Ask EXIT or CANCEL before leaving a game. Off: the exit button or hold leaves at once.',
-    },
-    {
       key: 'saves.keepStates',
       type: 'integer',
       min: 1,
@@ -253,6 +244,11 @@
   })));
 
   const byKey = new Map(DEFINITIONS.map((definition) => [definition.key, definition]));
+
+  // Settings that no longer exist. A line with one is left in the file but
+  // ignored without an issue: it was valid when it was written.
+  // player.confirmExit: removed with the pause menu (Phase 7.0d, 2026-09-28).
+  const RETIRED_KEYS = Object.freeze(['player.confirmExit']);
 
   function getDefinition(key) {
     return byKey.get(key) || null;
@@ -324,7 +320,7 @@
         issues.push({ line: lineNumber, text: line.raw.trim(), reason: `Invalid line: ${line.reason}` });
         return;
       }
-      if (line.type !== 'entry') return;
+      if (line.type !== 'entry' || RETIRED_KEYS.includes(line.key)) return;
       const definition = getDefinition(line.key);
       if (!definition) {
         issues.push({ line: lineNumber, text: line.raw.trim(), reason: `Unknown setting "${line.key}"` });
@@ -459,6 +455,7 @@
     LEVELS,
     CATEGORIES,
     DEFINITIONS,
+    RETIRED_KEYS,
     getDefinition,
     parseValue,
     formatValue,

@@ -96,7 +96,7 @@ when all four steps are done and tested:
   game).
 - [x] **7.0c** Input: the key table, holds (Space / L2), the clickable help
   bar, the on-screen keyboard. L1/R1 keep cycling the views until 7.1.
-- [ ] **7.0d** The pause menu; `player.confirmExit` and DON'T ASK AGAIN
+- [x] **7.0d** The pause menu; `player.confirmExit` and DON'T ASK AGAIN
   are removed (a leftover line is ignored silently).
 
 - [x] **Settings screen** (replaces SETTINGS in the sidebar). Opens over the
@@ -153,7 +153,7 @@ when all four steps are done and tested:
 - [x] **Clickable help bar:** its action items (PLAY, CONTINUE, HOLD … SAVES,
   FAVORITE, SURPRISE, GAME MENU, SEARCH, SETTINGS, BACK …) are buttons for the
   mouse; direction hints are not. Keyboard or gamepad labels as today.
-- [ ] **Pause menu** (the exit dialog grown): opened as today (hold Esc, hold
+- [x] **Pause menu** (the exit dialog grown): opened as today (hold Esc, hold
   Select+Start, ✕), pauses the game, centred in the TV glass. PAUSED + game
   name; RESUME · SAVE & EXIT · EXIT first (most used); then a FULLSCREEN
   group with TV + GAME and GAME ONLY (the ⛶ and GAME corner buttons, now

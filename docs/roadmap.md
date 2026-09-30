@@ -64,7 +64,7 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 planned (2026-09-29) | In progress, part of v1.0.0 |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30) | In progress, part of v1.0.0 |
 | — | v1.0.0 release gate | After Phase 7 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
@@ -86,88 +86,18 @@ how they work is in [launcher.md](launcher.md), [settings.md](settings.md),
 Left for 7.1: the discovery buttons go with the cards, and L1/R1 ·
 PgUp/PgDn become "page through the list".
 
-### 7.1 Virtual system cards (auto collections) — next
+### 7.1 Virtual system cards — done (2026-09-30, branch `phase-7.1`)
 
-Like Batocera / ES-DE, special "system" cards appear in the system carousel
-next to the real systems, so collections are browsed with the same arrows,
-list, PLAY, CONTINUE, GAME MENU and search as any console. The sidebar
-discovery buttons go.
-
-Plan agreed with the user on 2026-09-29 (decisions A–H below). One branch
-`phase-7.1`, one commit per step, merged when all three steps are done and
-tested (with the user's OK).
-
-**Cards** (the metadata's `<systemName>` gives the label):
-
-| Card id | Logo / metadata | Content and order |
-|---|---|---|
-| `auto-allgames` | bundled | every playable game, by name |
-| `auto-favorites` | bundled | Favorite games, by name |
-| `auto-lastplayed` | bundled | played games, newest first, at most 50 |
-| `auto-mostplayed` | none: the label as text (logo fallback) | by play count, then last played |
-| `auto-neverplayed` | bundled | playable games never launched, by name |
-| `auto-forgotten` | none: the label as text | played, not for 90 days, oldest first |
-
-**Steps:**
-
-- [x] **7.1a Each game's own system** (no visible change). Today "the
-  selected game's system" is taken from the carousel card everywhere: PLAY
-  (core, BIOS, runtime, player settings), the BIOS and runtime badges, the
-  settings context, saves, the GAME MENU, Favorite, frames, the preview.
-  In a collection the games come from different systems, so each loaded
-  game carries its own `systemId` (set when a system's games load) and one
-  helper, `activeGameSystemId()`, gives it; every caller uses it. Tests
-  first pin today's behaviour on real systems, then cover a game whose
-  system differs from the card.
-- [x] **7.1b The cards.** Cards join the carousel (`state.systems` gains
-  virtual entries, or a parallel list the carousel steps through; decide in
-  the code). Collection lists load lazily through the existing derivations
-  in `libraryDiscovery.js` and `discoveryViews.js`, with `systemGeneration`
-  as the async authority. Each row shows its source system (label, or a
-  small logo). The system panel shows the card's logo; the BIOS and runtime
-  badges follow the selected game and name its system (e.g. "PSX ·
-  REQUIRED BIOS MISSING"). SETTINGS' THIS SYSTEM on a card edits the
-  selected game's system. The remembered selection gains an optional
-  `gameSystemId` next to the card id (library-state schema stays version 3;
-  older versions ignore the extra field). Reserved ids: a real
-  `games/roms/` folder named `auto-…` or `custom-…` is not shown and is
-  reported in Library Health.
-  *Decided in the code (2026-09-30):* virtual entries of `state.systems`
-  (`collection: true`) with `librarySystems()` for the real systems; rows
-  and badges name the system by its folder id (`PSX`); a card's list is
-  derived again on every visit (not cached); without a remembered card
-  the start opens the first real system, not ALL GAMES.
-- [x] **7.1c Clean-up and settings.** The sidebar discovery buttons
-  (RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE) go:
-  the sidebar keeps title, search and list. SURPRISE stays on X / R and in
-  the help bar. L1/R1 · PgUp/PgDn become "page through the list" (decision
-  F). New settings section COLLECTIONS (global only, decision D). Docs:
-  library.md (discovery views → cards), launcher.md (carousel, input table,
-  help bar), settings.md, README, CHANGELOG; the Phase 7.0 note about L1/R1
-  in decisions.md stays as history.
-
-**Decisions (user, 2026-09-29):**
-
-- **A. Genre collections: later (v1.x).** `<genre>` is free text in
-  gamelists ("Beat 'em up", "Run and Gun", "Action-Adventure" …); mapping it
-  to the ~40 bundled `auto-*` genre logos needs a table and upkeep.
-- **B. The Custom Collections card comes with 7.2's custom collections**
-  (a card without a way to create collections has no purpose).
-- **C. Cards at the start of the carousel** (as ES-DE), movable to the end
-  with `collections.position`.
-- **D. Settings (global):** `collections.show.<name>` per card (six
-  booleans, default on), `collections.position` (`start` / `end`, default
-  `start`), `collections.hideEmpty` (default on). Emptiness is known at
-  start from the library state (Favorites, Last Played, Most Played,
-  Forgotten) and from `/api/systems` (All Games); Never Played would need
-  every system loaded, so it shows whenever there are playable games.
-- **E. Last Played holds at most 50 games** (RECENT held 12).
-- **F. Paging:** L1/R1 · PgUp/PgDn move one visible page of rows and stop
-  at the first / last row.
-- **G. SURPRISE** keeps X / R and the help bar item (confirmed).
-- **H. Most Played and Forgotten** show their label as text for now (the
-  existing logo fallback); logos in the style of the others later (7.3 or
-  after), possibly drawn for the project like the splash and the TV.
+Six collection cards (All Games, Favorites, Last Played, Most Played, Never
+Played, Forgotten) in the system carousel replaced the sidebar's discovery
+views; each game follows its own system; L1/R1 · PgUp/PgDn page through the
+list; SETTINGS → COLLECTIONS. The plan, its decisions (A–H) and what was
+built are in
+[decisions.md](decisions.md#phase-71--virtual-system-cards-2026-09-29--2026-09-30);
+how they work is in [library.md](library.md#collection-cards) and
+[launcher.md](launcher.md). Left for later: genre collections (v1.x), the
+Custom Collections card (with 7.2), logos for Most Played and Forgotten
+(7.3 or after).
 
 ### 7.2 Library
 

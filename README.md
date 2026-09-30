@@ -70,6 +70,10 @@ state—never ROM data or absolute filesystem paths.
   genre, players, developer, publisher, years or Favorites (**O** → LIST);
   jumps to a letter (**Shift+letter**, or JUMP on the on-screen keyboard);
   and offers SEARCH ALL GAMES when a search finds nothing on a system.
+- Optionally groups versions of a game (**1G1R**, SETTINGS → LIST → Group
+  versions, off by default): `Hero (USA)`, `Hero (Europe) (Rev 1)` … become
+  one row showing the version you played last, else your preferred region;
+  the GAME MENU's VERSIONS picks another.
 - Keeps **custom collections** (`settings/collections.json`): in a game's
   GAME MENU → COLLECTIONS put it in a collection or take it out, create one
   (NEW COLLECTION, named with the keyboard or the on-screen keyboard),

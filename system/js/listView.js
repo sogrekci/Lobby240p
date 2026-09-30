@@ -1,6 +1,6 @@
 // The game list as the user arranges it (Phase 7.2): the sort (list.sort,
 // one global setting), the card's filters (kept per card for the session),
-// A–Z jumps and SEARCH ALL GAMES. applySearch (systemView.js) lists
+// 1G1R grouping of versions (library.group), A–Z jumps and SEARCH ALL GAMES. applySearch (systemView.js) lists
 // listedGames() and searches within them; the GAME MENU's LIST section
 // (gameMenu.js) changes them.
 
@@ -128,13 +128,110 @@ function sortedGames(games, sort = effectiveSetting('list.sort') || 'default') {
   }));
 }
 
-// The card's games after its filters, in the chosen order.
+// ---------- 1G1R: one row per game, its versions behind it ----------
+
+const versionInfoCache = new WeakMap();
+
+// A game's group (its system and its title without tags) and what tells its
+// versions apart. Tags come from the name and the file name: a scraped
+// gamelist often has a clean name and keeps the tags in the file name.
+function versionInfo(game) {
+  let info = versionInfoCache.get(game);
+  if (info) return info;
+  const fromName = LobbyRomNames.parseRomName(game.name);
+  const fileName = String(game.romPath || '').split('/').pop().replace(/\.[^.]+$/, '');
+  const fromFile = LobbyRomNames.parseRomName(fileName);
+  info = {
+    key: `${game.systemId}\0${fromName.key || fromFile.key}`,
+    regions: [...new Set([...fromName.regions, ...fromFile.regions])],
+    revision: Math.max(fromName.revision, fromFile.revision),
+    verified: fromName.verified || fromFile.verified,
+    fileName,
+  };
+  versionInfoCache.set(game, info);
+  return info;
+}
+
+// The version a group's row shows: the one chosen in VERSIONS this session,
+// else the last played, else the best region (library.region), then the
+// highest revision, then a verified dump [!], then the list's order.
+function pickVersion(versions, records) {
+  const chosen = state.groupChoice[versionInfo(versions[0]).key];
+  const choice = chosen && versions.find((game) => game.romPath === chosen);
+  if (choice) return choice;
+  let played = null;
+  let playedAt = 0;
+  for (const game of versions) {
+    const lastPlayed = records.get(`${game.systemId}\0${game.romPath}`)?.lastPlayed;
+    if (Number.isFinite(lastPlayed) && lastPlayed > playedAt) {
+      played = game;
+      playedAt = lastPlayed;
+    }
+  }
+  if (played) return played;
+  const preferred = effectiveSetting('library.region') || 'usa';
+  return versions.slice().sort((a, b) => {
+    const va = versionInfo(a);
+    const vb = versionInfo(b);
+    return LobbyRomNames.regionRank(va.regions, preferred) - LobbyRomNames.regionRank(vb.regions, preferred) ||
+      vb.revision - va.revision || (vb.verified - va.verified);
+  })[0];
+}
+
+// One row per group, where its first version stood; state.gameVersions maps
+// each shown game to its versions.
+function groupedGames(games) {
+  const groups = new Map();
+  for (const game of games) {
+    const { key } = versionInfo(game);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(game);
+  }
+  const records = historyRecordsByGame();
+  const shown = [];
+  for (const versions of groups.values()) {
+    const game = versions.length === 1 ? versions[0] : pickVersion(versions, records);
+    state.gameVersions.set(game, versions);
+    shown.push(game);
+  }
+  return shown;
+}
+
+function versionsOf(game) {
+  return state.gameVersions.get(game) || (game ? [game] : []);
+}
+
+// VERSIONS in the GAME MENU: this version stands for its group this session.
+function chooseVersion(game) {
+  state.groupChoice[versionInfo(game).key] = game.romPath;
+  applySearch(el.searchInput.value || '', game.romPath, game.systemId);
+  syncGameMenuGame();
+  refreshActiveScreen();
+}
+
+// The card's games after its filters, grouped (library.group), in the
+// chosen order.
 function listedGames() {
   const filters = listFilters();
   const games = activeFilterCount(filters)
     ? state.activeGames.filter((game) => gameMatchesFilters(game, filters))
     : state.activeGames;
-  return sortedGames(games);
+  state.gameVersions = new Map();
+  return sortedGames(effectiveSetting('library.group') === true ? groupedGames(games) : games);
+}
+
+// A remembered or chosen version that another version stands for: it
+// becomes its group's version, so a restore finds it.
+function preferVersion(romPath, systemId = null) {
+  const matches = (game) => game.romPath === romPath && (!systemId || game.systemId === systemId);
+  for (const versions of state.gameVersions.values()) {
+    const version = versions.find(matches);
+    if (version && versions.length > 1) {
+      state.groupChoice[versionInfo(version).key] = version.romPath;
+      return true;
+    }
+  }
+  return false;
 }
 
 function listTitle(listedCount) {

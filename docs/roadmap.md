@@ -136,11 +136,12 @@ Plan agreed with the user on 2026-09-30 (decisions below). One branch
   (`custom-<id>`, its name as text: the one shared theme logo would make
   every custom card look alike; decided while building, 2026-09-30).
   LIBRARY DATA export / import include the collections.
-- [ ] **7.2c 1G1R grouping.** Within a system, games whose names match once
+- [x] **7.2c 1G1R grouping.** Within a system, games whose names match once
   region and revision tags (`(USA)`, `(Europe)`, `(Rev 1)`, `[!]`) are
-  removed become one row: the last played version, else the first region
-  of `library.regionOrder` (e.g. `usa,europe,world,japan`), else the highest
-  revision. The row shows `3 VERSIONS`; the GAME MENU's VERSIONS section
+  removed become one row: the last played version, else the preferred
+  region, else the highest revision. (Built as `library.region`, USA /
+  EUROPE / JAPAN, then World and the other regions: a free-text order
+  cannot be chosen with ◀ ▶; decided while building, 2026-09-30.) The row shows `3 VERSIONS`; the GAME MENU's VERSIONS section
   picks another. Global setting `library.group`, **off by default**
   (decision C). Favorites, history and saves stay per ROM path.
 

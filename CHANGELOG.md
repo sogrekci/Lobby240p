@@ -16,6 +16,10 @@
   GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
   on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
   on a system.
+- 1G1R grouping (`library.group`, off by default): region and revision
+  versions of a game become one row with its version count; the shown
+  version is the last played, else `library.region`'s; the GAME MENU's
+  VERSIONS picks another for the session.
 - Custom collections (`settings/collections.json`): the GAME MENU's
   COLLECTIONS section puts a game in a collection or takes it out, creates,
   renames and deletes collections (names typed on either keyboard); each

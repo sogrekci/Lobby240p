@@ -3,6 +3,8 @@
 // art, name, Favorite star and system · year · genre; four sections follow:
 //
 //   SAVES          save cards: start from one, delete one (twice)
+//   VERSIONS       with 1G1R grouping and more than one version: which
+//                  version the row shows (and PLAY starts) this session
 //   GAME SETTINGS  every setting a single game can have, as in SETTINGS at
 //                  the THIS GAME level, and RESET THIS GAME
 //   GAME INFO      play time, the ROM file, what runs it, the frame
@@ -21,6 +23,7 @@
 
 const GAME_MENU_SECTIONS = Object.freeze([
   { id: 'saves', label: 'SAVES' },
+  { id: 'versions', label: 'VERSIONS' },
   { id: 'settings', label: 'GAME SETTINGS' },
   { id: 'info', label: 'GAME INFO' },
   { id: 'collections', label: 'COLLECTIONS' },
@@ -28,7 +31,26 @@ const GAME_MENU_SECTIONS = Object.freeze([
 ].map(Object.freeze));
 
 function gameMenuSections(menu) {
-  return menu.game ? GAME_MENU_SECTIONS : GAME_MENU_SECTIONS.filter((section) => section.id === 'list');
+  if (!menu.game) return GAME_MENU_SECTIONS.filter((section) => section.id === 'list');
+  const grouped = versionsOf(menu.game).length > 1;
+  return GAME_MENU_SECTIONS.filter((section) => section.id !== 'versions' || grouped);
+}
+
+// VERSIONS: every version of the game's group by file name; Enter shows it.
+function gameMenuVersionRows(menu) {
+  return versionsOf(menu.game).map((game) => {
+    const info = versionInfo(game);
+    const shown = game === menu.game;
+    return {
+      type: 'action',
+      label: info.fileName.toUpperCase(),
+      value: shown ? 'SHOWN' : 'CHOOSE',
+      help: `${game.name}. ${shown
+        ? 'The row shows this version and PLAY starts it.'
+        : 'Shows this version in the list for this session (the version you play last is shown from then on).'} Favorites, play history and saves belong to each version.`,
+      run: () => { if (!shown) chooseVersion(game); },
+    };
+  });
 }
 const GAME_MENU_SAVE_COLUMNS = 2;
 
@@ -44,6 +66,8 @@ function gameMenuListRows() {
   const filters = listFilters();
   return [
     { type: 'setting', definition: LobbySettingsSchema.getDefinition('list.sort'), level: 'global' },
+    { type: 'setting', definition: LobbySettingsSchema.getDefinition('library.group'), level: 'global' },
+    { type: 'setting', definition: LobbySettingsSchema.getDefinition('library.region'), level: 'global' },
     ...LIST_FILTERS.map((filter) => ({
       type: 'choice',
       label: filter.label,
@@ -113,6 +137,7 @@ function gameMenuCollectionRows(menu) {
 function gameMenuRows(menu) {
   if (menu.section === 'list') return gameMenuListRows();
   if (menu.section === 'collections') return gameMenuCollectionRows(menu);
+  if (menu.section === 'versions') return gameMenuVersionRows(menu);
   return gameMenuSettingsRows(menu);
 }
 
@@ -304,7 +329,7 @@ function activateGameMenu() {
     startSelectedSave(menu);
     return;
   }
-  if (!['settings', 'collections', 'list'].includes(menu.section)) return;
+  if (!['settings', 'versions', 'collections', 'list'].includes(menu.section)) return;
   const row = gameMenuRows(menu)[menu.row];
   if (row?.type === 'action') row.run();
   else if (row?.type === 'setting') stepSetting(row.definition, row.level || 'game', menu.context, 1);
@@ -453,6 +478,7 @@ function renderGameMenuSections(menu) {
     item.appendChild(screenNode('span', '', section.label));
     if (section.id === 'saves') item.appendChild(screenNode('span', 'es-screen-count', String(state.saves.states.length)));
     if (section.id === 'settings') item.appendChild(screenNode('span', 'es-screen-count', String(gameMenuSettingsRows(menu).length)));
+    if (section.id === 'versions') item.appendChild(screenNode('span', 'es-screen-count', String(versionsOf(menu.game).length)));
     if (section.id === 'list' && activeFilterCount()) item.appendChild(screenNode('span', 'es-screen-count', String(activeFilterCount())));
     if (section.id === 'collections' && menu.game) {
       const member = state.customCollections.doc.collections
@@ -481,14 +507,20 @@ function renderGameMenuSaves(menu) {
 function renderGameMenu() {
   const menu = state.gameMenu;
   if (!menu || !isScreenOpen('game-menu')) return;
+  // A section that went away (VERSIONS after grouping was turned off).
+  const sections = gameMenuSections(menu);
+  if (!sections.some((section) => section.id === menu.section)) {
+    menu.section = sections[0].id;
+    menu.row = 0;
+  }
   const body = screenNode('div', 'es-screen-body');
   body.appendChild(renderGameMenuSections(menu));
-  if (['settings', 'collections', 'list'].includes(menu.section)) {
+  if (['settings', 'versions', 'collections', 'list'].includes(menu.section)) {
     const rows = gameMenuRows(menu);
     menu.row = Math.max(0, Math.min(menu.row, rows.length - 1));
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', { list: 'List', collections: 'Collections' }[menu.section] || 'Game settings');
+    list.setAttribute('aria-label', { list: 'List', collections: 'Collections', versions: 'Versions' }[menu.section] || 'Game settings');
     rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, menu, renderGameMenu)));
     body.appendChild(list);
     body.appendChild(renderSettingsDetail(rows[menu.row] || null, menu, { levels: false }));

@@ -343,7 +343,10 @@ async function scanSystemFallback(systemId, generation, restoreRomPath = null) {
 function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   const generation = state.systemGeneration;
   const q = query.trim().toLowerCase();
-  const listed = listedGames();
+  let listed = listedGames();
+  // A preferred version hidden behind another of its group comes forward.
+  const preferred = (game) => game.romPath === preferredRomPath && (!preferredSystemId || game.systemId === preferredSystemId);
+  if (preferredRomPath && !listed.some(preferred) && preferVersion(preferredRomPath, preferredSystemId)) listed = listedGames();
   state.filteredGames = q ? listed.filter((g) => g.name.toLowerCase().includes(q)) : listed;
 
   el.sidebarList.innerHTML = '';
@@ -369,11 +372,14 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
     return;
   }
 
+  // A row names the game's system on a collection card and how many
+  // versions it groups.
   const tagged = isCollectionCard(state.systems[state.currentIndex]);
   state.filteredGames.forEach((game, index) => {
-    el.sidebarList.appendChild(createGameRow(
-      game.name, index, () => selectGame(game, generation), tagged ? systemTag(game.systemId) : null,
-    ));
+    const versions = versionsOf(game).length;
+    const tag = [tagged ? systemTag(game.systemId) : null, versions > 1 ? `${versions} VERSIONS` : null]
+      .filter(Boolean).join(' · ') || null;
+    el.sidebarList.appendChild(createGameRow(game.name, index, () => selectGame(game, generation), tag));
   });
 
   // Keep the selection if the selected game is still listed after searching;

@@ -116,7 +116,7 @@ flowchart LR
   browser as globals): `settingsConf.js`, `settingsSchema.js`,
   `libraryState.js`, `customCollections.js`, `systemDefinitions.js`, `emulatorjsRuntime.js`,
   `consoleFrames.js`, `savesClient.js`, `emulatorAdapter.js`,
-  `libraryDiscovery.js`, `libraryDiagnostics.js`. One implementation serves
+  `libraryDiscovery.js`, `libraryDiagnostics.js`, `romNames.js`. One implementation serves
   both sides and the tests.
 
 ## Flows
@@ -154,7 +154,7 @@ after another in the global scope, in the order of `index.html`:
 
 1. Helpers (no launcher state): `systemDefinitions.js`, `systemMap.js`,
    `gamelistParser.js`, `gameIdentity.js`, `libraryState.js`,
-   `customCollections.js`, `libraryDiscovery.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
+   `customCollections.js`, `libraryDiscovery.js`, `romNames.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
    `savesClient.js`, `consoleFrames.js`.
 2. Launcher scripts: `appState.js`, `libraryData.js`, `systemView.js`,

@@ -7,6 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const LibraryDiscovery = require('../system/js/libraryDiscovery');
 const CustomCollections = require('../system/js/customCollections');
+const RomNames = require('../system/js/romNames');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 const SettingsConf = require('../system/js/settingsConf');
 const SettingsSchema = require('../system/js/settingsSchema');
@@ -465,6 +466,7 @@ function createHarness(options = {}) {
     ...(options.realLibraryState ? {} : { LobbyLibraryState: libraryState }),
     LobbyLibraryDiscovery: LibraryDiscovery,
     LobbyCustomCollections: CustomCollections,
+    LobbyRomNames: RomNames,
     LobbyLibraryDiagnostics: LibraryDiagnostics,
     LobbySettingsConf: SettingsConf,
     LobbySettingsSchema: SettingsSchema,
@@ -4149,4 +4151,91 @@ test('exported library data carries the collections and an import merges them', 
   assert.deepEqual(harness.collectionsServer.doc.collections.map((collection) => [collection.name, collection.games.length]),
     [['SHMUPS', 2], ['PUZZLE', 1]]);
   assert.ok(harness.api.state.systems.some((system) => system.id === 'custom-ccc333'));
+});
+
+// ---------- Phase 7.2c: 1G1R grouping ----------
+
+function versionGames() {
+  return {
+    A: [
+      game('Hero (Japan)', { romPath: '/games/roms/A/Hero (Japan).zip' }),
+      game('Hero (Europe) (Rev 1)', { romPath: '/games/roms/A/Hero (Europe) (Rev 1).zip' }),
+      game('Hero (USA)', { romPath: '/games/roms/A/Hero (USA).zip' }),
+      game('Hero (Europe)', { romPath: '/games/roms/A/Hero (Europe).zip' }),
+      game('Solo', { romPath: '/games/roms/A/Solo.zip' }),
+      // A scraped gamelist: clean names, the tags only in the file names.
+      game('Racer', { romPath: '/games/roms/A/Racer (Europe).zip' }),
+      game('Racer', { romPath: '/games/roms/A/Racer (USA) [!].zip' }),
+    ],
+    B: [game('Hero (USA)', { romPath: '/games/roms/B/Hero (USA).zip' })],
+  };
+}
+
+test('1G1R is off by default; on, a group shows one version with its count', async () => {
+  const harness = await collectionHarness({ games: versionGames() });
+  assert.equal(harness.api.state.filteredGames.length, 7, 'off: every version is a row');
+
+  pressKey(harness, 'o');
+  selectScreenRow(harness, /^GROUP VERSIONS/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.match(harness.settingsServer.text, /^global\.library\.group=true$/m);
+  assert.deepEqual(rowTitles(harness), ['Hero (USA) · 4 VERSIONS', 'Solo', 'Racer · 2 VERSIONS']);
+  assert.equal(harness.api.state.filteredGames[2].romPath, '/games/roms/A/Racer (USA) [!].zip', 'tags from the file name');
+
+  // The preferred region decides; then the highest revision.
+  selectScreenRow(harness, /^PREFERRED REGION/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.equal(rowTitles(harness)[0], 'Hero (Europe) (Rev 1) · 4 VERSIONS');
+
+  // On a collection card groups stay within a system.
+  pressKey(harness, 'Escape');
+  await openCard(harness, 'auto-allgames');
+  assert.deepEqual(rowTitles(harness).filter((title) => title.startsWith('Hero')),
+    ['Hero (Europe) (Rev 1) · A · 4 VERSIONS', 'Hero (USA) · B']);
+});
+
+test('the last played version stands for its group, and VERSIONS picks another', async () => {
+  const harness = await collectionHarness({
+    games: versionGames(),
+    settingsText: 'global.library.group=true\n',
+    libraryRecords: [{ systemId: 'A', romPath: '/games/roms/A/Hero (Japan).zip', playCount: 1, lastPlayed: 500 }],
+  });
+  assert.equal(rowTitles(harness)[0], 'Hero (Japan) · 4 VERSIONS');
+  assert.equal(harness.api.state.activeGame.name, 'Hero (Japan)');
+
+  pressKey(harness, 'g');
+  await flushAsync();
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'versions', 'settings', 'info', 'collections', 'list']);
+  await openGameMenuSection(harness, 'versions');
+  assert.deepEqual(screenRowTexts(harness), [
+    'HERO (JAPAN) SHOWN', 'HERO (EUROPE) (REV 1) CHOOSE', 'HERO (USA) CHOOSE', 'HERO (EUROPE) CHOOSE',
+  ]);
+  selectScreenRow(harness, /^HERO \(USA\)/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.equal(harness.api.state.activeGame.name, 'Hero (USA)');
+  assert.equal(harness.api.state.gameMenu.game.name, 'Hero (USA)', 'the menu follows the chosen version');
+  assert.equal(rowTitles(harness)[0], 'Hero (USA) · 4 VERSIONS');
+  assert.match(screenRowTexts(harness)[2], /HERO \(USA\) SHOWN/);
+  assert.equal(launchQuery(harness).get('rom'), '/games/roms/A/Hero (USA).zip', 'PLAY starts the shown version');
+
+  // Grouping off: every version is a row again and VERSIONS goes away.
+  await openGameMenuSection(harness, 'list');
+  selectScreenRow(harness, /^GROUP VERSIONS/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.equal(harness.api.state.filteredGames.length, 7);
+  assert.equal(screenSectionIds(harness).includes('versions'), false);
+});
+
+test('a remembered version that another stands for is shown at start', async () => {
+  const harness = await collectionHarness({
+    games: versionGames(),
+    settingsText: 'global.library.group=true\n',
+    savedSelection: { systemId: 'A', romPath: '/games/roms/A/Hero (Europe).zip' },
+  });
+  assert.equal(harness.api.state.activeGame.romPath, '/games/roms/A/Hero (Europe).zip');
+  assert.equal(rowTitles(harness)[0], 'Hero (Europe) · 4 VERSIONS');
 });

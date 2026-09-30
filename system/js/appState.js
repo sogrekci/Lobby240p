@@ -41,6 +41,10 @@ const state = {
   // search SEARCH ALL GAMES carries to the ALL GAMES card.
   listFilters: {},
   pendingQuery: null,
+  // 1G1R (listView.js): each shown game's versions, and the version chosen
+  // in VERSIONS per group for this session.
+  gameVersions: new Map(),
+  groupChoice: {},
   // settings/collections.json (collectionCards.js); readError blocks changes.
   customCollections: {
     loaded: false,

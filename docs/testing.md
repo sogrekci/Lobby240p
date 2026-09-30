@@ -80,6 +80,7 @@ extend the older files where the behaviour belongs.
 | `frames.test.js` | the frames manifest, layers, shared TVs, masks, the frame installer |
 | `frame-measure.test.js` | the measuring tool |
 | `phase7-collections.test.js` | the custom collections module and `/api/collections` |
+| `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 
 ### Fixtures
@@ -145,6 +146,8 @@ n/a.
    keyboard and the mouse; IN / OUT; RENAME; delete twice (also the card on
    show); the card and its list; export and import; a damaged
    `collections.json` is reported and left alone.
+5c. 1G1R on a No-Intro set: groups and counts, the preferred region, the
+   last played version, VERSIONS, grouping off again.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

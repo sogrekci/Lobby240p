@@ -116,6 +116,8 @@ not reach the handhelds), and the user can see, change or delete them.
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
 | `ui.language` | `en` (en) | global | interface language (English only for now) |
 | `list.sort` | `default`, `name`, `year`, `rating`, `lastplayed`, `playcount`, `playtime` (default) | global | how every game list is sorted; `default` keeps each list's own order (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
+| `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
+| `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `collections.show.<name>` | on/off (on) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
 | `collections.position` | `start`, `end` (start) | global | the cards before or after the systems in the carousel |
 | `collections.hideEmpty` | on/off (on) | global | leave out a card known to be empty (see [library.md](library.md#collection-cards)) |

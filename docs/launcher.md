@@ -96,6 +96,9 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
 - **GAME INFO**: play time and plays, last played, the ROM file, the core
   and EmulatorJS version and source a launch would use, the BIOS, and the
   frame in use.
+- **VERSIONS** (with 1G1R and more than one version): every version by
+  file name; Enter shows the chosen one in the list and on the panel for
+  this session (PLAY starts it; once played it stays the shown version).
 - **COLLECTIONS**: a row per custom collection with the game IN or OUT
   (◀ ▶, Enter; RENAME and ✕ for the mouse), then NEW COLLECTION. N (or
   R2) renames the selected collection and Del / X deletes it after a second
@@ -103,7 +106,7 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
   first system). A name is typed on the on-screen keyboard, which takes the
   menu's place and brings it back afterwards (see
   [library.md](library.md#custom-collections)).
-- **LIST**: the sort and the card's filters (see
+- **LIST**: the sort, 1G1R and the preferred region, and the card's filters (see
   [The list](#the-list-sort-filters-az-search)). Without a selected game
   (a filter or a search left nothing) the menu opens with LIST only and the
   card's name in the header, so a filter can always be undone. When a
@@ -144,6 +147,17 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   not filtered, and returning finds them again. The sidebar title shows
   `FILTERED · 12 / 166`; CLEAR FILTERS removes them. A year filter leaves
   out games without a year.
+- **1G1R** (`library.group`, off by default; `library.region`): versions
+  of a game within a system, whose names match once the region and
+  revision tags are removed (`romNames.js`; tags are read from the name and
+  the file name, so a scraped gamelist with clean names groups too), become
+  one row: `3 VERSIONS` on it. The row shows the version chosen in the GAME
+  MENU's VERSIONS this session, else the last played, else the best region
+  (the preferred one, World, the other main regions, no tag, other
+  countries), the highest revision, a verified `[!]` dump. Filters apply
+  to the versions first; the sort and the search to the rows. Favorites,
+  history and saves stay per version. A remembered version that another
+  stands for comes forward (`preferVersion`).
 - **A–Z**: Shift+letter (plain letters stay shortcuts) and the on-screen
   keyboard's JUMP select the next listed game, after the selected one and
   wrapping, whose name starts with that letter (leading non-alphanumeric

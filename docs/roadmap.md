@@ -127,13 +127,14 @@ Plan agreed with the user on 2026-09-30 (decisions below). One branch
   - **Global search:** searching on the ALL GAMES card already is; when a
     search finds nothing on a system card, a SEARCH ALL GAMES action moves
     to ALL GAMES with the same query.
-- [ ] **7.2b Custom collections.** Stored in `settings/collections.json`
+- [x] **7.2b Custom collections.** Stored in `settings/collections.json`
   (games as `[systemId, romPath]`, like the library state), served by
   `/api/collections` and validated by a module shared with the server. The
   GAME MENU gains COLLECTIONS: add / remove the selected game per
   collection, NEW COLLECTION (the name typed with the R2 keyboard), rename,
   delete (press twice). Each collection is its own carousel card
-  (`custom-<id>`, the theme's `custom-collections.svg` and the name).
+  (`custom-<id>`, its name as text: the one shared theme logo would make
+  every custom card look alike; decided while building, 2026-09-30).
   LIBRARY DATA export / import include the collections.
 - [ ] **7.2c 1G1R grouping.** Within a system, games whose names match once
   region and revision tags (`(USA)`, `(Europe)`, `(Rev 1)`, `[!]`) are

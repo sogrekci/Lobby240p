@@ -312,14 +312,19 @@ function appendSettingsDiagnostics(root) {
   } else if (libraryStateSync.mode === 'server') {
     lines.push('LIBRARY DATA: SAVED IN settings/library-state.json');
   }
+  const collections = state.customCollections;
+  if (collections.readError) lines.push(`COLLECTIONS: ${collections.readError.toUpperCase()} — NOTHING IS CHANGED UNTIL IT IS FIXED`);
+  else if (collections.loaded) lines.push(`COLLECTIONS: ${countOf(collections.doc.collections.length, 'COLLECTION')} IN settings/collections.json`);
   appendDiagnosticSection(root, 'SETTINGS', lines,
     readError ? [] : issues.map((issue) => `LINE ${issue.line}: ${issue.reason}`));
 }
 
 // ---------- library data export / import ----------
 
+// The library state plus the custom collections (an older version reads
+// the state and ignores `collections`).
 function exportLibraryData() {
-  const data = LobbyLibraryState.load();
+  const data = { ...LobbyLibraryState.load(), collections: state.customCollections.doc };
   const blob = new Blob([`${JSON.stringify(data, null, 2)}\n`], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -330,7 +335,8 @@ function exportLibraryData() {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
   const count = Object.keys(data.games).length;
-  showStatus(`LIBRARY DATA EXPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'}.`, { scope: 'settings', transient: true });
+  const collections = data.collections.collections.length;
+  showStatus(`LIBRARY DATA EXPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'}, ${collections} ${collections === 1 ? 'COLLECTION' : 'COLLECTIONS'}.`, { scope: 'settings', transient: true });
 }
 
 function importLibraryData() {
@@ -350,11 +356,15 @@ function importLibraryData() {
   input.click();
 }
 
-// Merges exported library data into the current state and saves it.
+// Merges exported library data into the current state and saves it; its
+// collections join the current ones (LobbyCustomCollections.mergeDocuments).
 async function importLibraryDataText(text) {
   let imported = null;
+  let importedCollections = null;
   try {
-    imported = LobbyLibraryState.normalizeStoredState(JSON.parse(text));
+    const parsed = JSON.parse(text);
+    imported = LobbyLibraryState.normalizeStoredState(parsed);
+    importedCollections = LobbyCustomCollections.normalizeDocument(parsed?.collections);
   } catch (error) {
     imported = null;
   }
@@ -368,6 +378,10 @@ async function importLibraryDataText(text) {
     return false;
   }
   await flushLibraryState();
+  if (importedCollections?.collections.length && !state.customCollections.readError) {
+    await saveCustomCollections(LobbyCustomCollections.mergeDocuments(state.customCollections.doc, importedCollections));
+    afterCustomCollectionsChanged();
+  }
   const count = Object.keys(merged.games).length;
   showStatus(`LIBRARY DATA IMPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'} NOW TRACKED.`, { scope: 'settings', transient: true });
   return true;

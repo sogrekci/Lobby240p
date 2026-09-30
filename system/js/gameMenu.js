@@ -6,6 +6,8 @@
 //   GAME SETTINGS  every setting a single game can have, as in SETTINGS at
 //                  the THIS GAME level, and RESET THIS GAME
 //   GAME INFO      play time, the ROM file, what runs it, the frame
+//   COLLECTIONS    the custom collections: the game IN or OUT of each,
+//                  NEW COLLECTION; N / R2 renames, Del / X twice deletes
 //   LIST           the sort and the card's filters (listView.js); O opens
 //                  the menu here. Without a selected game (a filter left
 //                  nothing) the menu has only this section.
@@ -21,6 +23,7 @@ const GAME_MENU_SECTIONS = Object.freeze([
   { id: 'saves', label: 'SAVES' },
   { id: 'settings', label: 'GAME SETTINGS' },
   { id: 'info', label: 'GAME INFO' },
+  { id: 'collections', label: 'COLLECTIONS' },
   { id: 'list', label: 'LIST' },
 ].map(Object.freeze));
 
@@ -60,8 +63,119 @@ function gameMenuListRows() {
   ];
 }
 
+// COLLECTIONS: a row per custom collection (the game IN or OUT; RENAME and ✕
+// for the mouse), then NEW COLLECTION.
+function gameMenuCollectionRows(menu) {
+  const store = state.customCollections;
+  if (store.readError) {
+    return [{
+      type: 'action',
+      label: 'COLLECTIONS UNAVAILABLE',
+      value: '—',
+      help: `${store.readError}. Nothing is changed until settings/collections.json is fixed or removed; LIBRARY HEALTH reports it.`,
+      run: () => {},
+    }];
+  }
+  const rows = store.doc.collections.map((collection) => {
+    const confirming = menu.confirmCollection === collection.id;
+    return {
+      type: 'choice',
+      collectionId: collection.id,
+      label: confirming ? `${collection.name}: PRESS AGAIN TO DELETE` : collection.name,
+      help: `Puts this game in ${collection.name} or takes it out. Renaming or deleting a collection never touches its games.`,
+      choices: [false, true],
+      current: LobbyCustomCollections.hasGame(collection, menu.game.systemId, menu.game.romPath),
+      text: (value) => (value ? 'IN' : 'OUT'),
+      set: (value) => {
+        menu.confirmCollection = null;
+        setCustomCollectionMember(collection.id, menu.game, value);
+        renderGameMenu();
+      },
+      buttons: [
+        { label: 'RENAME', run: () => renameCollectionEntry(collection.id) },
+        { label: '✕', ariaLabel: `Delete ${collection.name}`, run: () => gameMenuDeleteCollection(collection.id) },
+      ],
+      keysText: (gamepad) => (gamepad
+        ? '◀ ▶ A IN / OUT · R2 RENAME · X DELETE (TWICE) · B CLOSE'
+        : '← → ENTER IN / OUT · N RENAME · DEL DELETE (TWICE) · ESC CLOSE'),
+    };
+  });
+  rows.push({
+    type: 'action',
+    label: 'NEW COLLECTION',
+    value: 'ENTER',
+    help: 'Names a new collection (type it, or use the on-screen keyboard) and puts this game in it. Each collection is a card in the system carousel.',
+    run: newCollectionEntry,
+  });
+  return rows;
+}
+
 function gameMenuRows(menu) {
-  return menu.section === 'list' ? gameMenuListRows() : gameMenuSettingsRows(menu);
+  if (menu.section === 'list') return gameMenuListRows();
+  if (menu.section === 'collections') return gameMenuCollectionRows(menu);
+  return gameMenuSettingsRows(menu);
+}
+
+// A name typed with the on-screen keyboard, which takes the menu's place;
+// the menu comes back on COLLECTIONS afterwards, on `row` when given.
+function gameMenuNameEntry({ title, text = '', apply }) {
+  let row = state.gameMenu.row;
+  closeScreen();
+  openNameKeyboard({
+    title,
+    text,
+    maxLength: LobbyCustomCollections.MAX_NAME_LENGTH,
+    onDone: (name) => {
+      const result = apply(name);
+      if (result === false) return false;
+      if (Number.isInteger(result)) row = result;
+      afterCustomCollectionsChanged();
+      return true;
+    },
+    onClose: async () => {
+      await toggleGameMenu('collections');
+      if (!state.gameMenu) return;
+      state.gameMenu.row = row;
+      renderGameMenu();
+    },
+  });
+}
+
+function newCollectionEntry() {
+  const { game } = state.gameMenu;
+  gameMenuNameEntry({
+    title: 'NEW COLLECTION',
+    apply: (name) => (createCustomCollection(name, game) ? state.customCollections.doc.collections.length - 1 : false),
+  });
+}
+
+function renameCollectionEntry(id) {
+  const collection = LobbyCustomCollections.findCollection(state.customCollections.doc, id);
+  if (!collection) return;
+  gameMenuNameEntry({ title: 'RENAME COLLECTION', text: collection.name, apply: (name) => renameCustomCollection(id, name) });
+}
+
+function selectedGameMenuCollection() {
+  const menu = state.gameMenu;
+  if (menu?.section !== 'collections') return null;
+  return gameMenuCollectionRows(menu)[menu.row]?.collectionId || null;
+}
+
+// Del / X or ✕: the first press asks, the second deletes the collection (its
+// games stay in the library). Deleting the card on show opens a system.
+function gameMenuDeleteCollection(id) {
+  const menu = state.gameMenu;
+  if (menu.confirmCollection !== id) {
+    menu.confirmCollection = id;
+    renderGameMenu();
+    return;
+  }
+  menu.confirmCollection = null;
+  const shown = state.systems[state.currentIndex]?.id === `${CUSTOM_CARD_PREFIX}${id}`;
+  deleteCustomCollection(id);
+  if (shown) closeScreen();
+  afterCustomCollectionsChanged();
+  if (!shown) renderGameMenu();
 }
 
 // The menu follows the selected game when the list changes under it (a
@@ -103,6 +217,7 @@ async function toggleGameMenu(section = null) {
     save: 0,
     confirmReset: null,
     confirmDelete: null,
+    confirmCollection: null,
   };
   state.gameMenu = menu;
   openScreen({
@@ -119,11 +234,13 @@ async function toggleGameMenu(section = null) {
       nextSection: () => stepGameMenuSection(1),
       favorite: toggleGameMenuFavorite,
       delete: () => gameMenuDelete(),
+      search: renameSelectedCollection,
     },
     keys: {
       g: closeScreen,
       o: () => toggleGameMenu('list'),
       f: toggleGameMenuFavorite,
+      n: renameSelectedCollection,
     },
     refresh: renderGameMenu,
     onClose: () => {
@@ -158,6 +275,7 @@ function stepChoiceRow(row, delta) {
 
 function gameMenuMove(delta, axis) {
   const menu = state.gameMenu;
+  menu.confirmCollection = null;
   if (menu.section === 'saves') {
     moveSaveSelection(menu, axis === 'vertical' ? delta * GAME_MENU_SAVE_COLUMNS : delta, renderGameMenu);
     return;
@@ -181,11 +299,12 @@ function gameMenuMove(delta, axis) {
 
 function activateGameMenu() {
   const menu = state.gameMenu;
+  menu.confirmCollection = null;
   if (menu.section === 'saves') {
     startSelectedSave(menu);
     return;
   }
-  if (menu.section !== 'settings' && menu.section !== 'list') return;
+  if (!['settings', 'collections', 'list'].includes(menu.section)) return;
   const row = gameMenuRows(menu)[menu.row];
   if (row?.type === 'action') row.run();
   else if (row?.type === 'setting') stepSetting(row.definition, row.level || 'game', menu.context, 1);
@@ -195,6 +314,13 @@ function activateGameMenu() {
 function gameMenuDelete() {
   const menu = state.gameMenu;
   if (menu?.section === 'saves') deleteSelectedSave(menu, renderGameMenu);
+  const collectionId = selectedGameMenuCollection();
+  if (collectionId) gameMenuDeleteCollection(collectionId);
+}
+
+function renameSelectedCollection() {
+  const collectionId = selectedGameMenuCollection();
+  if (collectionId) renameCollectionEntry(collectionId);
 }
 
 function toggleGameMenuFavorite() {
@@ -328,6 +454,11 @@ function renderGameMenuSections(menu) {
     if (section.id === 'saves') item.appendChild(screenNode('span', 'es-screen-count', String(state.saves.states.length)));
     if (section.id === 'settings') item.appendChild(screenNode('span', 'es-screen-count', String(gameMenuSettingsRows(menu).length)));
     if (section.id === 'list' && activeFilterCount()) item.appendChild(screenNode('span', 'es-screen-count', String(activeFilterCount())));
+    if (section.id === 'collections' && menu.game) {
+      const member = state.customCollections.doc.collections
+        .filter((collection) => LobbyCustomCollections.hasGame(collection, menu.game.systemId, menu.game.romPath)).length;
+      item.appendChild(screenNode('span', 'es-screen-count', String(member)));
+    }
     item.addEventListener('click', () => selectGameMenuSection(section.id));
     list.appendChild(item);
   }
@@ -352,12 +483,12 @@ function renderGameMenu() {
   if (!menu || !isScreenOpen('game-menu')) return;
   const body = screenNode('div', 'es-screen-body');
   body.appendChild(renderGameMenuSections(menu));
-  if (menu.section === 'settings' || menu.section === 'list') {
+  if (['settings', 'collections', 'list'].includes(menu.section)) {
     const rows = gameMenuRows(menu);
     menu.row = Math.max(0, Math.min(menu.row, rows.length - 1));
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', menu.section === 'list' ? 'List' : 'Game settings');
+    list.setAttribute('aria-label', { list: 'List', collections: 'Collections' }[menu.section] || 'Game settings');
     rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, menu, renderGameMenu)));
     body.appendChild(list);
     body.appendChild(renderSettingsDetail(rows[menu.row] || null, menu, { levels: false }));

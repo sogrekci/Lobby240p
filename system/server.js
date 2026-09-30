@@ -25,6 +25,7 @@ const { createDataStore } = require('./dataStore');
 const settingsConf = require('./js/settingsConf');
 const settingsSchema = require('./js/settingsSchema');
 const libraryState = require('./js/libraryState');
+const customCollections = require('./js/customCollections');
 const emulatorJsRuntime = require('./js/emulatorjsRuntime');
 const { createRuntimeInventory } = require('./runtimeInventory');
 const { createRuntimeInstaller } = require('./runtimeInstaller');
@@ -86,6 +87,7 @@ const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
 const MAX_SAV_BODY_BYTES = 16 * 1024 * 1024;
 
 const LIBRARY_STATE_FILE = 'library-state.json';
+const COLLECTIONS_FILE = 'collections.json';
 // Favorites and play history for many thousands of games fit well below this.
 const MAX_LIBRARY_STATE_BODY_BYTES = 4 * 1024 * 1024;
 
@@ -876,6 +878,50 @@ function putLibraryState(req, res) {
   });
 }
 
+// ---------- custom collections (settings/collections.json) ----------
+
+// The launcher changes collections rarely and saves the whole document; the
+// shared module (customCollections.js) validates it both ways. A damaged
+// file is reported, never overwritten.
+function getCollections(req, res) {
+  let text;
+  try {
+    text = dataStore.readText('settings', COLLECTIONS_FILE);
+  } catch (error) {
+    if (!['unsafe-path', 'too-large'].includes(error.code)) console.error('Collections read error:', error);
+    return sendJson(res, 200, { exists: false, collections: null, readError: 'Collections file could not be read' });
+  }
+  if (text === null) return sendJson(res, 200, { exists: false, collections: null, readError: null });
+  let doc = null;
+  try {
+    doc = customCollections.normalizeDocument(JSON.parse(text));
+  } catch (error) {
+    doc = null;
+  }
+  if (!doc) return sendJson(res, 200, { exists: true, collections: null, readError: 'Collections file is damaged or of an unknown version' });
+  sendJson(res, 200, { exists: true, collections: doc, readError: null });
+}
+
+function putCollections(req, res) {
+  readJsonBody(req, res, MAX_LIBRARY_STATE_BODY_BYTES, '/api/collections', (payload) => {
+    const doc = customCollections.normalizeDocument(payload);
+    if (!doc) return sendJson(res, 400, { error: 'invalid collections' });
+    try {
+      const current = dataStore.readText('settings', COLLECTIONS_FILE);
+      if (current !== null) {
+        let usable = null;
+        try { usable = customCollections.normalizeDocument(JSON.parse(current)); } catch (error) { usable = null; }
+        if (!usable) return sendJson(res, 409, { error: 'the collections file is damaged; fix or remove it first' });
+      }
+      dataStore.writeText('settings', COLLECTIONS_FILE, `${JSON.stringify(doc, null, 2)}\n`);
+    } catch (error) {
+      console.error('Collections write error:', error);
+      return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'collections could not be saved' });
+    }
+    sendJson(res, 200, { exists: true, collections: doc, readError: null });
+  });
+}
+
 // ---------- BIOS verification (biosCheck.js, read-only) ----------
 
 // Full report, or with ?system=<id> only that system, its BIOS file and the
@@ -1052,6 +1098,12 @@ const server = http.createServer((req, res) => {
       return getRuntime(req, res);
     }
 
+    if (requestPath === '/api/collections') {
+      if (req.method === 'GET') return getCollections(req, res);
+      if (req.method === 'PUT') return putCollections(req, res);
+      return methodNotAllowed(res, ['GET', 'PUT']);
+    }
+
     if (requestPath === '/api/library-state') {
       if (req.method === 'GET') return getLibraryState(req, res);
       if (req.method === 'PUT') return putLibraryState(req, res);
@@ -1217,6 +1269,7 @@ module.exports = {
   MAX_SETTINGS_BODY_BYTES,
   MAX_SETTINGS_CHANGES,
   LIBRARY_STATE_FILE,
+  COLLECTIONS_FILE,
   MAX_LIBRARY_STATE_BODY_BYTES,
   isPathContained,
   safeJoin,

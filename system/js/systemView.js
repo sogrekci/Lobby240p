@@ -38,6 +38,7 @@ async function init() {
   const settingsReady = loadSettings({ report: true });
   const libraryStateReady = loadLibraryState();
   const runtimeReady = loadRuntimeInfo();
+  const collectionsReady = loadCustomCollections();
   loadFrameInfo();
 
   try {
@@ -67,6 +68,7 @@ async function init() {
     await settingsReady;
     await libraryStateReady;
     await runtimeReady;
+    await collectionsReady;
     if (initializationGeneration !== state.initializationGeneration) return;
 
     // The collection cards join the systems as the settings and the library

@@ -36,7 +36,19 @@ function isReservedCardId(systemId) {
   return typeof systemId === 'string' && /^(auto|custom)-/i.test(systemId);
 }
 
+// A custom collection (Phase 7.2b) is the card `custom-<id>`.
+const CUSTOM_CARD_PREFIX = 'custom-';
+
+function customCollectionFor(cardId) {
+  if (!String(cardId || '').startsWith(CUSTOM_CARD_PREFIX)) return null;
+  return LobbyCustomCollections.findCollection(state.customCollections.doc, cardId.slice(CUSTOM_CARD_PREFIX.length));
+}
+
 function collectionCardFor(cardId) {
+  const custom = customCollectionFor(cardId);
+  if (custom) {
+    return { id: cardId, label: custom.name, custom: true, empty: 'NO GAMES YET — ADD ONE IN ITS GAME MENU (G → COLLECTIONS).' };
+  }
   return COLLECTION_CARDS.find((card) => card.id === cardId) || null;
 }
 
@@ -85,6 +97,9 @@ async function loadCollectionGames(cardId) {
     games = LobbyLibraryDiscovery.deriveNeverPlayed(candidates, records)
       .map((candidate) => candidate.game)
       .sort(compareGameNames);
+  } else if (customCollectionFor(cardId)) {
+    const members = customCollectionFor(cardId).games.map(([systemId, romPath]) => ({ systemId, romPath }));
+    games = (await resolveRecordedGames(members)).map((entry) => entry.game).sort(compareGameNames);
   } else if (COLLECTION_HISTORY_MODES[cardId]) {
     const selected = LobbyLibraryDiscovery.deriveRecordedGames(COLLECTION_HISTORY_MODES[cardId], records);
     games = (await resolveRecordedGames(selected)).map((entry) => entry.game);
@@ -99,7 +114,16 @@ async function loadCollectionGames(cardId) {
 // Every entry the carousel can hold, in order: the cards before or after the
 // real systems (collections.position).
 function carouselOrder(systems) {
-  const cards = COLLECTION_CARDS.map((card) => ({ id: card.id, collection: true, hasGames: true }));
+  const cards = [
+    ...COLLECTION_CARDS.map((card) => ({ id: card.id, collection: true, hasGames: true })),
+    // The custom collections follow the automatic cards, named as the user
+    // named them.
+    ...state.customCollections.doc.collections.map((collection) => {
+      const id = `${CUSTOM_CARD_PREFIX}${collection.id}`;
+      setFallbackSystemLabel(id, collection.name);
+      return { id, collection: true, custom: true, hasGames: true };
+    }),
+  ];
   return effectiveSetting('collections.position') === 'end' ? [...systems, ...cards] : [...cards, ...systems];
 }
 
@@ -110,13 +134,17 @@ function carouselOrder(systems) {
 function collectionCardKnownEmpty(cardId, systems, records) {
   const playable = new Set(systems.filter((system) => !!getSystemInfo(system.id).core).map((system) => system.id));
   if (playable.size === 0) return true;
+  const custom = customCollectionFor(cardId);
+  if (custom) return !custom.games.some(([systemId]) => playable.has(systemId));
   const mode = COLLECTION_HISTORY_MODES[cardId];
   if (!mode) return false;
   return !LobbyLibraryDiscovery.deriveRecordedGames(mode, records).some((record) => playable.has(record.systemId));
 }
 
 function collectionCardShown(cardId, systems, records) {
-  if (effectiveSetting(`collections.show.${cardId.slice('auto-'.length)}`) === false) return false;
+  // collections.show.<name> covers the automatic cards; a custom collection
+  // goes away by deleting it.
+  if (!customCollectionFor(cardId) && effectiveSetting(`collections.show.${cardId.slice('auto-'.length)}`) === false) return false;
   return effectiveSetting('collections.hideEmpty') === false || !collectionCardKnownEmpty(cardId, systems, records);
 }
 
@@ -273,4 +301,104 @@ function surpriseAction() {
     console.error('Surprise Me failed:', error);
     showStatus('THE SURPRISE MACHINE JAMMED — TRY AGAIN.', { scope: 'surprise' });
   });
+}
+
+// ---------- custom collections (settings/collections.json) ----------
+
+// Loads the collections; a damaged file is reported and left alone (changes
+// are then refused until it is fixed). Never throws.
+async function loadCustomCollections() {
+  const store = state.customCollections;
+  try {
+    const payload = await readJsonResponse(await fetch('/api/collections'), 'Collections request');
+    store.readError = typeof payload?.readError === 'string' && payload.readError ? payload.readError : null;
+    store.doc = LobbyCustomCollections.normalizeDocument(payload?.collections) || LobbyCustomCollections.emptyDocument();
+    if (store.readError) {
+      showStatus('COLLECTIONS FILE IS DAMAGED — SEE LIBRARY HEALTH.', { scope: 'collections' });
+    }
+  } catch (error) {
+    store.readError = 'Collections could not be loaded';
+    console.warn('Collections unavailable:', error);
+  }
+  store.loaded = true;
+}
+
+// Applies a changed document at once (so quick changes build on each other)
+// and saves it in order; a failed save says so and loads the file again.
+function saveCustomCollections(doc) {
+  const store = state.customCollections;
+  if (store.readError) {
+    showStatus('COLLECTIONS CANNOT BE CHANGED — THE FILE IS DAMAGED OR UNREADABLE.', { scope: 'collections' });
+    return store.saving;
+  }
+  store.doc = doc;
+  store.saving = store.saving.then(async () => {
+    try {
+      const response = await fetch('/api/collections', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(doc),
+      });
+      await readJsonResponse(response, 'Collections save');
+      hideStatus('collections');
+    } catch (error) {
+      console.error('Collections could not be saved:', error);
+      showStatus('COLLECTIONS COULD NOT BE SAVED — CHECK THE settings/ FOLDER.', { scope: 'collections' });
+      await loadCustomCollections();
+      refreshActiveScreen();
+    }
+  });
+  return store.saving;
+}
+
+const COLLECTION_ERRORS = Object.freeze({
+  name: 'A COLLECTION NEEDS A NAME (UP TO 40 CHARACTERS).',
+  exists: 'A COLLECTION WITH THIS NAME EXISTS ALREADY.',
+  full: 'THERE ARE 100 COLLECTIONS ALREADY.',
+  missing: 'THIS COLLECTION NO LONGER EXISTS.',
+});
+
+// Creates a collection with the game in it. Returns the id, or null.
+function createCustomCollection(name, game = null) {
+  const created = LobbyCustomCollections.createCollection(state.customCollections.doc, name);
+  if (created.error) {
+    showStatus(COLLECTION_ERRORS[created.error], { scope: 'collections', transient: true });
+    return null;
+  }
+  const doc = game
+    ? LobbyCustomCollections.setGameMember(created.doc, created.id, game.systemId, game.romPath, true)
+    : created.doc;
+  saveCustomCollections(doc);
+  return created.id;
+}
+
+function renameCustomCollection(id, name) {
+  const renamed = LobbyCustomCollections.renameCollection(state.customCollections.doc, id, name);
+  if (renamed.error) {
+    showStatus(COLLECTION_ERRORS[renamed.error], { scope: 'collections', transient: true });
+    return false;
+  }
+  saveCustomCollections(renamed.doc);
+  return true;
+}
+
+// The carousel after a collection was created, renamed or deleted; the
+// shown card's name follows a rename.
+function afterCustomCollectionsChanged() {
+  applyCarouselSettings();
+  const card = state.systems[state.currentIndex];
+  if (card?.custom) {
+    const { label } = getSystemInfo(card.id);
+    el.systemLogoFallback.textContent = label;
+    el.systemLogo.setAttribute('aria-label', label);
+  }
+}
+
+function deleteCustomCollection(id) {
+  saveCustomCollections(LobbyCustomCollections.deleteCollection(state.customCollections.doc, id));
+}
+
+function setCustomCollectionMember(id, game, member) {
+  if (!game?.systemId || !game.romPath) return;
+  saveCustomCollections(LobbyCustomCollections.setGameMember(state.customCollections.doc, id, game.systemId, game.romPath, member));
 }

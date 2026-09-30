@@ -87,6 +87,8 @@ default browser once the server listens.
 | `POST /api/settings/reset` | Body `{ level: "global" }` rewrites the file with the defaults and keeps the old one as `lobby240p.conf.bak` (response `backup`); `{ level: "system", systemId }` replaces that system's lines with the default file's ones; `{ level: "game", systemId, gamePath }` removes the game's lines. |
 | `GET /api/library-state` | `{ exists, state, readError }` from `settings/library-state.json`. An unreadable or unsupported file gives `state: null` and a `readError`; it is never overwritten by the client. |
 | `PUT /api/library-state` | Body: a complete library state of any supported version (4 MB); normalized to the current schema and written atomically. |
+| `GET /api/collections` | `{ exists, collections, readError }` from `settings/collections.json` (the custom collections). A damaged file or an unknown version gives `collections: null` and a `readError`. |
+| `PUT /api/collections` | Body: the whole collections document (4 MB), validated by `customCollections.js` (invalid collections and games are dropped); written atomically. 400 when it is not a document, 409 while the existing file is damaged (it is never overwritten). |
 
 Format and semantics: [settings.md](settings.md), [library.md](library.md).
 

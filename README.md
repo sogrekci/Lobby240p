@@ -70,6 +70,12 @@ state—never ROM data or absolute filesystem paths.
   genre, players, developer, publisher, years or Favorites (**O** → LIST);
   jumps to a letter (**Shift+letter**, or JUMP on the on-screen keyboard);
   and offers SEARCH ALL GAMES when a search finds nothing on a system.
+- Keeps **custom collections** (`settings/collections.json`): in a game's
+  GAME MENU → COLLECTIONS put it in a collection or take it out, create one
+  (NEW COLLECTION, named with the keyboard or the on-screen keyboard),
+  rename it (N, or R2) or delete it (Del / X twice; its games stay). Each
+  collection is a card in the system carousel, after the automatic ones.
+  EXPORT LIBRARY DATA includes them.
 - Offers **Surprise**, which selects a random current, launchable game without
   launching it or recording a play.
 
@@ -778,6 +784,9 @@ never confused with user content. Do **not** delete `games/roms/` itself.
 - **"Library state file is damaged":** fix or remove
   `settings/library-state.json` (a backup from EXPORT LIBRARY DATA can be
   imported again); until then changes are kept in the browser.
+- **"Collections file is damaged":** fix or remove
+  `settings/collections.json` (EXPORT LIBRARY DATA includes the collections);
+  until then collections cannot be changed.
 
 ## Documentation and development
 

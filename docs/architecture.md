@@ -93,7 +93,7 @@ flowchart LR
     DS[dataStore.js]
     S --> DS
   end
-  L -- /api/systems, /api/scan-folder,<br/>/api/settings, /api/library-state,<br/>/api/bios, /api/runtime, /api/frames --> S
+  L -- /api/systems, /api/scan-folder,<br/>/api/settings, /api/library-state,<br/>/api/collections, /api/bios, /api/runtime, /api/frames --> S
   P -- /api/saves --> S
   L & P -- /system, /games, /runtime --> S
   DS --> D[(settings/ saves/ runtime/)]
@@ -114,7 +114,7 @@ flowchart LR
   [emulatorjs.md](emulatorjs.md).
 - **Shared modules** (UMD: usable by the server with `require` and by the
   browser as globals): `settingsConf.js`, `settingsSchema.js`,
-  `libraryState.js`, `systemDefinitions.js`, `emulatorjsRuntime.js`,
+  `libraryState.js`, `customCollections.js`, `systemDefinitions.js`, `emulatorjsRuntime.js`,
   `consoleFrames.js`, `savesClient.js`, `emulatorAdapter.js`,
   `libraryDiscovery.js`, `libraryDiagnostics.js`. One implementation serves
   both sides and the tests.
@@ -154,7 +154,7 @@ after another in the global scope, in the order of `index.html`:
 
 1. Helpers (no launcher state): `systemDefinitions.js`, `systemMap.js`,
    `gamelistParser.js`, `gameIdentity.js`, `libraryState.js`,
-   `libraryDiscovery.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
+   `customCollections.js`, `libraryDiscovery.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
    `savesClient.js`, `consoleFrames.js`.
 2. Launcher scripts: `appState.js`, `libraryData.js`, `systemView.js`,
@@ -176,7 +176,7 @@ the order in `index.html`.
 
 | Area | Contents | Served? |
 |---|---|---|
-| `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history) | no |
+| `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections) | no |
 | `saves/` | save states, screenshots and save files per game | no (only through `/api/saves`) |
 | `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), the console frame pictures (`frames/<pack>/`) | read-only at `/runtime/` |
 

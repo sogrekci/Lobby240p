@@ -275,6 +275,7 @@ function screenNode(tag, className = '', text = null) {
 
 function settingsKeysText(row, { levels = true } = {}) {
   const gamepad = currentInputDevice() === 'gamepad';
+  if (row?.keysText) return row.keysText(gamepad);
   if (row?.type === 'action') return gamepad ? 'A RUN · L1 / R1 SECTION · B BACK' : 'ENTER RUN · PGUP / PGDN SECTION · ESC BACK';
   const level = levels ? (gamepad ? ' · SELECT LEVEL' : ' · TAB LEVEL') : '';
   return gamepad
@@ -407,6 +408,19 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
   if (adjustable) value.appendChild(step(-1, '◀', 'Previous value'));
   value.appendChild(screenNode('span', 'es-screen-value-text', valueText));
   if (adjustable) value.appendChild(step(1, '▶', 'Next value'));
+  // Extra actions of a choice row for the mouse (a collection's RENAME, ✕).
+  for (const extra of (choice && row.buttons) || []) {
+    const button = screenNode('button', 'es-screen-run es-screen-row-button', extra.label);
+    button.type = 'button';
+    button.tabIndex = -1;
+    if (extra.ariaLabel) button.setAttribute('aria-label', extra.ariaLabel);
+    button.addEventListener('click', (event) => {
+      event?.stopPropagation?.();
+      screen.row = index;
+      extra.run();
+    });
+    value.appendChild(button);
+  }
   item.appendChild(value);
   item.setAttribute('aria-label', `${label}: ${valueText}`);
   item.addEventListener('click', select);

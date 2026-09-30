@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const LibraryDiscovery = require('../system/js/libraryDiscovery');
+const CustomCollections = require('../system/js/customCollections');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 const SettingsConf = require('../system/js/settingsConf');
 const SettingsSchema = require('../system/js/settingsSchema');
@@ -342,6 +343,24 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
+  // In-memory /api/collections, validated like the server.
+  const collectionsServer = {
+    doc: options.collections ?? null,
+    readError: options.collectionsReadError || null,
+    failPut: !!options.collectionsPutFails,
+    puts: [],
+    handle(request) {
+      if ((request.method || 'GET') === 'PUT') {
+        this.puts.push(JSON.parse(request.body));
+        if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+        const doc = CustomCollections.normalizeDocument(JSON.parse(request.body));
+        if (!doc) return { ok: false, status: 400, json: async () => ({ error: 'invalid collections' }) };
+        this.doc = doc;
+      }
+      const payload = { exists: this.doc !== null, collections: this.readError ? null : this.doc, readError: this.readError };
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  };
   // In-memory /api/saves: states per "system|rom" key.
   const savesServer = {
     states: options.saveStates || {},
@@ -405,6 +424,7 @@ function createHarness(options = {}) {
     }
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
+    if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/runtime') {
       const payload = { ...runtimeServer.info, job: runtimeServer.job };
       return { ok: true, status: 200, json: async () => payload };
@@ -444,6 +464,7 @@ function createHarness(options = {}) {
     LobbyGameIdentity: window.LobbyGameIdentity,
     ...(options.realLibraryState ? {} : { LobbyLibraryState: libraryState }),
     LobbyLibraryDiscovery: LibraryDiscovery,
+    LobbyCustomCollections: CustomCollections,
     LobbyLibraryDiagnostics: LibraryDiagnostics,
     LobbySettingsConf: SettingsConf,
     LobbySettingsSchema: SettingsSchema,
@@ -500,6 +521,7 @@ function createHarness(options = {}) {
     settingsServer,
     savesServer,
     libraryStateServer,
+    collectionsServer,
     runtimeServer,
     framesServer,
     elements,
@@ -3284,7 +3306,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   let text = screenText(harness);
   assert.match(text, /Game ☆/);
   assert.match(text, /GAME MENU/);
-  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'list']);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'collections', 'list']);
   const cards = () => findNodes(harness.elements.get('es-screen'), hasClass('es-save-card'));
   assert.equal(cards().length, 2);
   assert.match(collectElementText(cards()[0]), /AUTOSAVE .* 4\.2\.3/, 'older states count as the reference version');
@@ -3321,7 +3343,8 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   assert.match(text, /EMULATORJS 4\.2\.3/);
   assert.match(text, /FRAME/);
 
-  // Past LIST, back to SAVES, and start from the remaining save.
+  // Past COLLECTIONS and LIST, back to SAVES, and start from the remaining save.
+  key('PageDown');
   key('PageDown');
   key('PageDown');
   key('Enter');
@@ -3926,7 +3949,7 @@ test('LIST filters narrow the card for the session, show in the title and clear'
   pressKey(harness, 'Enter');
   assert.deepEqual(listNames(harness), ['Zeta', 'alpha', 'Mu']);
   assert.equal(title(), '3 GAMES');
-  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'list']);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'collections', 'list']);
 });
 
 test('Shift+letter and the keyboard\'s JUMP key jump through the games of a letter', async () => {
@@ -3984,4 +4007,146 @@ test('a search that finds nothing on a system card runs on ALL GAMES', async () 
   // With the card filtered, the message says the search ran on the filtered games.
   harness.api.setListFilter('genre', 'Shooter');
   assert.match(harness.elements.get('es-sidebar-list').innerHTML, /among the filtered ones/);
+});
+
+// ---------- Phase 7.2b: custom collections ----------
+
+function shmups(games = []) {
+  return { version: 1, collections: [{ id: 'aaa111', name: 'SHMUPS', games }] };
+}
+
+async function openGameMenuSection(harness, id) {
+  if (!harness.api.isScreenOpen('game-menu')) pressKey(harness, 'g');
+  await flushAsync();
+  for (let step = 0; step < 6 && harness.api.state.gameMenu.section !== id; step++) pressKey(harness, 'PageDown');
+  assert.equal(harness.api.state.gameMenu.section, id);
+}
+
+test('custom collections are cards after the automatic ones, list their games by name and hide when empty', async () => {
+  const collections = {
+    version: 1,
+    collections: [
+      { id: 'aaa111', name: 'SHMUPS', games: [['A', '/games/roms/A/Zeta.zip'], ['B', '/games/roms/B/Beta.zip'], ['A', '/games/roms/A/Gone.zip']] },
+      { id: 'bbb222', name: 'EMPTY', games: [] },
+    ],
+  };
+  const harness = await collectionHarness({ games: collectionGames(), collections });
+  assert.deepEqual([...harness.api.state.systems.map((system) => system.id)],
+    ['auto-allgames', 'auto-neverplayed', 'custom-aaa111', 'A', 'B'], 'EMPTY is hidden like any empty card');
+  await openCard(harness, 'custom-aaa111');
+  assert.deepEqual(rowTitles(harness), ['Beta · B', 'Zeta · A'], 'by name; a removed game is left out');
+
+  const shown = await collectionHarness({ games: collectionGames(), collections, settingsText: 'global.collections.hideEmpty=false\n' });
+  await openCard(shown, 'custom-bbb222');
+  assert.match(shown.elements.get('es-sidebar-list').innerHTML, /NO GAMES YET — ADD ONE IN ITS GAME MENU/);
+});
+
+test('the GAME MENU puts the game in collections and creates, renames and deletes them', async () => {
+  const harness = await collectionHarness({ games: collectionGames(), collections: shmups() });
+  const doc = () => harness.collectionsServer.doc;
+  assert.equal(harness.api.state.activeGame.name, 'Zeta');
+  await openGameMenuSection(harness, 'collections');
+  assert.match(screenRowTexts(harness)[0], /^SHMUPS ◀ OUT ▶/);
+  assert.match(screenRowTexts(harness)[1], /^NEW COLLECTION/);
+
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.customCollections.saving;
+  assert.deepEqual(doc().collections[0].games, [['A', '/games/roms/A/Zeta.zip']]);
+  assert.match(screenRowTexts(harness)[0], /◀ IN ▶/);
+
+  // NEW COLLECTION: the keyboard takes a name, Enter creates it with the game.
+  selectScreenRow(harness, /^NEW COLLECTION/);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.api.isScreenOpen('search-keyboard'), true);
+  for (const letter of 'rpg') pressKey(harness, letter);
+  pressKey(harness, 'Enter');
+  await harness.api.state.customCollections.saving;
+  await flushAsync();
+  assert.deepEqual(doc().collections.map((collection) => [collection.name, collection.games]),
+    [['SHMUPS', [['A', '/games/roms/A/Zeta.zip']]], ['RPG', [['A', '/games/roms/A/Zeta.zip']]]]);
+  assert.equal(harness.api.isScreenOpen('game-menu'), true, 'the menu comes back');
+  assert.equal(harness.api.state.gameMenu.section, 'collections');
+  assert.match(screenRowTexts(harness)[harness.api.state.gameMenu.row], /^RPG ◀ IN ▶/);
+  const rpgCard = `custom-${doc().collections[1].id}`;
+  assert.ok(harness.api.state.systems.some((system) => system.id === rpgCard), 'its card joins the carousel');
+
+  // A name that exists keeps the keyboard open; Esc cancels.
+  selectScreenRow(harness, /^NEW COLLECTION/);
+  pressKey(harness, 'Enter');
+  for (const letter of 'rpg') pressKey(harness, letter);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.api.isScreenOpen('search-keyboard'), true);
+  assert.match(harness.elements.get('es-status-text').textContent, /EXISTS ALREADY/);
+  pressKey(harness, 'Escape');
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('game-menu'), true);
+  assert.equal(doc().collections.length, 2);
+
+  // N renames the selected collection.
+  selectScreenRow(harness, /^SHMUPS/);
+  pressKey(harness, 'n');
+  assert.match(screenText(harness), /RENAME COLLECTION\s*SHMUPS_/, 'the keyboard starts with the name');
+  for (let i = 0; i < 6; i++) pressKey(harness, 'Backspace');
+  for (const letter of 'stg') pressKey(harness, letter);
+  pressKey(harness, 'Enter');
+  await harness.api.state.customCollections.saving;
+  await flushAsync();
+  assert.deepEqual(doc().collections.map((collection) => collection.name), ['STG', 'RPG']);
+
+  // Del twice deletes; its games stay in the library.
+  selectScreenRow(harness, /^STG/);
+  pressKey(harness, 'Delete');
+  assert.match(screenRowTexts(harness)[0], /STG: PRESS AGAIN TO DELETE/);
+  pressKey(harness, 'Delete');
+  await harness.api.state.customCollections.saving;
+  assert.deepEqual(doc().collections.map((collection) => collection.name), ['RPG']);
+  assert.equal(harness.api.state.activeGames.length, 2);
+
+  // Deleting the collection whose card is on show opens the first system.
+  pressKey(harness, 'Escape');
+  await openCard(harness, rpgCard);
+  await openGameMenuSection(harness, 'collections');
+  selectScreenRow(harness, /^RPG/);
+  pressKey(harness, 'Delete');
+  pressKey(harness, 'Delete');
+  await harness.api.state.customCollections.saving;
+  await flushAsync(12);
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
+  assert.equal(harness.api.state.systems.some((system) => system.id === rpgCard), false);
+});
+
+test('a damaged collections file is reported and changes nothing', async () => {
+  const harness = await collectionHarness({ games: collectionGames(), collectionsReadError: 'Collections file is damaged or of an unknown version' });
+  await openGameMenuSection(harness, 'collections');
+  assert.deepEqual(screenRowTexts(harness), ['COLLECTIONS UNAVAILABLE —']);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.collectionsServer.puts.length, 0);
+  assert.match(harness.api.state.customCollections.readError, /damaged/, 'LIBRARY HEALTH reports it (SETTINGS section)');
+});
+
+test('exported library data carries the collections and an import merges them', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    collections: shmups([['A', '/games/roms/A/Zeta.zip']]),
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+  });
+  const exported = {
+    version: 3,
+    selection: null,
+    games: {},
+    collections: {
+      version: 1,
+      collections: [
+        { id: 'zzz999', name: 'shmups', games: [['B', '/games/roms/B/Beta.zip']] },
+        { id: 'ccc333', name: 'PUZZLE', games: [['A', '/games/roms/A/alpha.zip']] },
+      ],
+    },
+  };
+  assert.equal(await harness.api.importLibraryDataText(JSON.stringify(exported)), true);
+  await harness.api.state.customCollections.saving;
+  assert.deepEqual(harness.collectionsServer.doc.collections.map((collection) => [collection.name, collection.games.length]),
+    [['SHMUPS', 2], ['PUZZLE', 1]]);
+  assert.ok(harness.api.state.systems.some((system) => system.id === 'custom-ccc333'));
 });

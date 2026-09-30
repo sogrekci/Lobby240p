@@ -4,7 +4,8 @@
 `system/romPolicy.js`, `system/js/gamelistParser.js`,
 `system/js/libraryData.js`, `system/js/gameIdentity.js`,
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
-`system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`, `system/js/libraryHealth.js`, the
+`system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
+`system/js/customCollections.js`, `system/js/libraryHealth.js`, the
 library routes of `system/server.js`.
 **Related:** [launcher.md](launcher.md) (the carousel and the sidebar),
 [bios.md](bios.md).
@@ -212,6 +213,42 @@ cards from the library state; nothing extra is stored:
   ALL GAMES and NEVER PLAYED count as full while a playable system exists
   (NEVER PLAYED would need every system loaded). `buildCarousel` applies
   them at start, on every carousel step and when one of them changes.
+
+### Custom collections
+
+The user's own collections (Phase 7.2b), in `settings/collections.json`:
+
+```json
+{ "version": 1,
+  "collections": [{ "id": "k3x9a2", "name": "BEAT 'EM UPS",
+                    "games": [["snes", "/games/roms/snes/Final Fight.sfc"]] }] }
+```
+
+- A game is its library key `[systemId, raw ROM path]`, as in the library
+  state; nothing about the game is copied, and a game that is no longer in
+  the library is left out of the card (its entry stays).
+- `customCollections.js` (shared with the server) owns the schema: ids are
+  1–24 lowercase letters and digits, names 1–40 printable characters,
+  unique regardless of case; at most 100 collections of 10,000 games.
+  Invalid collections and games are dropped when a document is read or
+  saved. Its functions (create, rename, delete, add or remove a game, merge
+  an import) return a new document.
+- The launcher loads the file at start (`loadCustomCollections`), applies
+  a change at once and saves the whole document in order
+  (`PUT /api/collections`); a failed save says so and loads the file again.
+  A damaged file is reported (LIBRARY HEALTH, SETTINGS section; the GAME
+  MENU shows COLLECTIONS UNAVAILABLE) and no change is made until it is
+  fixed or removed.
+- Each collection is the card `custom-<id>`, after the automatic cards,
+  labelled with its name (as text: one shared theme logo would make every
+  custom card look alike), its games by name. `collections.hideEmpty` hides
+  an empty one like any card; `collections.show.*` covers only the
+  automatic cards (a custom one goes by deleting it).
+- Changes are made in the GAME MENU's COLLECTIONS section (see
+  [launcher.md](launcher.md#the-game-menu)). EXPORT LIBRARY DATA writes the
+  collections into the export (`collections`, ignored by older versions);
+  IMPORT adds an imported collection's games to the one of the same name
+  and adds the others.
 
 **SURPRISE** (R, X, or the help bar) picks a random current game from the
 systems with a core (avoiding the selected one), opens its system card and

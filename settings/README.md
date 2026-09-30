@@ -7,6 +7,7 @@ Lobby240p writes its user data here:
 - `lobby240p.conf.bak` — the previous settings, kept by SETTINGS → RESET ALL
   SETTINGS.
 - `library-state.json` — favorites, play history and the last selection.
+- `collections.json` — your custom collections (names and their games).
 
 Everything in this folder except this README is ignored by git. Deleting the
 folder resets Lobby240p to its defaults; it is recreated when needed.

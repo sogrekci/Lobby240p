@@ -41,6 +41,13 @@ const state = {
   // search SEARCH ALL GAMES carries to the ALL GAMES card.
   listFilters: {},
   pendingQuery: null,
+  // settings/collections.json (collectionCards.js); readError blocks changes.
+  customCollections: {
+    loaded: false,
+    doc: { version: 1, collections: [] },
+    readError: null,
+    saving: Promise.resolve(),
+  },
   activationSource: null,
   gamepadNavigation: null,
   // Client copy of settings/lobby240p.conf (see settingsView.js). Entries use

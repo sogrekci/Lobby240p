@@ -16,6 +16,10 @@
   GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
   on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
   on a system.
+- Custom collections (`settings/collections.json`): the GAME MENU's
+  COLLECTIONS section puts a game in a collection or takes it out, creates,
+  renames and deletes collections (names typed on either keyboard); each
+  is a carousel card; EXPORT / IMPORT LIBRARY DATA include them.
 - SETTINGS is a screen over the right side: level tabs, sections, and a
   detail panel that explains each setting, says where its value comes from
   and shows a picture of frames and shaders. LIBRARY HEALTH is one of its

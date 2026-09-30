@@ -71,6 +71,11 @@ and digits too; with a mouse, click the keys (or use the search box).
 **JUMP** (JUMP ON) turns the letters and digits into the A–Z jump (see
 [The list](#the-list-sort-filters-az-search)) until it is pressed again.
 
+The same keyboard types a collection's name (`openNameKeyboard`): the text
+stays in the keyboard, the last row is SPACE, DELETE, CLEAR, CANCEL, DONE,
+Start or DONE accept (Enter too when typing on a physical keyboard), B /
+Esc / R2 cancel, and a name that is taken keeps it open with a message.
+
 ### The GAME MENU
 
 G opens it for the selected game and closes it again; O opens it on LIST
@@ -91,6 +96,13 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
 - **GAME INFO**: play time and plays, last played, the ROM file, the core
   and EmulatorJS version and source a launch would use, the BIOS, and the
   frame in use.
+- **COLLECTIONS**: a row per custom collection with the game IN or OUT
+  (◀ ▶, Enter; RENAME and ✕ for the mouse), then NEW COLLECTION. N (or
+  R2) renames the selected collection and Del / X deletes it after a second
+  press (its games stay in the library; deleting the card on show opens the
+  first system). A name is typed on the on-screen keyboard, which takes the
+  menu's place and brings it back afterwards (see
+  [library.md](library.md#custom-collections)).
 - **LIST**: the sort and the card's filters (see
   [The list](#the-list-sort-filters-az-search)). Without a selected game
   (a filter or a search left nothing) the menu opens with LIST only and the

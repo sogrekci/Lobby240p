@@ -119,7 +119,7 @@ tested (with the user's OK).
   helper, `activeGameSystemId()`, gives it; every caller uses it. Tests
   first pin today's behaviour on real systems, then cover a game whose
   system differs from the card.
-- [ ] **7.1b The cards.** Cards join the carousel (`state.systems` gains
+- [x] **7.1b The cards.** Cards join the carousel (`state.systems` gains
   virtual entries, or a parallel list the carousel steps through; decide in
   the code). Collection lists load lazily through the existing derivations
   in `libraryDiscovery.js` and `discoveryViews.js`, with `systemGeneration`
@@ -132,6 +132,11 @@ tested (with the user's OK).
   older versions ignore the extra field). Reserved ids: a real
   `games/roms/` folder named `auto-…` or `custom-…` is not shown and is
   reported in Library Health.
+  *Decided in the code (2026-09-30):* virtual entries of `state.systems`
+  (`collection: true`) with `librarySystems()` for the real systems; rows
+  and badges name the system by its folder id (`PSX`); a card's list is
+  derived again on every visit (not cached); without a remembered card
+  the start opens the first real system, not ALL GAMES.
 - [ ] **7.1c Clean-up and settings.** The sidebar discovery buttons
   (RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE) go:
   the sidebar keeps title, search and list. SURPRISE stays on X / R and in

@@ -42,11 +42,16 @@
     return depth > 0 ? value : null;
   }
 
+  // systemId is the carousel card; on a collection card (Phase 7.1) the
+  // game's own system is kept as gameSystemId. An older version ignores it.
   function normalizeSelection(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const systemId = normalizeSystemId(value.systemId);
     if (!systemId) return null;
-    return { systemId, romPath: normalizeRomPath(value.romPath) };
+    const selection = { systemId, romPath: normalizeRomPath(value.romPath) };
+    const gameSystemId = normalizeSystemId(value.gameSystemId);
+    if (gameSystemId && selection.romPath) selection.gameSystemId = gameSystemId;
+    return selection;
   }
 
   function createGameKey(systemId, romPath) {
@@ -220,14 +225,15 @@
       return load().selection;
     }
 
-    function setSelection(systemId, romPath = null) {
-      const selection = normalizeSelection({ systemId, romPath });
+    function setSelection(systemId, romPath = null, gameSystemId = null) {
+      const selection = normalizeSelection({ systemId, romPath, gameSystemId });
       if (!selection) return false;
 
       const current = load();
       if (
         current.selection?.systemId === selection.systemId &&
-        current.selection?.romPath === selection.romPath
+        current.selection?.romPath === selection.romPath &&
+        current.selection?.gameSystemId === selection.gameSystemId
       ) return true;
 
       return save({ ...current, selection });

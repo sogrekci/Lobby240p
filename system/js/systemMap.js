@@ -48,8 +48,16 @@ const THEME_METADATA_BASE = 'themes/default/systems_data/metadata';
 // systemId -> display name read from XML. Filled by loadSystemLabels().
 const systemLabelCache = {};
 
+// Labels for ids the theme may not describe (the collection cards set theirs,
+// collectionCards.js); theme metadata still wins.
+const fallbackSystemLabels = {};
+
+function setFallbackSystemLabel(systemId, label) {
+  fallbackSystemLabels[systemId] = label;
+}
+
 function defaultLabel(systemId) {
-  return systemId.charAt(0).toUpperCase() + systemId.slice(1);
+  return fallbackSystemLabels[systemId] || systemId.charAt(0).toUpperCase() + systemId.slice(1);
 }
 
 // Finds the <systemName> tag case-insensitively (CSS selectors are

@@ -195,3 +195,13 @@ test('play time accumulates on played games, survives launches and merges by max
   const invalid = { version: 3, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 1, playCount: 1, playTime: -5 } } };
   assert.equal('playTime' in LibraryState.normalizeStoredState(invalid).games[key], false);
 });
+
+test('a selection on a collection card keeps the game\'s own system', () => {
+  const rom = '/games/roms/nes/A.nes';
+  const normalize = (selection) => LibraryState.normalizeStoredState({ version: 3, selection, games: {} }).selection;
+  assert.deepEqual(normalize({ systemId: 'auto-favorites', romPath: rom, gameSystemId: 'nes' }),
+    { systemId: 'auto-favorites', romPath: rom, gameSystemId: 'nes' });
+  assert.deepEqual(normalize({ systemId: 'auto-favorites', romPath: null, gameSystemId: 'nes' }),
+    { systemId: 'auto-favorites', romPath: null }, 'no game, no game system');
+  assert.deepEqual(normalize({ systemId: 'nes', romPath: rom, gameSystemId: 5 }), { systemId: 'nes', romPath: rom });
+});

@@ -5,7 +5,7 @@
 `system/js/libraryData.js`, `system/js/gameIdentity.js`,
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/discoveryViews.js`,
-`system/js/libraryHealth.js`, the
+`system/js/collectionCards.js`, `system/js/libraryHealth.js`, the
 library routes of `system/server.js`.
 **Related:** [launcher.md](launcher.md) (how views own the sidebar),
 [bios.md](bios.md).
@@ -139,6 +139,10 @@ no gamelist:
 }
 ```
 
+- `selection` is the carousel card and its game. On a collection card it
+  also keeps the game's own system, `gameSystemId`
+  (`{ "systemId": "auto-favorites", "romPath": "…", "gameSystemId": "snes" }`);
+  an older version ignores the extra field, so the schema stays version 3.
 - A record holds aggregates only: `lastPlayed` (ms since the epoch),
   `playCount`, `playTime` (seconds, added on exit for a session measured
   from the game's start; sessions under 3 s are ignored; only games that
@@ -181,8 +185,44 @@ navigate through the normal system rendering. **SURPRISE** picks a random
 current game from the supported systems (avoiding the selected one) and
 only selects it.
 
-(Phase 7.1 turns these views into virtual system cards; see
-[roadmap.md](roadmap.md).)
+## Collection cards
+
+`collectionCards.js` adds six virtual "systems" at the start of the
+carousel (Phase 7.1). Their games come from every system and are browsed
+with the same list, search, PLAY, CONTINUE, GAME MENU and Favorite as a
+console:
+
+| Card id | Content and order |
+|---|---|
+| `auto-allgames` | every game of the systems with a core, by name |
+| `auto-favorites` | Favorite games, by name |
+| `auto-lastplayed` | played games, newest first, at most 50 |
+| `auto-mostplayed` | by play count, then last played |
+| `auto-neverplayed` | games of the systems with a core that were never launched, by name |
+| `auto-forgotten` | played, not for 90 days, oldest first |
+
+- A card is an entry of `state.systems` marked `collection: true`;
+  `librarySystems()` gives the real systems (runtime and frame reports,
+  SURPRISE, the library loads).
+- Its list is derived again on every visit with the derivations above
+  (`loadCollectionGames`), from the systems' cached game lists: a
+  change in the play history or the Favorites shows the next time the card
+  opens (unfavoriting a game on FAVORITES leaves its row until then). ALL
+  GAMES and NEVER PLAYED load every system with a core the first time.
+- Each row names the game's system (its folder id, e.g. `SNES`), and
+  everything about the selected game follows that system (see
+  [launcher.md](launcher.md#the-selected-games-system)).
+- Labels come from the theme's metadata (`auto-*.xml`); Most Played and
+  Forgotten have none and use a built-in label (`setFallbackSystemLabel`),
+  shown as text where the theme has no logo.
+- **Reserved names:** a `games/roms/` folder named `auto-…` or `custom-…`
+  is not a system: it is left out of the carousel and LIBRARY HEALTH names
+  it under SYSTEMS.
+- Without a remembered card the launcher starts on the first real system,
+  so the start never has to load the whole library.
+
+The discovery views above still exist beside the cards until Phase 7.1c
+removes them.
 
 ## Library Health
 

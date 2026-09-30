@@ -248,12 +248,13 @@ function appendFrameDiagnostics(root) {
       for (const name of verification.damaged) details.push(`${name}: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN`);
     }
     let framed = 0;
-    for (const system of state.systems) {
+    const systems = librarySystems();
+    for (const system of systems) {
       if (installedConsoleFrame(system.id)) framed++;
       else if (isArcadeSystem(system.id)) details.push(`${getSystemInfo(system.id).label}: ARCADE CABINET`);
       else details.push(`${getSystemInfo(system.id).label}: CRT TV FRAME (NO CONSOLE PICTURE)`);
     }
-    lines.push(`${framed} OF ${countOf(state.systems.length, 'SYSTEM')} HAVE A CONSOLE FRAME`);
+    lines.push(`${framed} OF ${countOf(systems.length, 'SYSTEM')} HAVE A CONSOLE FRAME`);
   }
   appendDiagnosticSection(root, 'CONSOLE FRAMES', lines, details);
 }

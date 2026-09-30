@@ -190,6 +190,10 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   line-height: 1.5; text-transform: uppercase;
   color: var(--card-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* A collection card's row: the name truncates, the source system stays. */
+.es-game-row-tagged{ display: flex; align-items: baseline; gap: 10px; }
+.es-game-row-name{ flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.es-game-row-system{ flex: none; font-size: 10px; letter-spacing: 0.5px; opacity: 0.6; }
 .es-game-row:hover{ background: rgba(255,255,255,0.08); }
 .es-game-row.active{ background: rgba(255,255,255,0.1); color: white; }
 .es-sidebar-list:focus-visible{ outline: 2px solid #fff; outline-offset: -4px; }

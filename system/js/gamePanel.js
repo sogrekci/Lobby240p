@@ -224,8 +224,10 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   state.activeGame = game;
   const systemId = activeGameSystemId(game);
   const mediaGeneration = resetGameMedia();
-  // The remembered selection is the carousel's: the card and its game.
-  LobbyLibraryState.setSelection(currentSystem.id, game.romPath);
+  // The remembered selection is the carousel's: the card and its game (and,
+  // on a collection card, the game's own system).
+  LobbyLibraryState.setSelection(currentSystem.id, game.romPath,
+    isCollectionCard(currentSystem) ? systemId : null);
   updateFavoriteButton(game, systemGeneration);
 
   // A sidebar view (e.g. SETTINGS) may own the list while the game stays shown.

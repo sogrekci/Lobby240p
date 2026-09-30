@@ -2,7 +2,7 @@
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
-`system/js/discoveryViews.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
+`system/js/discoveryViews.js`, `system/js/collectionCards.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
@@ -27,8 +27,11 @@
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- The **carousel** (◀ ▶) steps through the systems that have games, with
-  wrap-around.
+- The **carousel** (◀ ▶) steps through the collection cards (ALL GAMES,
+  FAVORITES, LAST PLAYED, MOST PLAYED, NEVER PLAYED, FORGOTTEN; see
+  [library.md](library.md#collection-cards)) and then the systems that have
+  games, with wrap-around. On a card each row names the game's system, and
+  the BIOS and runtime badges name it too (`PSX · REQUIRED BIOS MISSING`).
 - The **sidebar** shows the system's game list, filtered by the search box
   (case-insensitive substring of the name). A **view** (RECENT, FAVORITES,
   MOST PLAYED, NEVER PLAYED, FORGOTTEN) temporarily owns the

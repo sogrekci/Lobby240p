@@ -224,10 +224,11 @@ async function collectLibraryHealth(onProgress = null) {
   const biosSystemIds = Object.keys(biosReport?.systems || {})
     .flatMap((id) => getSystemInfo(id).aliases || [id]);
   await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo().then(loadFrameVerification), loadSystemLabels(biosSystemIds)]);
-  return LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
+  const report = LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
     biosKeyFor: (id) => getSystemInfo(id).biosKey || id,
     labelFor: (id) => getSystemInfo(id).label,
   });
+  return { ...report, reservedFolders: state.reservedFolders.slice() };
 }
 
 // The report as a DOM tree.
@@ -237,7 +238,11 @@ function renderLibraryHealth(report) {
   appendDiagnosticSection(root, 'SYSTEMS', [
     `${report.systems.detected} DETECTED`,
     `${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE`,
-  ], report.systems.errorSystems.map((system) => `${system.label}: ${system.message}`));
+  ], [
+    ...report.systems.errorSystems.map((system) => `${system.label}: ${system.message}`),
+    // auto-… and custom-… belong to the collection cards.
+    ...(report.reservedFolders || []).map((id) => `games/roms/${id}: NOT SHOWN — THE NAME IS RESERVED FOR COLLECTIONS, RENAME THE FOLDER`),
+  ]);
   appendDiagnosticSection(root, 'ROM CHECK', [
     countOf(report.roms.playableGames, 'PLAYABLE GAME'),
     `${countOf(report.roms.ignoredFiles, 'IGNORED FILE')} · ${countOf(report.roms.unsupportedFiles, 'UNSUPPORTED FILE')}`,

@@ -90,7 +90,7 @@ async function resolveRecordedDiscovery(records) {
 }
 
 async function resolveNeverPlayedDiscovery(records) {
-  const supported = state.systems
+  const supported = librarySystems()
     .map((system) => ({ system, info: getSystemInfo(system.id) }))
     .filter(({ info }) => !!info.core);
   const loaded = await Promise.all(supported.map(async ({ system, info }) => {
@@ -125,8 +125,10 @@ function exitDiscoveryMode() {
   }
   const currentSystem = state.systems[state.currentIndex];
   const savedSelection = LobbyLibraryState.getSelection();
+  const restoring = savedSelection?.systemId === currentSystem?.id;
   renderSystem(state.currentIndex, {
-    restoreRomPath: savedSelection?.systemId === currentSystem?.id ? savedSelection.romPath : null,
+    restoreRomPath: restoring ? savedSelection.romPath : null,
+    restoreGameSystemId: restoring ? savedSelection.gameSystemId || null : null,
   });
 }
 
@@ -244,9 +246,8 @@ async function surpriseMe(random = Math.random) {
     return null;
   }
 
-  const previousSystem = state.systems[state.currentIndex];
   const previousSelection = state.activeGame?.romPath
-    ? { systemId: previousSystem?.id, romPath: state.activeGame.romPath }
+    ? { systemId: activeGameSystemId(), romPath: state.activeGame.romPath }
     : LobbyLibraryState.getSelection();
 
   // Surprise is a normal library navigation owner. A system arrow, another
@@ -268,7 +269,7 @@ async function surpriseMe(random = Math.random) {
 
   const supportedSystems = state.systems
     .map((system, systemIndex) => ({ system, systemIndex, info: getSystemInfo(system.id) }))
-    .filter(({ info }) => !!info.core);
+    .filter(({ system, info }) => !isCollectionCard(system) && !!info.core);
 
   const loaded = await Promise.all(supportedSystems.map(async ({ system, systemIndex }) => {
     try {

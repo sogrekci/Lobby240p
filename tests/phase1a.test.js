@@ -20,7 +20,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'discoveryViews.js', 'collectionCards.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -217,8 +217,8 @@ function createHarness(options = {}) {
       return { version: 3, selection: options.savedSelection || null, games: Object.fromEntries(records) };
     },
     getSelection: () => options.savedSelection || null,
-    setSelection(systemId, romPath = null) {
-      libraryStateCalls.push({ systemId, romPath });
+    setSelection(systemId, romPath = null, gameSystemId = null) {
+      libraryStateCalls.push({ systemId, romPath, ...(gameSystemId ? { gameSystemId } : {}) });
       return true;
     },
     getRecentGames: () => options.recentGames || [],
@@ -457,6 +457,7 @@ function createHarness(options = {}) {
     fetch: fetchImpl,
     getSystemInfo: infoFor,
     loadSystemLabels: async () => {},
+    setFallbackSystemLabel: () => {},
     loadBiosManifest: async () => {},
     parseGamelist: options.parseGamelist || ((text, base) => [{ name: text, romPath: `${base}/${text}.zip` }]),
     encodeUrlPath: (rawPath) => rawPath?.split('/').map(encodeURIComponent).join('/'),
@@ -1073,7 +1074,7 @@ test('a saved-system restore cannot override newer system navigation', async () 
   });
 
   await harness.api.init();
-  harness.api.renderSystem(1);
+  harness.api.renderSystem(harness.api.state.systems.findIndex((system) => system.id === 'B'));
   await flushAsync(10);
   aLoad.resolve({
     ok: true,
@@ -3858,4 +3859,180 @@ test('GAME makes the game alone fullscreen, falls back to filling the window and
   assert.ok(player.classList.contains('is-filled'));
   harness.api.closeInlinePlayer();
   assert.equal(player.classList.contains('is-filled'), false);
+});
+
+// ---------- Phase 7.1: collection cards ----------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function collectionInfo(id) {
+  if (/^(auto|custom)-/.test(id)) return { label: id, core: null, bios: null };
+  if (id === 'B') return { label: 'B', core: 'bcore', biosKey: 'b', bios: { file: 'b.zip', required: true } };
+  return { label: id, core: id.toLowerCase(), bios: null };
+}
+
+// /api/systems lists A and B (plus `extraSystems`); their folders scan to
+// `games.A` / `games.B`. BIOS answers wait for `bios` (default: present).
+async function collectionHarness({ games, extraSystems = [], bios = null, ...options } = {}) {
+  const harness = createHarness({
+    infoFor: collectionInfo,
+    fetch: async (url) => {
+      if (url === '/api/systems') {
+        const payload = [
+          { id: 'A', hasGamelist: false, hasGames: true },
+          { id: 'B', hasGamelist: false, hasGames: true },
+          ...extraSystems,
+        ];
+        return { ok: true, status: 200, json: async () => payload };
+      }
+      if (url.startsWith('/api/bios')) return bios ? bios.promise : biosAnswer('b.zip');
+      const scanned = /^\/api\/scan-folder\?system=(\w+)$/.exec(url);
+      if (scanned) {
+        const payload = { games: games[scanned[1]] || [], diagnostics: { ignoredFiles: 0, unsupportedFiles: 0 } };
+        return { ok: true, status: 200, json: async () => payload };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+    ...options,
+  });
+  await harness.api.init();
+  await flushAsync(10);
+  return harness;
+}
+
+async function openCard(harness, cardId) {
+  harness.api.renderSystem(harness.api.state.systems.findIndex((system) => system.id === cardId));
+  await flushAsync(12);
+}
+
+function rowTitles(harness) {
+  return harness.elements.get('es-sidebar-list').children.map((row) => row.title || row.textContent);
+}
+
+function collectionGames() {
+  return {
+    A: [
+      game('Zeta', { romPath: '/games/roms/A/Zeta.zip' }),
+      game('alpha', { romPath: '/games/roms/A/alpha.zip' }),
+    ],
+    B: [
+      game('Beta', { romPath: '/games/roms/B/Beta.zip' }),
+      game('Omega', { romPath: '/games/roms/B/Omega.zip' }),
+    ],
+  };
+}
+
+test('the carousel starts with the collection cards; auto- and custom- folders are left out and reported', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    extraSystems: [
+      { id: 'auto-mine', hasGamelist: false, hasGames: true },
+      { id: 'custom-old', hasGamelist: false, hasGames: false },
+    ],
+  });
+  const { state } = harness.api;
+  assert.deepEqual([...state.systems.map((system) => system.id)], [
+    'auto-allgames', 'auto-favorites', 'auto-lastplayed', 'auto-mostplayed', 'auto-neverplayed', 'auto-forgotten', 'A', 'B',
+  ]);
+  assert.equal(state.systems[state.currentIndex].id, 'A', 'without a remembered card the first real system opens');
+  assert.deepEqual([...state.reservedFolders], ['auto-mine', 'custom-old']);
+  assert.deepEqual([...state.detectedSystems.map((system) => system.id)], ['A', 'B']);
+
+  const report = {
+    ...LibraryDiagnostics.deriveReport([], null, { biosKeyFor: (id) => id, labelFor: (id) => id }),
+    reservedFolders: state.reservedFolders,
+  };
+  const text = collectElementText(harness.api.renderLibraryHealth(report));
+  assert.match(text, /games\/roms\/auto-mine: NOT SHOWN — THE NAME IS RESERVED FOR COLLECTIONS/);
+  assert.match(text, /games\/roms\/custom-old: NOT SHOWN/);
+});
+
+test('each collection card lists games of every system in its own order, with the source system on each row', async () => {
+  const now = Date.now();
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    favoriteKeys: [
+      JSON.stringify(['B', '/games/roms/B/Beta.zip']),
+      JSON.stringify(['A', '/games/roms/A/Zeta.zip']),
+    ],
+    libraryRecords: [
+      { systemId: 'A', romPath: '/games/roms/A/alpha.zip', playCount: 1, lastPlayed: now - 100 * DAY_MS },
+      { systemId: 'B', romPath: '/games/roms/B/Beta.zip', playCount: 3, lastPlayed: now - 1000 },
+      { systemId: 'A', romPath: '/games/roms/A/Zeta.zip', playCount: 3, lastPlayed: now - 2000 },
+      { systemId: 'A', romPath: '/games/roms/A/Removed.zip', playCount: 9, lastPlayed: now },
+    ],
+  });
+  const expected = {
+    'auto-allgames': ['alpha · A', 'Beta · B', 'Omega · B', 'Zeta · A'],
+    'auto-favorites': ['Beta · B', 'Zeta · A'],
+    'auto-lastplayed': ['Beta · B', 'Zeta · A', 'alpha · A'],
+    'auto-mostplayed': ['Beta · B', 'Zeta · A', 'alpha · A'],
+    'auto-neverplayed': ['Omega · B'],
+    'auto-forgotten': ['alpha · A'],
+  };
+  for (const [cardId, titles] of Object.entries(expected)) {
+    await openCard(harness, cardId);
+    assert.deepEqual(rowTitles(harness), titles, cardId);
+    assert.equal(harness.elements.get('es-sidebar-title').textContent, `${titles.length} ${titles.length === 1 ? 'GAME' : 'GAMES'}`);
+    const firstRow = harness.elements.get('es-sidebar-list').children[0];
+    assert.ok(hasClass(firstRow, 'es-game-row-tagged'));
+    assert.equal(firstRow.children[1].textContent, titles[0].split(' · ')[1]);
+  }
+
+  // A system card's rows stay plain.
+  await openCard(harness, 'A');
+  assert.deepEqual(rowTitles(harness), ['Zeta', 'alpha']);
+});
+
+test('Last Played holds the 50 most recent games; an empty card says why', async () => {
+  const many = Array.from({ length: 55 }, (_, index) => game(`Game ${index}`, { romPath: `/games/roms/A/${index}.zip` }));
+  const harness = await collectionHarness({
+    games: { A: many, B: [] },
+    libraryRecords: many.map((entry, index) => ({ systemId: 'A', romPath: entry.romPath, playCount: 1, lastPlayed: 1000 + index })),
+  });
+  await openCard(harness, 'auto-lastplayed');
+  const titles = rowTitles(harness);
+  assert.equal(titles.length, 50);
+  assert.equal(titles[0], 'Game 54 · A');
+  assert.equal(titles[49], 'Game 5 · A');
+
+  await openCard(harness, 'auto-favorites');
+  assert.equal(harness.elements.get('es-sidebar-title').textContent, '0 GAMES');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /NO FAVORITES YET/);
+  assert.equal(harness.api.settingsScreenContext().systemId, null, 'no game, no system to edit');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, true);
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+});
+
+test('on a collection card the BIOS badge names the game\'s system, and the selection remembers it', async () => {
+  const bios = deferred();
+  const harness = await collectionHarness({ games: collectionGames(), bios });
+  await openCard(harness, 'auto-allgames');
+  const { api } = harness;
+  assert.equal(api.state.activeGame.name, 'alpha');
+  assert.equal(api.state.biosStatus, 'not-needed');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, true);
+  assert.deepEqual(harness.libraryStateCalls.at(-1), {
+    systemId: 'auto-allgames', romPath: '/games/roms/A/alpha.zip', gameSystemId: 'A',
+  });
+
+  const beta = api.state.filteredGames.find((entry) => entry.name === 'Beta');
+  api.selectGame(beta, api.state.systemGeneration);
+  assert.equal(harness.elements.get('es-bios-badge').textContent, 'B · BIOS CHECK…');
+  bios.resolve(biosAnswer('b.zip', { present: false }));
+  await flushAsync();
+  assert.equal(harness.elements.get('es-bios-badge').textContent, 'B · ⚠ REQUIRED BIOS MISSING');
+  assert.equal(api.settingsScreenContext().systemId, 'B');
+  assert.equal(launchQuery(harness).get('system'), 'B');
+});
+
+test('startup reopens a collection card on the remembered game of the remembered system', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    savedSelection: { systemId: 'auto-allgames', romPath: '/games/roms/B/Omega.zip', gameSystemId: 'B' },
+  });
+  const { state } = harness.api;
+  assert.equal(state.systems[state.currentIndex].id, 'auto-allgames');
+  assert.equal(state.activeGame.name, 'Omega');
+  assert.equal(harness.api.activeGameSystemId(), 'B');
 });

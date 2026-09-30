@@ -110,7 +110,7 @@ function updateRuntimeBadge(systemId, ejsSystem, romPath = null) {
   const blocked = resolution?.blocked || null;
   el.runtimeBadge.hidden = !blocked;
   if (blocked) {
-    el.runtimeBadge.textContent = blocked.badge;
+    el.runtimeBadge.textContent = `${badgeSystemPrefix(systemId)}${blocked.badge}`;
     el.runtimeBadge.title = `${blocked.message} (opens SETTINGS)`;
   }
   return blocked;
@@ -136,7 +136,7 @@ function runtimeJobActive() {
 
 // EmulatorJS system ids of the library's playable systems that use `version`.
 function librarySystemsUsing(version) {
-  return state.systems
+  return librarySystems()
     .filter((system) => (effectiveSetting('emulatorjs.version', system.id) || state.runtime.reference) === version)
     .map((system) => getSystemInfo(system.id).core)
     .filter(Boolean);
@@ -306,7 +306,7 @@ function appendRuntimeDiagnostics(root) {
   if (state.runtime.loaded) {
     let ready = 0;
     let counted = 0;
-    for (const system of state.systems) {
+    for (const system of librarySystems()) {
       const info = getSystemInfo(system.id);
       if (!info.core) continue;
       counted++;

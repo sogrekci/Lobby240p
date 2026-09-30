@@ -43,7 +43,7 @@ function loadSystemGames(systemId) {
 }
 
 async function loadSystemGamesUncached(systemId) {
-  const sysMeta = state.systems.find((s) => s.id === systemId);
+  const sysMeta = librarySystems().find((s) => s.id === systemId);
   if (!sysMeta) {
     return {
       games: [],

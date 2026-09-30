@@ -19,6 +19,7 @@ const DISCOVERY_MODES = Object.freeze({
 const state = {
   systems: [],       // [{id, hasGamelist}]
   detectedSystems: [], // /api/systems result, including empty and unsupported systems
+  reservedFolders: [], // games/roms/ folders named like a collection card (not shown)
   currentIndex: 0,
   cache: {},         // { [systemId]: Promise<{games}> | {games} }
   activeGames: [],   // ALL games of the current system (independent of search)
@@ -211,13 +212,27 @@ function ownsSystemGeneration(generation, systemId) {
   return generation === state.systemGeneration && currentSystem?.id === systemId;
 }
 
+// The carousel (state.systems) holds the collection cards (Phase 7.1,
+// collectionCards.js) and the real systems; a card is marked collection.
+function isCollectionCard(card) {
+  return card?.collection === true;
+}
+
+// The real systems of the library, without the collection cards.
+function librarySystems() {
+  return state.systems.filter((system) => !isCollectionCard(system));
+}
+
 // The system folder of a game (default: the selected one). On a system card
 // it is the card; on a collection card each game brings its own (stamped when
-// its system's games load, see libraryData.js). The card still owns the
-// async generation; everything about the game itself (core, BIOS, runtime,
-// settings, saves, Favorite, frame, preview) follows this.
+// its system's games load, see libraryData.js), and without a game there is
+// none. The card still owns the async generation; everything about the game
+// itself (core, BIOS, runtime, settings, saves, Favorite, frame, preview)
+// follows this.
 function activeGameSystemId(game = state.activeGame) {
-  return game?.systemId || state.systems[state.currentIndex]?.id || null;
+  if (game?.systemId) return game.systemId;
+  const card = state.systems[state.currentIndex];
+  return card && !isCollectionCard(card) ? card.id : null;
 }
 
 function ownsMediaGeneration(generation, game) {

@@ -59,6 +59,10 @@ state—never ROM data or absolute filesystem paths.
 - Tracks last-played time, aggregate play count and total play time (in-page
   player only; sessions under 3 seconds are ignored).
 - Supports persistent Favorites.
+- Shows **collection cards** at the start of the system carousel, browsed
+  like any console, with each game's system named on its row: All Games,
+  Favorites, Last Played (the 50 newest), Most Played, Never Played and
+  Forgotten (played, but not for 90 days).
 - Provides cross-system discovery views for:
   - Recently Played (the 12 newest current games)
   - Favorites

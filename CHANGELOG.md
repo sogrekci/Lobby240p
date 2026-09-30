@@ -4,6 +4,10 @@
 
 ### Added
 
+- Collection cards at the start of the system carousel: All Games,
+  Favorites, Last Played (50 games), Most Played, Never Played and
+  Forgotten. They are browsed like a console; each row names the game's
+  system, and PLAY, BIOS, settings and saves follow that system.
 - SETTINGS is a screen over the right side: level tabs, sections, and a
   detail panel that explains each setting, says where its value comes from
   and shows a picture of frames and shaders. LIBRARY HEALTH is one of its

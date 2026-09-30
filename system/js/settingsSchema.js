@@ -20,7 +20,7 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface', 'collections']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // labels: optional display names for enum values
@@ -234,6 +234,20 @@
       category: 'interface',
       label: 'Language',
       help: 'Interface language.',
+    },
+    {
+      key: 'list.sort',
+      type: 'enum',
+      values: ['default', 'name', 'year', 'rating', 'lastplayed', 'playcount', 'playtime'],
+      labels: {
+        default: 'LIST ORDER', name: 'NAME', year: 'YEAR', rating: 'RATING',
+        lastplayed: 'LAST PLAYED', playcount: 'PLAY COUNT', playtime: 'PLAY TIME',
+      },
+      default: 'default',
+      levels: ['global'],
+      category: 'list',
+      label: 'Sort',
+      help: 'How every game list is sorted. LIST ORDER keeps each list\'s own order: the gamelist\'s on a system, the card\'s on a collection (LAST PLAYED by recency …). NAME A–Z, YEAR oldest first; RATING, LAST PLAYED, PLAY COUNT and PLAY TIME highest first.',
     },
     {
       key: 'collections.show.allgames',

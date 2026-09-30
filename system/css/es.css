@@ -191,6 +191,12 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-sidebar-list:focus-visible .es-game-row.active{ outline: 2px solid var(--accent-glow); outline-offset: -2px; }
 .es-game-desc-box:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
 .es-sidebar-hint{ color: var(--card-ink-muted); font-size: 12px; line-height: 1.7; padding: 10px 12px; }
+.es-sidebar-action{
+  margin: 4px 12px; padding: 9px 12px; border: 1px solid var(--accent-glow); border-radius: 4px;
+  color: #fff; background: rgba(232, 121, 249, 0.14); cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px; line-height: 1.4;
+}
+.es-sidebar-action:hover{ background: rgba(232, 121, 249, 0.28); }
 .es-diagnostics{ display: flex; flex-direction: column; gap: 10px; padding: 2px; }
 .es-diagnostic-section{
   padding: 12px; border: 1px solid rgba(232, 121, 249, 0.22);
@@ -334,7 +340,8 @@ span.es-screen-level{ cursor: default; }
 .es-search-keyboard-text{ margin: 0; flex: 1; min-width: 0; font-size: 13px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .es-search-keyboard{ display: flex; flex-direction: column; gap: 8px; }
 .es-search-keyboard-row{ display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 8px; }
-.es-search-keyboard-row.is-actions{ grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.es-search-keyboard-row.is-actions{ grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.es-search-key.on{ color: #fff; border-color: var(--accent-glow); background: rgba(232, 121, 249, 0.3); }
 .es-search-key{
   padding: 12px 0; border: 1px solid var(--screen-line); border-radius: 6px; cursor: pointer;
   font-family: 'Press Start 2P', var(--body-font); font-size: 11px; color: var(--card-ink); background: rgba(255, 255, 255, 0.04);

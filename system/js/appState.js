@@ -37,6 +37,10 @@ const state = {
   // True once init() built the carousel with the collection cards, which it
   // then rebuilds as settings, Favorites and history change (collectionCards.js).
   collectionCarousel: false,
+  // The list filters of each card for this session (listView.js), and the
+  // search SEARCH ALL GAMES carries to the ALL GAMES card.
+  listFilters: {},
+  pendingQuery: null,
   activationSource: null,
   gamepadNavigation: null,
   // Client copy of settings/lobby240p.conf (see settingsView.js). Entries use

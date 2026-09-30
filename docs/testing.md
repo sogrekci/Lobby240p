@@ -136,6 +136,10 @@ n/a.
    Favorite or a first play making a hidden card appear at the next step,
    SETTINGS → COLLECTIONS (a card off, position end, empty cards shown),
    SURPRISE, PageUp/PageDown paging.
+5a. The list: O opens LIST; every sort; a filter of each kind, the
+   FILTERED title, a filter that empties the list (the menu keeps LIST),
+   CLEAR FILTERS; filters kept per card; Shift+letter and the keyboard's
+   JUMP; SEARCH ALL GAMES with the mouse, Enter and A.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

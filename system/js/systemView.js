@@ -188,6 +188,7 @@ function renderSystem(index, options = {}) {
   const collection = isCollectionCard(sys) ? collectionCardFor(sys.id) : null;
   const info = getSystemInfo(sys.id);
   const generation = ++state.systemGeneration;
+  state.pendingQuery = options.query ? { generation, query: options.query } : null;
 
   hideStatus('system');
   hideStatus('bios');
@@ -281,7 +282,11 @@ function displaySystemEntry(sys, entry, generation, restore = null) {
   }
 
   const restored = restore && restore.mediaGeneration === state.mediaGeneration ? restore : null;
-  applySearch('', restored?.romPath || null, restored?.systemId || null);
+  // SEARCH ALL GAMES brings its query along.
+  const query = state.pendingQuery?.generation === generation ? state.pendingQuery.query : '';
+  state.pendingQuery = null;
+  el.searchInput.value = query;
+  applySearch(query, restored?.romPath || null, restored?.systemId || null);
 }
 
 function displaySystemLoadFailure(sys, error, generation, restore = null) {
@@ -331,12 +336,13 @@ async function scanSystemFallback(systemId, generation, restoreRomPath = null) {
 }
 
 // preferredSystemId: on a collection card, the preferred game's system.
+// Lists the card's games as sorted and filtered (listView.js), narrowed by
+// the search query.
 function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   const generation = state.systemGeneration;
   const q = query.trim().toLowerCase();
-  state.filteredGames = q
-    ? state.activeGames.filter((g) => g.name.toLowerCase().includes(q))
-    : state.activeGames;
+  const listed = listedGames();
+  state.filteredGames = q ? listed.filter((g) => g.name.toLowerCase().includes(q)) : listed;
 
   el.sidebarList.innerHTML = '';
   if (state.activeGames.length === 0) {
@@ -344,8 +350,19 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
     clearGamePanel();
     return;
   }
+  el.sidebarTitle.textContent = listTitle(listed.length);
   if (state.filteredGames.length === 0) {
-    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">No matching games.</p>';
+    el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${listed.length === 0
+      ? 'No games match the filters. Change them in LIST (O, or the GAME MENU).'
+      : activeFilterCount() ? 'No matching games among the filtered ones (LIST: O).' : 'No matching games.'}</p>`;
+    if (q && searchAllGamesAvailable(query)) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'es-sidebar-action';
+      action.textContent = 'SEARCH ALL GAMES';
+      action.addEventListener('click', () => searchAllGames(query));
+      el.sidebarList.appendChild(action);
+    }
     clearGamePanel();
     return;
   }

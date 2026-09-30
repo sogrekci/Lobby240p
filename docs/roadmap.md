@@ -107,15 +107,16 @@ Plan agreed with the user on 2026-09-30 (decisions below). One branch
 
 **Steps:**
 
-- [ ] **7.2a The list: sorting, filters, A–Z, search.**
+- [x] **7.2a The list: sorting, filters, A–Z, search.**
   - A LIST section in the GAME MENU (Select, the help bar), opened directly
     with the new key **O**. The menu opens without a selected game too
     (then with LIST only), so a filter that empties the list can always be
     undone.
   - **Sorting:** name, year, rating, last played, play count, play time,
-    and DEFAULT: each list's own order (name on a system card, the card's
-    order on a collection card: Last Played by recency, Most Played by
-    count …). One global setting `list.sort` (decision B).
+    and LIST ORDER (`default`): each list's own order (the gamelist's on a
+    system card, the card's on a collection card: Last Played by recency,
+    Most Played by count …). One global setting `list.sort` (decision B),
+    in a new LIST section of SETTINGS too.
   - **Filters:** genre, players, developer / publisher, year range,
     favorites only; each chosen with ◀ ▶ among the values the current list
     has. Temporary: they stay on a card for the session; the sidebar title

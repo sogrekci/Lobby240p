@@ -115,6 +115,7 @@ not reach the handhelds), and the user can see, change or delete them.
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
 | `ui.language` | `en` (en) | global | interface language (English only for now) |
+| `list.sort` | `default`, `name`, `year`, `rating`, `lastplayed`, `playcount`, `playtime` (default) | global | how every game list is sorted; `default` keeps each list's own order (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `collections.show.<name>` | on/off (on) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
 | `collections.position` | `start`, `end` (start) | global | the cards before or after the systems in the carousel |
 | `collections.hideEmpty` | on/off (on) | global | leave out a card known to be empty (see [library.md](library.md#collection-cards)) |
@@ -143,7 +144,8 @@ the runtime settings: [emulatorjs.md](emulatorjs.md); saves:
   [player-and-frames.md](player-and-frames.md).
 - Preview settings take effect when SETTINGS closes (the preview stops
   while the screen covers it); `emulatorjs.*` changes update PLAY
-  availability; `collections.*` changes rebuild the carousel at once;
+  availability; `collections.*` changes rebuild the carousel at once and
+  `list.sort` lists the card again;
   `ui.fullscreenPrompt` is also cached in `localStorage` for the next
   start.
 
@@ -172,7 +174,7 @@ picked up.
   there is a system or game to edit. Tab / Shift+Tab or the gamepad's
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
-  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, COLLECTIONS) plus LIBRARY DATA,
+  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS) plus LIBRARY DATA,
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
   there (THIS GAME: PLAYER, FRAMES, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,

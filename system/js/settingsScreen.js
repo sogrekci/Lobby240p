@@ -46,6 +46,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'saves', label: 'SAVES' },
   { id: 'emulatorjs', label: 'EMULATORJS', actions: (level, context) => runtimeInstallRows(level, context) },
   { id: 'interface', label: 'INTERFACE' },
+  { id: 'list', label: 'LIST' },
   { id: 'collections', label: 'COLLECTIONS' },
   { id: 'library-data', label: 'LIBRARY DATA', actions: (level) => (level === 'global' && libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []) },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
@@ -377,12 +378,18 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
     return item;
   }
 
+  // A choice row (the LIST filters) brings its values; a setting row may
+  // name its own level (the global sort inside the GAME MENU).
+  const choice = row.type === 'choice';
+  const level = row.level || screen.level;
   const { definition } = row;
-  const rowState = settingRowState(definition, screen.level, screen.context);
-  const valueText = rowState.inherited ? `${rowState.text} · ${String(rowState.source).toUpperCase()}` : rowState.text;
-  item.appendChild(screenNode('span', 'es-screen-row-label', definition.label.toUpperCase()));
-  const value = screenNode('span', rowState.inherited ? 'es-screen-row-value inherited' : 'es-screen-row-value');
-  const adjustable = settingChoices(definition, screen.level) !== null;
+  const rowState = choice ? null : settingRowState(definition, level, screen.context);
+  const label = choice ? row.label : definition.label.toUpperCase();
+  const valueText = choice ? row.text(row.current)
+    : rowState.inherited ? `${rowState.text} · ${String(rowState.source).toUpperCase()}` : rowState.text;
+  item.appendChild(screenNode('span', 'es-screen-row-label', label));
+  const value = screenNode('span', rowState?.inherited ? 'es-screen-row-value inherited' : 'es-screen-row-value');
+  const adjustable = choice ? row.choices.length > 1 : settingChoices(definition, level) !== null;
   const step = (delta, symbol, label) => {
     const button = screenNode('button', 'es-screen-step', symbol);
     button.type = 'button';
@@ -392,7 +399,8 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
     button.addEventListener('click', (event) => {
       event?.stopPropagation?.();
       screen.row = index;
-      stepSetting(definition, screen.level, screen.context, delta);
+      if (choice) stepChoiceRow(row, delta);
+      else stepSetting(definition, level, screen.context, delta);
     });
     return button;
   };
@@ -400,7 +408,7 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
   value.appendChild(screenNode('span', 'es-screen-value-text', valueText));
   if (adjustable) value.appendChild(step(1, '▶', 'Next value'));
   item.appendChild(value);
-  item.setAttribute('aria-label', `${definition.label}: ${valueText}`);
+  item.setAttribute('aria-label', `${label}: ${valueText}`);
   item.addEventListener('click', select);
   return item;
 }
@@ -450,19 +458,19 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     detail.appendChild(screenNode('p', 'es-screen-help', 'Nothing to change here at this level.'));
     return detail;
   }
-  if (row.type === 'action') {
+  if (row.type === 'action' || row.type === 'choice') {
     detail.appendChild(screenNode('h3', 'es-screen-detail-title', row.label));
     detail.appendChild(screenNode('p', 'es-screen-help', row.help));
   } else {
     const { definition } = row;
-    const rowState = settingRowState(definition, screen.level, screen.context);
+    const rowState = settingRowState(definition, row.level || screen.level, screen.context);
     detail.appendChild(screenNode('h3', 'es-screen-detail-title', definition.label.toUpperCase()));
     detail.appendChild(screenNode('p', 'es-screen-help', definition.help));
     detail.appendChild(screenNode('p', 'es-screen-source', settingSourceText(rowState)));
     if (definition.type === 'version') {
       detail.appendChild(screenNode('p', 'es-screen-note', versionHint(rowState.value || state.runtime.reference)));
     }
-    const preview = settingPreview(definition, rowState.value, screen.context, screen.level);
+    const preview = settingPreview(definition, rowState.value, screen.context, row.level || screen.level);
     if (preview) {
       const figure = screenNode('figure', `es-screen-preview${preview.className ? ` ${preview.className}` : ''}`);
       if (preview.src) {

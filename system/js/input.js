@@ -15,7 +15,12 @@ function focusLauncherList() {
 
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
-  if (el.playBtn.disabled || !state.activeGame) return;
+  // A search that found nothing here: Enter / A runs it on ALL GAMES.
+  if (!state.activeGame) {
+    searchAllGames();
+    return;
+  }
+  if (el.playBtn.disabled) return;
   state.activationSource = source;
   try {
     el.playBtn.click();
@@ -57,6 +62,9 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   g: () => {
     toggleGameMenu().catch((error) => console.error('GAME MENU failed:', error));
   },
+  o: () => {
+    toggleGameMenu('list').catch((error) => console.error('LIST failed:', error));
+  },
   l: () => { toggleSavePicker(); },
 });
 
@@ -95,6 +103,14 @@ function handleLauncherKeydown(e) {
   if (e.key === '/' && !inSearch) {
     e.preventDefault();
     el.searchInput.focus();
+    return;
+  }
+
+  // Shift+letter: A–Z jump (plain letters are the shortcuts).
+  if (e.shiftKey && !inSearch && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-z]$/i.test(e.key)) {
+    e.preventDefault();
+    focusLauncherList();
+    jumpToLetter(e.key);
     return;
   }
 

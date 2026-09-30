@@ -1,11 +1,14 @@
 // The GAME MENU (a screen: see screenHost.js) for the selected game. It
 // covers the right column like SETTINGS. The header shows the game's box
-// art, name, Favorite star and system · year · genre; three sections follow:
+// art, name, Favorite star and system · year · genre; four sections follow:
 //
 //   SAVES          save cards: start from one, delete one (twice)
 //   GAME SETTINGS  every setting a single game can have, as in SETTINGS at
 //                  the THIS GAME level, and RESET THIS GAME
 //   GAME INFO      play time, the ROM file, what runs it, the frame
+//   LIST           the sort and the card's filters (listView.js); O opens
+//                  the menu here. Without a selected game (a filter left
+//                  nothing) the menu has only this section.
 //
 //   ↑ ↓ ← → / D-pad   card or row; ← → change a setting
 //   Enter / A         start from the save, change the value, run the row
@@ -18,7 +21,12 @@ const GAME_MENU_SECTIONS = Object.freeze([
   { id: 'saves', label: 'SAVES' },
   { id: 'settings', label: 'GAME SETTINGS' },
   { id: 'info', label: 'GAME INFO' },
+  { id: 'list', label: 'LIST' },
 ].map(Object.freeze));
+
+function gameMenuSections(menu) {
+  return menu.game ? GAME_MENU_SECTIONS : GAME_MENU_SECTIONS.filter((section) => section.id === 'list');
+}
 const GAME_MENU_SAVE_COLUMNS = 2;
 
 function gameMenuSettingsRows(menu) {
@@ -28,23 +36,69 @@ function gameMenuSettingsRows(menu) {
   return [...rows, settingsResetRow('game')];
 }
 
-// G: opens the menu for the selected game, or closes it.
-async function toggleGameMenu() {
+// LIST: the global sort, then the card's filters and CLEAR FILTERS.
+function gameMenuListRows() {
+  const filters = listFilters();
+  return [
+    { type: 'setting', definition: LobbySettingsSchema.getDefinition('list.sort'), level: 'global' },
+    ...LIST_FILTERS.map((filter) => ({
+      type: 'choice',
+      label: filter.label,
+      help: `${filter.help} Filters stay on this card until you clear them or close Lobby240p.`,
+      choices: filterChoices(filter),
+      current: filters[filter.id] ?? (filter.boolean ? false : null),
+      text: (value) => filterValueText(filter, value),
+      set: (value) => setListFilter(filter.id, value),
+    })),
+    {
+      type: 'action',
+      label: 'CLEAR FILTERS',
+      value: activeFilterCount(filters) ? `${activeFilterCount(filters)} ON` : 'NONE',
+      help: 'Removes every filter of this card.',
+      run: clearListFilters,
+    },
+  ];
+}
+
+function gameMenuRows(menu) {
+  return menu.section === 'list' ? gameMenuListRows() : gameMenuSettingsRows(menu);
+}
+
+// The menu follows the selected game when the list changes under it (a
+// filter or the sort); without one only LIST remains.
+function syncGameMenuGame() {
+  const menu = state.gameMenu;
+  if (!menu || !isScreenOpen('game-menu') || menu.game === state.activeGame) return;
+  const game = state.activeGame?.romPath ? state.activeGame : null;
+  menu.game = game;
+  menu.systemId = activeGameSystemId(game);
+  menu.context = settingsScreenContext();
+  if (!game) menu.section = 'list';
+  menu.save = 0;
+  menu.confirmDelete = null;
+  if (game) reloadSaveStates().then(() => renderGameMenu());
+}
+
+// G: opens the menu for the selected game, or closes it. O (section 'list')
+// opens it on LIST, or closes it when LIST is shown.
+async function toggleGameMenu(section = null) {
   if (isScreenOpen('game-menu')) {
-    closeScreen();
+    if (section && state.gameMenu.section !== section) selectGameMenuSection(section);
+    else closeScreen();
     return;
   }
-  const game = state.activeGame;
+  if (state.systems.length === 0) return;
+  const game = state.activeGame?.romPath ? state.activeGame : null;
   const systemId = activeGameSystemId(game);
-  if (!game?.romPath || !systemId) return;
   const context = settingsScreenContext();
-  if (!context.gamePath) return;
+  if (game && (!systemId || !context.gamePath)) return;
   const menu = {
     level: 'game',
     context,
     game,
     systemId,
-    section: newestCompatibleSave() || state.saves.states.length ? 'saves' : 'settings',
+    section: !game ? 'list'
+      : section || (newestCompatibleSave() || state.saves.states.length ? 'saves' : 'settings'),
     row: 0,
     save: 0,
     confirmReset: null,
@@ -68,6 +122,7 @@ async function toggleGameMenu() {
     },
     keys: {
       g: closeScreen,
+      o: () => toggleGameMenu('list'),
       f: toggleGameMenuFavorite,
     },
     refresh: renderGameMenu,
@@ -76,7 +131,7 @@ async function toggleGameMenu() {
     },
   });
   renderGameMenu();
-  if (await reloadSaveStates() && state.gameMenu === menu) renderGameMenu();
+  if (game && await reloadSaveStates() && state.gameMenu === menu) renderGameMenu();
 }
 
 function selectGameMenuSection(id) {
@@ -89,9 +144,16 @@ function selectGameMenuSection(id) {
 }
 
 function stepGameMenuSection(delta) {
-  const index = GAME_MENU_SECTIONS.findIndex((section) => section.id === state.gameMenu.section);
-  const count = GAME_MENU_SECTIONS.length;
-  selectGameMenuSection(GAME_MENU_SECTIONS[(index + delta + count) % count].id);
+  const sections = gameMenuSections(state.gameMenu);
+  const index = sections.findIndex((section) => section.id === state.gameMenu.section);
+  const count = sections.length;
+  selectGameMenuSection(sections[(index + delta + count) % count].id);
+}
+
+// ◀ ▶ on a filter row: the next value, wrapping.
+function stepChoiceRow(row, delta) {
+  const index = Math.max(0, row.choices.findIndex((value) => value === row.current));
+  row.set(row.choices[(index + delta + row.choices.length) % row.choices.length]);
 }
 
 function gameMenuMove(delta, axis) {
@@ -104,10 +166,11 @@ function gameMenuMove(delta, axis) {
     if (axis === 'vertical') document.getElementById('es-screen-report')?.scrollBy?.({ top: delta * 80, behavior: 'smooth' });
     return;
   }
-  const rows = gameMenuSettingsRows(menu);
+  const rows = gameMenuRows(menu);
   if (axis === 'horizontal') {
     const row = rows[menu.row];
-    if (row?.type === 'setting') stepSetting(row.definition, 'game', menu.context, delta);
+    if (row?.type === 'setting') stepSetting(row.definition, row.level || 'game', menu.context, delta);
+    else if (row?.type === 'choice') stepChoiceRow(row, delta);
     return;
   }
   const next = Math.max(0, Math.min(rows.length - 1, menu.row + delta));
@@ -122,10 +185,11 @@ function activateGameMenu() {
     startSelectedSave(menu);
     return;
   }
-  if (menu.section !== 'settings') return;
-  const row = gameMenuSettingsRows(menu)[menu.row];
+  if (menu.section !== 'settings' && menu.section !== 'list') return;
+  const row = gameMenuRows(menu)[menu.row];
   if (row?.type === 'action') row.run();
-  else if (row?.type === 'setting') stepSetting(row.definition, 'game', menu.context, 1);
+  else if (row?.type === 'setting') stepSetting(row.definition, row.level || 'game', menu.context, 1);
+  else if (row?.type === 'choice') stepChoiceRow(row, 1);
 }
 
 function gameMenuDelete() {
@@ -134,6 +198,7 @@ function gameMenuDelete() {
 }
 
 function toggleGameMenuFavorite() {
+  if (!state.gameMenu?.game) return;
   toggleActiveFavorite();
   renderGameMenu();
 }
@@ -207,6 +272,18 @@ function renderGameInfo(menu) {
 
 function renderGameMenuHead(menu) {
   const head = screenNode('div', 'es-screen-head es-game-menu-head');
+  if (!menu.game) {
+    // No selected game: the card and its list.
+    const titles = screenNode('div', 'es-game-menu-titles');
+    titles.appendChild(screenNode('h2', 'es-screen-title es-game-menu-title', getSystemInfo(currentCardId()).label.toUpperCase()));
+    titles.appendChild(screenNode('p', 'es-game-menu-facts', el.sidebarTitle.textContent));
+    head.appendChild(titles);
+    const tag = screenNode('div', 'es-screen-levels');
+    tag.appendChild(screenNode('span', 'es-screen-level active', 'LIST'));
+    tag.appendChild(screenNode('span', 'es-screen-key', currentInputDevice() === 'gamepad' ? 'B CLOSE' : 'O / ESC CLOSE'));
+    head.appendChild(tag);
+    return head;
+  }
   const cover = artworkCandidates(menu.game)[0];
   if (cover) {
     const image = screenNode('img', 'es-game-menu-cover');
@@ -240,7 +317,7 @@ function renderGameMenuSections(menu) {
   const list = screenNode('ul', 'es-screen-sections');
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Sections');
-  for (const section of GAME_MENU_SECTIONS) {
+  for (const section of gameMenuSections(menu)) {
     const item = screenNode('li', 'es-screen-section');
     item.dataset.section = section.id;
     item.setAttribute('role', 'option');
@@ -250,6 +327,7 @@ function renderGameMenuSections(menu) {
     item.appendChild(screenNode('span', '', section.label));
     if (section.id === 'saves') item.appendChild(screenNode('span', 'es-screen-count', String(state.saves.states.length)));
     if (section.id === 'settings') item.appendChild(screenNode('span', 'es-screen-count', String(gameMenuSettingsRows(menu).length)));
+    if (section.id === 'list' && activeFilterCount()) item.appendChild(screenNode('span', 'es-screen-count', String(activeFilterCount())));
     item.addEventListener('click', () => selectGameMenuSection(section.id));
     list.appendChild(item);
   }
@@ -274,12 +352,12 @@ function renderGameMenu() {
   if (!menu || !isScreenOpen('game-menu')) return;
   const body = screenNode('div', 'es-screen-body');
   body.appendChild(renderGameMenuSections(menu));
-  if (menu.section === 'settings') {
-    const rows = gameMenuSettingsRows(menu);
+  if (menu.section === 'settings' || menu.section === 'list') {
+    const rows = gameMenuRows(menu);
     menu.row = Math.max(0, Math.min(menu.row, rows.length - 1));
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', 'Game settings');
+    list.setAttribute('aria-label', menu.section === 'list' ? 'List' : 'Game settings');
     rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, menu, renderGameMenu)));
     body.appendChild(list);
     body.appendChild(renderSettingsDetail(rows[menu.row] || null, menu, { levels: false }));
@@ -288,6 +366,6 @@ function renderGameMenu() {
     body.appendChild(menu.section === 'saves' ? renderGameMenuSaves(menu) : renderGameInfo(menu));
   }
   el.screen.setAttribute('role', 'dialog');
-  el.screen.setAttribute('aria-label', `Game menu: ${menu.game.name}`);
+  el.screen.setAttribute('aria-label', menu.game ? `Game menu: ${menu.game.name}` : 'List');
   el.screen.replaceChildren(renderGameMenuHead(menu), body);
 }

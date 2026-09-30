@@ -8,13 +8,15 @@
 //   X / Del, Bksp   delete the last character
 //   Y               a space
 //   B / Esc, R2     done (the text stays)
+// JUMP switches the letters and digits from typing to the A–Z jump
+// (listView.js): the list moves to the next game starting with the key.
 // The mouse clicks the keys; a physical keyboard types letters and digits.
 
 const SEARCH_KEY_ROWS = Object.freeze([
   [...'ABCDEFGHIJKLM'],
   [...'NOPQRSTUVWXYZ'],
   [...'1234567890-\'.'],
-  ['SPACE', 'DELETE', 'CLEAR', 'DONE'],
+  ['SPACE', 'DELETE', 'CLEAR', 'JUMP', 'DONE'],
 ].map(Object.freeze));
 const SEARCH_MAX_LENGTH = 60;
 
@@ -24,10 +26,10 @@ function openSearchKeyboard() {
     return;
   }
   if (state.systems.length === 0 || isLauncherInputBlocked()) return;
-  const keyboard = { row: 0, column: 0 };
+  const keyboard = { row: 0, column: 0, jump: false };
   state.searchKeyboard = keyboard;
   const typing = Object.fromEntries(SEARCH_KEY_ROWS.slice(0, 3).flat()
-    .map((key) => [key.toLowerCase(), () => typeSearchText(key)]));
+    .map((key) => [key.toLowerCase(), () => pressSearchKey(key)]));
   openScreen({
     id: 'search-keyboard',
     area: 'game',
@@ -72,7 +74,13 @@ function moveSearchKey(rowDelta, columnDelta) {
 
 function pressSearchKey(key = SEARCH_KEY_ROWS[state.searchKeyboard.row][state.searchKeyboard.column]) {
   if (key === 'DONE') closeScreen();
-  else if (key === 'DELETE') typeSearchText(null);
+  else if (key === 'JUMP') {
+    state.searchKeyboard.jump = !state.searchKeyboard.jump;
+    renderSearchKeyboard();
+  } else if (state.searchKeyboard.jump && /^[A-Z0-9]$/.test(key)) {
+    jumpToLetter(key);
+    renderSearchKeyboard();
+  } else if (key === 'DELETE') typeSearchText(null);
   else if (key === 'CLEAR') typeSearchText('', { replace: true });
   else if (key === 'SPACE') typeSearchText(' ');
   else typeSearchText(key);
@@ -95,7 +103,7 @@ function renderSearchKeyboard() {
   const keyboard = state.searchKeyboard;
   if (!keyboard || !isScreenOpen('search-keyboard')) return;
   const head = screenNode('div', 'es-screen-head');
-  head.appendChild(screenNode('h2', 'es-screen-title', 'SEARCH'));
+  head.appendChild(screenNode('h2', 'es-screen-title', keyboard.jump ? 'JUMP TO' : 'SEARCH'));
   const field = screenNode('p', 'es-search-keyboard-text', `${el.searchInput.value.toUpperCase()}_`);
   field.setAttribute('aria-live', 'polite');
   head.appendChild(field);
@@ -105,10 +113,11 @@ function renderSearchKeyboard() {
   grid.setAttribute('role', 'grid');
   grid.setAttribute('aria-label', 'On-screen keyboard');
   SEARCH_KEY_ROWS.forEach((keys, rowIndex) => {
-    const row = screenNode('div', `es-search-keyboard-row${keys.length < 5 ? ' is-actions' : ''}`);
+    const row = screenNode('div', `es-search-keyboard-row${rowIndex === SEARCH_KEY_ROWS.length - 1 ? ' is-actions' : ''}`);
     row.setAttribute('role', 'row');
     keys.forEach((key, columnIndex) => {
-      const button = screenNode('button', 'es-search-key', key);
+      const button = screenNode('button', `es-search-key${key === 'JUMP' && keyboard.jump ? ' on' : ''}`,
+        key === 'JUMP' && keyboard.jump ? 'JUMP ON' : key);
       button.type = 'button';
       button.tabIndex = -1;
       button.dataset.key = key;

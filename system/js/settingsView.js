@@ -190,7 +190,7 @@ function resetSettingsLevel(level) {
       await loadSettings();
     }
     // Any setting may have changed: one representative key per reaction.
-    for (const key of ['emulatorjs.version', 'ui.fullscreenPrompt', 'preview.crt', 'collections.position']) afterSettingsChanged(key);
+    for (const key of ['emulatorjs.version', 'ui.fullscreenPrompt', 'preview.crt', 'collections.position', 'list.sort']) afterSettingsChanged(key);
   });
   return state.settingsSaveChain;
 }
@@ -296,6 +296,7 @@ function afterSettingsChanged(key) {
   // the screen that changed them closes).
   if (key.startsWith('preview.')) restartGamePreview();
   if (key.startsWith('collections.')) applyCarouselSettings();
+  if (key === 'list.sort') refreshList();
 }
 
 function appendSettingsDiagnostics(root) {

@@ -65,6 +65,11 @@ state—never ROM data or absolute filesystem paths.
   Forgotten (played, but not for 90 days). SETTINGS → COLLECTIONS switches
   cards off, moves them after the systems, and shows or hides empty ones
   (hidden by default until you have a Favorite or a play).
+- Sorts every list (SETTINGS → LIST, or **O**): the list's own order, name,
+  year, rating, last played, play count or play time; filters a card by
+  genre, players, developer, publisher, years or Favorites (**O** → LIST);
+  jumps to a letter (**Shift+letter**, or JUMP on the on-screen keyboard);
+  and offers SEARCH ALL GAMES when a search finds nothing on a system.
 - Offers **Surprise**, which selects a random current, launchable game without
   launching it or recording a play.
 
@@ -92,7 +97,7 @@ a gamepad):
 - **THIS GAME** — only the selected game, for the settings that support it.
 
 The settings are grouped in sections on the left: PREVIEWS, PLAYER, FRAMES,
-SHADERS, SAVES, EMULATORJS, INTERFACE, COLLECTIONS, LIBRARY DATA, LIBRARY HEALTH and
+SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA, LIBRARY HEALTH and
 RESET (PageUp/PageDown, or L1/R1). Up/Down select a row, Left/Right or
 Enter change it; with the mouse, click ◀ or ▶. The panel on the right
 explains the selected setting, says where its value comes from, and shows
@@ -480,7 +485,10 @@ generator. Their edges fade into the background.
 - Click a system arrow or press **Left/Right** to change systems (and
   collection cards).
 - Click a game or press **Up/Down** to change the selected game;
-  **PageUp/PageDown** move one page of the list.
+  **PageUp/PageDown** move one page of the list; **Shift+letter** jumps to
+  the next game starting with that letter.
+- **O** opens LIST in the GAME MENU: the sort and this card's filters.
+  Enter on an empty search result searches ALL GAMES.
 - Press **Enter** from launcher navigation to activate PLAY.
 - Press **/** to focus search. Arrow Left/Right keep normal caret behavior while
   the search field owns focus.
@@ -521,7 +529,7 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **Y / Triangle** (button 3): toggle Favorite
 - **L1 / R1** (buttons 4, 5): one page up/down the game list
 - **R2** (button 7): search with an on-screen keyboard (A types, X deletes,
-  Y adds a space, B or R2 closes it)
+  Y adds a space, JUMP jumps to a letter instead, B or R2 closes it)
 - **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):
   SETTINGS (LIBRARY HEALTH is one of its sections)
 - On the start screen: Up/Down choose, **A** confirms or enters. Browsers do

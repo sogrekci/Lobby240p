@@ -2,7 +2,7 @@
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
-`system/js/collectionCards.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
+`system/js/collectionCards.js`, `system/js/listView.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
@@ -62,16 +62,19 @@ the game panel only (`area: 'game'`); the system panel stays, inactive.
 
 R2 (or the help bar's SEARCH after gamepad input) opens a keyboard over the
 game panel so a gamepad alone can search: letters, digits, `-`, `'`, `.`
-and SPACE, DELETE, CLEAR, DONE. The D-pad chooses a key (between rows of
+and SPACE, DELETE, CLEAR, JUMP, DONE. The D-pad chooses a key (between rows of
 different lengths the column keeps its place), A types it, X deletes, Y
 adds a space, B / R2 / DONE close it and keep the text. The typed text
 goes into the search box and the sidebar, which stays lit
 (`liveSidebar`), filters as it changes. A physical keyboard types letters
 and digits too; with a mouse, click the keys (or use the search box).
+**JUMP** (JUMP ON) turns the letters and digits into the A–Z jump (see
+[The list](#the-list-sort-filters-az-search)) until it is pressed again.
 
 ### The GAME MENU
 
-G opens it for the selected game and closes it again. The header shows the box art, the name
+G opens it for the selected game and closes it again; O opens it on LIST
+(and closes it from there). The header shows the box art, the name
 with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
 (PgUp / PgDn, L1 / R1, or a click):
 
@@ -88,6 +91,12 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
 - **GAME INFO**: play time and plays, last played, the ROM file, the core
   and EmulatorJS version and source a launch would use, the BIOS, and the
   frame in use.
+- **LIST**: the sort and the card's filters (see
+  [The list](#the-list-sort-filters-az-search)). Without a selected game
+  (a filter or a search left nothing) the menu opens with LIST only and the
+  card's name in the header, so a filter can always be undone. When a
+  change moves the selection, the menu follows the new game
+  (`syncGameMenuGame`).
 
 - Opening one hides the system and game panels, dims the sidebar and makes
   it inactive (`#app-view.has-screen`), and stops the preview video and CRT
@@ -104,6 +113,34 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
   keyboard focus (`tabIndex = -1`), and Space's keyup is swallowed while a
   screen is open, so releasing Space never clicks what the mouse touched
   last (see [lessons-and-studies.md](lessons-and-studies.md)).
+
+## The list: sort, filters, A–Z, search
+
+`listView.js` arranges the card's games (`state.activeGames`, in the
+order the card loads them); `applySearch` (`systemView.js`) lists
+`listedGames()` and searches within them.
+
+- **Sort** (`list.sort`, one global setting; SETTINGS → LIST or the GAME
+  MENU's LIST): LIST ORDER keeps each list's own order (the gamelist's or
+  the scan's on a system card, the card's on a collection: LAST PLAYED by
+  recency …); NAME A–Z; YEAR oldest first; RATING, LAST PLAYED, PLAY COUNT
+  and PLAY TIME highest first. Games without a value go last, ties by name.
+- **Filters** (GENRE, PLAYERS, DEVELOPER, PUBLISHER, YEAR FROM, YEAR TO,
+  FAVORITES ONLY): each row offers ALL and the values the card's games have
+  (◀ ▶, Enter steps forward). They belong to the card
+  (`state.listFilters[cardId]`) and last for the session: another card is
+  not filtered, and returning finds them again. The sidebar title shows
+  `FILTERED · 12 / 166`; CLEAR FILTERS removes them. A year filter leaves
+  out games without a year.
+- **A–Z**: Shift+letter (plain letters stay shortcuts) and the on-screen
+  keyboard's JUMP select the next listed game, after the selected one and
+  wrapping, whose name starts with that letter (leading non-alphanumeric
+  characters are skipped); a digit finds any game starting with a digit.
+  Pressing it again walks through that letter's games.
+- **SEARCH ALL GAMES**: when a search finds nothing on a card other than ALL
+  GAMES, the list offers SEARCH ALL GAMES (a click, or Enter / A with
+  nothing selected), which opens ALL GAMES with the same query. On a
+  filtered card the message says the search ran on the filtered games.
 
 ## Shared state and generations
 
@@ -215,6 +252,8 @@ All three input methods call the same semantic operations (`input.js`).
 | CONTINUE from the newest compatible save | Space (tap) | L2 (6, tap) | CONTINUE |
 | Save picker of the selected game | hold Space 0.6 s, L | hold L2 0.6 s | ▼ next to CONTINUE |
 | GAME MENU of the selected game (toggle) | G | Select (8) | help bar |
+| LIST (the GAME MENU's sort and filters; toggle) | O | Select, then LIST | help bar |
+| Jump to a letter | Shift+letter | R2, JUMP, then the letter | R2 keyboard (JUMP) |
 | SETTINGS (toggle) | M | Start (9) | help bar, runtime badge |
 | LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | through SETTINGS |
 | Search | / (Esc clears, then leaves) | R2 (7): on-screen keyboard | the search box, help bar |
@@ -271,7 +310,7 @@ game (hold for the pause menu) and the pause menu. It shows keyboard or gamepad
 names depending on the last input used.
 
 Items that do something (PLAY, CONTINUE, SAVES, FAVORITE, SURPRISE,
-GAME MENU, SEARCH, SETTINGS, SECTION, LEVEL, BACK, …) are **buttons** for
+GAME MENU, LIST, SEARCH, SETTINGS, SECTION, LEVEL, BACK, …) are **buttons** for
 the mouse (`HELP_BAR_ACTIONS`, the same operations as their keys); direction
 hints are plain text. This is how a mouse reaches the functions whose
 sidebar buttons were removed. The buttons take no keyboard focus. CONTINUE

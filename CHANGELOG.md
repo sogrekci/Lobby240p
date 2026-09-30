@@ -10,6 +10,12 @@
   system, and PLAY, BIOS, settings and saves follow that system.
   SETTINGS → COLLECTIONS switches cards off, moves them after the systems
   and shows or hides empty ones.
+- Sorting (one global `list.sort`: the list's own order, name, year,
+  rating, last played, play count, play time) and filters per card for the
+  session (genre, players, developer, publisher, years, Favorites) in the
+  GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
+  on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
+  on a system.
 - SETTINGS is a screen over the right side: level tabs, sections, and a
   detail panel that explains each setting, says where its value comes from
   and shows a picture of frames and shaders. LIBRARY HEALTH is one of its

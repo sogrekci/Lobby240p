@@ -20,7 +20,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -481,6 +481,7 @@ function createHarness(options = {}) {
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
+    refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
@@ -1933,8 +1934,10 @@ function screenDetailText(harness) {
 function selectScreenRow(harness, pattern) {
   const index = screenRowTexts(harness).findIndex((text) => pattern.test(text));
   assert.ok(index >= 0, `${pattern}: ${screenRowTexts(harness).join(' | ')}`);
-  harness.api.state.settingsScreen.row = index;
-  harness.api.refreshSettingsScreen();
+  // The SETTINGS screen or the GAME MENU, whichever is open.
+  const screen = harness.api.state.settingsScreen || harness.api.state.gameMenu;
+  screen.row = index;
+  harness.api.refreshActiveScreen();
   return index;
 }
 
@@ -3281,7 +3284,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   let text = screenText(harness);
   assert.match(text, /Game ☆/);
   assert.match(text, /GAME MENU/);
-  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info']);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'list']);
   const cards = () => findNodes(harness.elements.get('es-screen'), hasClass('es-save-card'));
   assert.equal(cards().length, 2);
   assert.match(collectElementText(cards()[0]), /AUTOSAVE .* 4\.2\.3/, 'older states count as the reference version');
@@ -3318,7 +3321,8 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   assert.match(text, /EMULATORJS 4\.2\.3/);
   assert.match(text, /FRAME/);
 
-  // Back to SAVES and start from the remaining save.
+  // Past LIST, back to SAVES, and start from the remaining save.
+  key('PageDown');
   key('PageDown');
   key('Enter');
   assert.equal(harness.api.isScreenOpen(), false);
@@ -3326,7 +3330,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   assert.equal(query.get('state'), 'autosave');
 });
 
-test('G closes the GAME MENU, and it does not open without a selected game', async () => {
+test('G closes the GAME MENU, and without a selected game it opens on LIST only', async () => {
   const harness = await inlinePlayerHarness();
   await flushAsync();
   harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
@@ -3337,7 +3341,9 @@ test('G closes the GAME MENU, and it does not open without a selected game', asy
   harness.api.applySearch('no such game');
   harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
   await flushAsync();
-  assert.equal(harness.api.isScreenOpen(), false, 'no game is selected');
+  assert.equal(harness.api.isScreenOpen('game-menu'), true);
+  assert.deepEqual(screenSectionIds(harness), ['list']);
+  assert.match(screenText(harness), /LIST/);
 });
 
 test('a game without saves shows no CONTINUE and PLAY starts fresh', async () => {
@@ -3814,4 +3820,168 @@ test('L1/R1 and PgUp/PgDn move one visible page of rows and stop at the ends', a
   api.pageGameList(-1);
   api.pageGameList(-1);
   assert.equal(index(), 0, 'stops at the first row');
+});
+
+// ---------- Phase 7.2a: the list ----------
+
+function listGames() {
+  return {
+    A: [
+      game('Zeta', { romPath: '/games/roms/A/Zeta.zip', genre: 'Shooter', releaseDate: '19910101T000000', rating: '0.9', players: '2', developer: 'Irem' }),
+      game('alpha', { romPath: '/games/roms/A/alpha.zip', genre: 'Platform', releaseDate: '19880101T000000', rating: '0.5', players: '1', developer: 'Capcom' }),
+      game('Mu', { romPath: '/games/roms/A/Mu.zip', genre: 'Shooter' }),
+    ],
+    B: [game('Beta', { romPath: '/games/roms/B/Beta.zip', genre: 'Platform', releaseDate: '1995', rating: '0.7' })],
+  };
+}
+
+function listNames(harness) {
+  return harness.api.state.filteredGames.map((entry) => entry.name);
+}
+
+test('list.sort orders every list; LIST ORDER keeps the gamelist\'s and the card\'s own order', async () => {
+  const now = Date.now();
+  const harness = await collectionHarness({
+    games: listGames(),
+    libraryRecords: [
+      { systemId: 'A', romPath: '/games/roms/A/Mu.zip', playCount: 5, lastPlayed: now - 1000, playTime: 60 },
+      { systemId: 'A', romPath: '/games/roms/A/alpha.zip', playCount: 2, lastPlayed: now - 5000, playTime: 900 },
+    ],
+  });
+  assert.deepEqual(listNames(harness), ['Zeta', 'alpha', 'Mu'], 'LIST ORDER: the gamelist\'s order');
+  const expected = {
+    name: ['alpha', 'Mu', 'Zeta'],
+    year: ['alpha', 'Zeta', 'Mu'],
+    rating: ['Zeta', 'alpha', 'Mu'],
+    lastplayed: ['Mu', 'alpha', 'Zeta'],
+    playcount: ['Mu', 'alpha', 'Zeta'],
+    playtime: ['alpha', 'Mu', 'Zeta'],
+  };
+  for (const [sort, names] of Object.entries(expected)) {
+    assert.deepEqual([...harness.api.sortedGames(harness.api.state.activeGames, sort).map((entry) => entry.name)], names, sort);
+  }
+
+  // O opens LIST; the sort row changes the global setting and the list.
+  pressKey(harness, 'o');
+  assert.equal(harness.api.isScreenOpen('game-menu'), true);
+  assert.equal(harness.api.state.gameMenu.section, 'list');
+  assert.match(screenRowTexts(harness)[0], /^SORT ◀ LIST ORDER ▶/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.match(harness.settingsServer.text, /^global\.list\.sort=name$/m);
+  assert.deepEqual(listNames(harness), ['alpha', 'Mu', 'Zeta']);
+  pressKey(harness, 'o');
+  assert.equal(harness.api.isScreenOpen(), false, 'O closes LIST');
+
+  // On a card LIST ORDER is the card's order; NAME applies there too.
+  await openCard(harness, 'auto-lastplayed');
+  assert.deepEqual(listNames(harness), ['alpha', 'Mu'], 'the global NAME sort');
+  harness.api.state.settings.entries = harness.api.state.settings.entries.filter((entry) => entry.key !== 'list.sort');
+  await openCard(harness, 'auto-lastplayed');
+  assert.deepEqual(listNames(harness), ['Mu', 'alpha'], 'LIST ORDER: newest first');
+});
+
+test('LIST filters narrow the card for the session, show in the title and clear', async () => {
+  const harness = await collectionHarness({
+    games: listGames(),
+    favoriteKeys: [JSON.stringify(['A', '/games/roms/A/Mu.zip'])],
+  });
+  const title = () => harness.elements.get('es-sidebar-title').textContent;
+  pressKey(harness, 'o');
+  const genreRow = selectScreenRow(harness, /^GENRE/);
+  assert.match(screenRowTexts(harness)[genreRow], /◀ ALL ▶/);
+  pressKey(harness, 'ArrowRight'); // PLATFORM (values sorted), then SHOOTER
+  pressKey(harness, 'ArrowRight');
+  assert.match(screenRowTexts(harness)[genreRow], /◀ SHOOTER ▶/);
+  assert.deepEqual(listNames(harness), ['Zeta', 'Mu']);
+  assert.equal(title(), 'FILTERED · 2 / 3');
+  assert.match(screenText(harness), /LIST\s*1/, 'the LIST section counts the filters');
+
+  selectScreenRow(harness, /^YEAR FROM/);
+  pressKey(harness, 'ArrowRight');
+  assert.deepEqual(listNames(harness), ['Zeta'], 'a year filter leaves out games without a year');
+  assert.equal(harness.api.state.activeGame.name, 'Zeta');
+  assert.equal(harness.api.state.gameMenu.game.name, 'Zeta', 'the menu follows the selected game');
+
+  selectScreenRow(harness, /^FAVORITES ONLY/);
+  pressKey(harness, 'Enter');
+  assert.deepEqual(listNames(harness), []);
+  assert.equal(title(), 'FILTERED · 0 / 3');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /No games match the filters/);
+  assert.deepEqual(screenSectionIds(harness), ['list'], 'without a game only LIST remains');
+
+  // Filters belong to the card: another card is not filtered, and they are
+  // still here on return.
+  pressKey(harness, 'Escape');
+  await openCard(harness, 'B');
+  assert.deepEqual(listNames(harness), ['Beta']);
+  assert.equal(title(), '1 GAME');
+  await openCard(harness, 'A');
+  assert.equal(title(), 'FILTERED · 0 / 3');
+
+  pressKey(harness, 'g');
+  assert.deepEqual(screenSectionIds(harness), ['list']);
+  selectScreenRow(harness, /^CLEAR FILTERS/);
+  assert.match(screenRowTexts(harness).at(-1), /3 ON/);
+  pressKey(harness, 'Enter');
+  assert.deepEqual(listNames(harness), ['Zeta', 'alpha', 'Mu']);
+  assert.equal(title(), '3 GAMES');
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'list']);
+});
+
+test('Shift+letter and the keyboard\'s JUMP key jump through the games of a letter', async () => {
+  const harness = await collectionHarness({
+    games: { A: ['Axe', 'Bomb', 'Arrow', '1942', 'Ant'].map((name) => game(name, { romPath: `/games/roms/A/${name}.zip` })), B: [] },
+  });
+  const selected = () => harness.api.state.activeGame.name;
+  assert.equal(selected(), 'Axe');
+  pressKey(harness, 'A', { shiftKey: true });
+  assert.equal(selected(), 'Arrow', 'the next game with that letter');
+  pressKey(harness, 'A', { shiftKey: true });
+  assert.equal(selected(), 'Ant');
+  pressKey(harness, 'A', { shiftKey: true });
+  assert.equal(selected(), 'Axe', 'wraps around');
+  pressKey(harness, 'F', { shiftKey: true });
+  assert.equal(selected(), 'Axe', 'no game with F: nothing moves');
+  assert.deepEqual(harness.favoriteCalls, [], 'Shift+F is not the Favorite shortcut');
+
+  harness.api.openSearchKeyboard();
+  const keyboardKey = (label) => findNodes(harness.elements.get('es-screen'), (node) => node.dataset?.key === label)[0];
+  keyboardKey('JUMP').click();
+  assert.match(screenText(harness), /JUMP TO/);
+  keyboardKey('B').click();
+  assert.equal(selected(), 'Bomb');
+  keyboardKey('1').click();
+  assert.equal(selected(), '1942', 'a digit finds a game starting with a digit');
+  assert.equal(harness.elements.get('es-search-input').value, '', 'jumping types nothing');
+  keyboardKey('JUMP').click();
+  keyboardKey('B').click();
+  assert.equal(harness.elements.get('es-search-input').value, 'b', 'JUMP off: the keys type again');
+});
+
+test('a search that finds nothing on a system card runs on ALL GAMES', async () => {
+  const harness = await collectionHarness({ games: listGames() });
+  const input = harness.elements.get('es-search-input');
+  input.value = 'beta';
+  harness.api.applySearch('beta');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /No matching games/);
+  const action = findNodes(harness.elements.get('es-sidebar-list'), hasClass('es-sidebar-action'))[0];
+  assert.equal(action.textContent, 'SEARCH ALL GAMES');
+
+  harness.api.activateCurrentAction('keyboard'); // Enter with nothing selected
+  await flushAsync(12);
+  const { state } = harness.api;
+  assert.equal(state.systems[state.currentIndex].id, 'auto-allgames');
+  assert.equal(input.value, 'beta');
+  assert.deepEqual(listNames(harness), ['Beta']);
+  assert.equal(state.activeGame.name, 'Beta');
+
+  // On ALL GAMES itself there is nowhere further to search.
+  input.value = 'nothing';
+  harness.api.applySearch('nothing');
+  assert.equal(findNodes(harness.elements.get('es-sidebar-list'), hasClass('es-sidebar-action')).length, 0);
+
+  // With the card filtered, the message says the search ran on the filtered games.
+  harness.api.setListFilter('genre', 'Shooter');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /among the filtered ones/);
 });

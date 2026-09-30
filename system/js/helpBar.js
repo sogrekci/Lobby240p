@@ -23,7 +23,8 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY', { action: 'play' }],
       ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
       ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }], ['PGUP/PGDN', 'PAGE'],
-      ['G', 'GAME MENU', { action: 'gameMenu' }], ['/', 'SEARCH', { action: 'search' }], ['M', 'SETTINGS', { action: 'settings' }]],
+      ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],
+      ['M', 'SETTINGS', { action: 'settings' }]],
     gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY', { action: 'play' }],
       ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
       ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'PAGE'],
@@ -75,6 +76,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   favorite: () => screenCommand('favorite') || toggleFavoriteShortcut(),
   surprise: () => surpriseShortcut(),
   gameMenu: () => toggleGameMenu(),
+  list: () => toggleGameMenu('list'),
   // The search box for mouse and keyboard, the on-screen keyboard after
   // gamepad input.
   search: () => (helpBar.device === 'gamepad' ? openSearchKeyboard() : el.searchInput.focus()),

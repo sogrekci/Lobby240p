@@ -14,11 +14,22 @@ function validateSystemsPayload(payload) {
   return payload;
 }
 
+// Every game object knows the system folder it comes from: a collection
+// card (Phase 7.1) mixes systems, so the core, BIOS, settings and saves of a
+// game follow its own system (activeGameSystemId in appState.js).
+function stampGameSystem(entry, systemId) {
+  for (const game of entry?.games || []) {
+    if (game && typeof game === 'object' && !game.systemId) game.systemId = systemId;
+  }
+  return entry;
+}
+
 function loadSystemGames(systemId) {
-  if (state.cache[systemId]) return Promise.resolve(state.cache[systemId]);
+  if (state.cache[systemId]) return Promise.resolve(state.cache[systemId]).then((entry) => stampGameSystem(entry, systemId));
 
   const loadPromise = loadSystemGamesUncached(systemId).then(
     (entry) => {
+      stampGameSystem(entry, systemId);
       if (state.cache[systemId] === loadPromise) state.cache[systemId] = entry;
       return entry;
     },

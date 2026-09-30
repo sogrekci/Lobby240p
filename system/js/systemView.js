@@ -8,16 +8,16 @@ function isBiosReady(info, systemId) {
 }
 
 function updatePlayAvailability() {
-  const currentSystem = state.systems[state.currentIndex];
-  if (!currentSystem || !state.activeGame?.romPath) {
+  const systemId = activeGameSystemId();
+  if (!systemId || !state.activeGame?.romPath) {
     el.playBtn.disabled = true;
     return;
   }
-  const info = getSystemInfo(currentSystem.id);
+  const info = getSystemInfo(systemId);
   const runtimeBlocked = info.core
-    ? updateRuntimeBadge(currentSystem.id, info.core, state.activeGame.romPath)
+    ? updateRuntimeBadge(systemId, info.core, state.activeGame.romPath)
     : updateRuntimeBadge(null, null);
-  el.playBtn.disabled = !info.core || !isBiosReady(info, currentSystem.id) || !!runtimeBlocked;
+  el.playBtn.disabled = !info.core || !isBiosReady(info, systemId) || !!runtimeBlocked;
   renderSaveButtons();
 }
 
@@ -190,14 +190,7 @@ function renderSystem(index, options = {}) {
   // game list can reconcile it; ordinary system changes clear the old ROM.
   LobbyLibraryState.setSelection(sys.id, restore?.romPath || null);
 
-  state.biosSystemId = sys.id;
-  state.biosStatus = info.bios ? 'checking' : 'not-needed';
-  el.biosBadge.hidden = true;
-  if (info.bios) {
-    el.biosBadge.textContent = 'BIOS CHECK…';
-    el.biosBadge.hidden = false;
-  }
-  if (info.bios) checkBiosAvailability(sys.id, info, generation);
+  startBiosCheck(sys.id);
 
   applyThemeAssets(sys.id, info, generation);
 
@@ -217,6 +210,7 @@ function renderSystem(index, options = {}) {
 
 function displaySystemEntry(sys, entry, generation, restore = null) {
   if (!ownsSystemGeneration(generation, sys.id)) return;
+  stampGameSystem(entry, sys.id);
   if (entry.error) {
     displaySystemLoadFailure(sys, entry.error, generation, restore);
     return;
@@ -354,6 +348,44 @@ const BIOS_BADGE_TEXT = Object.freeze({
   unreadable: 'BIOS UNREADABLE',
 });
 
+// The BIOS state belongs to one system: the card's on a system card, the
+// selected game's when a game of another system is selected (a collection
+// card, Phase 7.1). Each check has its own generation, so a slower answer for
+// a system that is no longer shown is dropped.
+function startBiosCheck(systemId) {
+  const info = getSystemInfo(systemId);
+  const generation = ++state.biosGeneration;
+  state.biosSystemId = systemId;
+  state.biosStatus = info.bios ? 'checking' : 'not-needed';
+  state.biosFileName = null;
+  hideStatus('bios');
+  el.biosBadge.hidden = true;
+  el.biosBadge.title = '';
+  if (info.bios) {
+    el.biosBadge.textContent = 'BIOS CHECK…';
+    el.biosBadge.hidden = false;
+    checkBiosAvailability(systemId, info, generation);
+  }
+}
+
+// Discovery views and SURPRISE own no system until they navigate to one.
+function clearBiosCheck() {
+  ++state.biosGeneration;
+  state.biosSystemId = null;
+  state.biosStatus = 'unknown';
+  state.biosFileName = null;
+  el.biosBadge.hidden = true;
+}
+
+// A selected game of another system than the BIOS state's starts its check.
+function followGameBios(systemId) {
+  if (systemId && state.biosSystemId !== systemId) startBiosCheck(systemId);
+}
+
+function ownsBiosGeneration(generation, systemId) {
+  return generation === state.biosGeneration && state.biosSystemId === systemId;
+}
+
 // Asks the server's BIOS check (/api/bios?system=…) about the system's BIOS
 // file. A readable file is passed to EmulatorJS (under the name it really
 // has, in case only its capitals differ); the badge explains anything that
@@ -373,7 +405,7 @@ async function checkBiosAvailability(systemId, info, generation) {
   } catch (e) {
     checkFailed = true;
     available = false; // if the check fails, be cautious and do not send it
-    if (ownsSystemGeneration(generation, systemId)) {
+    if (ownsBiosGeneration(generation, systemId)) {
       if (state.statusScope !== 'system' && state.statusScope !== 'application') {
         showStatus('BIOS CHECK FAILED — BIOS WILL BE OMITTED FOR SAFETY.', { scope: 'bios' });
       }
@@ -381,7 +413,7 @@ async function checkBiosAvailability(systemId, info, generation) {
     }
   }
 
-  if (!ownsSystemGeneration(generation, systemId)) return available;
+  if (!ownsBiosGeneration(generation, systemId)) return available;
 
   state.biosStatus = available ? 'present' : 'absent';
   state.biosFileName = available ? (result.file.caseVariant || result.file.file) : null;

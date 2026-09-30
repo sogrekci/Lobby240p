@@ -110,7 +110,7 @@ tested (with the user's OK).
 
 **Steps:**
 
-- [ ] **7.1a Each game's own system** (no visible change). Today "the
+- [x] **7.1a Each game's own system** (no visible change). Today "the
   selected game's system" is taken from the carousel card everywhere: PLAY
   (core, BIOS, runtime, player settings), the BIOS and runtime badges, the
   settings context, saves, the GAME MENU, Favorite, frames, the preview.

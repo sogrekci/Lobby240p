@@ -35,15 +35,15 @@ async function toggleGameMenu() {
     return;
   }
   const game = state.activeGame;
-  const system = state.systems[state.currentIndex];
-  if (!game?.romPath || !system || state.discoveryMode) return;
+  const systemId = activeGameSystemId(game);
+  if (!game?.romPath || !systemId || state.discoveryMode) return;
   const context = settingsScreenContext();
   if (!context.gamePath) return;
   const menu = {
     level: 'game',
     context,
     game,
-    systemId: system.id,
+    systemId,
     section: newestCompatibleSave() || state.saves.states.length ? 'saves' : 'settings',
     row: 0,
     save: 0,

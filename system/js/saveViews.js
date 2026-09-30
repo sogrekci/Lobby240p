@@ -10,8 +10,8 @@ const savesClient = LobbySavesClient.create((...args) => fetch(...args));
 const SAVE_PICKER_COLUMNS = 3;
 
 function currentSaveGame(game = state.activeGame) {
-  const system = state.systems[state.currentIndex];
-  return system && game?.romPath ? { systemId: system.id, romPath: game.romPath } : null;
+  const systemId = activeGameSystemId(game);
+  return systemId && game?.romPath ? { systemId, romPath: game.romPath } : null;
 }
 
 function sameSaveGame(a, b) {
@@ -78,15 +78,15 @@ function renderSaveButtons() {
 
 function launchFromSave(stateId) {
   const game = state.activeGame;
-  const system = state.systems[state.currentIndex];
-  if (!game || !system || !stateId || el.playBtn.disabled) return;
+  const systemId = activeGameSystemId(game);
+  if (!game || !systemId || !stateId || el.playBtn.disabled) return;
   const entry = state.saves.states.find((candidate) => candidate.id === stateId);
   const runtime = selectedSaveRuntime();
   if (entry && runtime && !saveCompatibility(entry, runtime).compatible) {
     const made = saveCompatibility(entry, runtime).text;
     showStatus(`THIS SAVE WAS MADE WITH ${made.toUpperCase()} — IT MAY NOT LOAD WITH ${runtime.version}${runtime.core ? ` / ${runtime.core.toUpperCase()}` : ''}.`, { scope: 'saves' });
   }
-  launchGame(game, getSystemInfo(system.id), state.systemGeneration, { stateId });
+  launchGame(game, getSystemInfo(systemId), state.systemGeneration, { stateId });
 }
 
 // CONTINUE: the newest state that loads with the game's current EmulatorJS

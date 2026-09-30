@@ -150,7 +150,7 @@ async function showDiscoveryGames(mode) {
   state.filteredGames = [];
   el.searchInput.value = '';
   el.searchInput.disabled = true;
-  el.biosBadge.hidden = true;
+  clearBiosCheck();
   clearGamePanel();
 
   const records = libraryRecords();
@@ -261,7 +261,7 @@ async function surpriseMe(random = Math.random) {
   state.activeLoadSource = null;
   el.searchInput.value = '';
   el.searchInput.disabled = true;
-  el.biosBadge.hidden = true;
+  clearBiosCheck();
   el.sidebarTitle.textContent = 'SURPRISE';
   el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Shuffling the cartridges…</p>';
   clearGamePanel();

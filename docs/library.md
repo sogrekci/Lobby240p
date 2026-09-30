@@ -72,6 +72,12 @@ Parsed fields: `path`, `name` (the file name when missing), `desc`, `image`,
 resolve against `/games/roms/<id>/`; home-relative paths (`~/…`) are
 dropped.
 
+Every loaded game also carries `systemId`, the folder it was loaded from
+(`stampGameSystem`, set once and never overwritten). A game's core, BIOS,
+runtime, settings, saves and Favorite follow this id, not the carousel
+card, so a card that mixes systems (the collections of Phase 7.1) needs
+nothing else; see [launcher.md](launcher.md#the-selected-games-system).
+
 ### Raw paths and URLs
 
 A ROM or media path exists in two forms, and mixing them was a real bug

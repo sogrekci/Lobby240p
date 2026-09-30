@@ -73,15 +73,16 @@ function visibleSettingsSections(level, context) {
 
 // ---------- opening, closing, commands ----------
 
+// THIS SYSTEM is the selected game's system (on a system card, the card).
 function settingsScreenContext() {
-  const system = state.systems[state.currentIndex] || null;
+  const systemId = activeGameSystemId();
   const romPath = state.activeGame?.romPath || null;
   return {
-    systemId: system?.id || null,
-    systemLabel: system ? getSystemInfo(system.id).label : null,
-    gamePath: system && romPath ? LobbySettingsSchema.gamePathFor(system.id, romPath) : null,
+    systemId,
+    systemLabel: systemId ? getSystemInfo(systemId).label : null,
+    gamePath: systemId && romPath ? LobbySettingsSchema.gamePathFor(systemId, romPath) : null,
     gameName: state.activeGame?.name || null,
-    romPath: system ? romPath : null,
+    romPath: systemId ? romPath : null,
   };
 }
 

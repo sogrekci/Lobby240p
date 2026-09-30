@@ -12,6 +12,8 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   const currentSystem = state.systems[state.currentIndex];
   if (!game.romPath || state.activeGame !== game || !currentSystem) return;
   if (!ownsSystemGeneration(systemGeneration, currentSystem.id)) return;
+  // The card owns the generation; the game brings its own system.
+  const systemId = activeGameSystemId(game);
   if (!info.core) {
     showStatus('CORE NOT SUPPORTED — THIS SYSTEM CANNOT BE LAUNCHED.', { scope: 'system' });
     return;
@@ -19,8 +21,8 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // For a mapped BIOS, "checking" is not the same as "absent". PLAY is gated
   // in the UI so that awaiting does not lose user activation (popup
   // permission); this guard also blocks programmatic/stale handler calls.
-  if (!isBiosReady(info, currentSystem.id)) return;
-  const runtime = resolveLaunchRuntime(currentSystem.id, info.core, game.romPath);
+  if (!isBiosReady(info, systemId)) return;
+  const runtime = resolveLaunchRuntime(systemId, info.core, game.romPath);
   if (runtime.blocked) {
     showStatus(runtime.blocked.message, { scope: 'system' });
     return;
@@ -31,7 +33,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   const gameId = LobbyGameIdentity.createGameId(info.core, game.romPath);
   const params = new URLSearchParams({
     core: info.core,
-    system: currentSystem.id,
+    system: systemId,
     rom: game.romPath,
     name: game.name,
     gameId: String(gameId),
@@ -45,10 +47,10 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,
   // but an invalid/404 URL makes it report "Network Error" and hang forever
   // (verified in emulator.js).
-  if (info.bios && state.biosStatus === 'present') params.set('bios', `/games/bios/${state.biosFileName || info.bios.file}`);
+  if (info.bios && state.biosSystemId === systemId && state.biosStatus === 'present') params.set('bios', `/games/bios/${state.biosFileName || info.bios.file}`);
 
   // Presentation settings (settingsSchema.js, player.*).
-  const setting = (key) => effectiveSetting(key, currentSystem.id, game.romPath);
+  const setting = (key) => effectiveSetting(key, systemId, game.romPath);
   const inline = setting('player.mode') !== 'popup';
   const fullscreen = setting('player.fullscreenOnLaunch') === true;
   params.set('host', inline ? 'inline' : 'popup');
@@ -59,7 +61,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
 
   // A console frame may need the core to draw the game to match its picture
   // (the DS screens with the hinge gap between them).
-  const consoleFrame = inline && setting('player.frame') === 'console' ? installedConsoleFrame(currentSystem.id, game.romPath) : null;
+  const consoleFrame = inline && setting('player.frame') === 'console' ? installedConsoleFrame(systemId, game.romPath) : null;
   for (const [key, value] of Object.entries(consoleFrame?.frame.coreOptions || {})) {
     params.append('coreopt', `${key}=${value}`);
   }
@@ -69,9 +71,9 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     clearPlayerPoll();
     state.playerWindow = null;
     state.playerOpen = true;
-    recordLaunch(currentSystem.id, game.romPath);
+    recordLaunch(systemId, game.romPath);
     openInlinePlayer(`player.html?${params.toString()}`, {
-      systemId: currentSystem.id,
+      systemId,
       romPath: game.romPath,
       layout: setting('player.layout'),
       frame: setting('player.frame'),
@@ -97,7 +99,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     return;
   }
 
-  recordLaunch(currentSystem.id, game.romPath);
+  recordLaunch(systemId, game.romPath);
 
   hideStatus('popup');
   clearPlayerPoll();

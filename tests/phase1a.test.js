@@ -492,6 +492,7 @@ function createHarness(options = {}) {
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
+    activeGameSystemId, settingsScreenContext, stampGameSystem,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, stepDiscoveryView, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
@@ -797,6 +798,120 @@ test('a stale BIOS response cannot mutate the active system BIOS state or badge'
   await flushAsync();
   assert.equal(harness.api.state.biosStatus, 'absent');
   assert.equal(harness.elements.get('es-bios-badge').hidden, false);
+});
+
+test('loaded games carry their system, and a system card resolves every game to itself', async () => {
+  const selected = game('Game', { romPath: '/games/roms/A/Game.zip' });
+  const harness = createHarness({ infoFor: (id) => ({ label: id, core: id.toLowerCase(), bios: null }) });
+  const { api } = harness;
+  api.state.systems = [{ id: 'A', hasGamelist: true }, { id: 'B', hasGamelist: true }];
+  api.state.cache.A = { games: [selected], source: 'gamelist', error: null };
+  assert.equal(api.activeGameSystemId(), 'A', 'without a game: the card');
+  api.renderSystem(0);
+  await flushAsync();
+
+  assert.equal(selected.systemId, 'A');
+  assert.equal(api.state.activeGame, selected);
+  assert.equal(api.activeGameSystemId(), 'A');
+  assert.equal(api.settingsScreenContext().systemId, 'A');
+  assert.equal(api.state.saves.game.systemId, 'A');
+
+  // A stamp is never overwritten: a game keeps the system it came from.
+  const entry = { games: [game('Other', { systemId: 'B' }), game('Plain')] };
+  api.stampGameSystem(entry, 'A');
+  assert.deepEqual(entry.games.map((candidate) => candidate.systemId), ['B', 'A']);
+  api.state.cache.B = { games: [game('Late')], source: 'gamelist', error: null };
+  const loaded = await api.loadSystemGames('B');
+  assert.equal(loaded.games[0].systemId, 'B');
+});
+
+test('a game of another system than its card uses its own system for PLAY, BIOS, Favorite, settings and saves', async () => {
+  const bBios = deferred();
+  const own = game('Own', { romPath: '/games/roms/A/Own.zip' });
+  const guest = game('Guest', { romPath: '/games/roms/B/Guest.zip', systemId: 'B' });
+  const biosUrls = [];
+  const harness = createHarness({
+    infoFor: (id) => (id === 'B'
+      ? { label: 'B', core: 'bcore', bios: { file: 'b.zip', required: true } }
+      : { label: id, core: 'acore', bios: null }),
+    fetch: async (url) => {
+      if (url.startsWith('/api/bios')) {
+        biosUrls.push(url);
+        return bBios.promise;
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+  });
+  const { api } = harness;
+  api.state.systems = [{ id: 'A', hasGamelist: true }, { id: 'B', hasGamelist: true }];
+  api.state.cache.A = { games: [own, guest], source: 'gamelist', error: null };
+  api.renderSystem(0);
+  await flushAsync();
+  assert.equal(api.state.activeGame, own);
+  assert.equal(api.state.biosStatus, 'not-needed');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, true);
+
+  api.selectGame(guest, api.state.systemGeneration);
+  assert.equal(api.activeGameSystemId(), 'B');
+  assert.equal(api.state.biosSystemId, 'B');
+  assert.equal(api.state.biosStatus, 'checking');
+  assert.deepEqual(biosUrls, ['/api/bios?system=B']);
+  assert.equal(harness.elements.get('es-bios-badge').textContent, 'BIOS CHECK…');
+  assert.equal(harness.elements.get('es-play-btn').disabled, true, 'the game\'s own BIOS gates PLAY');
+  assert.deepEqual(harness.libraryStateCalls.at(-1), { systemId: 'A', romPath: guest.romPath }, 'the remembered selection is the card\'s');
+
+  bBios.resolve(biosAnswer('b.zip'));
+  await flushAsync();
+  assert.equal(api.state.biosStatus, 'present');
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+  const query = launchQuery(harness);
+  assert.equal(query.get('system'), 'B');
+  assert.equal(query.get('core'), 'bcore');
+  assert.equal(query.get('bios'), '/games/bios/b.zip');
+  assert.deepEqual(harness.playHistoryCalls.at(-1), { systemId: 'B', romPath: guest.romPath });
+
+  harness.elements.get('es-favorite-btn').click();
+  assert.deepEqual(harness.favoriteCalls.at(-1), { systemId: 'B', romPath: guest.romPath, favorite: true });
+  assert.equal(api.settingsScreenContext().systemId, 'B');
+  assert.equal(api.settingsScreenContext().gamePath, 'Guest.zip');
+  assert.equal(api.state.saves.game.systemId, 'B');
+  assert.ok(harness.savesServer.requests.some((request) => request.url.includes('system=B')));
+
+  // Back on a game of the card's system, the BIOS state follows it again and
+  // a late answer for B changes nothing.
+  api.selectGame(own, api.state.systemGeneration);
+  assert.equal(api.state.biosSystemId, 'A');
+  assert.equal(api.state.biosStatus, 'not-needed');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, true);
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+});
+
+test('a BIOS answer for a game no longer selected is dropped', async () => {
+  const answers = { B: deferred(), C: deferred() };
+  const b = game('B game', { romPath: '/games/roms/B/B.zip', systemId: 'B' });
+  const c = game('C game', { romPath: '/games/roms/C/C.zip', systemId: 'C' });
+  const harness = createHarness({
+    infoFor: (id) => ({ label: id, core: id.toLowerCase(), bios: { file: `${id}.zip`, required: true } }),
+    fetch: async (url) => (url.startsWith('/api/bios')
+      ? answers[url.slice(-1)].promise
+      : { ok: false, status: 404, json: async () => ({}) }),
+  });
+  const { api } = harness;
+  api.state.systems = [{ id: 'A', hasGamelist: true }];
+  api.state.cache.A = { games: [b, c], source: 'gamelist', error: null };
+  api.renderSystem(0);
+  await flushAsync();
+  api.selectGame(b, api.state.systemGeneration);
+  api.selectGame(c, api.state.systemGeneration);
+  answers.B.resolve(biosAnswer('B.zip'));
+  await flushAsync();
+  assert.equal(api.state.biosSystemId, 'C');
+  assert.equal(api.state.biosStatus, 'checking');
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  answers.C.resolve(biosAnswer('C.zip', { present: false }));
+  await flushAsync();
+  assert.equal(api.state.biosStatus, 'absent');
+  assert.equal(harness.elements.get('es-bios-badge').textContent, '⚠ REQUIRED BIOS MISSING');
 });
 
 test('one named popup owns one close poll across repeated launches', () => {

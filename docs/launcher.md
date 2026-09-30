@@ -111,7 +111,10 @@ proves it still owns the screen before it writes to it:
 
 - `state.systemGeneration` increments on every system change or view
   change; `ownsSystemGeneration(generation, systemId)` guards results for a
-  system (games, BIOS badge, logos, views).
+  card (games, logos, views).
+- `state.biosGeneration` increments on every BIOS check; a check's answer
+  is used only while its system is still the BIOS state's
+  (`ownsBiosGeneration`).
 - `state.mediaGeneration` increments on every selection; `ownsMediaGeneration`
   guards video and image callbacks, so a slow video of the previous game
   never appears over the next one.
@@ -151,6 +154,25 @@ and the buttons, and starts the preview:
   turns the sound on (a hint says so).
 - `preview.crt` layers the CRT effect over the video (below).
 - Meta chips: rating (stars), release year, players, genre.
+
+## The selected game's system
+
+The carousel card and the selected game's system are two things: on a
+system card they are the same, but a collection card (Phase 7.1) lists
+games of many systems. `activeGameSystemId(game)` (`appState.js`) gives
+the game's own system (`game.systemId`, see
+[library.md](library.md#game-lists)), or the card when there is no game.
+Everything about the game uses it: PLAY (core, BIOS, runtime, player
+settings, the console frame, play history), the runtime badge, Favorite,
+the preview settings, the save lists and CONTINUE, the GAME MENU and the
+THIS SYSTEM level of SETTINGS. The card keeps what belongs to the card:
+the logo, the game list, the generation and the remembered selection.
+
+The BIOS state belongs to one system at a time (`state.biosSystemId`).
+Opening a card checks the card's system (`startBiosCheck`); selecting a
+game of another system starts that system's check (`followGameBios`), and
+PLAY waits for it. Discovery views and SURPRISE clear it until they reach
+a card (`clearBiosCheck`).
 
 ## Launching
 

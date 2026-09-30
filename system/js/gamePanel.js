@@ -16,7 +16,7 @@ function updateFavoriteButton(game, systemGeneration = state.systemGeneration) {
       !ownsSystemGeneration(systemGeneration, currentSystem.id)) return;
   let favorite = false;
   try {
-    favorite = LobbyLibraryState.isFavorite(currentSystem.id, game.romPath);
+    favorite = LobbyLibraryState.isFavorite(activeGameSystemId(game), game.romPath);
   } catch (error) {
     favorite = false;
   }
@@ -52,7 +52,7 @@ function toggleActiveFavorite() {
 
   let favorite = null;
   try {
-    favorite = LobbyLibraryState.toggleFavorite(currentSystem.id, game.romPath);
+    favorite = LobbyLibraryState.toggleFavorite(activeGameSystemId(game), game.romPath);
   } catch (error) {
     favorite = null;
   }
@@ -196,9 +196,9 @@ function startGamePreview(game, mediaGeneration, systemId) {
 // with the current preview settings, without reloading anything else.
 function restartGamePreview() {
   const game = state.activeGame;
-  const system = state.systems[state.currentIndex];
-  if (!game || !system || state.playerOpen) return;
-  startGamePreview(game, resetGameMedia(), system.id);
+  const systemId = activeGameSystemId(game);
+  if (!game || !systemId || state.playerOpen) return;
+  startGamePreview(game, resetGameMedia(), systemId);
 }
 
 // Stops the preview (video, sound, CRT effect) and releases the video's
@@ -222,20 +222,23 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   if (!state.filteredGames.includes(game)) return;
 
   state.activeGame = game;
+  const systemId = activeGameSystemId(game);
   const mediaGeneration = resetGameMedia();
+  // The remembered selection is the carousel's: the card and its game.
   LobbyLibraryState.setSelection(currentSystem.id, game.romPath);
   updateFavoriteButton(game, systemGeneration);
 
   // A sidebar view (e.g. SETTINGS) may own the list while the game stays shown.
   if (!state.discoveryMode) setActiveListRow(state.filteredGames.indexOf(game));
 
-  startGamePreview(game, mediaGeneration, currentSystem.id);
+  followGameBios(systemId);
+  startGamePreview(game, mediaGeneration, systemId);
 
   el.gameTitle.textContent = game.name;
   el.gameTitle.setAttribute('title', game.name);
   el.gameDesc.textContent = game.desc || 'No description available.';
 
-  const info = getSystemInfo(state.systems[state.currentIndex].id);
+  const info = getSystemInfo(systemId);
   const items = [
     ['Rating', `<span class="stars">${ratingToStars(game.rating)}</span>`],
     ['Released', escapeHtml(formatYear(game.releaseDate))],

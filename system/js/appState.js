@@ -31,6 +31,7 @@ const state = {
   playerWindow: null,
   playerPollId: null,
   biosSystemId: null,
+  biosGeneration: 0,
   biosStatus: 'unknown', // unknown/checking/present/absent/not-needed
   biosFileName: null, // the BIOS file's real name in games/bios/ when present
   initializationGeneration: 0,
@@ -208,6 +209,15 @@ async function readJsonResponse(response, label) {
 function ownsSystemGeneration(generation, systemId) {
   const currentSystem = state.systems[state.currentIndex];
   return generation === state.systemGeneration && currentSystem?.id === systemId;
+}
+
+// The system folder of a game (default: the selected one). On a system card
+// it is the card; on a collection card each game brings its own (stamped when
+// its system's games load, see libraryData.js). The card still owns the
+// async generation; everything about the game itself (core, BIOS, runtime,
+// settings, saves, Favorite, frame, preview) follows this.
+function activeGameSystemId(game = state.activeGame) {
+  return game?.systemId || state.systems[state.currentIndex]?.id || null;
 }
 
 function ownsMediaGeneration(generation, game) {

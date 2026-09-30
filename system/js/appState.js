@@ -7,14 +7,6 @@
 
 const EXISTS_CHUNK = 300;
 const THEME_DATA_BASE = 'themes/default/systems_data';
-const RECENT_GAME_LIMIT = 12;
-const DISCOVERY_MODES = Object.freeze({
-  recent: { label: 'RECENT', ariaLabel: 'Recently played games' },
-  favorites: { label: 'FAVORITES', ariaLabel: 'Favorite games' },
-  'most-played': { label: 'MOST PLAYED', ariaLabel: 'Most played games' },
-  'never-played': { label: 'NEVER PLAYED', ariaLabel: 'Never played games' },
-  forgotten: { label: 'FORGOTTEN', ariaLabel: 'Forgotten games' },
-});
 
 const state = {
   systems: [],       // [{id, hasGamelist}]
@@ -33,6 +25,7 @@ const state = {
   playerPollId: null,
   biosSystemId: null,
   biosGeneration: 0,
+  biosResults: {}, // systemId -> BIOS check result, for the current card visit
   biosStatus: 'unknown', // unknown/checking/present/absent/not-needed
   biosFileName: null, // the BIOS file's real name in games/bios/ when present
   initializationGeneration: 0,
@@ -41,9 +34,9 @@ const state = {
   statusScope: null,
   activeLoadSource: null,
   activeEmptyMessage: 'No games found for this system.',
-  discoveryMode: null,
-  discoveryEntries: [],
-  activeDiscoveryIndex: -1,
+  // True once init() built the carousel with the collection cards, which it
+  // then rebuilds as settings, Favorites and history change (collectionCards.js).
+  collectionCarousel: false,
   activationSource: null,
   gamepadNavigation: null,
   // Client copy of settings/lobby240p.conf (see settingsView.js). Entries use
@@ -69,30 +62,12 @@ const state = {
   frames: { loaded: false, manifest: null, pack: null, installed: [], complete: false, totalBytes: 0, job: null },
 };
 
-// RECENT was the first cross-system library view. Retain its read-only state
-// names for the focused regression harness while one discovery owner now backs
-// every mode.
-Object.defineProperties(state, {
-  recentMode: { get() { return this.discoveryMode === 'recent'; } },
-  recentEntries: { get() { return this.discoveryEntries; } },
-  activeRecentIndex: {
-    get() { return this.activeDiscoveryIndex; },
-    set(value) { this.activeDiscoveryIndex = value; },
-  },
-});
-
 const el = {
   arrowLeft: document.getElementById('arrow-left'),
   arrowRight: document.getElementById('arrow-right'),
 
   sidebarTitle: document.getElementById('es-sidebar-title'),
   searchInput: document.getElementById('es-search-input'),
-  recentBtn: document.getElementById('es-recent-btn'),
-  favoritesBtn: document.getElementById('es-favorites-btn'),
-  mostPlayedBtn: document.getElementById('es-most-played-btn'),
-  neverPlayedBtn: document.getElementById('es-never-played-btn'),
-  forgottenBtn: document.getElementById('es-forgotten-btn'),
-  surpriseBtn: document.getElementById('es-surprise-btn'),
   sidebarList: document.getElementById('es-sidebar-list'),
 
   systemLogo: document.getElementById('es-system-logo'),
@@ -140,14 +115,6 @@ const el = {
   playerDialogGameOnly: document.getElementById('es-player-dialog-game-only'),
   playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };
-
-const discoveryButtons = Object.freeze({
-  recent: el.recentBtn,
-  favorites: el.favoritesBtn,
-  'most-played': el.mostPlayedBtn,
-  'never-played': el.neverPlayedBtn,
-  forgotten: el.forgottenBtn,
-});
 
 function hideStatus(scope = null) {
   if (scope && state.statusScope !== scope) return;

@@ -23,7 +23,7 @@ function openSearchKeyboard() {
     closeScreen();
     return;
   }
-  if (state.discoveryMode || state.systems.length === 0 || isLauncherInputBlocked()) return;
+  if (state.systems.length === 0 || isLauncherInputBlocked()) return;
   const keyboard = { row: 0, column: 0 };
   state.searchKeyboard = keyboard;
   const typing = Object.fromEntries(SEARCH_KEY_ROWS.slice(0, 3).flat()

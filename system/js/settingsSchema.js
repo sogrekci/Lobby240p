@@ -20,7 +20,7 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface', 'collections']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // labels: optional display names for enum values
@@ -234,6 +234,80 @@
       category: 'interface',
       label: 'Language',
       help: 'Interface language.',
+    },
+    {
+      key: 'collections.show.allgames',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'All Games card',
+      help: 'Show the ALL GAMES card in the system carousel: every game of the systems that can be played.',
+    },
+    {
+      key: 'collections.show.favorites',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'Favorites card',
+      help: 'Show the FAVORITES card in the system carousel: your Favorite games.',
+    },
+    {
+      key: 'collections.show.lastplayed',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'Last Played card',
+      help: 'Show the LAST PLAYED card in the system carousel: the 50 games played most recently.',
+    },
+    {
+      key: 'collections.show.mostplayed',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'Most Played card',
+      help: 'Show the MOST PLAYED card in the system carousel: games by how often they were played.',
+    },
+    {
+      key: 'collections.show.neverplayed',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'Never Played card',
+      help: 'Show the NEVER PLAYED card in the system carousel: games never launched.',
+    },
+    {
+      key: 'collections.show.forgotten',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'Forgotten card',
+      help: 'Show the FORGOTTEN card in the system carousel: games not played for 90 days.',
+    },
+    {
+      key: 'collections.position',
+      type: 'enum',
+      values: ['start', 'end'],
+      labels: { start: 'BEFORE THE SYSTEMS', end: 'AFTER THE SYSTEMS' },
+      default: 'start',
+      levels: ['global'],
+      category: 'collections',
+      label: 'Card position',
+      help: 'Where the collection cards stand in the system carousel.',
+    },
+    {
+      key: 'collections.hideEmpty',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'collections',
+      label: 'Hide empty cards',
+      help: 'Leave out a card with no games yet (no Favorites, nothing played). NEVER PLAYED shows while there are games.',
     },
   ].map((definition) => Object.freeze({
     ejs: null,

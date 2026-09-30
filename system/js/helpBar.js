@@ -1,6 +1,5 @@
 // Help bar: a thin strip at the bottom of the window listing the controls of
-// the current screen (start screen, launcher, views, screens, game, pause
-// menu), with keyboard or gamepad names depending on the last input used.
+// the current screen (start screen, launcher, screens, game, pause menu), with keyboard or gamepad names depending on the last input used.
 // Items that do something are buttons for the mouse (direction hints are
 // not), so every function stays reachable without a keyboard or gamepad.
 // ui.helpBar=false hides it. The context is derived from the DOM and state,
@@ -23,16 +22,12 @@ const HELP_BAR_TEXT = Object.freeze({
   launcher: {
     keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY', { action: 'play' }],
       ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
-      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }], ['PGUP/PGDN', 'VIEWS', { action: 'views' }],
+      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }], ['PGUP/PGDN', 'PAGE'],
       ['G', 'GAME MENU', { action: 'gameMenu' }], ['/', 'SEARCH', { action: 'search' }], ['M', 'SETTINGS', { action: 'settings' }]],
     gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY', { action: 'play' }],
       ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
-      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'VIEWS', { action: 'views' }],
+      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'PAGE'],
       ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
-  },
-  view: {
-    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'GO', { action: 'go' }], ['PGUP/PGDN', 'VIEWS', { action: 'views' }], ['ESC', 'BACK', { action: 'back' }]],
-    gamepad: [['↑↓', 'SELECT'], ['A', 'GO', { action: 'go' }], ['L1/R1', 'VIEWS', { action: 'views' }], ['B', 'BACK', { action: 'back' }]],
   },
   health: {
     keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }],
@@ -79,14 +74,12 @@ const HELP_BAR_ACTIONS = Object.freeze({
   saves: () => toggleSavePicker(),
   favorite: () => screenCommand('favorite') || toggleFavoriteShortcut(),
   surprise: () => surpriseShortcut(),
-  views: () => stepDiscoveryView(1),
   gameMenu: () => toggleGameMenu(),
   // The search box for mouse and keyboard, the on-screen keyboard after
   // gamepad input.
   search: () => (helpBar.device === 'gamepad' ? openSearchKeyboard() : el.searchInput.focus()),
   settings: () => toggleSettingsShortcut(),
-  go: () => activateCurrentAction('mouse'),
-  back: () => screenCommand('back') || backNavigation(),
+  back: () => screenCommand('back'),
   primary: () => screenCommand('primary'),
   section: () => screenCommand('nextSection'),
   level: () => screenCommand('level', 1),
@@ -127,7 +120,6 @@ function helpBarContext() {
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';
   if (isScreenOpen('search-keyboard')) return 'search-keyboard';
-  if (state.discoveryMode) return 'view';
   return 'launcher';
 }
 

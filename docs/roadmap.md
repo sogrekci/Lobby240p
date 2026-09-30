@@ -137,7 +137,7 @@ tested (with the user's OK).
   and badges name the system by its folder id (`PSX`); a card's list is
   derived again on every visit (not cached); without a remembered card
   the start opens the first real system, not ALL GAMES.
-- [ ] **7.1c Clean-up and settings.** The sidebar discovery buttons
+- [x] **7.1c Clean-up and settings.** The sidebar discovery buttons
   (RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE) go:
   the sidebar keeps title, search and list. SURPRISE stays on X / R and in
   the help bar. L1/R1 · PgUp/PgDn become "page through the list" (decision

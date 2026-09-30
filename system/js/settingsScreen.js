@@ -46,6 +46,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'saves', label: 'SAVES' },
   { id: 'emulatorjs', label: 'EMULATORJS', actions: (level, context) => runtimeInstallRows(level, context) },
   { id: 'interface', label: 'INTERFACE' },
+  { id: 'collections', label: 'COLLECTIONS' },
   { id: 'library-data', label: 'LIBRARY DATA', actions: (level) => (level === 'global' && libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []) },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
   { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },

@@ -3,7 +3,7 @@
 **Covers:** `system/data/bios.json`, `system/biosCheck.js`,
 `system/zipReader.js`, `GET /api/bios`, the BIOS badge in
 `system/js/systemView.js`, the BIOS section of Library Health
-(`system/js/discoveryViews.js`, `system/js/libraryDiagnostics.js`).
+(`system/js/libraryHealth.js`, `system/js/libraryDiagnostics.js`).
 **Related:** [library.md](library.md), [server-and-api.md](server-and-api.md).
 
 ## What a BIOS is here

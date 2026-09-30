@@ -50,7 +50,7 @@ async function init() {
     state.reservedFolders = all.filter((system) => isReservedCardId(system.id)).map((system) => system.id);
     state.detectedSystems = all.filter((system) => !isReservedCardId(system.id));
     const systems = state.detectedSystems.filter((system) => system.hasGames);
-    state.systems = systems.length ? [...collectionCardEntries(), ...systems] : [];
+    state.systems = systems;
     if (state.systems.length === 0) {
       el.sidebarTitle.textContent = '0 GAMES';
       el.sidebarList.innerHTML = '<p class="es-sidebar-hint">The ROM shelves are empty.</p>';
@@ -59,11 +59,20 @@ async function init() {
 
     // Theme metadata is optional; loadSystemLabels silently falls back to the
     // default label on its own.
-    await Promise.all([loadSystemLabels(state.systems.map((system) => system.id)), loadBiosManifest()]);
+    registerCollectionCardLabels();
+    await Promise.all([
+      loadSystemLabels([...COLLECTION_CARDS.map((card) => card.id), ...systems.map((system) => system.id)]),
+      loadBiosManifest(),
+    ]);
     await settingsReady;
     await libraryStateReady;
     await runtimeReady;
     if (initializationGeneration !== state.initializationGeneration) return;
+
+    // The collection cards join the systems as the settings and the library
+    // state say (collectionCards.js).
+    state.systems = buildCarousel(systems);
+    state.collectionCarousel = true;
 
     el.arrowLeft.disabled = false;
     el.arrowRight.disabled = false;
@@ -100,10 +109,12 @@ async function init() {
   }
 }
 
+// ◀ ▶: the carousel is rebuilt first, so a card that became empty (or
+// filled) since the last step is left out (or shown).
 function stepSystem(delta) {
   const len = state.systems.length;
   if (len === 0) return;
-  renderSystem((state.currentIndex + delta + len) % len);
+  renderSystem(state.collectionCarousel ? stepCarousel(delta) : (state.currentIndex + delta + len) % len);
 }
 
 function setActiveListRow(index) {
@@ -120,10 +131,10 @@ function setActiveListRow(index) {
 }
 
 // tag: the game's source system on a collection card.
-function createGameRow(text, index, mode, onActivate, tag = null) {
+function createGameRow(text, index, onActivate, tag = null) {
   const row = document.createElement('div');
-  row.className = mode === 'game' ? 'es-game-row' : 'es-game-row es-discovery-row';
-  row.id = `es-${mode}-option-${state.systemGeneration}-${index}`;
+  row.className = 'es-game-row';
+  row.id = `es-game-option-${state.systemGeneration}-${index}`;
   row.setAttribute('role', 'option');
   row.setAttribute('aria-selected', 'false');
   row.setAttribute('tabindex', '-1');
@@ -148,16 +159,6 @@ function createGameRow(text, index, mode, onActivate, tag = null) {
 }
 
 function moveGameSelection(delta) {
-  if (state.discoveryMode) {
-    if (state.discoveryEntries.length === 0) return;
-    const currentIdx = state.activeDiscoveryIndex < 0 ? 0 : state.activeDiscoveryIndex;
-    const nextIdx = Math.max(0, Math.min(state.discoveryEntries.length - 1, currentIdx + delta));
-    state.activeDiscoveryIndex = nextIdx;
-    setActiveListRow(nextIdx);
-    el.sidebarList.children[nextIdx]?.scrollIntoView({ block: 'nearest' });
-    updateDiscoveryFavoriteButton();
-    return;
-  }
   if (state.filteredGames.length === 0) return;
   const currentIdx = state.filteredGames.indexOf(state.activeGame);
   const nextIdx = Math.max(0, Math.min(state.filteredGames.length - 1, currentIdx + delta));
@@ -167,9 +168,22 @@ function moveGameSelection(delta) {
   if (row) row.scrollIntoView({ block: 'nearest' });
 }
 
+// L1/R1 · PgUp/PgDn: one visible page of rows, stopping at the first and
+// the last row. The page is what the list shows (10 rows before layout).
+function gameListPageSize() {
+  const [first, second] = el.sidebarList.children;
+  const rowStep = second && first ? second.offsetTop - first.offsetTop : 0;
+  const height = el.sidebarList.clientHeight;
+  return rowStep > 0 && height > 0 ? Math.max(1, Math.floor(height / rowStep)) : 10;
+}
+
+function pageGameList(delta) {
+  moveGameSelection(delta * gameListPageSize());
+}
+
 function renderSystem(index, options = {}) {
-  setDiscoveryModeActive(null);
   state.currentIndex = index;
+  state.biosResults = {};
   const sys = state.systems[index];
   const collection = isCollectionCard(sys) ? collectionCardFor(sys.id) : null;
   const info = getSystemInfo(sys.id);
@@ -177,7 +191,6 @@ function renderSystem(index, options = {}) {
 
   hideStatus('system');
   hideStatus('bios');
-  hideStatus('discovery');
 
   // As soon as a new system starts loading, the previous system's games are
   // no longer interactive, so search/keyboard can never pair the new core
@@ -319,7 +332,6 @@ async function scanSystemFallback(systemId, generation, restoreRomPath = null) {
 
 // preferredSystemId: on a collection card, the preferred game's system.
 function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
-  if (state.discoveryMode) return;
   const generation = state.systemGeneration;
   const q = query.trim().toLowerCase();
   state.filteredGames = q
@@ -341,7 +353,7 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   const tagged = isCollectionCard(state.systems[state.currentIndex]);
   state.filteredGames.forEach((game, index) => {
     el.sidebarList.appendChild(createGameRow(
-      game.name, index, 'game', () => selectGame(game, generation), tagged ? systemTag(game.systemId) : null,
+      game.name, index, () => selectGame(game, generation), tagged ? systemTag(game.systemId) : null,
     ));
   });
 
@@ -386,6 +398,9 @@ const BIOS_BADGE_TEXT = Object.freeze({
 // selected game's when a game of another system is selected (a collection
 // card, Phase 7.1). Each check has its own generation, so a slower answer for
 // a system that is no longer shown is dropped.
+// A system checked during this card visit answers from state.biosResults
+// (renderSystem empties it), so moving between the games of a collection
+// card does not check each system again.
 function startBiosCheck(systemId) {
   const info = getSystemInfo(systemId);
   const generation = ++state.biosGeneration;
@@ -395,14 +410,18 @@ function startBiosCheck(systemId) {
   hideStatus('bios');
   el.biosBadge.hidden = true;
   el.biosBadge.title = '';
-  if (info.bios) {
-    el.biosBadge.textContent = `${badgeSystemPrefix(systemId)}BIOS CHECK…`;
-    el.biosBadge.hidden = false;
-    checkBiosAvailability(systemId, info, generation);
+  if (!info.bios) return;
+  if (state.biosResults[systemId]) {
+    applyBiosResult(systemId, info, state.biosResults[systemId]);
+    return;
   }
+  el.biosBadge.textContent = `${badgeSystemPrefix(systemId)}BIOS CHECK…`;
+  el.biosBadge.hidden = false;
+  checkBiosAvailability(systemId, info, generation);
 }
 
-// Discovery views and SURPRISE own no system until they navigate to one.
+// A collection card (until a game is selected) and SURPRISE (until it reaches
+// a system) have no BIOS of their own.
 function clearBiosCheck() {
   ++state.biosGeneration;
   state.biosSystemId = null;
@@ -453,7 +472,13 @@ async function checkBiosAvailability(systemId, info, generation) {
   }
 
   if (!ownsBiosGeneration(generation, systemId)) return available;
+  state.biosResults[systemId] = { available, checkFailed, result };
+  applyBiosResult(systemId, info, state.biosResults[systemId]);
+  return available;
+}
 
+// The BIOS state, badge and PLAY for a system's check result.
+function applyBiosResult(systemId, info, { available, checkFailed, result }) {
   state.biosStatus = available ? 'present' : 'absent';
   state.biosFileName = available ? (result.file.caseVariant || result.file.file) : null;
   const status = checkFailed ? 'failed' : result.system.status;
@@ -472,14 +497,13 @@ async function checkBiosAvailability(systemId, info, generation) {
   el.biosBadge.title = notes.join('\n');
   el.biosBadge.hidden = !checkFailed && status === 'present';
   updatePlayAvailability();
-  return available;
 }
 
 function clearGamePanel() {
   state.activeGame = null;
   state.saves = { game: null, states: [] };
   renderSaveButtons();
-  if (!state.discoveryMode) setActiveListRow(-1);
+  setActiveListRow(-1);
   resetGameMedia();
   el.gameTitle.textContent = 'Select a game from the list';
   el.gameTitle.removeAttribute('title');

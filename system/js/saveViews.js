@@ -103,7 +103,7 @@ async function toggleSavePicker() {
     closeScreen();
     return;
   }
-  if (!state.saves.game || !state.activeGame || state.discoveryMode) return;
+  if (!state.saves.game || !state.activeGame) return;
   if (state.saves.states.length === 0) {
     showStatus('NO SAVES FOR THIS GAME YET.', { scope: 'saves', transient: true });
     return;

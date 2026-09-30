@@ -62,17 +62,13 @@ state—never ROM data or absolute filesystem paths.
 - Shows **collection cards** at the start of the system carousel, browsed
   like any console, with each game's system named on its row: All Games,
   Favorites, Last Played (the 50 newest), Most Played, Never Played and
-  Forgotten (played, but not for 90 days).
-- Provides cross-system discovery views for:
-  - Recently Played (the 12 newest current games)
-  - Favorites
-  - Most Played
-  - Never Played
-  - Forgotten Games (played, but not for 90 days)
+  Forgotten (played, but not for 90 days). SETTINGS → COLLECTIONS switches
+  cards off, moves them after the systems, and shows or hides empty ones
+  (hidden by default until you have a Favorite or a play).
 - Offers **Surprise**, which selects a random current, launchable game without
   launching it or recording a play.
 
-Removed or renamed games are not offered as broken discovery actions. Their
+Removed or renamed games are left out of the collection cards. Their
 small historical records may remain in the file for future reconciliation.
 
 **SETTINGS → EXPORT LIBRARY DATA** saves this record as a JSON file, and
@@ -96,7 +92,7 @@ a gamepad):
 - **THIS GAME** — only the selected game, for the settings that support it.
 
 The settings are grouped in sections on the left: PREVIEWS, PLAYER, FRAMES,
-SHADERS, SAVES, EMULATORJS, INTERFACE, LIBRARY DATA, LIBRARY HEALTH and
+SHADERS, SAVES, EMULATORJS, INTERFACE, COLLECTIONS, LIBRARY DATA, LIBRARY HEALTH and
 RESET (PageUp/PageDown, or L1/R1). Up/Down select a row, Left/Right or
 Enter change it; with the mouse, click ◀ or ▶. The panel on the right
 explains the selected setting, says where its value comes from, and shows
@@ -481,16 +477,15 @@ generator. Their edges fade into the background.
 
 ### Mouse and keyboard
 
-- Click a system arrow or press **Left/Right** to change systems.
-- Click a game or press **Up/Down** to change the selected game.
-- Press **Enter** from launcher navigation to activate PLAY (or choose the
-  selected cross-system discovery entry).
+- Click a system arrow or press **Left/Right** to change systems (and
+  collection cards).
+- Click a game or press **Up/Down** to change the selected game;
+  **PageUp/PageDown** move one page of the list.
+- Press **Enter** from launcher navigation to activate PLAY.
 - Press **/** to focus search. Arrow Left/Right keep normal caret behavior while
   the search field owns focus.
-- Press **Escape** to clear search, return focus to the game list, or leave a
-  discovery view or SETTINGS.
-- **PageUp/PageDown** step through the library views: all games → RECENT →
-  FAVORITES → MOST PLAYED → NEVER PLAYED → FORGOTTEN.
+- Press **Escape** to clear search, return focus to the game list, or leave
+  SETTINGS.
 - **Space** continues the selected game from its newest save; **hold
   Space** (or press **L**) to choose a save.
 - **M** opens or closes SETTINGS, **H** its LIBRARY HEALTH section, **G** the selected
@@ -502,7 +497,7 @@ generator. Their edges fade into the background.
   PageUp/PageDown change the section and Tab the level.
 - On the start screen, **Enter** or **Space** enters; in the fullscreen
   question Up/Down choose and Enter confirms.
-- All library actions and PLAY remain ordinary focusable buttons.
+- PLAY, CONTINUE and Favorite remain ordinary focusable buttons.
 
 A thin help bar at the bottom lists the controls of the current screen, with
 keyboard or gamepad names depending on what you used last. Click an item to
@@ -514,17 +509,17 @@ SETTINGS → Controls help bar (`ui.helpBar=false`).
 Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 `standard` mapping:
 
-- D-pad or left stick **Up/Down**: game/discovery selection
+- D-pad or left stick **Up/Down**: game selection
 - D-pad or left stick **Left/Right**: previous/next system (in SETTINGS:
   change the selected value)
 - In SETTINGS: **L1/R1** change the section, **Select** the level, **B** or
   **Start** close
 - **A / Cross** (button 0): primary action / PLAY
 - **L2** (button 6): CONTINUE; **hold L2** for a moment: choose a save
-- **B / Circle** (button 1): back from a discovery view or SETTINGS
+- **B / Circle** (button 1): back from SETTINGS and the other screens
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
-- **L1 / R1** (buttons 4, 5): previous/next library view
+- **L1 / R1** (buttons 4, 5): one page up/down the game list
 - **R2** (button 7): search with an on-screen keyboard (A types, X deletes,
   Y adds a space, B or R2 closes it)
 - **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):

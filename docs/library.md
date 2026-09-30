@@ -4,10 +4,9 @@
 `system/romPolicy.js`, `system/js/gamelistParser.js`,
 `system/js/libraryData.js`, `system/js/gameIdentity.js`,
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
-`system/js/libraryDiagnostics.js`, `system/js/discoveryViews.js`,
-`system/js/collectionCards.js`, `system/js/libraryHealth.js`, the
+`system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`, `system/js/libraryHealth.js`, the
 library routes of `system/server.js`.
-**Related:** [launcher.md](launcher.md) (how views own the sidebar),
+**Related:** [launcher.md](launcher.md) (the carousel and the sidebar),
 [bios.md](bios.md).
 
 ## The library on disk
@@ -166,46 +165,30 @@ no gamelist:
   created (`recordLaunch` in `launcher.js`); selecting, previewing, Surprise
   and blocked popups never count.
 
-## Discovery views
-
-`libraryDiscovery.js` derives views from the current library plus the
-library state; nothing extra is stored:
-
-| View | Content and order |
-|---|---|
-| RECENT | played games, newest `lastPlayed` first (at most 12) |
-| FAVORITES | favorite games |
-| MOST PLAYED | by `playCount`, then `lastPlayed`, then identity |
-| NEVER PLAYED | playable games without a play record (loads every supported system, only when opened) |
-| FORGOTTEN | played, last played more than 90 days ago, oldest first |
-
-Views load only the systems their records name, hide games that no longer
-exist, removed systems and unsupported cores (keeping their history), and
-navigate through the normal system rendering. **SURPRISE** picks a random
-current game from the supported systems (avoiding the selected one) and
-only selects it.
-
 ## Collection cards
 
-`collectionCards.js` adds six virtual "systems" at the start of the
-carousel (Phase 7.1). Their games come from every system and are browsed
-with the same list, search, PLAY, CONTINUE, GAME MENU and Favorite as a
-console:
+`collectionCards.js` adds six virtual "systems" to the carousel (Phase 7.1;
+they replaced the sidebar's discovery views). Their games come from every
+system and are browsed with the same list, search, PLAY, CONTINUE, GAME
+MENU and Favorite as a console. `libraryDiscovery.js` derives the history
+cards from the library state; nothing extra is stored:
 
 | Card id | Content and order |
 |---|---|
 | `auto-allgames` | every game of the systems with a core, by name |
 | `auto-favorites` | Favorite games, by name |
 | `auto-lastplayed` | played games, newest first, at most 50 |
-| `auto-mostplayed` | by play count, then last played |
+| `auto-mostplayed` | by `playCount`, then `lastPlayed`, then identity |
 | `auto-neverplayed` | games of the systems with a core that were never launched, by name |
 | `auto-forgotten` | played, not for 90 days, oldest first |
 
 - A card is an entry of `state.systems` marked `collection: true`;
   `librarySystems()` gives the real systems (runtime and frame reports,
   SURPRISE, the library loads).
-- Its list is derived again on every visit with the derivations above
-  (`loadCollectionGames`), from the systems' cached game lists: a
+- Its list is derived again on every visit (`loadCollectionGames`), from
+  the systems' cached game lists. History cards load only the systems their
+  records name and leave out games that no longer exist, removed systems
+  and systems without a core (keeping their history). A
   change in the play history or the Favorites shows the next time the card
   opens (unfavoriting a game on FAVORITES leaves its row until then). ALL
   GAMES and NEVER PLAYED load every system with a core the first time.
@@ -220,9 +203,19 @@ console:
   it under SYSTEMS.
 - Without a remembered card the launcher starts on the first real system,
   so the start never has to load the whole library.
+- **Settings** (global, SETTINGS → COLLECTIONS; see
+  [settings.md](settings.md)): `collections.show.<name>` switches a card
+  off, `collections.position` puts the cards before or after the systems,
+  and `collections.hideEmpty` leaves out a card known to be empty. That is
+  known without loading any game list: FAVORITES and the history cards are
+  empty when the library state has no such record of a playable system;
+  ALL GAMES and NEVER PLAYED count as full while a playable system exists
+  (NEVER PLAYED would need every system loaded). `buildCarousel` applies
+  them at start, on every carousel step and when one of them changes.
 
-The discovery views above still exist beside the cards until Phase 7.1c
-removes them.
+**SURPRISE** (R, X, or the help bar) picks a random current game from the
+systems with a core (avoiding the selected one), opens its system card and
+only selects it.
 
 ## Library Health
 

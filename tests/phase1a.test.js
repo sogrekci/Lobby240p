@@ -20,7 +20,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'discoveryViews.js', 'collectionCards.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -134,8 +134,7 @@ function createHarness(options = {}) {
   const elements = new Map();
   const ids = [
     'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
-    'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn', 'es-never-played-btn',
-    'es-forgotten-btn', 'es-surprise-btn', 'es-sidebar-list', 'app-view', 'es-screen', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
+    'es-sidebar-list', 'app-view', 'es-screen', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
@@ -481,20 +480,18 @@ function createHarness(options = {}) {
     artworkCandidates, showGameImage, launchGame, loadSystemGames,
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
-    showRecentGames, navigateToRecentGame, renderRecentEntries,
-    showDiscoveryGames, navigateToDiscoveryGame, renderDiscoveryEntries,
-    resolveRecordedDiscovery, resolveNeverPlayedDiscovery,
+    resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
-    stepSystem, activateCurrentAction, backNavigation, handleLauncherKeydown,
+    stepSystem, activateCurrentAction, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem,
-    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, stepDiscoveryView, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -878,13 +875,23 @@ test('a game of another system than its card uses its own system for PLAY, BIOS,
   assert.equal(api.state.saves.game.systemId, 'B');
   assert.ok(harness.savesServer.requests.some((request) => request.url.includes('system=B')));
 
-  // Back on a game of the card's system, the BIOS state follows it again and
-  // a late answer for B changes nothing.
+  // Back on a game of the card's system, the BIOS state follows it again.
   api.selectGame(own, api.state.systemGeneration);
   assert.equal(api.state.biosSystemId, 'A');
   assert.equal(api.state.biosStatus, 'not-needed');
   assert.equal(harness.elements.get('es-bios-badge').hidden, true);
   assert.equal(harness.elements.get('es-play-btn').disabled, false);
+
+  // B again: its answer is remembered for this card visit, so PLAY does not
+  // wait and the badge does not flash BIOS CHECK…; a new visit checks again.
+  api.selectGame(guest, api.state.systemGeneration);
+  assert.equal(api.state.biosStatus, 'present');
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+  assert.equal(biosUrls.length, 1);
+  api.renderSystem(0);
+  await flushAsync();
+  api.selectGame(guest, api.state.systemGeneration);
+  assert.equal(biosUrls.length, 2);
 });
 
 test('a BIOS answer for a game no longer selected is dropped', async () => {
@@ -1328,125 +1335,6 @@ test('history storage failure cannot interrupt a successfully claimed popup laun
   assert.equal(harness.api.state.playerOpen, true);
 });
 
-test('Recent lazily reconciles current games and navigates across systems through renderSystem', async () => {
-  const aGame = game('A Recent', { romPath: '/games/roms/A/A.zip' });
-  const bGame = game('B Recent', { romPath: '/games/roms/B/B.zip' });
-  const harness = createHarness({
-    favoriteKeys: [JSON.stringify(['A', aGame.romPath])],
-    recentGames: [
-      { systemId: 'A', romPath: aGame.romPath, lastPlayed: 300, playCount: 2 },
-      { systemId: 'B', romPath: '/games/roms/B/Missing.zip', lastPlayed: 200, playCount: 1 },
-      { systemId: 'U', romPath: '/games/roms/U/Unsupported.zip', lastPlayed: 150, playCount: 1 },
-      { systemId: 'REMOVED', romPath: '/games/roms/REMOVED/Old.zip', lastPlayed: 100, playCount: 1 },
-    ],
-    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-    { id: 'U', hasGamelist: false },
-  ];
-  harness.api.state.currentIndex = 1;
-  harness.api.state.cache.A = { games: [aGame], source: 'scan', error: null };
-  harness.api.state.cache.B = { games: [bGame], source: 'scan', error: null };
-  harness.api.state.cache.U = {
-    games: [game('Unsupported', { romPath: '/games/roms/U/Unsupported.zip' })],
-    source: 'scan',
-    error: null,
-  };
-
-  await harness.api.showRecentGames();
-  assert.equal(harness.api.state.recentMode, true);
-  assert.equal(harness.elements.get('es-sidebar-list').children.length, 1);
-  assert.match(harness.elements.get('es-sidebar-list').children[0].textContent, /A RECENT|A Recent/);
-
-  harness.elements.get('es-sidebar-list').children[0].click();
-  await flushAsync(10);
-  assert.equal(harness.api.state.recentMode, false);
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
-  assert.equal(harness.api.state.activeGame, aGame);
-  assert.equal(harness.elements.get('es-favorite-btn').getAttribute('aria-pressed'), 'true');
-});
-
-test('competing Recent navigations keep the newest system generation active', async () => {
-  const aLoad = deferred();
-  const bLoad = deferred();
-  const aGame = game('A Recent', { romPath: '/games/roms/A/A.zip' });
-  const bGame = game('B Recent', { romPath: '/games/roms/B/B.zip' });
-  const harness = createHarness({
-    fetch: async (url) => {
-      if (url.includes('system=A')) return aLoad.promise;
-      if (url.includes('system=B')) return bLoad.promise;
-      throw new Error(`Unexpected fetch: ${url}`);
-    },
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-  ];
-
-  harness.api.navigateToRecentGame({ systemId: 'A', romPath: aGame.romPath });
-  harness.api.navigateToRecentGame({ systemId: 'B', romPath: bGame.romPath });
-  aLoad.resolve({ ok: true, status: 200, json: async () => ({ games: [aGame] }) });
-  await flushAsync(10);
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
-  assert.equal(harness.api.state.activeGame, null);
-
-  bLoad.resolve({ ok: true, status: 200, json: async () => ({ games: [bGame] }) });
-  await flushAsync(10);
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
-  assert.equal(harness.api.state.activeGame, bGame);
-});
-
-test('a normal system choice supersedes a pending Recent navigation', async () => {
-  const aLoad = deferred();
-  const bGame = game('B Choice', { romPath: '/games/roms/B/B.zip' });
-  const harness = createHarness({
-    fetch: async (url) => {
-      if (url.includes('system=A')) return aLoad.promise;
-      throw new Error(`Unexpected fetch: ${url}`);
-    },
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-  ];
-  harness.api.state.cache.B = { games: [bGame], source: 'scan', error: null };
-
-  harness.api.navigateToRecentGame({ systemId: 'A', romPath: '/games/roms/A/A.zip' });
-  harness.elements.get('arrow-right').click();
-  await flushAsync(10);
-  aLoad.resolve({
-    ok: true,
-    status: 200,
-    json: async () => ({ games: [game('A Recent', { romPath: '/games/roms/A/A.zip' })] }),
-  });
-  await flushAsync(10);
-
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
-  assert.equal(harness.api.state.activeGame, bGame);
-});
-
-test('system navigation exits Recent mode and restores the normal list lifecycle', async () => {
-  const harness = createHarness({ recentGames: [] });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-  ];
-  harness.api.state.cache.B = { games: [game('B')], source: 'scan', error: null };
-
-  await harness.api.showRecentGames();
-  assert.equal(harness.api.state.recentMode, true);
-  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /NO PLAYS YET/);
-
-  harness.elements.get('arrow-right').click();
-  await flushAsync(10);
-  assert.equal(harness.api.state.recentMode, false);
-  assert.equal(harness.elements.get('es-recent-btn').textContent, 'RECENT');
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
-  assert.equal(harness.api.state.activeGame.name, 'B');
-});
-
 test('Favorite button reflects each selected game and toggles persisted library state', () => {
   const favorite = game('Favorite', { romPath: '/games/roms/S/Favorite.zip' });
   const ordinary = game('Ordinary', { romPath: '/games/roms/S/Ordinary.zip' });
@@ -1743,48 +1631,6 @@ test('launcher keyboard and controller actions cannot operate beneath entry over
   assert.equal(harness.gamepadController.startCount, 1);
 });
 
-test('RECENT shares list selection semantics and supports primary activation and Back', async () => {
-  const a = game('A Recent', { romPath: '/games/roms/A/A.zip' });
-  const b = game('B Recent', { romPath: '/games/roms/B/B.zip' });
-  const harness = createHarness({
-    gamepad: true,
-    recentGames: [
-      { systemId: 'A', romPath: a.romPath, lastPlayed: 200, playCount: 1 },
-      { systemId: 'B', romPath: b.romPath, lastPlayed: 100, playCount: 1 },
-    ],
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-  ];
-  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
-  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
-
-  await harness.api.showRecentGames();
-  const rows = harness.elements.get('es-sidebar-list').children;
-  assert.equal(rows[0].getAttribute('aria-selected'), 'true');
-  harness.gamepadActions.onDown();
-  assert.equal(rows[1].getAttribute('aria-selected'), 'true');
-  harness.gamepadActions.onPrimary();
-  await flushAsync(10);
-  assert.equal(harness.api.state.recentMode, false);
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
-  assert.equal(harness.api.state.activeGame, b);
-
-  await harness.api.showRecentGames();
-  harness.gamepadActions.onBack();
-  await flushAsync(10);
-  assert.equal(harness.api.state.recentMode, false);
-  assert.equal(harness.elements.get('es-recent-btn').textContent, 'RECENT');
-
-  await harness.api.showRecentGames();
-  let prevented = false;
-  harness.api.handleLauncherKeydown({ key: 'Escape', preventDefault() { prevented = true; } });
-  await flushAsync(10);
-  assert.equal(prevented, true);
-  assert.equal(harness.api.state.recentMode, false);
-});
-
 test('gamepad semantic callbacks reuse normal navigation, Favorite, PLAY, and history paths', async () => {
   const a1 = game('A One', { romPath: '/games/roms/A/One.zip' });
   const a2 = game('A Two', { romPath: '/games/roms/A/Two.zip' });
@@ -1845,115 +1691,7 @@ test('gamepad Surprise shortcut reuses selection-only behavior without recording
   assert.equal(harness.playHistoryCalls.length, 0);
 });
 
-test('Favorites discovery reconciles current games and unfavoriting removes the row immediately', async () => {
-  const a = game('A Favorite', { romPath: '/games/roms/A/A.zip' });
-  const b = game('B Favorite', { romPath: '/games/roms/B/B.zip' });
-  const missingPath = '/games/roms/A/Missing.zip';
-  const harness = createHarness({
-    favoriteKeys: [
-      JSON.stringify(['A', a.romPath]),
-      JSON.stringify(['B', b.romPath]),
-      JSON.stringify(['A', missingPath]),
-    ],
-    libraryRecords: [
-      { systemId: 'A', romPath: a.romPath, playCount: 2, lastPlayed: 200 },
-      { systemId: 'B', romPath: b.romPath, playCount: 1, lastPlayed: 100 },
-    ],
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-  ];
-  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
-  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
-
-  await harness.api.showDiscoveryGames('favorites');
-  assert.equal(harness.api.state.discoveryMode, 'favorites');
-  assert.equal(harness.api.state.discoveryEntries.length, 2);
-  assert.equal(harness.elements.get('es-favorite-btn').getAttribute('aria-pressed'), 'true');
-  harness.elements.get('es-favorite-btn').click();
-
-  assert.equal(harness.api.state.discoveryEntries.length, 1);
-  assert.equal(harness.elements.get('es-sidebar-list').children.length, 1);
-  assert.equal(harness.playHistoryCalls.length, 0);
-  assert.equal(harness.favoriteCalls.at(-1).favorite, false);
-});
-
-test('Most Played is deterministic, hides removed games, and navigates cross-system without recording play', async () => {
-  const a = game('A Popular', { romPath: '/games/roms/A/A.zip' });
-  const b = game('B Champion', { romPath: '/games/roms/B/B.zip' });
-  const harness = createHarness({
-    libraryRecords: [
-      { systemId: 'A', romPath: a.romPath, playCount: 2, lastPlayed: 300 },
-      { systemId: 'B', romPath: b.romPath, playCount: 5, lastPlayed: 100 },
-      { systemId: 'A', romPath: '/games/roms/A/Removed.zip', playCount: 99, lastPlayed: 500 },
-    ],
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'B', hasGamelist: false },
-  ];
-  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
-  harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
-
-  await harness.api.showDiscoveryGames('most-played');
-  assert.equal(harness.api.state.discoveryEntries.length, 2);
-  assert.match(harness.elements.get('es-sidebar-list').children[0].textContent, /B Champion/i);
-  harness.elements.get('es-sidebar-list').children[0].click();
-  await flushAsync(10);
-  assert.equal(harness.api.state.discoveryMode, null);
-  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
-  assert.equal(harness.api.state.activeGame, b);
-  assert.equal(harness.playHistoryCalls.length, 0);
-});
-
-test('Never Played derives the supported current library without creating state records', async () => {
-  const played = game('Played', { romPath: '/games/roms/A/Played.zip' });
-  const untouched = game('Untouched', { romPath: '/games/roms/A/Untouched.zip' });
-  const unsupported = game('Unsupported', { romPath: '/games/roms/U/Unsupported.zip' });
-  const harness = createHarness({
-    libraryRecords: [
-      { systemId: 'A', romPath: played.romPath, playCount: 1, lastPlayed: 100 },
-    ],
-    infoFor: (id) => ({ label: id, core: id === 'U' ? null : id, bios: null }),
-  });
-  harness.api.state.systems = [
-    { id: 'A', hasGamelist: false },
-    { id: 'U', hasGamelist: false },
-  ];
-  harness.api.state.cache.A = { games: [played, untouched], source: 'scan', error: null };
-  harness.api.state.cache.U = { games: [unsupported], source: 'scan', error: null };
-
-  await harness.api.showDiscoveryGames('never-played');
-  assert.equal(harness.api.state.discoveryEntries.length, 1);
-  assert.equal(harness.api.state.discoveryEntries[0].game, untouched);
-  assert.equal(harness.libraryStateCalls.length, 0);
-  assert.equal(harness.playHistoryCalls.length, 0);
-});
-
-test('Forgotten Games applies the 90-day rule and renders oldest played first', async () => {
-  const day = 24 * 60 * 60 * 1000;
-  const oldest = game('Oldest', { romPath: '/games/roms/A/Oldest.zip' });
-  const old = game('Old', { romPath: '/games/roms/A/Old.zip' });
-  const fresh = game('Fresh', { romPath: '/games/roms/A/Fresh.zip' });
-  const now = Date.now();
-  const harness = createHarness({
-    libraryRecords: [
-      { systemId: 'A', romPath: old.romPath, playCount: 1, lastPlayed: now - 100 * day },
-      { systemId: 'A', romPath: oldest.romPath, playCount: 1, lastPlayed: now - 120 * day },
-      { systemId: 'A', romPath: fresh.romPath, playCount: 1, lastPlayed: now - 10 * day },
-    ],
-  });
-  harness.api.state.systems = [{ id: 'A', hasGamelist: false }];
-  harness.api.state.cache.A = { games: [old, oldest, fresh], source: 'scan', error: null };
-
-  await harness.api.showDiscoveryGames('forgotten');
-  assert.equal(harness.api.state.discoveryEntries.length, 2);
-  assert.equal(harness.api.state.discoveryEntries[0].game, oldest);
-  assert.equal(harness.api.state.discoveryEntries[1].game, old);
-});
-
-test('newer system navigation invalidates a pending discovery load', async () => {
+test('newer system navigation invalidates a pending collection load', async () => {
   const aLoad = deferred();
   const b = game('B Current', { romPath: '/games/roms/B/B.zip' });
   const aPath = '/games/roms/A/A.zip';
@@ -1965,50 +1703,25 @@ test('newer system navigation invalidates a pending discovery load', async () =>
     },
   });
   harness.api.state.systems = [
+    { id: 'auto-favorites', collection: true, hasGames: true },
     { id: 'A', hasGamelist: false },
     { id: 'B', hasGamelist: false },
   ];
   harness.api.state.cache.B = { games: [b], source: 'scan', error: null };
 
-  const pending = harness.api.showDiscoveryGames('favorites');
-  harness.elements.get('arrow-right').click();
+  harness.api.renderSystem(0);
+  harness.api.renderSystem(2);
   await flushAsync(10);
   aLoad.resolve({
     ok: true,
     status: 200,
     json: async () => ({ games: [game('A', { romPath: aPath })] }),
   });
-  await pending;
   await flushAsync(10);
 
-  assert.equal(harness.api.state.discoveryMode, null);
   assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
   assert.equal(harness.api.state.activeGame, b);
-});
-
-test('discovery modes retain listbox semantics and controller primary/Back actions', async () => {
-  const a = game('A Favorite', { romPath: '/games/roms/A/A.zip' });
-  const harness = createHarness({
-    gamepad: true,
-    favoriteKeys: [JSON.stringify(['A', a.romPath])],
-  });
-  harness.api.state.systems = [{ id: 'A', hasGamelist: false }];
-  harness.api.state.cache.A = { games: [a], source: 'scan', error: null };
-
-  await harness.api.showDiscoveryGames('favorites');
-  const row = harness.elements.get('es-sidebar-list').children[0];
-  assert.equal(row.getAttribute('role'), 'option');
-  assert.equal(row.getAttribute('aria-selected'), 'true');
-  assert.equal(row.getAttribute('tabindex'), '-1');
-  harness.gamepadActions.onPrimary();
-  await flushAsync(10);
-  assert.equal(harness.api.state.activeGame, a);
-
-  await harness.api.showDiscoveryGames('favorites');
-  harness.gamepadActions.onBack();
-  await flushAsync(10);
-  assert.equal(harness.api.state.discoveryMode, null);
-  assert.equal(harness.elements.get('es-favorites-btn').textContent, 'FAVORITES');
+  assert.deepEqual(rowTitles(harness), ['B Current']);
 });
 
 test('LIBRARY HEALTH, a section of SETTINGS, derives ROM, media, BIOS and system status without changing anything', async () => {
@@ -2147,7 +1860,6 @@ test('closing SETTINGS while LIBRARY HEALTH loads drops the late report and rest
   assert.equal(harness.elements.get('es-screen').hidden, true);
   assert.equal(harness.elements.get('es-screen').children.length, 0, 'the late report is not drawn');
   assert.equal(harness.api.state.activeGame.name, 'Current');
-  assert.equal(harness.api.state.discoveryMode, null);
 });
 
 test('index.html loads the launcher scripts in dependency order after their helpers', () => {
@@ -2587,22 +2299,6 @@ test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', a
   pressKey(harness, 'Enter');
   await harness.api.state.settingsSaveChain;
   assert.deepEqual(harness.settingsServer.resets.at(-1), { level: 'system', systemId: 'nes' });
-});
-
-test('SETTINGS opened from a discovery view keeps the view and offers no game level', async () => {
-  const romPath = '/games/roms/nes/A.nes';
-  const harness = createHarness({ favoriteKeys: [JSON.stringify(['nes', romPath])], libraryRecords: [] });
-  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
-  harness.api.state.cache.nes = { games: [game('A', { romPath })], source: 'gamelist', error: null };
-  await harness.api.showDiscoveryGames('favorites');
-  await flushAsync();
-
-  await openSettings(harness);
-  assert.equal(harness.api.state.discoveryMode, 'favorites', 'the dimmed sidebar keeps the view');
-  assert.deepEqual(screenLevelTexts(harness), ['GLOBAL *', 'THIS SYSTEM']);
-  pressKey(harness, 'Escape');
-  assert.equal(harness.api.isScreenOpen(), false);
-  assert.equal(harness.api.state.discoveryMode, 'favorites', 'Escape closed SETTINGS only');
 });
 
 test('PLAY passes the EmulatorJS version and runtime selection to the player', async () => {
@@ -3293,7 +2989,7 @@ test('the pause menu always opens; a leftover player.confirmExit line is ignored
   assert.equal(harness.api.isInlinePlayerActive(), true);
 });
 
-test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise without a mouse', async () => {
+test('keyboard shortcuts reach paging, SETTINGS, HEALTH, Favorite and Surprise without a mouse', async () => {
   const harness = await inlinePlayerHarness();
   const key = (keyName, extra = {}) => {
     let prevented = false;
@@ -3301,16 +2997,9 @@ test('keyboard shortcuts reach views, SETTINGS, HEALTH, Favorite and Surprise wi
     return prevented;
   };
 
+  const selected = harness.api.state.activeGame;
   assert.equal(key('PageDown'), true);
-  assert.equal(harness.api.state.discoveryMode, 'recent');
-  key('PageDown');
-  assert.equal(harness.api.state.discoveryMode, 'favorites');
-  key('PageUp');
-  key('PageUp');
-  assert.equal(harness.api.state.discoveryMode, null, 'the cycle includes the normal game list');
-  key('PageUp');
-  assert.equal(harness.api.state.discoveryMode, 'forgotten', 'the cycle wraps');
-  key('Escape');
+  assert.equal(harness.api.state.activeGame, selected, 'one game: paging stays on it');
 
   key('M');
   assert.equal(harness.api.isScreenOpen('settings'), true);
@@ -3423,14 +3112,11 @@ test('R2 opens the on-screen keyboard: the gamepad, the keyboard and the mouse s
 test('the help bar context follows the screen', async () => {
   const harness = await inlinePlayerHarness();
   assert.equal(harness.api.helpBarContext(), 'launcher');
-  harness.api.stepDiscoveryView(1);
-  assert.equal(harness.api.helpBarContext(), 'view');
   harness.api.openSettingsScreen();
   assert.equal(harness.api.helpBarContext(), 'settings');
   harness.api.selectSettingsSection('library-health');
   assert.equal(harness.api.helpBarContext(), 'health');
   harness.api.closeScreen();
-  harness.api.backNavigation();
   await flushAsync();
   assert.equal(harness.api.helpBarContext(), 'launcher');
 
@@ -3648,10 +3334,10 @@ test('G closes the GAME MENU, and it does not open without a selected game', asy
   assert.equal(harness.api.state.gameMenu.section, 'settings', 'without saves it opens on GAME SETTINGS');
   harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
   assert.equal(harness.api.isScreenOpen(), false);
-  await harness.api.showDiscoveryGames('recent');
+  harness.api.applySearch('no such game');
   harness.api.handleLauncherKeydown({ key: 'g', preventDefault() {} });
   await flushAsync();
-  assert.equal(harness.api.isScreenOpen(), false, 'a discovery view has no selected game');
+  assert.equal(harness.api.isScreenOpen(), false, 'no game is selected');
 });
 
 test('a game without saves shows no CONTINUE and PLAY starts fresh', async () => {
@@ -3931,9 +3617,8 @@ test('the carousel starts with the collection cards; auto- and custom- folders a
     ],
   });
   const { state } = harness.api;
-  assert.deepEqual([...state.systems.map((system) => system.id)], [
-    'auto-allgames', 'auto-favorites', 'auto-lastplayed', 'auto-mostplayed', 'auto-neverplayed', 'auto-forgotten', 'A', 'B',
-  ]);
+  // Without Favorites or plays, collections.hideEmpty leaves those cards out.
+  assert.deepEqual([...state.systems.map((system) => system.id)], ['auto-allgames', 'auto-neverplayed', 'A', 'B']);
   assert.equal(state.systems[state.currentIndex].id, 'A', 'without a remembered card the first real system opens');
   assert.deepEqual([...state.reservedFolders], ['auto-mine', 'custom-old']);
   assert.deepEqual([...state.detectedSystems.map((system) => system.id)], ['A', 'B']);
@@ -3987,6 +3672,7 @@ test('each collection card lists games of every system in its own order, with th
 test('Last Played holds the 50 most recent games; an empty card says why', async () => {
   const many = Array.from({ length: 55 }, (_, index) => game(`Game ${index}`, { romPath: `/games/roms/A/${index}.zip` }));
   const harness = await collectionHarness({
+    settingsText: 'global.collections.hideEmpty=false\n',
     games: { A: many, B: [] },
     libraryRecords: many.map((entry, index) => ({ systemId: 'A', romPath: entry.romPath, playCount: 1, lastPlayed: 1000 + index })),
   });
@@ -4035,4 +3721,97 @@ test('startup reopens a collection card on the remembered game of the remembered
   assert.equal(state.systems[state.currentIndex].id, 'auto-allgames');
   assert.equal(state.activeGame.name, 'Omega');
   assert.equal(harness.api.activeGameSystemId(), 'B');
+});
+
+test('collections settings switch cards off, move them after the systems, and show empty ones', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    settingsText: [
+      'global.collections.show.allgames=false',
+      'global.collections.position=end',
+      'global.collections.hideEmpty=false',
+    ].join('\n') + '\n',
+  });
+  assert.deepEqual([...harness.api.state.systems.map((system) => system.id)], [
+    'A', 'B', 'auto-favorites', 'auto-lastplayed', 'auto-mostplayed', 'auto-neverplayed', 'auto-forgotten',
+  ]);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
+});
+
+test('a collections change in SETTINGS rebuilds the carousel at once', async () => {
+  const harness = await collectionHarness({ games: collectionGames() });
+  const ids = () => [...harness.api.state.systems.map((system) => system.id)];
+  await openSettings(harness, 'collections');
+  assert.deepEqual(screenRowTexts(harness).map((text) => text.split(' ◀')[0]), [
+    'ALL GAMES CARD', 'FAVORITES CARD', 'LAST PLAYED CARD', 'MOST PLAYED CARD', 'NEVER PLAYED CARD', 'FORGOTTEN CARD',
+    'CARD POSITION', 'HIDE EMPTY CARDS',
+  ]);
+  selectScreenRow(harness, /^CARD POSITION/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.deepEqual(ids(), ['A', 'B', 'auto-allgames', 'auto-neverplayed']);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A', 'the shown system stays');
+  assert.match(harness.settingsServer.text, /^global\.collections\.position=end$/m);
+
+  // Switching off the shown card opens the first real system.
+  pressKey(harness, 'Escape');
+  await openCard(harness, 'auto-allgames');
+  await openSettings(harness, 'collections');
+  selectScreenRow(harness, /^ALL GAMES CARD/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  await flushAsync(10);
+  assert.deepEqual(ids(), ['A', 'B', 'auto-neverplayed']);
+  assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
+});
+
+test('stepping the carousel shows a card that filled and skips one that emptied', async () => {
+  const harness = await collectionHarness({ games: collectionGames() });
+  const { api } = harness;
+  const current = () => api.state.systems[api.state.currentIndex].id;
+  api.stepSystem(-1);
+  await flushAsync(12);
+  assert.equal(current(), 'auto-neverplayed', 'hidden empty cards are stepped over');
+
+  pressKey(harness, 'f'); // alpha becomes a Favorite
+  api.stepSystem(-1);
+  await flushAsync(12);
+  assert.equal(current(), 'auto-favorites');
+  assert.deepEqual(rowTitles(harness), ['alpha · A']);
+
+  pressKey(harness, 'f'); // and stops being one: the row stays until the card is left
+  assert.deepEqual(rowTitles(harness), ['alpha · A']);
+  api.stepSystem(1);
+  await flushAsync(12);
+  assert.equal(current(), 'auto-neverplayed');
+  assert.deepEqual([...api.state.systems.map((system) => system.id)], ['auto-allgames', 'auto-neverplayed', 'A', 'B']);
+});
+
+test('L1/R1 and PgUp/PgDn move one visible page of rows and stop at the ends', async () => {
+  const many = Array.from({ length: 25 }, (_, index) => game(`Game ${String(index).padStart(2, '0')}`, { romPath: `/games/roms/A/${index}.zip` }));
+  const harness = await collectionHarness({ games: { A: many, B: [] }, gamepad: true });
+  const { api } = harness;
+  const index = () => api.state.filteredGames.indexOf(api.state.activeGame);
+  assert.equal(index(), 0);
+  pressKey(harness, 'PageDown');
+  assert.equal(index(), 10, 'without layout a page is 10 rows');
+  pressKey(harness, 'PageDown');
+  pressKey(harness, 'PageDown');
+  assert.equal(index(), 24, 'stops at the last row');
+  pressKey(harness, 'PageUp');
+  assert.equal(index(), 14);
+  harness.gamepadActions.onPreviousView();
+  assert.equal(index(), 4, 'L1 pages up like PgUp');
+  harness.gamepadActions.onNextView();
+  assert.equal(index(), 14, 'R1 pages down like PgDn');
+
+  // With layout: the list shows 6 rows of 40 px.
+  const list = harness.elements.get('es-sidebar-list');
+  list.clientHeight = 240;
+  list.children.forEach((row, rowIndex) => { row.offsetTop = rowIndex * 40; });
+  api.pageGameList(-1);
+  assert.equal(index(), 8);
+  api.pageGameList(-1);
+  api.pageGameList(-1);
+  assert.equal(index(), 0, 'stops at the first row');
 });

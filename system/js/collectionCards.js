@@ -1,5 +1,6 @@
 // Collection cards (Phase 7.1): virtual "systems" in the carousel whose
-// games come from every system, browsed like any console. They are entries
+// games come from every system, browsed like any console. SURPRISE, the other
+// library-wide pick, lives here too. They are entries
 // of state.systems marked `collection: true`; each loaded game keeps its own
 // system (game.systemId), which PLAY, BIOS, settings and saves follow
 // (activeGameSystemId). A card's list is derived again on every visit, so it
@@ -39,11 +40,10 @@ function collectionCardFor(cardId) {
   return COLLECTION_CARDS.find((card) => card.id === cardId) || null;
 }
 
-// The carousel entries of the cards. The theme's metadata names them where
-// it has a file; the built-in label covers the others.
-function collectionCardEntries() {
+// The theme's metadata names the cards where it has a file; the built-in
+// label covers the others.
+function registerCollectionCardLabels() {
   for (const card of COLLECTION_CARDS) setFallbackSystemLabel(card.id, card.label);
-  return COLLECTION_CARDS.map((card) => ({ id: card.id, collection: true, hasGames: true }));
 }
 
 // A game's source system in a collection row and on the badges.
@@ -87,9 +87,190 @@ async function loadCollectionGames(cardId) {
       .sort(compareGameNames);
   } else if (COLLECTION_HISTORY_MODES[cardId]) {
     const selected = LobbyLibraryDiscovery.deriveRecordedGames(COLLECTION_HISTORY_MODES[cardId], records);
-    games = (await resolveRecordedDiscovery(selected)).map((entry) => entry.game);
+    games = (await resolveRecordedGames(selected)).map((entry) => entry.game);
     if (cardId === 'auto-favorites') games.sort(compareGameNames);
     if (cardId === 'auto-lastplayed') games = games.slice(0, LAST_PLAYED_LIMIT);
   }
   return { games, source: 'collection', error: null };
+}
+
+// ---------- the carousel ----------
+
+// Every entry the carousel can hold, in order: the cards before or after the
+// real systems (collections.position).
+function carouselOrder(systems) {
+  const cards = COLLECTION_CARDS.map((card) => ({ id: card.id, collection: true, hasGames: true }));
+  return effectiveSetting('collections.position') === 'end' ? [...systems, ...cards] : [...cards, ...systems];
+}
+
+// Known without loading any game list: the library state tells whether a
+// history card or Favorites has a game of a playable system; ALL GAMES and
+// NEVER PLAYED count as full while a playable system exists (knowing that
+// NEVER PLAYED is empty would need every system loaded).
+function collectionCardKnownEmpty(cardId, systems, records) {
+  const playable = new Set(systems.filter((system) => !!getSystemInfo(system.id).core).map((system) => system.id));
+  if (playable.size === 0) return true;
+  const mode = COLLECTION_HISTORY_MODES[cardId];
+  if (!mode) return false;
+  return !LobbyLibraryDiscovery.deriveRecordedGames(mode, records).some((record) => playable.has(record.systemId));
+}
+
+function collectionCardShown(cardId, systems, records) {
+  if (effectiveSetting(`collections.show.${cardId.slice('auto-'.length)}`) === false) return false;
+  return effectiveSetting('collections.hideEmpty') === false || !collectionCardKnownEmpty(cardId, systems, records);
+}
+
+// The carousel as the settings, Favorites and play history make it now.
+function buildCarousel(systems = librarySystems()) {
+  const records = libraryRecords();
+  return carouselOrder(systems)
+    .filter((entry) => !isCollectionCard(entry) || collectionCardShown(entry.id, systems, records));
+}
+
+// The index of the entry `delta` steps (±1) from the current one after
+// rebuilding the carousel. A card that was hidden meanwhile is stepped over;
+// the current card itself may have gone (its last Favorite removed).
+function stepCarousel(delta) {
+  const currentId = state.systems[state.currentIndex]?.id;
+  const systems = librarySystems();
+  const order = carouselOrder(systems);
+  state.systems = buildCarousel(systems);
+  let position = Math.max(0, order.findIndex((entry) => entry.id === currentId));
+  for (let step = 0; step < order.length; step++) {
+    position = (position + delta + order.length) % order.length;
+    const index = state.systems.findIndex((entry) => entry.id === order[position].id);
+    if (index >= 0) return index;
+  }
+  return 0;
+}
+
+// A changed collections.* setting: the carousel is rebuilt at once; when the
+// shown card went, the first real system opens.
+function applyCarouselSettings() {
+  if (!state.collectionCarousel) return;
+  const currentId = state.systems[state.currentIndex]?.id;
+  state.systems = buildCarousel();
+  const index = state.systems.findIndex((entry) => entry.id === currentId);
+  if (index >= 0) state.currentIndex = index;
+  else renderSystem(Math.max(0, state.systems.findIndex((entry) => !isCollectionCard(entry))));
+}
+
+// ---------- library records ----------
+
+function libraryRecords() {
+  try {
+    return Object.values(LobbyLibraryState.load()?.games || {});
+  } catch (error) {
+    return [];
+  }
+}
+
+// The current games behind history records: removed games, systems and
+// systems without a core are left out (their records stay).
+async function resolveRecordedGames(records) {
+  const systemIds = new Set(librarySystems().map((system) => system.id));
+  return (await Promise.all(records.map(async (record) => {
+    if (!systemIds.has(record.systemId)) return null;
+    const info = getSystemInfo(record.systemId);
+    if (!info.core) return null;
+    try {
+      const entry = await loadSystemGames(record.systemId);
+      if (entry.error) return null;
+      const game = entry.games.find((candidate) => candidate.romPath === record.romPath);
+      return game ? { record, game, info } : null;
+    } catch (error) {
+      return null;
+    }
+  }))).filter(Boolean);
+}
+
+// ---------- SURPRISE ----------
+
+function pickSurpriseCandidate(candidates, currentIdentity = null, random = Math.random) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return null;
+  let pool = candidates;
+  if (candidates.length > 1 && currentIdentity) {
+    const withoutCurrent = candidates.filter((candidate) => !(
+      candidate.systemId === currentIdentity.systemId &&
+      candidate.game?.romPath === currentIdentity.romPath
+    ));
+    if (withoutCurrent.length > 0) pool = withoutCurrent;
+  }
+
+  let value = 0;
+  try {
+    const candidateValue = Number(random());
+    if (Number.isFinite(candidateValue)) value = candidateValue;
+  } catch (error) {
+    value = 0;
+  }
+  const index = Math.min(pool.length - 1, Math.max(0, Math.floor(value * pool.length)));
+  return pool[index];
+}
+
+async function surpriseMe(random = Math.random) {
+  if (state.systems.length === 0) {
+    showStatus('NOTHING TO SURPRISE YOU WITH — THE ROM SHELVES ARE EMPTY.', { scope: 'surprise' });
+    return null;
+  }
+
+  const previousSelection = state.activeGame?.romPath
+    ? { systemId: activeGameSystemId(), romPath: state.activeGame.romPath }
+    : LobbyLibraryState.getSelection();
+
+  // Surprise is a normal library navigation owner. A system arrow or another
+  // Surprise increments the same generation and wins.
+  const generation = ++state.systemGeneration;
+  hideStatus('system');
+  hideStatus('bios');
+  hideStatus('surprise');
+  state.activeGames = [];
+  state.filteredGames = [];
+  state.activeLoadSource = null;
+  el.searchInput.value = '';
+  el.searchInput.disabled = true;
+  clearBiosCheck();
+  el.sidebarTitle.textContent = 'SURPRISE';
+  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Shuffling the cartridges…</p>';
+  clearGamePanel();
+
+  const supportedSystems = state.systems
+    .map((system, systemIndex) => ({ system, systemIndex, info: getSystemInfo(system.id) }))
+    .filter(({ system, info }) => !isCollectionCard(system) && !!info.core);
+
+  const loaded = await Promise.all(supportedSystems.map(async ({ system, systemIndex }) => {
+    try {
+      const entry = await loadSystemGames(system.id);
+      if (entry.error) return [];
+      return entry.games
+        .filter((game) => game && typeof game.romPath === 'string' && game.romPath.length > 0)
+        .map((game) => ({ systemId: system.id, systemIndex, game }));
+    } catch (error) {
+      return [];
+    }
+  }));
+
+  if (generation !== state.systemGeneration) return null;
+  const candidates = loaded.flat();
+  const target = pickSurpriseCandidate(candidates, previousSelection, random);
+  if (!target) {
+    el.sidebarTitle.textContent = 'NO SURPRISE';
+    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">No playable games were found.</p>';
+    showStatus('NOTHING PLAYABLE TURNED UP — CHECK THE LIBRARY AND TRY AGAIN.', {
+      scope: 'surprise',
+    });
+    return null;
+  }
+
+  hideStatus('surprise');
+  renderSystem(target.systemIndex, { restoreRomPath: target.game.romPath });
+  return target;
+}
+
+// X / R and the help bar.
+function surpriseAction() {
+  surpriseMe().catch((error) => {
+    console.error('Surprise Me failed:', error);
+    showStatus('THE SURPRISE MACHINE JAMMED — TRY AGAIN.', { scope: 'surprise' });
+  });
 }

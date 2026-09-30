@@ -15,11 +15,6 @@ function focusLauncherList() {
 
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
-  if (state.discoveryMode) {
-    const entry = state.discoveryEntries[state.activeDiscoveryIndex];
-    if (entry) navigateToDiscoveryGame(entry.record);
-    return;
-  }
   if (el.playBtn.disabled || !state.activeGame) return;
   state.activationSource = source;
   try {
@@ -33,24 +28,6 @@ function horizontalAction(delta) {
   stepSystem(delta);
 }
 
-function backNavigation() {
-  if (!state.discoveryMode) return false;
-  exitDiscoveryMode();
-  return true;
-}
-
-// Library views stepped through with L1/R1 or PageUp/PageDown; null is the
-// normal game list.
-const VIEW_CYCLE = Object.freeze([null, 'recent', 'favorites', 'most-played', 'never-played', 'forgotten']);
-
-function stepDiscoveryView(delta) {
-  if (state.systems.length === 0) return;
-  const index = Math.max(0, VIEW_CYCLE.indexOf(state.discoveryMode));
-  const next = VIEW_CYCLE[(index + delta + VIEW_CYCLE.length) % VIEW_CYCLE.length];
-  if (next === null) exitDiscoveryMode();
-  else discoveryButtons[next].click();
-}
-
 // SETTINGS (Start / M) and LIBRARY HEALTH (Select / H, a section of
 // SETTINGS) open, or close when already shown.
 function toggleSettingsShortcut(section = null) {
@@ -60,21 +37,19 @@ function toggleSettingsShortcut(section = null) {
 }
 
 function toggleFavoriteShortcut() {
-  if ((!state.discoveryMode || state.discoveryMode === 'favorites') && !el.favoriteBtn.disabled) {
-    el.favoriteBtn.click();
-  }
+  if (!el.favoriteBtn.disabled) el.favoriteBtn.click();
 }
 
 function surpriseShortcut() {
-  if (!el.surpriseBtn.disabled) el.surpriseBtn.click();
+  if (state.systems.length > 0) surpriseAction();
 }
 
 // Letter shortcuts avoid the keys games commonly use (A S D Z X C, arrows,
 // Enter). They are ignored while typing in search and with Ctrl/Cmd/Alt, so
 // browser shortcuts such as Cmd+R keep working.
 const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
-  PageUp: () => stepDiscoveryView(-1),
-  PageDown: () => stepDiscoveryView(1),
+  PageUp: () => pageGameList(-1),
+  PageDown: () => pageGameList(1),
   f: toggleFavoriteShortcut,
   r: surpriseShortcut,
   h: () => toggleSettingsShortcut('library-health'),
@@ -97,11 +72,6 @@ function handleLauncherKeydown(e) {
   const inSearch = document.activeElement === el.searchInput;
 
   if (e.key === 'Escape') {
-    if (state.discoveryMode) {
-      e.preventDefault();
-      backNavigation();
-      return;
-    }
     if (inSearch) {
       e.preventDefault();
       if (el.searchInput.value) {
@@ -172,7 +142,7 @@ function initializeGamepadNavigation() {
       onLeft: () => screenCommand('left') || (focusLauncherList(), horizontalAction(-1)),
       onRight: () => screenCommand('right') || (focusLauncherList(), horizontalAction(1)),
       onPrimary: () => screenCommand('primary') || (focusLauncherList(), activateCurrentAction('gamepad')),
-      onBack: () => screenCommand('back') || (backNavigation() && focusLauncherList()),
+      onBack: () => screenCommand('back'),
       onFavorite: () => screenCommand('favorite') || (focusLauncherList(), toggleFavoriteShortcut()),
       onSurprise: () => screenCommand('delete') || (focusLauncherList(), surpriseShortcut()),
       onContinue: () => screenCommand('continue') || (focusLauncherList(), continueActiveGame()),
@@ -180,8 +150,8 @@ function initializeGamepadNavigation() {
       onContinueHoldStart: () => { if (!isScreenOpen() && state.saves.states.length > 0) showContinueHold(true); },
       onContinueHoldEnd: () => showContinueHold(false),
       onSearch: () => screenCommand('search') || (focusLauncherList(), openSearchKeyboard()),
-      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), stepDiscoveryView(-1)),
-      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), stepDiscoveryView(1)),
+      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), pageGameList(-1)),
+      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), pageGameList(1)),
       onGameMenu: () => screenCommand('select') || (focusLauncherList(), toggleGameMenu()),
       onSettings: () => screenCommand('start') || (focusLauncherList(), toggleSettingsShortcut()),
     }).map(([name, action]) => [name, () => { window.LobbyHelpBar?.noteInputDevice('gamepad'); action(); }])),

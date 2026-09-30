@@ -12,14 +12,15 @@ const rom = (systemId, name, extras = {}) => ({
   ...extras,
 });
 
-test('launcher exposes compact native controls for every discovery mode', () => {
+test('the sidebar keeps title, search and list: the views became collection cards (Phase 7.1)', () => {
   const html = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
   for (const id of [
     'es-recent-btn', 'es-favorites-btn', 'es-most-played-btn',
-    'es-never-played-btn', 'es-forgotten-btn',
+    'es-never-played-btn', 'es-forgotten-btn', 'es-surprise-btn',
   ]) {
-    assert.match(html, new RegExp(`<button[^>]+id="${id}"[^>]+aria-pressed="false"`));
+    assert.doesNotMatch(html, new RegExp(`id="${id}"`));
   }
+  assert.doesNotMatch(html, /discoveryViews\.js/);
   // LIBRARY HEALTH and SETTINGS moved to the settings screen (Phase 7.0).
   for (const id of ['es-health-btn', 'es-settings-btn']) assert.doesNotMatch(html, new RegExp(`id="${id}"`));
   assert.match(html, /<section class="es-screen" id="es-screen" hidden><\/section>/);

@@ -36,7 +36,7 @@ async function toggleGameMenu() {
   }
   const game = state.activeGame;
   const systemId = activeGameSystemId(game);
-  if (!game?.romPath || !systemId || state.discoveryMode) return;
+  if (!game?.romPath || !systemId) return;
   const context = settingsScreenContext();
   if (!context.gamePath) return;
   const menu = {

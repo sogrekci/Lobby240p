@@ -24,27 +24,6 @@ function updateFavoriteButton(game, systemGeneration = state.systemGeneration) {
 }
 
 function toggleActiveFavorite() {
-  if (state.discoveryMode === 'favorites') {
-    const generation = state.systemGeneration;
-    const entry = state.discoveryEntries[state.activeDiscoveryIndex];
-    if (!entry?.record) return;
-    let favorite = null;
-    try {
-      favorite = LobbyLibraryState.toggleFavorite(entry.record.systemId, entry.record.romPath);
-    } catch (error) {
-      favorite = null;
-    }
-    if (favorite !== false || state.discoveryMode !== 'favorites' ||
-        generation !== state.systemGeneration) return;
-    const entries = state.discoveryEntries.filter((candidate) => candidate !== entry);
-    if (entries.length === 0) {
-      showDiscoveryEmpty('favorites', 'NO FAVORITES YET — MARK A GAME WITH ☆ (F).');
-      return;
-    }
-    renderDiscoveryEntries('favorites', entries, generation);
-    return;
-  }
-
   const game = state.activeGame;
   const currentSystem = state.systems[state.currentIndex];
   const generation = state.systemGeneration;
@@ -230,8 +209,7 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
     isCollectionCard(currentSystem) ? systemId : null);
   updateFavoriteButton(game, systemGeneration);
 
-  // A sidebar view (e.g. SETTINGS) may own the list while the game stays shown.
-  if (!state.discoveryMode) setActiveListRow(state.filteredGames.indexOf(game));
+  setActiveListRow(state.filteredGames.indexOf(game));
 
   followGameBios(systemId);
   startGamePreview(game, mediaGeneration, systemId);

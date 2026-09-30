@@ -2,7 +2,7 @@
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
-`system/js/discoveryViews.js`, `system/js/collectionCards.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
+`system/js/collectionCards.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
@@ -19,8 +19,8 @@
 ├──────────────────────┬──────────────────────────────────────┤
 │  sidebar             │  game panel                          │
 │  title / search      │  preview video or artwork (CRT)      │
-│  view buttons        │  title, description, meta chips      │
-│  game list or view   │  PLAY  CONTINUE ▼ (title has ☆)      │
+│  game list           │  title, description, meta chips      │
+│                      │  PLAY  CONTINUE ▼ (title has ☆)      │
 ├──────────────────────┴──────────────────────────────────────┤
 │  status line (messages with an optional action)             │
 │  help bar (controls of the current screen)                  │
@@ -30,12 +30,14 @@
 - The **carousel** (◀ ▶) steps through the collection cards (ALL GAMES,
   FAVORITES, LAST PLAYED, MOST PLAYED, NEVER PLAYED, FORGOTTEN; see
   [library.md](library.md#collection-cards)) and then the systems that have
-  games, with wrap-around. On a card each row names the game's system, and
-  the BIOS and runtime badges name it too (`PSX · REQUIRED BIOS MISSING`).
-- The **sidebar** shows the system's game list, filtered by the search box
-  (case-insensitive substring of the name). A **view** (RECENT, FAVORITES,
-  MOST PLAYED, NEVER PLAYED, FORGOTTEN) temporarily owns the
-  sidebar; the game panel keeps showing the selected game.
+  games, with wrap-around (`collections.position` puts the cards after the
+  systems; see [settings.md](settings.md)). On a card each row names the
+  game's system, and the BIOS and runtime badges name it too
+  (`PSX · REQUIRED BIOS MISSING`). Each step rebuilds the carousel first,
+  so a card that filled or emptied since (`collections.hideEmpty`) appears
+  or is stepped over; a collections setting rebuilds it at once.
+- The **sidebar** shows the card's title (the game count), the search box
+  (case-insensitive substring of the name) and the game list.
 - A **screen** (SETTINGS) covers the right column; see [Screens](#screens).
 - The **game panel** shows the selected game with a ☆ / ★ after its title
   (Favorite), and ▶ PLAY alone or ▶ PLAY and ▶ CONTINUE ▼ side by side, as
@@ -69,8 +71,7 @@ and digits too; with a mouse, click the keys (or use the search box).
 
 ### The GAME MENU
 
-G opens it for the selected game (not in a discovery view, which has no
-selected game) and closes it again. The header shows the box art, the name
+G opens it for the selected game and closes it again. The header shows the box art, the name
 with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
 (PgUp / PgDn, L1 / R1, or a click):
 
@@ -112,9 +113,9 @@ everywhere (library loads, existence checks, media, BIOS checks), and the
 user can change the system or game at any moment, so every async path
 proves it still owns the screen before it writes to it:
 
-- `state.systemGeneration` increments on every system change or view
-  change; `ownsSystemGeneration(generation, systemId)` guards results for a
-  card (games, logos, views).
+- `state.systemGeneration` increments on every card change (and SURPRISE);
+  `ownsSystemGeneration(generation, systemId)` guards results for a card
+  (games, collection lists, logos).
 - `state.biosGeneration` increments on every BIOS check; a check's answer
   is used only while its system is still the BIOS state's
   (`ownsBiosGeneration`).
@@ -174,8 +175,11 @@ the logo, the game list, the generation and the remembered selection.
 The BIOS state belongs to one system at a time (`state.biosSystemId`).
 Opening a card checks the card's system (`startBiosCheck`); selecting a
 game of another system starts that system's check (`followGameBios`), and
-PLAY waits for it. Discovery views and SURPRISE clear it until they reach
-a card (`clearBiosCheck`).
+PLAY waits for it. A collection card (until a game is selected) and
+SURPRISE (until it reaches a system) clear it (`clearBiosCheck`). A system's
+answer is remembered for the rest of the card visit (`state.biosResults`,
+emptied by `renderSystem`), so moving through a collection's games does
+not check each system again; the next visit checks afresh.
 
 ## Launching
 
@@ -203,11 +207,11 @@ All three input methods call the same semantic operations (`input.js`).
 |---|---|---|---|
 | Previous / next game or row | ↑ ↓ | D-pad / left stick ↑ ↓ | click a row |
 | Previous / next system | ← → | D-pad / stick ← → | ◀ ▶ |
-| Play / activate row | Enter | A (0) | PLAY / row |
-| Back (close a view) | Esc | B (1) | the view's button again |
+| Page up / down the list | PageUp / PageDown | L1 / R1 (4 / 5) | scroll the list |
+| Play | Enter | A (0) | PLAY |
+| Back (close a screen) | Esc | B (1) | help bar |
 | Favorite | F | Y (3) | ☆ after the title |
-| Surprise | R | X (2) | SURPRISE |
-| Previous / next view | PageUp / PageDown | L1 / R1 (4 / 5) | view buttons |
+| Surprise | R | X (2) | help bar |
 | CONTINUE from the newest compatible save | Space (tap) | L2 (6, tap) | CONTINUE |
 | Save picker of the selected game | hold Space 0.6 s, L | hold L2 0.6 s | ▼ next to CONTINUE |
 | GAME MENU of the selected game (toggle) | G | Select (8) | help bar |
@@ -221,8 +225,9 @@ Rules:
   Enter) and are ignored while typing in the search box and with Ctrl, Cmd
   or Alt, so browser shortcuts keep working.
 - ← → move the caret in the search box instead of changing the system.
-- Views cycle: the game list → RECENT → FAVORITES → MOST PLAYED → NEVER
-  PLAYED → FORGOTTEN → back to the game list.
+- Paging moves the selection by the rows the list shows at once
+  (`pageGameList`; 10 before the list has a layout) and stops at the first
+  and the last row.
 - Inside a screen the keys are those of the screen (see
   [Screens](#screens)).
 - Keys are ignored while the splash, the fullscreen prompt or the in-page
@@ -260,12 +265,12 @@ only turns controller state into callbacks; the launcher keeps all state.
 ## Help bar
 
 `helpBar.js` draws a strip at the bottom listing the controls of the
-current screen: fullscreen prompt, splash, launcher, a view, SETTINGS and
+current screen: fullscreen prompt, splash, launcher, SETTINGS and
 its LIBRARY HEALTH section, the GAME MENU, the save picker, the in-page
 game (hold for the pause menu) and the pause menu. It shows keyboard or gamepad
 names depending on the last input used.
 
-Items that do something (PLAY, CONTINUE, SAVES, FAVORITE, SURPRISE, VIEWS,
+Items that do something (PLAY, CONTINUE, SAVES, FAVORITE, SURPRISE,
 GAME MENU, SEARCH, SETTINGS, SECTION, LEVEL, BACK, …) are **buttons** for
 the mouse (`HELP_BAR_ACTIONS`, the same operations as their keys); direction
 hints are plain text. This is how a mouse reaches the functions whose
@@ -294,7 +299,7 @@ CRTFilterWebGL (MIT, `system/js/vendor/`) over the preview video:
 ## Styles
 
 - `style.css`: the page frame, splash, fullscreen prompt, help bar.
-- `es.css`: the launcher, views, screens (SETTINGS), the in-page player and the frame
+- `es.css`: the launcher, screens (SETTINGS), the in-page player and the frame
   layers.
 - The pixel font is Press Start 2P (`system/fonts/`), with `--body-font`
   as fallback.

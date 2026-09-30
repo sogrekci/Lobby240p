@@ -29,7 +29,7 @@ or the `settings/`, `saves/` and `runtime/` folders.
 | Pure modules | `require` the UMD module | `settingsConf`, `settingsSchema`, `libraryState`, `libraryDiscovery`, `libraryDiagnostics`, `consoleFrames`, `emulatorAdapter`, `savesClient`, `romPolicy`, `pathSafety` |
 | Server in-process | `LOBBY240P_TEST_ARCHIVE_ROOT` points the server at a fixture or temporary archive; requests go over real HTTP to an ephemeral port | static serving, headers, ranges, every `/api/…` route |
 | Server as a process | `spawn(node system/server.js)` | stream errors, aborted requests, an occupied port |
-| Launcher scripts | the launcher harness (below) | generations, views, input, SETTINGS, the in-page player, frames |
+| Launcher scripts | the launcher harness (below) | generations, collection cards, input, SETTINGS, the in-page player, frames |
 | Player scripts | a fake window around `player.js` / `playerSaves.js` | loader fallback, PRESS START, save hooks, CONTINUE |
 | Installers | a fake `fetch` serving generated files | runtime and frame installs: verification, retries, cancel, `loader.js` last |
 | Tools | the tool's exported functions on generated pictures | `tools/frame-measure.js` |
@@ -63,14 +63,14 @@ extend the older files where the behaviour belongs.
 | File | Area |
 |---|---|
 | `phase0.test.js`, `phase0-http.test.js` | path containment, byte ranges, static serving rules, methods |
-| `phase1a.test.js` | the launcher harness: generations, views, search, input, SETTINGS, player host, frames (the largest file) |
+| `phase1a.test.js` | the launcher harness: generations, collection cards, search, input, SETTINGS, player host, frames (the largest file) |
 | `phase1b-crt.test.js` | the preview CRT effect attach/detach and rollback |
 | `phase1b-player.test.js` | the EmulatorJS loader, fallback, player parameters |
 | `phase1b-server.test.js` | server robustness as a separate process |
 | `phase1c.test.js`, `phase1d.test.js` | ROM policy, system definitions and aliases, identities over HTTP |
 | `phase2a`–`phase2c` | library state schemas and migrations, play history, Favorites |
 | `phase2d-gamepad.test.js` | the gamepad adapter |
-| `phase2e-discovery.test.js`, `phase2f-diagnostics.test.js` | discovery views, Library Health derivations |
+| `phase2e-discovery.test.js`, `phase2f-diagnostics.test.js` | the collection card derivations (`libraryDiscovery.js`), Library Health derivations |
 | `phase3-datastore.test.js` | the data areas and atomic writes |
 | `phase3-library-state.test.js` | the library state file and its API |
 | `phase3-settings.test.js` | the settings format, schema, resolution, API, reset |
@@ -131,8 +131,11 @@ n/a.
 3. Up/Down game selection, `/` search, Escape behavior.
 4. Preview: video plays once and falls back to art; CRT effect visible; art
    fallback for a game without video.
-5. RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN, SURPRISE, and
-   BACK from each.
+5. The collection cards: each list and its system tags, PLAY and CONTINUE
+   of a game from another system (its BIOS badge names the system), a
+   Favorite or a first play making a hidden card appear at the next step,
+   SETTINGS → COLLECTIONS (a card off, position end, empty cards shown),
+   SURPRISE, PageUp/PageDown paging.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and
@@ -189,7 +192,7 @@ n/a.
 3. A gamepad PLAY opens the in-page player; holding Select+Start opens the
    pause menu, D-pad chooses, A confirms, B resumes.
 4. Start screen with a gamepad only: Up/Down and A in the fullscreen
-   question, A enters; in the launcher L1/R1 (views), Start (SETTINGS;
+   question, A enters; in the launcher L1/R1 (page the list), Start (SETTINGS;
    L1/R1 sections, Select levels), Select (GAME MENU), L2 (tap: CONTINUE,
    hold: the save picker), R2 (the on-screen keyboard: type, X deletes,
    Y space, B done); the help bar switches to gamepad labels.

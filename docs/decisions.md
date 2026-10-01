@@ -1074,3 +1074,88 @@ Implementation notes beyond the plan above:
   flashed BIOS CHECK… and briefly disabled PLAY on every system change, so
   a system's BIOS answer is now remembered for the card visit
   (`state.biosResults`).
+
+## Phase 7.2 — Library (2026-09-30 – 2026-10-01)
+
+Plan agreed with the user on 2026-09-30 (decisions below). One branch
+`phase-7.2`, one commit per step, merged when 7.2a–c are done and tested
+(with the user's OK).
+
+**Steps:**
+
+- [x] **7.2a The list: sorting, filters, A–Z, search.**
+  - A LIST section in the GAME MENU (Select, the help bar), opened directly
+    with the new key **O**. The menu opens without a selected game too
+    (then with LIST only), so a filter that empties the list can always be
+    undone.
+  - **Sorting:** name, year, rating, last played, play count, play time,
+    and LIST ORDER (`default`): each list's own order (the gamelist's on a
+    system card, the card's on a collection card: Last Played by recency,
+    Most Played by count …). One global setting `list.sort` (decision B),
+    in a new LIST section of SETTINGS too.
+  - **Filters:** genre, players, developer / publisher, year range,
+    favorites only; each chosen with ◀ ▶ among the values the current list
+    has. Temporary: they stay on a card for the session; the sidebar title
+    shows `FILTERED · 12 / 166`; CLEAR FILTERS removes them.
+  - **A–Z jump:** Shift+letter on the keyboard jumps to the first game
+    starting with it (plain letters stay shortcuts); the R2 on-screen
+    keyboard gains a JUMP key (a letter jumps instead of filtering).
+  - **Global search:** searching on the ALL GAMES card already is; when a
+    search finds nothing on a system card, a SEARCH ALL GAMES action moves
+    to ALL GAMES with the same query.
+- [x] **7.2b Custom collections.** Stored in `settings/collections.json`
+  (games as `[systemId, romPath]`, like the library state), served by
+  `/api/collections` and validated by a module shared with the server. The
+  GAME MENU gains COLLECTIONS: add / remove the selected game per
+  collection, NEW COLLECTION (the name typed with the R2 keyboard), rename,
+  delete (press twice). Each collection is its own carousel card
+  (`custom-<id>`, its name as text: the one shared theme logo would make
+  every custom card look alike; decided while building, 2026-09-30).
+  LIBRARY DATA export / import include the collections.
+- [x] **7.2c 1G1R grouping.** Within a system, games whose names match once
+  region and revision tags (`(USA)`, `(Europe)`, `(Rev 1)`, `[!]`) are
+  removed become one row: the last played version, else the preferred
+  region, else the highest revision. (Built as `library.region`, USA /
+  EUROPE / JAPAN, then World and the other regions: a free-text order
+  cannot be chosen with ◀ ▶; decided while building, 2026-09-30.) The row shows `3 VERSIONS`; the GAME MENU's VERSIONS section
+  picks another. Global setting `library.group`, **off by default**
+  (decision C). Favorites, history and saves stay per ROM path.
+
+**Decisions (user, 2026-09-30):**
+
+- **A. Scope:** 7.2a–c for v1.0.0; 7.2d (below) moves to v1.x.
+- **B. The sort is one global setting** (`list.sort`), not remembered per
+  card; its DEFAULT value keeps every list's own order.
+- **C. 1G1R grouping is off by default.**
+- **D.** Sorting and filters live in the GAME MENU's LIST section (O);
+  A–Z by Shift+letter and the keyboard's JUMP key (no holds: they stay
+  for the save picker and the pause menu); each custom collection is its
+  own card.
+
+**Built (2026-10-01)** on branch `phase-7.2`, three commits, 338 tests.
+Implementation notes beyond the plan above:
+
+- **7.2a**: `listView.js` arranges the card's games before the search
+  (`listedGames`). The sort's DEFAULT is named LIST ORDER. The GAME MENU
+  opens without a game (LIST only) and follows the selection when a filter
+  moves it (`syncGameMenuGame`). Settings rows got a `choice` type (the
+  filters) and an optional level of their own (the global sort inside the
+  GAME MENU). Found in the browser: a running server started before a
+  schema change refuses the new key, so the value seems stuck; the server
+  must be restarted after an update (a version check between launcher and
+  server is a possible later safeguard). A search on a filtered card says
+  so when it finds nothing.
+- **7.2b**: `customCollections.js` (shared) owns the schema and every
+  change; `/api/collections` never overwrites a damaged file. Custom cards
+  show their name as text rather than the shared theme logo, which would
+  make them all alike. The on-screen keyboard gained a name mode (CANCEL;
+  Enter finishes on a physical keyboard). Collections are renamed with N or
+  R2 and deleted with Del / X twice; deleting the card on show opens the
+  first system.
+- **7.2c**: `romNames.js` (shared) reads the tags from the name and the
+  file name. `library.regionOrder` became `library.region` (USA / EUROPE /
+  JAPAN, then World and the rest): an order cannot be chosen with ◀ ▶. A
+  remembered version another stands for comes forward at start
+  (`preferVersion`). The maintainer's library has no multi-version games,
+  so grouping was checked by the tests only.
+

@@ -64,7 +64,7 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 planned (2026-09-30) | In progress, part of v1.0.0 |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01) | In progress, part of v1.0.0 |
 | — | v1.0.0 release gate | After Phase 7 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
@@ -99,62 +99,15 @@ how they work is in [library.md](library.md#collection-cards) and
 Custom Collections card (with 7.2), logos for Most Played and Forgotten
 (7.3 or after).
 
-### 7.2 Library — next
+### 7.2 Library — done (2026-10-01, branch `phase-7.2`)
 
-Plan agreed with the user on 2026-09-30 (decisions below). One branch
-`phase-7.2`, one commit per step, merged when 7.2a–c are done and tested
-(with the user's OK).
-
-**Steps:**
-
-- [x] **7.2a The list: sorting, filters, A–Z, search.**
-  - A LIST section in the GAME MENU (Select, the help bar), opened directly
-    with the new key **O**. The menu opens without a selected game too
-    (then with LIST only), so a filter that empties the list can always be
-    undone.
-  - **Sorting:** name, year, rating, last played, play count, play time,
-    and LIST ORDER (`default`): each list's own order (the gamelist's on a
-    system card, the card's on a collection card: Last Played by recency,
-    Most Played by count …). One global setting `list.sort` (decision B),
-    in a new LIST section of SETTINGS too.
-  - **Filters:** genre, players, developer / publisher, year range,
-    favorites only; each chosen with ◀ ▶ among the values the current list
-    has. Temporary: they stay on a card for the session; the sidebar title
-    shows `FILTERED · 12 / 166`; CLEAR FILTERS removes them.
-  - **A–Z jump:** Shift+letter on the keyboard jumps to the first game
-    starting with it (plain letters stay shortcuts); the R2 on-screen
-    keyboard gains a JUMP key (a letter jumps instead of filtering).
-  - **Global search:** searching on the ALL GAMES card already is; when a
-    search finds nothing on a system card, a SEARCH ALL GAMES action moves
-    to ALL GAMES with the same query.
-- [x] **7.2b Custom collections.** Stored in `settings/collections.json`
-  (games as `[systemId, romPath]`, like the library state), served by
-  `/api/collections` and validated by a module shared with the server. The
-  GAME MENU gains COLLECTIONS: add / remove the selected game per
-  collection, NEW COLLECTION (the name typed with the R2 keyboard), rename,
-  delete (press twice). Each collection is its own carousel card
-  (`custom-<id>`, its name as text: the one shared theme logo would make
-  every custom card look alike; decided while building, 2026-09-30).
-  LIBRARY DATA export / import include the collections.
-- [x] **7.2c 1G1R grouping.** Within a system, games whose names match once
-  region and revision tags (`(USA)`, `(Europe)`, `(Rev 1)`, `[!]`) are
-  removed become one row: the last played version, else the preferred
-  region, else the highest revision. (Built as `library.region`, USA /
-  EUROPE / JAPAN, then World and the other regions: a free-text order
-  cannot be chosen with ◀ ▶; decided while building, 2026-09-30.) The row shows `3 VERSIONS`; the GAME MENU's VERSIONS section
-  picks another. Global setting `library.group`, **off by default**
-  (decision C). Favorites, history and saves stay per ROM path.
-
-**Decisions (user, 2026-09-30):**
-
-- **A. Scope:** 7.2a–c for v1.0.0; 7.2d (below) moves to v1.x.
-- **B. The sort is one global setting** (`list.sort`), not remembered per
-  card; its DEFAULT value keeps every list's own order.
-- **C. 1G1R grouping is off by default.**
-- **D.** Sorting and filters live in the GAME MENU's LIST section (O);
-  A–Z by Shift+letter and the keyboard's JUMP key (no holds: they stay
-  for the save picker and the pause menu); each custom collection is its
-  own card.
+Sorting (one global `list.sort`), filters per card, A–Z jump and SEARCH ALL
+GAMES in the GAME MENU's LIST (O); custom collections as carousel cards;
+1G1R grouping (off by default). The plan, its decisions (A–D) and what was
+built are in
+[decisions.md](decisions.md#phase-72--library-2026-09-30--2026-10-01);
+how they work is in [launcher.md](launcher.md#the-list-sort-filters-az-search)
+and [library.md](library.md#custom-collections).
 
 **Later (v1.x, was 7.2d):**
 

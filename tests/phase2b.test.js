@@ -31,11 +31,11 @@ test('v1 selection migrates to the current schema and write-back failure does no
   const storage = memoryStorage(v1);
   const state = LibraryState.createLibraryState(storage);
   assert.deepEqual(state.load(), {
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: '/games/roms/nes/Game.zip' },
     games: {},
   });
-  assert.equal(JSON.parse(storage.read()).version, 3);
+  assert.equal(JSON.parse(storage.read()).version, 4);
   assert.equal(storage.writes(), 1);
 
   const unavailable = LibraryState.createLibraryState(memoryStorage(v1, { writeThrows: true }));
@@ -50,11 +50,11 @@ test('malformed v1, normal current state, and unknown future versions are handle
     version: 1,
     selection: { systemId: 123, romPath: [] },
   })));
-  assert.deepEqual(malformedV1.load(), { version: 3, selection: null, games: {} });
+  assert.deepEqual(malformedV1.load(), { version: 4, selection: null, games: {} });
 
   const key = LibraryState.createGameKey('nes', '/games/roms/nes/Game.zip');
   const current = LibraryState.createLibraryState(memoryStorage(JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: '/games/roms/nes/Game.zip' },
     games: {
       [key]: {
@@ -67,12 +67,12 @@ test('malformed v1, normal current state, and unknown future versions are handle
   assert.equal(current.getRecentGames(10).length, 1);
 
   const future = LibraryState.createLibraryState(memoryStorage(JSON.stringify({ version: 99 })));
-  assert.deepEqual(future.load(), { version: 3, selection: null, games: {} });
+  assert.deepEqual(future.load(), { version: 4, selection: null, games: {} });
 });
 
 test('recordPlay increments aggregates while preserving selection and separate identities', () => {
   const storage = memoryStorage(JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'gb', romPath: '/games/roms/gb/Selected.gb' },
     games: {},
   }));
@@ -91,9 +91,11 @@ test('recordPlay increments aggregates while preserving selection and separate i
   });
   assert.deepEqual(persisted.games[LibraryState.createGameKey('nes', sharedPath)], {
     systemId: 'nes', romPath: sharedPath, lastPlayed: 2000, playCount: 2,
+    months: { [LibraryState.monthKey(2000)]: [2, 0] },
   });
   assert.deepEqual(persisted.games[LibraryState.createGameKey('snes', sharedPath)], {
     systemId: 'snes', romPath: sharedPath, lastPlayed: 1500, playCount: 1,
+    months: { [LibraryState.monthKey(1500)]: [1, 0] },
   });
   assert.equal(Object.keys(persisted.games).length, 3);
 });

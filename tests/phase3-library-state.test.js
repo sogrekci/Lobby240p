@@ -54,11 +54,11 @@ async function request(method, body) {
 
 // ---------- merge and normalization ----------
 
-test('normalizeStoredState accepts versions 1-3 and rejects everything else', () => {
+test('normalizeStoredState accepts versions 1-4 and rejects everything else', () => {
   assert.deepEqual(LibraryState.normalizeStoredState({ version: 1, selection: { systemId: 'nes', romPath: null } }), {
-    version: 3, selection: { systemId: 'nes', romPath: null }, games: {},
+    version: 4, selection: { systemId: 'nes', romPath: null }, games: {},
   });
-  for (const value of [null, 'text', [], {}, { version: 4 }, { version: '3' }]) {
+  for (const value of [null, 'text', [], {}, { version: 5 }, { version: '4' }]) {
     assert.equal(LibraryState.normalizeStoredState(value), null, JSON.stringify(value));
   }
 });
@@ -67,7 +67,7 @@ test('mergeStates keeps the larger history, combines Favorites and keeps the pri
   const romA = '/games/roms/nes/A.nes';
   const romB = '/games/roms/snes/B.sfc';
   const primary = {
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: romA },
     games: {
       [key('nes', romA)]: { systemId: 'nes', romPath: romA, lastPlayed: 100, playCount: 5 },
@@ -86,12 +86,12 @@ test('mergeStates keeps the larger history, combines Favorites and keeps the pri
   assert.deepEqual(merged.games[key('nes', romA)], { systemId: 'nes', romPath: romA, lastPlayed: 900, playCount: 5 });
   assert.deepEqual(merged.games[key('snes', romB)], { systemId: 'snes', romPath: romB, lastPlayed: 50, playCount: 1 });
 
-  const favoriteOnly = { version: 3, selection: null, games: { [key('nes', romA)]: { systemId: 'nes', romPath: romA, favorite: true } } };
+  const favoriteOnly = { version: 4, selection: null, games: { [key('nes', romA)]: { systemId: 'nes', romPath: romA, favorite: true } } };
   const both = LibraryState.mergeStates(favoriteOnly, primary);
   assert.deepEqual(both.games[key('nes', romA)], { systemId: 'nes', romPath: romA, lastPlayed: 100, playCount: 5, favorite: true });
   assert.deepEqual(both.selection, { systemId: 'nes', romPath: romA });
 
-  assert.deepEqual(LibraryState.mergeStates(null, undefined), { version: 3, selection: null, games: {} });
+  assert.deepEqual(LibraryState.mergeStates(null, undefined), { version: 4, selection: null, games: {} });
 });
 
 test('the default instance can switch to another synchronous storage', () => {
@@ -128,11 +128,11 @@ test('PUT normalizes older versions to the current schema and writes readable JS
     games: { anything: { systemId: 'nes', romPath, lastPlayed: 10, playCount: 3 } },
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.state.version, 3);
+  assert.equal(result.body.state.version, 4);
   assert.deepEqual(Object.keys(result.body.state.games), [key('nes', romPath)]);
 
   const text = fs.readFileSync(STATE_PATH, 'utf8');
-  assert.match(text, /^\{\n  "version": 3,/);
+  assert.match(text, /^\{\n  "version": 4,/);
   assert.deepEqual(JSON.parse(text), result.body.state);
   assert.deepEqual((await request('GET')).body, { exists: true, state: result.body.state, readError: null });
 });
@@ -189,16 +189,16 @@ test('play time accumulates on played games, survives launches and merges by max
   assert.equal(library.load().games[key].playTime, 100);
   assert.equal(library.load().games[key].playCount, 2);
 
-  const other = { version: 3, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 500, playCount: 1, playTime: 30 } } };
+  const other = { version: 4, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 500, playCount: 1, playTime: 30 } } };
   assert.equal(LibraryState.mergeStates(library.load(), other).games[key].playTime, 100);
-  assert.equal(LibraryState.mergeStates(other, { version: 3, selection: null, games: {} }).games[key].playTime, 30);
-  const invalid = { version: 3, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 1, playCount: 1, playTime: -5 } } };
+  assert.equal(LibraryState.mergeStates(other, { version: 4, selection: null, games: {} }).games[key].playTime, 30);
+  const invalid = { version: 4, selection: null, games: { [key]: { systemId: 'nes', romPath: rom, lastPlayed: 1, playCount: 1, playTime: -5 } } };
   assert.equal('playTime' in LibraryState.normalizeStoredState(invalid).games[key], false);
 });
 
 test('a selection on a collection card keeps the game\'s own system', () => {
   const rom = '/games/roms/nes/A.nes';
-  const normalize = (selection) => LibraryState.normalizeStoredState({ version: 3, selection, games: {} }).selection;
+  const normalize = (selection) => LibraryState.normalizeStoredState({ version: 4, selection, games: {} }).selection;
   assert.deepEqual(normalize({ systemId: 'auto-favorites', romPath: rom, gameSystemId: 'nes' }),
     { systemId: 'auto-favorites', romPath: rom, gameSystemId: 'nes' });
   assert.deepEqual(normalize({ systemId: 'auto-favorites', romPath: null, gameSystemId: 'nes' }),

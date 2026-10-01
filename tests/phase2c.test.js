@@ -20,7 +20,7 @@ function memoryStorage(initialValue = null, options = {}) {
   };
 }
 
-test('v2 migrates to v3 without losing selection or aggregate play history', () => {
+test('v2 migrates to the current schema without losing selection or aggregate play history', () => {
   const romPath = '/games/roms/nes/Played.zip';
   const key = LibraryState.createGameKey('nes', romPath);
   const storage = memoryStorage(JSON.stringify({
@@ -33,14 +33,14 @@ test('v2 migrates to v3 without losing selection or aggregate play history', () 
   const state = LibraryState.createLibraryState(storage);
 
   assert.deepEqual(state.load(), {
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath },
     games: {
       [key]: { systemId: 'nes', romPath, lastPlayed: 2000, playCount: 3 },
     },
   });
   assert.equal(state.isFavorite('nes', romPath), false);
-  assert.equal(JSON.parse(storage.read()).version, 3);
+  assert.equal(JSON.parse(storage.read()).version, 4);
   assert.ok(storage.writes() >= 1);
 });
 
@@ -61,7 +61,7 @@ test('v2 migration write failure remains usable and malformed v2 falls back safe
       bad: { systemId: 'gb', romPath: '/games/../system/index.html', favorite: true },
     },
   })));
-  assert.deepEqual(malformed.load(), { version: 3, selection: null, games: {} });
+  assert.deepEqual(malformed.load(), { version: 4, selection: null, games: {} });
 });
 
 test('an unplayed favorite persists and library identities remain separate', () => {
@@ -92,11 +92,13 @@ test('favorite and play aggregates coexist without corrupting one another', () =
   state.recordPlay('nes', romPath, 2000);
   assert.deepEqual(state.load().games[LibraryState.createGameKey('nes', romPath)], {
     systemId: 'nes', romPath, lastPlayed: 2000, playCount: 2, favorite: true,
+    months: { [LibraryState.monthKey(2000)]: [2, 0] },
   });
 
   state.setFavorite('nes', romPath, false);
   assert.deepEqual(state.load().games[LibraryState.createGameKey('nes', romPath)], {
     systemId: 'nes', romPath, lastPlayed: 2000, playCount: 2,
+    months: { [LibraryState.monthKey(2000)]: [2, 0] },
   });
 });
 

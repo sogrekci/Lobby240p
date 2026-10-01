@@ -8,7 +8,45 @@
   'use strict';
 
   const STORAGE_KEY = 'lobby240p_library_state';
-  const SCHEMA_VERSION = 3;
+  const SCHEMA_VERSION = 4;
+  // Version 4 (Phase 7.3b) adds monthly totals per played game:
+  // months: { "2026-10": [plays, seconds] }, at most MONTHS_KEPT months.
+  const MONTHS_KEPT = 24;
+  const MONTH_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+
+  // The local calendar month of a time, "YYYY-MM".
+  function monthKey(timestamp) {
+    const date = new Date(timestamp);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function normalizeMonths(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    // Valid months first, then the newest MONTHS_KEPT of them.
+    const valid = Object.keys(value).filter((key) => {
+      const entry = value[key];
+      if (!MONTH_PATTERN.test(key) || !Array.isArray(entry) || entry.length !== 2) return false;
+      const [plays, seconds] = entry;
+      return Number.isSafeInteger(plays) && plays >= 0 && Number.isSafeInteger(seconds) && seconds >= 0 &&
+        (plays > 0 || seconds > 0);
+    }).sort().slice(-MONTHS_KEPT);
+    const months = {};
+    for (const key of valid) months[key] = [value[key][0], value[key][1]];
+    return valid.length ? months : null;
+  }
+
+  // A copy of `months` with plays and seconds added to one month.
+  function addToMonth(months, key, plays, seconds) {
+    const current = months?.[key] || [0, 0];
+    const next = {
+      ...(months || {}),
+      [key]: [
+        Math.min(Number.MAX_SAFE_INTEGER, current[0] + plays),
+        Math.min(Number.MAX_SAFE_INTEGER, current[1] + seconds),
+      ],
+    };
+    return normalizeMonths(next);
+  }
 
   function emptyState() {
     return { version: SCHEMA_VERSION, selection: null, games: {} };
@@ -79,6 +117,8 @@
       record.playCount = value.playCount;
       // Total seconds in the in-page player (optional; popup play is not timed).
       if (Number.isSafeInteger(value.playTime) && value.playTime > 0) record.playTime = value.playTime;
+      const months = normalizeMonths(value.months);
+      if (months) record.months = months;
     }
     if (favorite) record.favorite = true;
 
@@ -123,7 +163,8 @@
         migrated: true,
       };
     }
-    if (value.version === 2) {
+    if (value.version === 2 || value.version === 3) {
+      // Version 3 lacks the monthly totals: they start with the next play.
       return {
         state: {
           version: SCHEMA_VERSION,
@@ -140,7 +181,7 @@
   // schema. Returns null when the value is not a library state at all.
   function normalizeStoredState(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
-        ![1, 2, SCHEMA_VERSION].includes(value.version)) {
+        ![1, 2, 3, SCHEMA_VERSION].includes(value.version)) {
       return null;
     }
     return readStoredState(value).state;
@@ -167,6 +208,14 @@
         merged.playCount = playCount;
         const playTime = Math.max(current.playTime || 0, other.playTime || 0);
         if (playTime > 0) merged.playTime = playTime;
+        // Per month, the larger plays and seconds.
+        const months = { ...(current.months || {}) };
+        for (const [key, [plays, seconds]] of Object.entries(other.months || {})) {
+          const mine = months[key] || [0, 0];
+          months[key] = [Math.max(mine[0], plays), Math.max(mine[1], seconds)];
+        }
+        const normalizedMonths = normalizeMonths(months);
+        if (normalizedMonths) merged.months = normalizedMonths;
       }
       if (current.favorite === true || other.favorite === true) merged.favorite = true;
       games[key] = merged;
@@ -248,6 +297,8 @@
       const playCount = Math.min(Number.MAX_SAFE_INTEGER, (previous?.playCount || 0) + 1);
       const nextRecord = { systemId, romPath, lastPlayed: timestamp, playCount };
       if (previous?.playTime > 0) nextRecord.playTime = previous.playTime;
+      const months = addToMonth(previous?.months, monthKey(timestamp), 1, 0);
+      if (months) nextRecord.months = months;
       if (previous?.favorite === true) nextRecord.favorite = true;
       return save({
         ...current,
@@ -260,14 +311,16 @@
 
     // Adds seconds of play to a game that already has play history (the
     // launch recorded it). Games without history are left alone.
-    function addPlayTime(systemId, romPath, seconds) {
+    // The seconds count toward the month the session ended in.
+    function addPlayTime(systemId, romPath, seconds, timestamp = Date.now()) {
       const key = createGameKey(systemId, romPath);
       if (!key || !Number.isSafeInteger(seconds) || seconds <= 0) return false;
       const current = load();
       const previous = current.games[key];
       if (!previous || !Number.isSafeInteger(previous.playCount)) return false;
       const playTime = Math.min(Number.MAX_SAFE_INTEGER, (previous.playTime || 0) + seconds);
-      return save({ ...current, games: { ...current.games, [key]: { ...previous, playTime } } });
+      const months = addToMonth(previous.months, monthKey(timestamp), 0, seconds);
+      return save({ ...current, games: { ...current.games, [key]: { ...previous, playTime, ...(months ? { months } : {}) } } });
     }
 
     function getRecentGames(limit) {
@@ -339,6 +392,8 @@
   return Object.freeze({
     STORAGE_KEY,
     SCHEMA_VERSION,
+    MONTHS_KEPT,
+    monthKey,
     createGameKey,
     normalizeStoredState,
     mergeStates,

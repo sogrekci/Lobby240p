@@ -74,6 +74,9 @@ state—never ROM data or absolute filesystem paths.
   versions, off by default): `Hero (USA)`, `Hero (Europe) (Rev 1)` … become
   one row showing the version you played last, else your preferred region;
   the GAME MENU's VERSIONS picks another.
+- Shows your **statistics** (T, or SETTINGS → STATISTICS): total play time
+  and plays, this month and last month, play time per system, and your
+  most played games.
 - Plays short retro **interface sounds** (moving, choosing, Favorites, a
   coin when a game starts), made in code; SETTINGS → INTERFACE turns them
   off or sets their volume. Never while a game runs.
@@ -501,6 +504,7 @@ generator. Their edges fade into the background.
   **PageUp/PageDown** move one page of the list; **Shift+letter** jumps to
   the next game starting with that letter.
 - **O** opens LIST in the GAME MENU: the sort and this card's filters.
+- **T** opens STATISTICS (or closes it).
   Enter on an empty search result searches ALL GAMES.
 - Press **Enter** from launcher navigation to activate PLAY.
 - Press **/** to focus search. Arrow Left/Right keep normal caret behavior while

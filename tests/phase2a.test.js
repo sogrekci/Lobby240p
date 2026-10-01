@@ -24,14 +24,14 @@ function memoryStorage(initialValue = null) {
 
 test('library state loads empty storage and a valid current schema', () => {
   const empty = LibraryState.createLibraryState(memoryStorage());
-  assert.deepEqual(empty.load(), { version: 3, selection: null, games: {} });
+  assert.deepEqual(empty.load(), { version: 4, selection: null, games: {} });
   assert.deepEqual(
     LibraryState.createLibraryState(null).load(),
-    { version: 3, selection: null, games: {} },
+    { version: 4, selection: null, games: {} },
   );
 
   const raw = JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'atari5200', romPath: '/games/roms/atari5200/Game 100%.a52' },
     games: {},
   });
@@ -42,7 +42,7 @@ test('library state loads empty storage and a valid current schema', () => {
   });
 
   const explicitGamelistPath = LibraryState.createLibraryState(memoryStorage(JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: '/games/demo/demogame.zip' },
     games: {},
   })));
@@ -52,7 +52,7 @@ test('library state loads empty storage and a valid current schema', () => {
   });
 
   const rawGamelistPath = LibraryState.createLibraryState(memoryStorage(JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: '/games/roms/nes/../../demo/demogame.zip' },
     games: {},
   })));
@@ -66,23 +66,23 @@ test('malformed, unsupported-version, and invalid-shape data fall back safely', 
   for (const raw of [
     '{broken',
     JSON.stringify({ version: 99, selection: { systemId: 'nes', romPath: '/games/roms/nes/Game.zip' } }),
-    JSON.stringify({ version: 3, selection: { systemId: 123, romPath: [] }, games: {} }),
-    JSON.stringify({ version: 3, selection: { systemId: '', romPath: '' }, games: {} }),
-    JSON.stringify({ version: 3, selection: [], games: {} }),
+    JSON.stringify({ version: 4, selection: { systemId: 123, romPath: [] }, games: {} }),
+    JSON.stringify({ version: 4, selection: { systemId: '', romPath: '' }, games: {} }),
+    JSON.stringify({ version: 4, selection: [], games: {} }),
   ]) {
     const state = LibraryState.createLibraryState(memoryStorage(raw));
-    assert.deepEqual(state.load(), { version: 3, selection: null, games: {} });
+    assert.deepEqual(state.load(), { version: 4, selection: null, games: {} });
   }
 
   const invalidRom = LibraryState.createLibraryState(memoryStorage(JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: 123 },
     games: {},
   })));
   assert.deepEqual(invalidRom.getSelection(), { systemId: 'nes', romPath: null });
 
   const escapedRom = LibraryState.createLibraryState(memoryStorage(JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: '/games/../system/index.html' },
     games: {},
   })));
@@ -94,7 +94,7 @@ test('localStorage read and write exceptions never escape', () => {
     getItem() { throw new Error('denied'); },
     setItem() { throw new Error('denied'); },
   });
-  assert.deepEqual(readFailure.load(), { version: 3, selection: null, games: {} });
+  assert.deepEqual(readFailure.load(), { version: 4, selection: null, games: {} });
   assert.equal(readFailure.setSelection('nes', '/games/roms/nes/Game.zip'), false);
 
   const writeFailure = LibraryState.createLibraryState({
@@ -111,7 +111,7 @@ test('selection storage keeps folder ID and raw root-relative ROM path without p
 
   const persisted = JSON.parse(storage.read());
   assert.deepEqual(persisted, {
-    version: 3,
+    version: 4,
     selection: {
       systemId: 'nes',
       romPath: "/games/roms/nes/Odd 100% + 日本 O'Brien [v1] & More.zip",
@@ -127,7 +127,7 @@ test('selection storage keeps folder ID and raw root-relative ROM path without p
 test('unchanged selections do not cause redundant writes', () => {
   let writes = 0;
   const raw = JSON.stringify({
-    version: 3,
+    version: 4,
     selection: { systemId: 'nes', romPath: '/games/roms/nes/Game.zip' },
     games: {},
   });

@@ -16,6 +16,9 @@
   GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
   on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
   on a system.
+- STATISTICS (T, a SETTINGS section): totals, this and last month, play
+  time per system, the most played games. The library state (version 4)
+  keeps plays and play time per month for it (the last 24 months).
 - Interface sounds made with Web Audio (no sound files): moving, cards,
   screens, Favorites, a coin on PLAY, a bonk when PLAY is unavailable;
   `ui.sounds` and `ui.soundVolume`.

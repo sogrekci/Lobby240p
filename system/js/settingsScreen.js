@@ -49,6 +49,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'list', label: 'LIST' },
   { id: 'collections', label: 'COLLECTIONS' },
   { id: 'library-data', label: 'LIBRARY DATA', actions: (level) => (level === 'global' && libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []) },
+  { id: 'statistics', label: 'STATISTICS', report: true },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
   { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },
 ].map(Object.freeze));
@@ -102,6 +103,7 @@ async function openSettingsScreen({ section = null } = {}) {
     row: 0,
     confirmReset: null,
     health: { generation: 0, report: null, progress: null, failed: false },
+    stats: { generation: 0, report: null, loading: false, failed: false },
   };
   state.settingsScreen = screen;
   openScreen({
@@ -122,6 +124,7 @@ async function openSettingsScreen({ section = null } = {}) {
     keys: {
       m: closeScreen,
       h: () => toggleSettingsScreen('library-health'),
+      t: () => toggleSettingsScreen('statistics'),
     },
     refresh: (options) => renderSettingsScreen(options),
     onClose: () => {
@@ -143,7 +146,8 @@ function toggleSettingsScreen(section = null) {
     closeScreen();
     return Promise.resolve();
   }
-  if (screen && section === 'library-health' && screen.level !== 'global') {
+  // The report sections exist at the global level only.
+  if (screen && SETTINGS_SECTIONS.find((entry) => entry.id === section)?.report && screen.level !== 'global') {
     screen.level = 'global';
   }
   return openSettingsScreen({ section });
@@ -227,8 +231,9 @@ function stepSelectedSetting(delta) {
 // Enter / A: run an action row, step a setting forward, or open the "all
 // systems" BIOS list in LIBRARY HEALTH.
 function activateSettingsRow() {
-  if (currentSettingsSection()?.report) {
-    if (state.settingsScreen.health.report) toggleBiosAllSystems();
+  const section = currentSettingsSection();
+  if (section?.report) {
+    if (section.id === 'library-health' && state.settingsScreen.health.report) toggleBiosAllSystems();
     return;
   }
   const row = selectedSettingsRow();
@@ -261,6 +266,29 @@ async function loadSettingsHealth(screen) {
     health.failed = true;
   }
   health.progress = null;
+  refreshSettingsScreen();
+}
+
+// ---------- STATISTICS ----------
+
+// Built once per opening of the screen, like LIBRARY HEALTH.
+async function loadSettingsStatistics(screen) {
+  if (state.settingsScreen !== screen) return;
+  const stats = screen.stats;
+  const generation = ++stats.generation;
+  stats.loading = true;
+  stats.failed = false;
+  const owns = () => state.settingsScreen === screen && stats.generation === generation;
+  try {
+    const report = await collectStatistics();
+    if (!owns()) return;
+    stats.report = report;
+  } catch (error) {
+    if (!owns()) return;
+    console.error('Statistics failed:', error);
+    stats.failed = true;
+  }
+  stats.loading = false;
   refreshSettingsScreen();
 }
 
@@ -505,10 +533,18 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
   return detail;
 }
 
-function renderSettingsReport(screen) {
+function renderSettingsReport(screen, section) {
   const report = screenNode('div', 'es-screen-report');
   report.id = 'es-screen-report';
   report.setAttribute('role', 'region');
+  if (section.id === 'statistics') {
+    report.setAttribute('aria-label', 'Statistics');
+    const { stats } = screen;
+    if (stats.report) report.appendChild(renderStatistics(stats.report));
+    else if (stats.failed) report.appendChild(screenNode('p', 'es-screen-help', 'STATISTICS could not be built. Check the server, then open this section again.'));
+    else report.appendChild(screenNode('p', 'es-screen-help', 'Counting the plays…'));
+    return report;
+  }
   report.setAttribute('aria-label', 'Library health report');
   const { health } = screen;
   if (health.report) {
@@ -540,11 +576,16 @@ function renderSettingsScreen({ keepReportScroll = false } = {}) {
   body.appendChild(renderSettingsSections(screen, section));
   if (section?.report) {
     body.classList.add('is-report');
-    if (!screen.health.report && !screen.health.progress && !screen.health.failed) {
+    if (section.id === 'statistics') {
+      if (!screen.stats.report && !screen.stats.loading && !screen.stats.failed) {
+        screen.stats.loading = true;
+        Promise.resolve().then(() => loadSettingsStatistics(screen));
+      }
+    } else if (!screen.health.report && !screen.health.progress && !screen.health.failed) {
       screen.health.progress = [0, 0];
       Promise.resolve().then(() => loadSettingsHealth(screen));
     }
-    body.appendChild(renderSettingsReport(screen));
+    body.appendChild(renderSettingsReport(screen, section));
   } else {
     const rows = currentSettingsRows();
     screen.row = Math.max(0, Math.min(screen.row, rows.length - 1));

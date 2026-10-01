@@ -24,7 +24,7 @@ const HELP_BAR_TEXT = Object.freeze({
       ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
       ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }], ['PGUP/PGDN', 'PAGE'],
       ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],
-      ['M', 'SETTINGS', { action: 'settings' }]],
+      ['T', 'STATISTICS', { action: 'statistics' }], ['M', 'SETTINGS', { action: 'settings' }]],
     gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY', { action: 'play' }],
       ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
       ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'PAGE'],
@@ -34,6 +34,10 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }],
       ['H', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
     gamepad: [['↑↓', 'SCROLL'], ['A', 'ALL SYSTEMS BIOS', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }], ['B', 'BACK', { action: 'back' }]],
+  },
+  statistics: {
+    keyboard: [['↑↓', 'SCROLL'], ['PGUP/PGDN', 'SECTION', { action: 'section' }], ['T', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['↑↓', 'SCROLL'], ['L1/R1', 'SECTION', { action: 'section' }], ['B', 'BACK', { action: 'back' }]],
   },
   'save-picker': {
     keyboard: [['←→↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE', { action: 'primary' }], ['DEL', 'DELETE', { action: 'delete' }],
@@ -81,6 +85,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   // gamepad input.
   search: () => (helpBar.device === 'gamepad' ? openSearchKeyboard() : el.searchInput.focus()),
   settings: () => toggleSettingsShortcut(),
+  statistics: () => toggleSettingsShortcut('statistics'),
   back: () => screenCommand('back'),
   primary: () => screenCommand('primary'),
   section: () => screenCommand('nextSection'),
@@ -118,7 +123,11 @@ function helpBarContext() {
     // In fullscreen (or the window-filling fallback) the game gets every pixel.
     return isPlayerFullscreen() ? null : 'player';
   }
-  if (isScreenOpen('settings')) return currentSettingsSection()?.report ? 'health' : 'settings';
+  if (isScreenOpen('settings')) {
+    const section = currentSettingsSection();
+    if (section?.id === 'statistics') return 'statistics';
+    return section?.report ? 'health' : 'settings';
+  }
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';
   if (isScreenOpen('search-keyboard')) return 'search-keyboard';

@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const LibraryDiscovery = require('../system/js/libraryDiscovery');
 const CustomCollections = require('../system/js/customCollections');
 const RomNames = require('../system/js/romNames');
+const LibraryStatistics = require('../system/js/libraryStatistics');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 const SettingsConf = require('../system/js/settingsConf');
 const SettingsSchema = require('../system/js/settingsSchema');
@@ -22,7 +23,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -501,6 +502,7 @@ function createHarness(options = {}) {
     LobbyLibraryDiscovery: LibraryDiscovery,
     LobbyCustomCollections: CustomCollections,
     LobbyRomNames: RomNames,
+    LobbyLibraryStatistics: LibraryStatistics,
     LobbyLibraryDiagnostics: LibraryDiagnostics,
     LobbySettingsConf: SettingsConf,
     LobbySettingsSchema: SettingsSchema,
@@ -2251,6 +2253,7 @@ test('loading writes nothing without browser data, and later changes are coalesc
   assert.deepEqual(harness.libraryStateServer.state.selection, { systemId: 'snes', romPath: ROM_B });
   assert.deepEqual(harness.libraryStateServer.state.games[gameKey('snes', ROM_B)], {
     systemId: 'snes', romPath: ROM_B, lastPlayed: 1000, playCount: 1, favorite: true,
+    months: { [new Date(1000).getFullYear() + '-' + String(new Date(1000).getMonth() + 1).padStart(2, '0')]: [1, 0] },
   });
 });
 
@@ -4336,4 +4339,46 @@ test('a refused PLAY bonks; a leftover ui.language line is ignored without an is
   assert.equal(harness.api.uiSounds.played.at(-1), 'bonk');
   assert.deepEqual([...harness.api.state.settings.issues], []);
   assert.equal(SettingsSchema.getDefinition('ui.language'), null);
+});
+
+// ---------- Phase 7.3b: statistics ----------
+
+test('T opens STATISTICS in SETTINGS with totals, months, systems and top games', async () => {
+  const now = Date.now();
+  const thisMonth = `${new Date(now).getFullYear()}-${String(new Date(now).getMonth() + 1).padStart(2, '0')}`;
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    favoriteKeys: [JSON.stringify(['B', '/games/roms/B/Beta.zip'])],
+    libraryRecords: [
+      { systemId: 'A', romPath: '/games/roms/A/Zeta.zip', playCount: 3, lastPlayed: now - 1000, playTime: 4000, months: { [thisMonth]: [3, 4000] } },
+      { systemId: 'B', romPath: '/games/roms/B/Beta.zip', playCount: 1, lastPlayed: now - 5000, playTime: 60 },
+    ],
+  });
+  pressKey(harness, 't');
+  await flushAsync(20);
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.equal(harness.api.currentSettingsSection().id, 'statistics');
+  assert.equal(harness.api.helpBarContext(), 'statistics');
+  const text = screenText(harness);
+  assert.match(text, /PLAY TIME 1 H 8 MIN · 4 PLAYS/);
+  assert.match(text, /2 OF 4 GAMES PLAYED · 2 NEVER PLAYED/);
+  assert.match(text, /1 FAVORITE/);
+  assert.match(text, /THIS MONTH \([A-Z]+ \d{4}\): 1 H 7 MIN · 3 PLAYS/);
+  assert.match(text, /MONTHLY TOTALS SINCE/);
+  assert.match(text, /SYSTEMS A 1 H 7 MIN · 3 PLAYS B 1 MIN · 1 PLAY/);
+  assert.match(text, /MOST PLAY TIME 1\. ZETA · A · 1 H 7 MIN 2\. BETA · B · 1 MIN/);
+  const fills = findNodes(harness.elements.get('es-screen'), hasClass('es-stat-fill'));
+  assert.deepEqual(fills.map((fill) => fill.style.width), ['100%', '2%']);
+
+  pressKey(harness, 't');
+  assert.equal(harness.api.isScreenOpen(), false, 'T closes it again');
+});
+
+test('without plays STATISTICS says so and that the monthly totals start with the next game', async () => {
+  const harness = await collectionHarness({ games: collectionGames() });
+  pressKey(harness, 't');
+  await flushAsync(20);
+  const text = screenText(harness);
+  assert.match(text, /NO PLAYS YET — LAUNCH A GAME FIRST/);
+  assert.match(text, /MONTHLY TOTALS START WITH YOUR NEXT GAME/);
 });

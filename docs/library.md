@@ -127,12 +127,13 @@ no gamelist:
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "selection": { "systemId": "snes", "romPath": "/games/roms/snes/Game.sfc" },
   "games": {
     "[\"snes\",\"/games/roms/snes/Game.sfc\"]": {
       "systemId": "snes", "romPath": "/games/roms/snes/Game.sfc",
       "lastPlayed": 1790000000000, "playCount": 4, "playTime": 5400,
+      "months": { "2026-09": [3, 3600], "2026-10": [1, 1800] },
       "favorite": true
     }
   }
@@ -142,13 +143,20 @@ no gamelist:
 - `selection` is the carousel card and its game. On a collection card it
   also keeps the game's own system, `gameSystemId`
   (`{ "systemId": "auto-favorites", "romPath": "…", "gameSystemId": "snes" }`);
-  an older version ignores the extra field, so the schema stays version 3.
+  an older version ignores the extra field.
 - A record holds aggregates only: `lastPlayed` (ms since the epoch),
   `playCount`, `playTime` (seconds, added on exit for a session measured
   from the game's start; sessions under 3 s are ignored; only games that
-  already have a play record get time), `favorite`. A record with nothing
-  left is removed.
-- Versions 1 and 2 (older browser storage) migrate to 3.
+  already have a play record get time), `months`, `favorite`. A record with
+  nothing left is removed.
+- `months` (version 4, Phase 7.3b): plays and seconds per local calendar
+  month (`"YYYY-MM": [plays, seconds]`), for STATISTICS. A play counts in
+  the month it starts, play time in the month the session ends; only the
+  newest 24 months are kept; a merge keeps the larger plays and seconds
+  per month.
+- Versions 1–3 migrate to 4; version 3 has no months, so they start with
+  the next play. A Lobby240p older than 7.3 cannot read a version 4 file
+  (it reports it as unsupported and changes nothing).
 - **Sync:** the launcher keeps the state in memory (a synchronous API) and
   saves the whole state with `PUT /api/library-state`, coalesced (300 ms)
   and serialized, with `keepalive` when the page closes. On load, data found
@@ -249,6 +257,26 @@ The user's own collections (Phase 7.2b), in `settings/collections.json`:
   collections into the export (`collections`, ignored by older versions);
   IMPORT adds an imported collection's games to the one of the same name
   and adds the others.
+
+### Statistics
+
+STATISTICS is a section of the SETTINGS screen (T opens it directly;
+gamepad and mouse through SETTINGS), drawn across the rows and detail
+columns like LIBRARY HEALTH and built once per opening of the screen.
+`libraryStatistics.js` (shared, pure) derives it from the library state's
+records and the current library (`statisticsView.js` loads every system
+with a core, like ALL GAMES, and draws it):
+
+- TOTALS: play time and plays of every record (also of games no longer in
+  the library), how many library entries were played and never played,
+  Favorites. Play time counts the in-page player only; popup play counts
+  as plays.
+- MONTHS: this month and last month from `months`, and since when they are
+  counted (the oldest month any record has).
+- SYSTEMS: play time and plays per system, with a bar (CSS) relative to the
+  most played.
+- MOST PLAY TIME and MOST PLAYED: the top 10 games (a game no longer in
+  the library shows its file name).
 
 **SURPRISE** (R, X, or the help bar) picks a random current game from the
 systems with a core (avoiding the selected one), opens its system card and

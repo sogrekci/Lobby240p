@@ -282,6 +282,7 @@ All three input methods call the same semantic operations (`input.js`).
 | Jump to a letter | Shift+letter | R2, JUMP, then the letter | R2 keyboard (JUMP) |
 | SETTINGS (toggle) | M | Start (9) | help bar, runtime badge |
 | LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | through SETTINGS |
+| STATISTICS (a SETTINGS section; toggle) | T | through SETTINGS | help bar, SETTINGS |
 | Search | / (Esc clears, then leaves) | R2 (7): on-screen keyboard | the search box, help bar |
 
 Rules:
@@ -331,7 +332,7 @@ only turns controller state into callbacks; the launcher keeps all state.
 
 `helpBar.js` draws a strip at the bottom listing the controls of the
 current screen: fullscreen prompt, splash, launcher, SETTINGS and
-its LIBRARY HEALTH section, the GAME MENU, the save picker, the in-page
+its LIBRARY HEALTH and STATISTICS sections, the GAME MENU, the save picker, the in-page
 game (hold for the pause menu) and the pause menu. It shows keyboard or gamepad
 names depending on the last input used.
 

@@ -133,7 +133,7 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
   (0–100, 40). Silent while a game runs; a held direction does not
   machine-gun the tick. `ui.language` is retired (a leftover line is
   ignored silently, like `player.confirmExit`).
-- [ ] **7.3b Statistics.** The library state gains monthly totals per game
+- [x] **7.3b Statistics.** The library state gains monthly totals per game
   (`"2026-10": [plays, seconds]`, at most 24 months): schema version 4,
   version 3 files migrate. Months before the update are unknown; the screen
   says "since". A STATISTICS section of SETTINGS (full width like LIBRARY

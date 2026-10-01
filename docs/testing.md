@@ -81,6 +81,7 @@ extend the older files where the behaviour belongs.
 | `frame-measure.test.js` | the measuring tool |
 | `phase7-collections.test.js` | the custom collections module and `/api/collections` |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
+| `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 
 ### Fixtures
@@ -151,6 +152,8 @@ n/a.
 5d. Interface sounds: each sound once by keyboard, mouse and gamepad (a
    gamepad-only start stays silent until a click or key); a held D-pad;
    OFF and the volume; none in a game.
+5e. STATISTICS (T): the numbers against a few known plays, this month
+   after playing, a library with games that share a ROM.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

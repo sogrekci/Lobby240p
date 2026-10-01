@@ -178,7 +178,7 @@ picked up.
   there is a system or game to edit. Tab / Shift+Tab or the gamepad's
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
-  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS) plus LIBRARY DATA,
+  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS) plus LIBRARY DATA, STATISTICS (see [library.md](library.md#statistics)),
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
   there (THIS GAME: PLAYER, FRAMES, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,

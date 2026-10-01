@@ -64,7 +64,7 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01) | In progress, part of v1.0.0 |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 planned (2026-10-01) | In progress, part of v1.0.0 |
 | — | v1.0.0 release gate | After Phase 7 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
@@ -117,20 +117,48 @@ and [library.md](library.md#custom-collections).
 - [ ] Recently added: a sort by file mtime (document its limits: copying
   a file changes it).
 
-### 7.3 Personality & UX
+### 7.3 Personality & UX — next
 
-- [ ] Attract mode: after idle time, cycle random preview videos with the CRT
-  effect; any input exits.
-- [ ] UI sounds (navigation, launch "coin" sound) and optional background
-  music, with volume/mute settings.
-- [ ] Statistics screen: total play time, most played systems, this month.
-- [ ] Grid (box wall) view as an alternative to the list.
-- [ ] i18n: English and Turkish UI strings.
-- [ ] Keyboard/gamepad shortcut help overlay.
+Plan agreed with the user on 2026-10-01 (decisions below). One branch
+`phase-7.3`, one commit per step, merged when 7.3a–c are done and tested
+(with the user's OK).
 
-**Open questions:** which items are must-have vs. optional; whether virtual cards replace the sidebar discovery buttons; which genre collections to offer; list
-virtualization if grid/large libraries need it.
+**Steps:**
 
+- [ ] **7.3a UI sounds.** Short chiptune-style sounds made in code with the
+  Web Audio API (`uiSounds.js`; no sound files, no downloads, no licences):
+  moving through the list and the cards, confirm, back / close, Favorite on
+  and off, PLAY's "coin", a refused action ("bonk"), a screen opening.
+  Settings (global, INTERFACE): `ui.sounds` (on) and `ui.soundVolume`
+  (0–100, 40). Silent while a game runs; a held direction does not
+  machine-gun the tick. `ui.language` is retired (a leftover line is
+  ignored silently, like `player.confirmExit`).
+- [ ] **7.3b Statistics.** The library state gains monthly totals per game
+  (`"2026-10": [plays, seconds]`, at most 24 months): schema version 4,
+  version 3 files migrate. Months before the update are unknown; the screen
+  says "since". A STATISTICS section of SETTINGS (full width like LIBRARY
+  HEALTH; the key **T** opens it): totals (play time, plays, games played of
+  the library, Favorites), this month and last month, systems by play time,
+  the top 10 games by time and by plays, never played.
+- [ ] **7.3c Search grid.** When a search narrows the sidebar list to as
+  many games as fit as tiles (3 columns, or 2 on a narrower sidebar; about
+  9 at 1440×900), the list turns into a grid of artwork tiles (thumbnail,
+  else image, else marquee; the name when there is none) with the name and
+  tags under each. ← → move within the grid (no system change there; Esc
+  clears the search first), ↑ ↓ by a row. Only for a search, not filters.
+  Global setting `ui.searchGrid` (on).
+
+**Decisions (user, 2026-10-01):**
+
+- **A. Must-have for v1.0.0:** UI sounds and the statistics screen; the
+  search grid is added (the user's idea).
+- **B. English only, forever:** no other UI language, no i18n; the item is
+  dropped and `ui.language` retired.
+- **C. Not in v1.0.0:** background music (v1.x or never), attract mode
+  (v1.x), a general grid view (v1.x, after a mockup). The shortcut help
+  overlay is dropped: the clickable help bar does that job.
+- **D.** Sounds on by default at 40 %; schema 4 for the monthly totals; T
+  for STATISTICS; no mockup for the search grid.
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player-and-frames.md](player-and-frames.md),

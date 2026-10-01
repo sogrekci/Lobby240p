@@ -21,7 +21,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
-  'appState.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
+  'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
   'collectionCards.js', 'listView.js', 'libraryHealth.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
@@ -45,6 +45,39 @@ function deferred() {
     reject = rejectPromise;
   });
   return { promise, resolve, reject };
+}
+
+// A Web Audio stand-in that records every note (options.audio).
+class FakeAudioContext {
+  constructor() {
+    this.state = 'running';
+    this.currentTime = 0;
+    this.destination = {};
+    this.notes = [];
+  }
+
+  createOscillator() {
+    const note = { stops: 0, frequency: null, peak: null };
+    this.notes.push(note);
+    return {
+      type: '',
+      frequency: { setValueAtTime(value) { if (note.frequency === null) note.frequency = value; }, linearRampToValueAtTime() {} },
+      connect() {},
+      start() {},
+      stop() { note.stops++; },
+      note,
+    };
+  }
+
+  createGain() {
+    const notes = this.notes;
+    return {
+      gain: { setValueAtTime(value) { notes.at(-1).peak = value; }, exponentialRampToValueAtTime() {} },
+      connect() {},
+    };
+  }
+
+  resume() { return Promise.resolve(); }
 }
 
 async function flushAsync(turns = 6) {
@@ -242,6 +275,7 @@ function createHarness(options = {}) {
     },
   };
   const window = {
+    AudioContext: options.audio ? FakeAudioContext : undefined,
     CRTVideoEffect: crt,
     LobbyGameIdentity: { createGameId: () => 12345 },
     open(url, name, features) {
@@ -504,7 +538,7 @@ function createHarness(options = {}) {
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
-    refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
+    uiSounds, playUiSound, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
@@ -4238,4 +4272,68 @@ test('a remembered version that another stands for is shown at start', async () 
   });
   assert.equal(harness.api.state.activeGame.romPath, '/games/roms/A/Hero (Europe).zip');
   assert.equal(rowTitles(harness)[0], 'Hero (Europe) · 4 VERSIONS');
+});
+
+// ---------- Phase 7.3a: interface sounds ----------
+
+test('interface sounds follow the launcher\'s operations and stay quiet in a game', async () => {
+  const harness = await collectionHarness({ games: collectionGames(), audio: true });
+  const { api } = harness;
+  const played = () => [...api.uiSounds.played];
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'f');
+  pressKey(harness, 'f');
+  api.stepSystem(1);
+  await flushAsync(12);
+  pressKey(harness, 'm');
+  api.uiSounds.lastMoveAt = -1000; // as if the last move was long ago
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'Escape');
+  assert.deepEqual(played(), ['move', 'favoriteOn', 'favoriteOff', 'card', 'open', 'move', 'back']);
+
+  // PLAY: the coin; nothing while the game runs.
+  harness.elements.get('es-play-btn').click();
+  assert.equal(played().at(-1), 'coin');
+  const count = played().length;
+  assert.equal(api.playUiSound('move', 99999), false);
+  assert.equal(played().length, count);
+
+  // One voice: a new sound stops the notes of the one before.
+  const context = api.uiSounds.context;
+  assert.ok(context.notes.slice(0, -2).every((note) => note.stops >= 1));
+});
+
+test('a held direction does not machine-gun the tick; the volume scales and 0 or OFF is silence', async () => {
+  const harness = await collectionHarness({ games: collectionGames(), audio: true, settingsText: 'global.ui.soundVolume=100\n' });
+  const { api } = harness;
+  const peak = () => api.uiSounds.context.notes.at(-1).peak;
+  assert.equal(api.playUiSound('move', 10000), true);
+  const loud = peak();
+  assert.equal(api.playUiSound('move', 10050), false, 'closer than 90 ms: skipped');
+  assert.equal(api.playUiSound('move', 10150), true);
+  assert.ok(Math.abs(peak() - loud * 0.6) < 1e-9, 'a run of moves is quieter');
+  assert.equal(api.playUiSound('confirm'), true);
+  assert.ok(Math.abs(peak() - 0.25) < 1e-9, 'full volume: a quarter of the output at most');
+
+  const quiet = await collectionHarness({ games: collectionGames(), audio: true, settingsText: 'global.ui.soundVolume=0\n' });
+  assert.equal(quiet.api.playUiSound('confirm'), false);
+  const off = await collectionHarness({ games: collectionGames(), audio: true, settingsText: 'global.ui.sounds=false\n' });
+  assert.equal(off.api.playUiSound('confirm'), false);
+  const none = await collectionHarness({ games: collectionGames() });
+  assert.equal(none.api.playUiSound('confirm'), false, 'no Web Audio: nothing, no error');
+});
+
+test('a refused PLAY bonks; a leftover ui.language line is ignored without an issue', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    audio: true,
+    settingsText: 'global.ui.language=en\n',
+    bios: deferred(),
+  });
+  await openCard(harness, 'B'); // its BIOS check never answers: PLAY stays disabled
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  harness.api.activateCurrentAction('keyboard');
+  assert.equal(harness.api.uiSounds.played.at(-1), 'bonk');
+  assert.deepEqual([...harness.api.state.settings.issues], []);
+  assert.equal(SettingsSchema.getDefinition('ui.language'), null);
 });

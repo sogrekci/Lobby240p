@@ -148,6 +148,9 @@ n/a.
    `collections.json` is reported and left alone.
 5c. 1G1R on a No-Intro set: groups and counts, the preferred region, the
    last played version, VERSIONS, grouping off again.
+5d. Interface sounds: each sound once by keyboard, mouse and gamepad (a
+   gamepad-only start stays silent until a click or key); a held D-pad;
+   OFF and the volume; none in a game.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

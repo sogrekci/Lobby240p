@@ -125,7 +125,7 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
 
 **Steps:**
 
-- [ ] **7.3a UI sounds.** Short chiptune-style sounds made in code with the
+- [x] **7.3a UI sounds.** Short chiptune-style sounds made in code with the
   Web Audio API (`uiSounds.js`; no sound files, no downloads, no licences):
   moving through the list and the cards, confirm, back / close, Favorite on
   and off, PLAY's "coin", a refused action ("bonk"), a screen opening.

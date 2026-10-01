@@ -226,14 +226,25 @@
       help: 'Show the keys and gamepad buttons of the current screen at the bottom.',
     },
     {
-      key: 'ui.language',
-      type: 'enum',
-      values: ['en'],
-      default: 'en',
+      key: 'ui.sounds',
+      type: 'boolean',
+      default: true,
       levels: ['global'],
       category: 'interface',
-      label: 'Language',
-      help: 'Interface language.',
+      label: 'Interface sounds',
+      help: 'Short retro sounds when you move, choose, go back, mark a Favorite or start a game. Never while a game runs.',
+    },
+    {
+      key: 'ui.soundVolume',
+      type: 'integer',
+      min: 0,
+      max: 100,
+      step: 10,
+      default: 40,
+      levels: ['global'],
+      category: 'interface',
+      label: 'Interface sound volume',
+      help: 'How loud the interface sounds are (0 is silent). Game sound has its own volume.',
     },
     {
       key: 'list.sort',
@@ -356,7 +367,9 @@
   // Settings that no longer exist. A line with one is left in the file but
   // ignored without an issue: it was valid when it was written.
   // player.confirmExit: removed with the pause menu (Phase 7.0d, 2026-09-28).
-  const RETIRED_KEYS = Object.freeze(['player.confirmExit']);
+  // Settings that no longer exist: a line naming one is ignored silently.
+  // ui.language went with the decision that Lobby240p is English only.
+  const RETIRED_KEYS = Object.freeze(['player.confirmExit', 'ui.language']);
 
   function getDefinition(key) {
     return byKey.get(key) || null;

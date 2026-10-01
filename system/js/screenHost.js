@@ -26,6 +26,7 @@ function isScreenOpen(id = null) {
 function openScreen(screen) {
   if (screenHost.active && screenHost.active !== screen) closeScreen();
   screenHost.active = screen;
+  playUiSound('open');
   // The preview stops behind the screen (it would play unseen, with sound).
   stopPreviewMedia();
   if (document.activeElement === el.searchInput) el.searchInput.blur?.();
@@ -40,6 +41,7 @@ function closeScreen() {
   const screen = screenHost.active;
   if (!screen) return;
   screenHost.active = null;
+  playUiSound('back');
   el.screen.hidden = true;
   el.screen.replaceChildren();
   delete el.screen.dataset.screen;
@@ -56,10 +58,20 @@ function refreshActiveScreen(options = {}) {
 }
 
 // Runs a command on the open screen. Returns false when no screen is open.
+// The sound of a command on a screen; closing and opening screens and the
+// launcher's own operations sound themselves.
+const SCREEN_COMMAND_SOUNDS = Object.freeze({
+  up: 'move', down: 'move', left: 'move', right: 'move',
+  primary: 'confirm', previousSection: 'card', nextSection: 'card', level: 'card', delete: 'back',
+});
+
 function screenCommand(command, ...args) {
   const screen = screenHost.active;
   if (!screen) return false;
-  screen.commands?.[command]?.(...args);
+  if (screen.commands?.[command]) {
+    playUiSound(SCREEN_COMMAND_SOUNDS[command]);
+    screen.commands[command](...args);
+  }
   return true;
 }
 

@@ -16,6 +16,9 @@
   GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
   on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
   on a system.
+- Interface sounds made with Web Audio (no sound files): moving, cards,
+  screens, Favorites, a coin on PLAY, a bonk when PLAY is unavailable;
+  `ui.sounds` and `ui.soundVolume`.
 - 1G1R grouping (`library.group`, off by default): region and revision
   versions of a game become one row with its version count; the shown
   version is the last played, else `library.region`'s; the GAME MENU's
@@ -53,6 +56,7 @@
 
 ### Removed
 
+- `ui.language`: Lobby240p is English only; a leftover line is ignored.
 - The sidebar's RECENT, FAVORITES, MOST PLAYED, NEVER PLAYED, FORGOTTEN
   and SURPRISE buttons: the collection cards replace the views, and
   SURPRISE stays on R, X and the help bar.

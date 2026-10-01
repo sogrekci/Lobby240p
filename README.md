@@ -74,6 +74,9 @@ state—never ROM data or absolute filesystem paths.
   versions, off by default): `Hero (USA)`, `Hero (Europe) (Rev 1)` … become
   one row showing the version you played last, else your preferred region;
   the GAME MENU's VERSIONS picks another.
+- Plays short retro **interface sounds** (moving, choosing, Favorites, a
+  coin when a game starts), made in code; SETTINGS → INTERFACE turns them
+  off or sets their volume. Never while a game runs.
 - Keeps **custom collections** (`settings/collections.json`): in a game's
   GAME MENU → COLLECTIONS put it in a collection or take it out, create one
   (NEW COLLECTION, named with the keyboard or the on-screen keyboard),

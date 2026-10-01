@@ -4,7 +4,7 @@
 `system/js/systemView.js`, `system/js/gamePanel.js`,
 `system/js/collectionCards.js`, `system/js/listView.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`,
-`system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`,
+`system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`, `system/js/uiSounds.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
 **Related:** [architecture.md](architecture.md) (script order),
@@ -343,6 +343,34 @@ sidebar buttons were removed. The buttons take no keyboard focus. CONTINUE
 and SAVES appear only for a game with saves. The context is derived from the DOM and `state` every 250 ms and the
 DOM is touched only when the text changes, so no screen has to report its
 changes. `ui.helpBar=false` hides it; in fullscreen play it hides itself.
+
+## Interface sounds
+
+`uiSounds.js` makes short chiptune-style sounds with the Web Audio API:
+square and triangle notes with a fast decay, defined in code
+(`UI_SOUNDS`), so there are no sound files to ship or license.
+
+| Sound | When |
+|---|---|
+| `move` | another game or row (list, screens), ↑ ↓ ← → in a screen |
+| `card` | ◀ ▶ to another card, SURPRISE, a screen's section or level |
+| `open` / `back` | a screen opens / closes, Del in a screen |
+| `confirm` | Enter / A in a screen |
+| `favoriteOn` / `favoriteOff` | a Favorite marked / unmarked |
+| `coin` | PLAY starts a game |
+| `bonk` | Enter / A while PLAY is unavailable |
+
+- `ui.sounds` (on) and `ui.soundVolume` (40) are global settings; a note
+  peaks at a quarter of the output at full volume.
+- There is one voice, like an old sound chip: a new sound stops the one
+  playing, so an action that confirms, closes a screen and starts a game
+  is heard as its last sound (the coin).
+- A held direction repeats every ~115 ms: moves closer than 90 ms are
+  skipped and a run of them is quieter.
+- Nothing plays while a game runs, before the settings are loaded, or
+  without Web Audio. Browsers allow sound only after a click or key press
+  on the page (the start screen's Enter does it); a gamepad press does not
+  count, so a gamepad-only start is silent until then.
 
 ## The preview CRT effect
 

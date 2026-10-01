@@ -38,6 +38,7 @@ function toggleActiveFavorite() {
   if (favorite === null || state.activeGame !== game ||
       !ownsSystemGeneration(generation, currentSystem.id)) return;
   setFavoriteButtonState(favorite, false);
+  playUiSound(favorite ? 'favoriteOn' : 'favoriteOff');
 }
 
 el.favoriteBtn.addEventListener('click', toggleActiveFavorite);

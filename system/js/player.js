@@ -95,8 +95,7 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   window.EJS_gameName = name;
   window.EJS_gameID = gameId;
   window.EJS_startOnLoaded = true;
-  // EmulatorJS menus follow Lobby240p's interface language (English for now;
-  // ui.language will be passed through when more languages exist) instead of
+  // EmulatorJS menus are in English, Lobby240p's only language, instead of
   // guessing from the OS locale, which requests missing translation files.
   window.EJS_language = 'en-US';
   window.EJS_disableAutoLang = false;

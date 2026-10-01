@@ -114,7 +114,8 @@ not reach the handhelds), and the user can see, change or delete them.
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
-| `ui.language` | `en` (en) | global | interface language (English only for now) |
+| `ui.sounds` | on/off (on) | global | the interface sounds (see [launcher.md](launcher.md#interface-sounds)) |
+| `ui.soundVolume` | 0–100, step 10 (40) | global | how loud they are |
 | `list.sort` | `default`, `name`, `year`, `rating`, `lastplayed`, `playcount`, `playtime` (default) | global | how every game list is sorted; `default` keeps each list's own order (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
@@ -122,9 +123,10 @@ not reach the handhelds), and the user can see, change or delete them.
 | `collections.position` | `start`, `end` (start) | global | the cards before or after the systems in the carousel |
 | `collections.hideEmpty` | on/off (on) | global | leave out a card known to be empty (see [library.md](library.md#collection-cards)) |
 
-A retired setting (today `player.confirmExit`, removed with the pause
-menu) is ignored without an issue when a line still names it
-(`RETIRED_KEYS`).
+A retired setting is ignored without an issue when a line still names it
+(`RETIRED_KEYS`): `player.confirmExit` (removed with the pause menu) and
+`ui.language` (Lobby240p is English only: there will be no other
+interface language).
 
 Shaders: `none`, `crt-easymode.glslp`, `crt-geom.glslp`,
 `crt-aperture.glslp`, `crt-mattias.glslp`, `crt-beam`, `crt-caligari`,

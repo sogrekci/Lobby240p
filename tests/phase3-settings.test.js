@@ -229,7 +229,7 @@ test('resolution order is game > system > global > default, regardless of line o
   assert.deepEqual(snes['preview.autoplay'], { value: false, source: 'global' });
   assert.deepEqual(snes['preview.audio'], { value: false, source: 'default' });
   assert.deepEqual(schema.resolveSettings(entries, { systemId: 'nes' })['preview.crt'], { value: true, source: 'global' });
-  assert.deepEqual(schema.resolveSettings([])['ui.language'], { value: 'en', source: 'default' });
+  assert.deepEqual(schema.resolveSettings([])['ui.soundVolume'], { value: 40, source: 'default' });
 
   const gameEntries = [
     { scope: conf.gameScope('snes', 'Game.sfc'), key: 'x.y', value: 1 },
@@ -255,7 +255,8 @@ test('validateChange accepts only known keys at allowed levels with valid values
     { level: 'system', systemId: '../x', key: 'preview.crt', value: true },
     { level: 'system', systemId: 'global', key: 'preview.crt', value: true },
     { level: 'global', key: 'preview.crt', value: 'true' },
-    { level: 'global', key: 'ui.language', value: 'xx' },
+    { level: 'global', key: 'ui.soundVolume', value: 105 },
+    { level: 'global', key: 'ui.language', value: 'en' },
     { level: 'planet', key: 'preview.crt', value: true },
   ]) {
     assert.equal(schema.validateChange(change).ok, false, JSON.stringify(change));

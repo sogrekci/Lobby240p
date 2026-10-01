@@ -28,6 +28,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     return;
   }
 
+  playUiSound('coin');
   suspendLauncher();
 
   const gameId = LobbyGameIdentity.createGameId(info.core, game.romPath);

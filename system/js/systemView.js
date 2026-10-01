@@ -117,6 +117,7 @@ function stepSystem(delta) {
   const len = state.systems.length;
   if (len === 0) return;
   renderSystem(state.collectionCarousel ? stepCarousel(delta) : (state.currentIndex + delta + len) % len);
+  playUiSound('card');
 }
 
 function setActiveListRow(index) {
@@ -156,7 +157,10 @@ function createGameRow(text, index, onActivate, tag = null) {
   // Long titles remain available to pointer users when the deliberately
   // single-line retro list truncates them with an ellipsis.
   row.title = tag ? `${text} · ${tag}` : text;
-  row.addEventListener('click', onActivate);
+  row.addEventListener('click', () => {
+    onActivate();
+    playUiSound('move');
+  });
   return row;
 }
 
@@ -166,6 +170,7 @@ function moveGameSelection(delta) {
   const nextIdx = Math.max(0, Math.min(state.filteredGames.length - 1, currentIdx + delta));
   if (nextIdx === currentIdx) return;
   selectGame(state.filteredGames[nextIdx], state.systemGeneration);
+  playUiSound('move');
   const row = el.sidebarList.children[nextIdx];
   if (row) row.scrollIntoView({ block: 'nearest' });
 }

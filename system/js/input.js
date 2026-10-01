@@ -20,7 +20,10 @@ function activateCurrentAction(source = 'keyboard') {
     searchAllGames();
     return;
   }
-  if (el.playBtn.disabled) return;
+  if (el.playBtn.disabled) {
+    playUiSound('bonk');
+    return;
+  }
   state.activationSource = source;
   try {
     el.playBtn.click();

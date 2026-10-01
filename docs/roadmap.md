@@ -140,7 +140,7 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
   HEALTH; the key **T** opens it): totals (play time, plays, games played of
   the library, Favorites), this month and last month, systems by play time,
   the top 10 games by time and by plays, never played.
-- [ ] **7.3c Search grid.** When a search narrows the sidebar list to as
+- [x] **7.3c Search grid.** When a search narrows the sidebar list to as
   many games as fit as tiles (3 columns, or 2 on a narrower sidebar; about
   9 at 1440×900), the list turns into a grid of artwork tiles (thumbnail,
   else image, else marquee; the name when there is none) with the name and

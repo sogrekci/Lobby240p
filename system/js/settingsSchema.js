@@ -226,6 +226,15 @@
       help: 'Show the keys and gamepad buttons of the current screen at the bottom.',
     },
     {
+      key: 'ui.searchGrid',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'interface',
+      label: 'Search grid',
+      help: 'When a search leaves as many games as fit, show them as a grid of pictures instead of a list. ← → then move within the grid; Esc clears the search.',
+    },
+    {
       key: 'ui.sounds',
       type: 'boolean',
       default: true,

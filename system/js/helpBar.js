@@ -30,6 +30,15 @@ const HELP_BAR_TEXT = Object.freeze({
       ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'PAGE'],
       ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
   },
+  // The search grid: the arrows move in it; Esc / B clear the search.
+  grid: {
+    keyboard: [['↑↓←→', 'GAME'], ['ENTER', 'PLAY', { action: 'play' }],
+      ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['F', 'FAVORITE', { action: 'favorite' }],
+      ['G', 'GAME MENU', { action: 'gameMenu' }], ['ESC', 'CLEAR SEARCH', { action: 'clearSearch' }]],
+    gamepad: [['D-PAD', 'GAME'], ['A', 'PLAY', { action: 'play' }],
+      ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['Y', 'FAVORITE', { action: 'favorite' }],
+      ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['B', 'CLEAR SEARCH', { action: 'clearSearch' }]],
+  },
   health: {
     keyboard: [['↑↓', 'SCROLL'], ['ENTER', 'ALL SYSTEMS BIOS', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }],
       ['H', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
@@ -86,6 +95,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   search: () => (helpBar.device === 'gamepad' ? openSearchKeyboard() : el.searchInput.focus()),
   settings: () => toggleSettingsShortcut(),
   statistics: () => toggleSettingsShortcut('statistics'),
+  clearSearch: () => clearSearchShortcut(),
   back: () => screenCommand('back'),
   primary: () => screenCommand('primary'),
   section: () => screenCommand('nextSection'),
@@ -131,7 +141,7 @@ function helpBarContext() {
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';
   if (isScreenOpen('search-keyboard')) return 'search-keyboard';
-  return 'launcher';
+  return state.searchGridColumns ? 'grid' : 'launcher';
 }
 
 function helpBarEnabled() {

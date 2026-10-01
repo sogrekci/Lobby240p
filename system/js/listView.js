@@ -314,3 +314,91 @@ function searchAllGames(query = el.searchInput.value) {
   renderSystem(searchAllGamesIndex(), { query: query.trim() });
   return true;
 }
+
+// ---------- the search grid (Phase 7.3c) ----------
+
+// When a search leaves as many games as fit as artwork tiles, the list
+// becomes a grid (ui.searchGrid): 3 columns, or 2 on a narrower sidebar.
+// A tile is a 4:3 picture with the name and tags under it.
+const SEARCH_GRID_GAP = 10;
+const SEARCH_GRID_CAPTION = 44;
+const SEARCH_GRID_PADDING = 24;
+
+// { columns, capacity } for the sidebar as it is laid out now (3 × 3 before
+// it has a layout).
+function searchGridLayout() {
+  const width = el.sidebarList.clientWidth;
+  const height = el.sidebarList.clientHeight;
+  if (!(width > 0 && height > 0)) return { columns: 3, capacity: 9 };
+  const inner = width - SEARCH_GRID_PADDING;
+  const columns = inner >= 420 ? 3 : inner >= 240 ? 2 : 0;
+  if (!columns) return { columns: 0, capacity: 0 };
+  const tile = (inner - SEARCH_GRID_GAP * (columns - 1)) / columns;
+  const rows = Math.floor((height - SEARCH_GRID_PADDING + SEARCH_GRID_GAP) / (tile * 0.75 + SEARCH_GRID_CAPTION + SEARCH_GRID_GAP));
+  return { columns, capacity: columns * Math.max(0, rows) };
+}
+
+// The columns of the grid for this search and result count, or 0 (a list).
+function searchGridColumns(query, count) {
+  if (!String(query || '').trim() || count === 0 || effectiveSetting('ui.searchGrid') === false) return 0;
+  const { columns, capacity } = searchGridLayout();
+  return count <= capacity ? columns : 0;
+}
+
+function gameArtwork(game) {
+  return game.thumbnail || game.image || game.marquee || null;
+}
+
+function createGameTile(game, index, onActivate, tag = null) {
+  const tile = document.createElement('div');
+  tile.className = 'es-game-row es-game-tile';
+  tile.id = `es-game-option-${state.systemGeneration}-${index}`;
+  tile.setAttribute('role', 'option');
+  tile.setAttribute('aria-selected', 'false');
+  tile.setAttribute('tabindex', '-1');
+  const placeholder = () => {
+    const box = document.createElement('div');
+    box.className = 'es-game-tile-placeholder';
+    box.textContent = game.name;
+    return box;
+  };
+  const art = gameArtwork(game);
+  if (art) {
+    const image = document.createElement('img');
+    image.className = 'es-game-tile-art';
+    image.alt = '';
+    image.loading = 'lazy';
+    image.src = encodeUrlPath(art);
+    image.onerror = () => image.replaceWith?.(placeholder());
+    tile.appendChild(image);
+  } else {
+    tile.appendChild(placeholder());
+  }
+  const name = document.createElement('div');
+  name.className = 'es-game-tile-name';
+  name.textContent = game.name;
+  tile.appendChild(name);
+  if (tag) {
+    const tags = document.createElement('div');
+    tags.className = 'es-game-tile-tag';
+    tags.textContent = tag;
+    tile.appendChild(tags);
+  }
+  tile.title = tag ? `${game.name} · ${tag}` : game.name;
+  tile.addEventListener('click', () => {
+    onActivate();
+    playUiSound('move');
+  });
+  return tile;
+}
+
+// The grid follows the sidebar's size.
+let searchGridResizeTimer = null;
+window.addEventListener?.('resize', () => {
+  clearTimeout(searchGridResizeTimer);
+  searchGridResizeTimer = setTimeout(() => {
+    if (el.searchInput.value.trim() && state.activeLoadSource && state.activeLoadSource !== 'error') {
+      applySearch(el.searchInput.value);
+    }
+  }, 150);
+});

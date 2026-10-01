@@ -74,6 +74,9 @@ state—never ROM data or absolute filesystem paths.
   versions, off by default): `Hero (USA)`, `Hero (Europe) (Rev 1)` … become
   one row showing the version you played last, else your preferred region;
   the GAME MENU's VERSIONS picks another.
+- Turns a **search** with only a few results into a grid of game pictures
+  in the sidebar (arrows move within it; Esc or B clears the search);
+  SETTINGS → INTERFACE → Search grid turns it off.
 - Shows your **statistics** (T, or SETTINGS → STATISTICS): total play time
   and plays, this month and last month, play time per system, and your
   most played games.
@@ -510,7 +513,8 @@ generator. Their edges fade into the background.
 - Press **/** to focus search. Arrow Left/Right keep normal caret behavior while
   the search field owns focus.
 - Press **Escape** to clear search, return focus to the game list, or leave
-  SETTINGS.
+  SETTINGS. While a search shows its grid of pictures, the arrow keys move
+  within it.
 - **Space** continues the selected game from its newest save; **hold
   Space** (or press **L**) to choose a save.
 - **M** opens or closes SETTINGS, **H** its LIBRARY HEALTH section, **G** the selected

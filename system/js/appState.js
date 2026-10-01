@@ -45,6 +45,8 @@ const state = {
   // in VERSIONS per group for this session.
   gameVersions: new Map(),
   groupChoice: {},
+  // The search grid's columns while it is shown (0: the list).
+  searchGridColumns: 0,
   // settings/collections.json (collectionCards.js); readError blocks changes.
   customCollections: {
     loaded: false,

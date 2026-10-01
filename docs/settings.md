@@ -114,6 +114,7 @@ not reach the handhelds), and the user can see, change or delete them.
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
+| `ui.searchGrid` | on/off (on) | global | a search that fits shows a grid of pictures (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `ui.sounds` | on/off (on) | global | the interface sounds (see [launcher.md](launcher.md#interface-sounds)) |
 | `ui.soundVolume` | 0–100, step 10 (40) | global | how loud they are |
 | `list.sort` | `default`, `name`, `year`, `rating`, `lastplayed`, `playcount`, `playtime` (default) | global | how every game list is sorted; `default` keeps each list's own order (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |

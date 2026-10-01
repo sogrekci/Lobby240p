@@ -540,7 +540,7 @@ function createHarness(options = {}) {
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
-    uiSounds, playUiSound, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
+    uiSounds, playUiSound, searchGridLayout, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
@@ -4381,4 +4381,97 @@ test('without plays STATISTICS says so and that the monthly totals start with th
   const text = screenText(harness);
   assert.match(text, /NO PLAYS YET — LAUNCH A GAME FIRST/);
   assert.match(text, /MONTHLY TOTALS START WITH YOUR NEXT GAME/);
+});
+
+// ---------- Phase 7.3c: the search grid ----------
+
+function gridGames() {
+  const games = Array.from({ length: 12 }, (_, index) => game(`Hero ${index + 1}`, {
+    romPath: `/games/roms/A/Hero ${index + 1}.zip`,
+    image: index === 0 ? '/games/roms/A/media/hero1.png' : null,
+    thumbnail: index === 1 ? '/games/roms/A/media/hero2-box.png' : null,
+  }));
+  return { A: [...games, game('Villain', { romPath: '/games/roms/A/Villain.zip' })], B: [] };
+}
+
+function search(harness, query) {
+  harness.elements.get('es-search-input').value = query;
+  harness.api.applySearch(query);
+}
+
+test('a search that fits becomes a grid of artwork tiles; more results, no search or OFF stay a list', async () => {
+  const harness = await collectionHarness({ games: gridGames(), helpBar: true });
+  const list = harness.elements.get('es-sidebar-list');
+  const tiles = () => findNodes(list, hasClass('es-game-tile'));
+  search(harness, 'hero');
+  assert.equal(hasClass('is-grid')(list), false, '12 results: more than 3 × 3');
+  search(harness, 'hero 1');
+  assert.deepEqual(harness.api.state.filteredGames.map((entry) => entry.name), ['Hero 1', 'Hero 10', 'Hero 11', 'Hero 12']);
+  assert.equal(hasClass('is-grid')(list), true);
+  assert.equal(list.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+  assert.equal(tiles().length, 4);
+  assert.equal(findNodes(tiles()[0], hasClass('es-game-tile-art'))[0].src, '/games/roms/A/media/hero1.png');
+  assert.match(collectElementText(findNodes(tiles()[1], hasClass('es-game-tile-placeholder'))[0]), /Hero 10/, 'no artwork: the name');
+  assert.equal(harness.api.helpBarContext(), 'grid');
+
+  search(harness, 'hero 2');
+  assert.equal(findNodes(tiles()[0], hasClass('es-game-tile-art'))[0].src, '/games/roms/A/media/hero2-box.png', 'the thumbnail (box) first');
+
+  search(harness, '');
+  assert.equal(hasClass('is-grid')(list), false, 'no search: the list');
+  assert.equal(harness.api.helpBarContext(), 'launcher');
+
+  const off = await collectionHarness({ games: gridGames(), settingsText: 'global.ui.searchGrid=false\n' });
+  search(off, 'hero 1');
+  assert.equal(hasClass('is-grid')(off.elements.get('es-sidebar-list')), false);
+});
+
+test('in the grid the arrows move between tiles and Esc or B clear the search', async () => {
+  const harness = await collectionHarness({ games: gridGames(), gamepad: true });
+  const { api } = harness;
+  search(harness, 'hero 1');
+  const selected = () => api.state.activeGame.name;
+  const card = () => api.state.systems[api.state.currentIndex].id;
+  assert.equal(selected(), 'Hero 1');
+  pressKey(harness, 'ArrowRight');
+  assert.equal(selected(), 'Hero 10');
+  assert.equal(card(), 'A', '← → do not change the system in the grid');
+  pressKey(harness, 'ArrowLeft');
+  pressKey(harness, 'ArrowDown');
+  assert.equal(selected(), 'Hero 12', '↓ one row (3 columns)');
+  pressKey(harness, 'ArrowDown');
+  assert.equal(selected(), 'Hero 12', 'below the last row nothing moves');
+  pressKey(harness, 'ArrowUp');
+  assert.equal(selected(), 'Hero 1');
+  harness.gamepadActions.onRight();
+  assert.equal(selected(), 'Hero 10', 'the D-pad too');
+
+  pressKey(harness, 'Escape');
+  assert.equal(harness.elements.get('es-search-input').value, '');
+  assert.equal(api.state.searchGridColumns, 0);
+  pressKey(harness, 'ArrowRight');
+  assert.equal(card(), 'B', 'back in the list ← → change the system');
+
+  await openCard(harness, 'A');
+  search(harness, 'hero 1');
+  harness.gamepadActions.onBack();
+  assert.equal(harness.elements.get('es-search-input').value, '', 'B clears the search');
+});
+
+test('the grid fits the sidebar: 3 or 2 columns, as many rows as fit, else a list', async () => {
+  const harness = await collectionHarness({ games: gridGames() });
+  const list = harness.elements.get('es-sidebar-list');
+  list.clientWidth = 558;
+  list.clientHeight = 704;
+  assert.deepEqual({ ...harness.api.searchGridLayout() }, { columns: 3, capacity: 9 });
+  list.clientWidth = 300;
+  list.clientHeight = 700;
+  const narrow = harness.api.searchGridLayout();
+  assert.equal(narrow.columns, 2);
+  search(harness, 'hero 1');
+  assert.equal(list.style.gridTemplateColumns, 'repeat(2, minmax(0, 1fr))');
+  list.clientWidth = 200;
+  assert.deepEqual({ ...harness.api.searchGridLayout() }, { columns: 0, capacity: 0 });
+  search(harness, 'hero 1');
+  assert.equal(hasClass('is-grid')(list), false, 'too narrow for tiles');
 });

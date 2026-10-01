@@ -16,6 +16,9 @@
   GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
   on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
   on a system.
+- A search that leaves as many games as fit shows them as a grid of
+  pictures in the sidebar (`ui.searchGrid`); Esc outside the search box
+  and the gamepad's B clear a search.
 - STATISTICS (T, a SETTINGS section): totals, this and last month, play
   time per system, the most played games. The library state (version 4)
   keeps plays and play time per month for it (the last 24 months).

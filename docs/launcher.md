@@ -163,6 +163,16 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   wrapping, whose name starts with that letter (leading non-alphanumeric
   characters are skipped); a digit finds any game starting with a digit.
   Pressing it again walks through that letter's games.
+- **Search grid** (`ui.searchGrid`, on): when a search leaves as many
+  games as fit as tiles, the list becomes a grid (`searchGridLayout`:
+  3 columns when the list is at least 444 px wide, 2 from 264 px, none
+  narrower; as many rows of 4:3 pictures with a caption as fit; 3 × 3 = 9
+  at 1440×900). A tile shows the thumbnail, else the image, else the
+  marquee, else the name, with the name and tags under it. ← → move within
+  the grid (the system does not change there), ↑ ↓ by a row and nothing
+  at its edges; Esc outside the search box and the gamepad's B clear the
+  search. Only a search turns it on, not the filters; it follows a resize.
+  The help bar has a grid context (CLEAR SEARCH).
 - **SEARCH ALL GAMES**: when a search finds nothing on a card other than ALL
   GAMES, the list offers SEARCH ALL GAMES (a click, or Enter / A with
   nothing selected), which opens ALL GAMES with the same query. On a
@@ -269,10 +279,10 @@ All three input methods call the same semantic operations (`input.js`).
 | Operation | Keyboard | Gamepad (standard mapping) | Mouse |
 |---|---|---|---|
 | Previous / next game or row | ↑ ↓ | D-pad / left stick ↑ ↓ | click a row |
-| Previous / next system | ← → | D-pad / stick ← → | ◀ ▶ |
+| Previous / next system (in the search grid: the next tile) | ← → | D-pad / stick ← → | ◀ ▶ |
 | Page up / down the list | PageUp / PageDown | L1 / R1 (4 / 5) | scroll the list |
 | Play | Enter | A (0) | PLAY |
-| Back (close a screen) | Esc | B (1) | help bar |
+| Back (close a screen; clear a search) | Esc | B (1) | help bar |
 | Favorite | F | Y (3) | ☆ after the title |
 | Surprise | R | X (2) | help bar |
 | CONTINUE from the newest compatible save | Space (tap) | L2 (6, tap) | CONTINUE |

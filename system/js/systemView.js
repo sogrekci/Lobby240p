@@ -355,6 +355,11 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   state.filteredGames = q ? listed.filter((g) => g.name.toLowerCase().includes(q)) : listed;
 
   el.sidebarList.innerHTML = '';
+  // The search grid (listView.js) only for a search that fits it.
+  const columns = searchGridColumns(q, state.filteredGames.length);
+  state.searchGridColumns = columns;
+  el.sidebarList.classList.toggle('is-grid', columns > 0);
+  el.sidebarList.style.gridTemplateColumns = columns ? `repeat(${columns}, minmax(0, 1fr))` : '';
   if (state.activeGames.length === 0) {
     el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${escapeHtml(state.activeEmptyMessage)}</p>`;
     clearGamePanel();
@@ -384,7 +389,10 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
     const versions = versionsOf(game).length;
     const tag = [tagged ? systemTag(game.systemId) : null, versions > 1 ? `${versions} VERSIONS` : null]
       .filter(Boolean).join(' · ') || null;
-    el.sidebarList.appendChild(createGameRow(game.name, index, () => selectGame(game, generation), tag));
+    const activate = () => selectGame(game, generation);
+    el.sidebarList.appendChild(columns
+      ? createGameTile(game, index, activate, tag)
+      : createGameRow(game.name, index, activate, tag));
   });
 
   // Keep the selection if the selected game is still listed after searching;

@@ -154,6 +154,9 @@ n/a.
    OFF and the volume; none in a game.
 5e. STATISTICS (T): the numbers against a few known plays, this month
    after playing, a library with games that share a ROM.
+5f. Search grid: a search of 1–9 results at 1440×900 (and a smaller
+   window: 2 columns, fewer rows), the arrows and the D-pad in it, Esc and
+   B, tiles without artwork, OFF.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

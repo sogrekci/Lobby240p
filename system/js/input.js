@@ -32,8 +32,26 @@ function activateCurrentAction(source = 'keyboard') {
   }
 }
 
+// ← → change the system, or move within the search grid (listView.js);
+// ↑ ↓ move a row of it. At the grid's edges nothing moves.
 function horizontalAction(delta) {
+  if (state.searchGridColumns) {
+    moveGameSelection(delta);
+    return;
+  }
   stepSystem(delta);
+}
+
+function verticalAction(delta) {
+  const columns = state.searchGridColumns;
+  if (!columns) {
+    moveGameSelection(delta);
+    return;
+  }
+  const index = state.filteredGames.indexOf(state.activeGame);
+  const target = index + delta * columns;
+  if (index < 0 || target < 0 || target >= state.filteredGames.length) return;
+  moveGameSelection(target - index);
 }
 
 // SETTINGS (Start / M) and LIBRARY HEALTH (Select / H, a section of
@@ -42,6 +60,15 @@ function toggleSettingsShortcut(section = null) {
   toggleSettingsScreen(section).catch((error) => {
     console.error('SETTINGS failed:', error);
   });
+}
+
+// Esc outside the search box, the gamepad's B: clears a search.
+function clearSearchShortcut() {
+  if (!el.searchInput.value) return false;
+  el.searchInput.value = '';
+  applySearch('');
+  playUiSound('back');
+  return true;
 }
 
 function toggleFavoriteShortcut() {
@@ -84,6 +111,12 @@ function handleLauncherKeydown(e) {
   const inSearch = document.activeElement === el.searchInput;
 
   if (e.key === 'Escape') {
+    // Outside the search box Esc clears a search (and leaves the grid).
+    if (!inSearch && el.searchInput.value) {
+      e.preventDefault();
+      clearSearchShortcut();
+      return;
+    }
     if (inSearch) {
       e.preventDefault();
       if (el.searchInput.value) {
@@ -133,8 +166,8 @@ function handleLauncherKeydown(e) {
     return;
   }
 
-  if (e.key === 'ArrowUp') { e.preventDefault(); moveGameSelection(-1); return; }
-  if (e.key === 'ArrowDown') { e.preventDefault(); moveGameSelection(1); return; }
+  if (e.key === 'ArrowUp') { e.preventDefault(); verticalAction(-1); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); verticalAction(1); return; }
 
   if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
     e.preventDefault();
@@ -157,12 +190,12 @@ function initializeGamepadNavigation() {
     isBlocked: isLauncherInputBlocked,
     actions: Object.fromEntries(Object.entries({
       // Each action goes to an open screen first (screenCommand returns true).
-      onUp: () => screenCommand('up') || (focusLauncherList(), moveGameSelection(-1)),
-      onDown: () => screenCommand('down') || (focusLauncherList(), moveGameSelection(1)),
+      onUp: () => screenCommand('up') || (focusLauncherList(), verticalAction(-1)),
+      onDown: () => screenCommand('down') || (focusLauncherList(), verticalAction(1)),
       onLeft: () => screenCommand('left') || (focusLauncherList(), horizontalAction(-1)),
       onRight: () => screenCommand('right') || (focusLauncherList(), horizontalAction(1)),
       onPrimary: () => screenCommand('primary') || (focusLauncherList(), activateCurrentAction('gamepad')),
-      onBack: () => screenCommand('back'),
+      onBack: () => screenCommand('back') || (focusLauncherList(), clearSearchShortcut()),
       onFavorite: () => screenCommand('favorite') || (focusLauncherList(), toggleFavoriteShortcut()),
       onSurprise: () => screenCommand('delete') || (focusLauncherList(), surpriseShortcut()),
       onContinue: () => screenCommand('continue') || (focusLauncherList(), continueActiveGame()),

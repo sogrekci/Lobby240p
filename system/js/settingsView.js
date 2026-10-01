@@ -296,7 +296,7 @@ function afterSettingsChanged(key) {
   // the screen that changed them closes).
   if (key.startsWith('preview.')) restartGamePreview();
   if (key.startsWith('collections.')) applyCarouselSettings();
-  if (key === 'list.sort' || key.startsWith('library.')) refreshList();
+  if (key === 'list.sort' || key.startsWith('library.') || key === 'ui.searchGrid') refreshList();
 }
 
 function appendSettingsDiagnostics(root) {

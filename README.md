@@ -737,10 +737,12 @@ preview videos.
 - When the library has no games, Lobby240p asks once you enter:
   **TRY THE DEMO**, **NOT NOW** or **NEVER ASK** (the *Demo prompt* setting
   in SETTINGS → LIBRARY DATA turns the question back on).
-- **SETTINGS → LIBRARY DATA → DEMO LIBRARY** installs it, or removes it
-  (press Enter twice). Removing it deletes `runtime/demo/` and forgets the
-  demo games' plays, Favorites and collection entries; your own games are
-  not touched.
+- **SETTINGS → LIBRARY DATA → DEMO LIBRARY** installs it, or removes it.
+  Removing it deletes `runtime/demo/` and forgets the demo games' plays,
+  Favorites, collection entries and settings; your own games are not
+  touched. If you have changed settings, Lobby240p asks whether to keep
+  them or reset them to the defaults too (the old file is kept as
+  `settings/lobby240p.conf.bak`).
 - Each install picks 20 entries per system from `system/demo/pool.txt` and a
   random picture and video for each. A system with games of your own hides
   its demo, and LIBRARY HEALTH suggests removing the demo once you have

@@ -328,7 +328,8 @@ function createHarness(options = {}) {
       // Most launch tests predate the in-page player and exercise the popup;
       // it stays their default unless a test chooses the player mode.
       const playerMode = options.playerMode || 'popup';
-      const effectiveEntries = entries.some((entry) => entry.key === 'player.mode')
+      // playerMode: null adds nothing (the settings file as written).
+      const effectiveEntries = options.playerMode === null || entries.some((entry) => entry.key === 'player.mode')
         ? entries
         : [...entries, { scope: { level: 'global', systemId: null, gamePath: null }, key: 'player.mode', value: playerMode }];
       return {
@@ -575,7 +576,7 @@ function createHarness(options = {}) {
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
-    maybeOfferDemo, installDemo, removeDemo, demoLibraryRows, isDemoRomPath, systemFolderUrl,
+    maybeOfferDemo, installDemo, removeDemo, requestDemoRemoval, demoLibraryRows, isDemoRomPath, systemFolderUrl,
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
@@ -4710,6 +4711,7 @@ function demoHarness({ own = [], ...options } = {}) {
   const fetches = [];
   let installed = !!options.demo?.installed;
   const harness = createHarness({
+    playerMode: null,
     ...options,
     onDemoChange: (action) => { installed = action === 'install'; },
     fetch: async (url, request = {}) => {
@@ -4747,7 +4749,7 @@ test('an empty library offers the demo once the user enters; NEVER ASK turns the
 
   enterLauncher(harness);
   assert.equal(harness.api.isScreenOpen('demo-prompt'), true);
-  assert.equal(harness.api.helpBarContext(), 'demo-prompt');
+  assert.equal(harness.api.helpBarContext(), 'choice');
   assert.match(collectElementText(harness.elements.get('es-screen')), /NO GAMES YET.*games\/roms\/readme\.txt/);
   assert.deepEqual(demoChoiceTexts(harness), ['TRY THE DEMO *', 'NOT NOW', 'NEVER ASK']);
   pressKey(harness, 'ArrowUp');
@@ -4830,7 +4832,7 @@ test('TRY THE DEMO installs it and the library shows the demo systems from their
   assert.equal(harness.api.isScreenOpen(), false, 'the question is not asked again on this page');
 });
 
-test('REMOVE in LIBRARY DATA asks twice, then forgets the demo games and their collection entries', async () => {
+test('REMOVE in LIBRARY DATA asks first, then forgets the demo games, their collection entries and settings', async () => {
   const DEMO_ROM = '/games/demo/roms/nes/Demo One.zip';
   const OWN_ROM = '/games/roms/snes/B.sfc';
   const key = (systemId, romPath) => JSON.stringify([systemId, romPath]);
@@ -4848,6 +4850,8 @@ test('REMOVE in LIBRARY DATA asks twice, then forgets the demo games and their c
       },
     },
     collections: { version: 1, collections: [{ id: 'mixed1', name: 'Mixed', games: [['nes', DEMO_ROM], ['snes', OWN_ROM]] }] },
+    // One setting of the user's own, a demo game's line and a default line.
+    settingsText: `global.preview.crt=false\nnes["${DEMO_ROM}"].player.volume=30\ngba.player.shader=crt-zfast\n`,
   });
   await harness.api.init();
   await flushAsync(12);
@@ -4857,11 +4861,22 @@ test('REMOVE in LIBRARY DATA asks twice, then forgets the demo games and their c
   for (let index = 0; index < rows.length - 1; index++) pressKey(harness, 'ArrowDown');
   assert.match(screenDetailText(harness), /2 systems of fictional games \(1 hidden by your own games\)/);
 
+  // CANCEL goes back to the row.
   pressKey(harness, 'Enter');
-  assert.equal(screenRowTexts(harness).at(-1), 'DEMO LIBRARY PRESS AGAIN');
+  assert.equal(harness.api.isScreenOpen('demo-remove'), true);
+  assert.match(collectElementText(harness.elements.get('es-screen')), /REMOVE THE DEMO LIBRARY\?.*You have 1 setting of your own/);
+  assert.deepEqual(demoChoiceTexts(harness), ['REMOVE · KEEP MY SETTINGS *', 'REMOVE · RESET MY SETTINGS', 'CANCEL']);
+  pressKey(harness, 'Escape');
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.equal(screenRowTexts(harness)[harness.api.state.settingsScreen.row], 'DEMO LIBRARY REMOVE');
   assert.deepEqual(harness.demoServer.posts, []);
+
   pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter'); // REMOVE · KEEP MY SETTINGS
   await flushAsync(16);
+  await harness.api.state.settingsSaveChain;
+  await flushAsync(8);
   await harness.api.state.customCollections.saving;
   assert.deepEqual(harness.demoServer.posts, ['remove']);
   assert.equal(harness.api.isScreenOpen(), false);
@@ -4871,6 +4886,41 @@ test('REMOVE in LIBRARY DATA asks twice, then forgets the demo games and their c
   assert.deepEqual(harness.collectionsServer.doc.collections[0].games, [['snes', OWN_ROM]]);
   assert.deepEqual([...harness.api.state.systems.filter((system) => !system.collection).map((system) => system.id)], ['snes']);
   assert.match(harness.elements.get('es-status-text').textContent, /DEMO LIBRARY REMOVED/);
+  // The demo game's line went; the user's setting stays.
+  assert.deepEqual(harness.settingsServer.resets, []);
+  assert.doesNotMatch(harness.settingsServer.text, /demo/);
+  assert.match(harness.settingsServer.text, /^global\.preview\.crt=false$/m);
+});
+
+test('REMOVE · RESET MY SETTINGS resets them; without settings of your own there is nothing to ask', async () => {
+  const { harness } = demoHarness({
+    demo: { installed: true, systems: { nes: 20 } },
+    settingsText: 'global.preview.crt=false\n',
+  });
+  await harness.api.init();
+  await flushAsync(12);
+  harness.api.requestDemoRemoval();
+  harness.api.screenCommand('down');
+  harness.api.screenCommand('primary');
+  await flushAsync(16);
+  await harness.api.state.settingsSaveChain;
+  await flushAsync(8);
+  assert.deepEqual(harness.demoServer.posts, ['remove']);
+  assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
+  assert.equal(harness.api.effectiveSetting('preview.crt'), true);
+  assert.match(harness.elements.get('es-status-text').textContent, /DEMO LIBRARY REMOVED\. YOUR SETTINGS ARE BACK TO THE DEFAULTS/);
+
+  const fresh = demoHarness({ demo: { installed: true, systems: { nes: 20 } } });
+  await fresh.harness.api.init();
+  await flushAsync(12);
+  fresh.harness.api.requestDemoRemoval();
+  assert.deepEqual(demoChoiceTexts(fresh.harness), ['REMOVE *', 'CANCEL']);
+  // The mouse: CANCEL.
+  const [, cancel] = findNodes(fresh.harness.elements.get('es-screen'), hasClass('es-demo-choice'));
+  cancel.listeners.click[0]({});
+  await flushAsync();
+  assert.equal(fresh.harness.api.isScreenOpen('settings'), true);
+  assert.deepEqual(fresh.harness.demoServer.posts, []);
 });
 
 test('LIBRARY HEALTH names an installed demo and the demo systems your own games hide', async () => {

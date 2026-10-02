@@ -3,11 +3,11 @@
 // games of your own. An empty library offers it once the user enters (TRY
 // THE DEMO / NOT NOW / NEVER ASK; NEVER ASK turns ui.demoPrompt off), and
 // SETTINGS → LIBRARY DATA → DEMO LIBRARY installs or removes it. Removing it
-// also forgets the demo games' plays, Favorites and collection entries; their
-// paths all start with /games/demo/.
+// also forgets the demo games' plays, Favorites, collection entries and
+// settings lines (their paths all start with /games/demo/), and asks whether
+// the user's own settings go back to the defaults too.
 
 const DEMO_ROM_PREFIX = '/games/demo/';
-const DEMO_REMOVE_CONFIRM_MS = 4000;
 const DEMO_PROMPT_CHOICES = Object.freeze([
   Object.freeze({ id: 'try', label: 'TRY THE DEMO' }),
   Object.freeze({ id: 'later', label: 'NOT NOW' }),
@@ -45,7 +45,6 @@ function forgetDemoGames() {
 async function changeDemo(action) {
   if (state.demo.busy) return false;
   state.demo.busy = true;
-  state.demo.confirmRemoveUntil = 0;
   refreshActiveScreen();
   try {
     const response = await fetch('/api/demo', {
@@ -102,32 +101,101 @@ async function forgetDemoRecords() {
   }
 }
 
-async function removeDemo() {
+// The settings the user made: every line but the default file's system
+// lines and the demo games' own lines.
+function userSettingsEntries() {
+  const defaults = LobbySettingsSchema.SYSTEM_DEFAULTS;
+  return state.settings.entries.filter((entry) => (
+    !isDemoRomPath(entry.scope.gamePath) &&
+    !(entry.scope.level === 'system' && defaults.some((line) => (
+      line.systemId === entry.scope.systemId && line.key === entry.key && line.value === entry.value
+    )))
+  ));
+}
+
+// The demo games' own settings lines go with the demo (100 per request).
+async function forgetDemoSettings() {
+  const changes = state.settings.entries
+    .filter((entry) => entry.scope.level === 'game' && isDemoRomPath(entry.scope.gamePath))
+    .map((entry) => ({ level: 'game', systemId: entry.scope.systemId, gamePath: entry.scope.gamePath, key: entry.key, value: null }));
+  for (let index = 0; index < changes.length; index += 100) {
+    const response = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ changes: changes.slice(index, index + 100) }),
+    });
+    applySettingsPayload(await readJsonResponse(response, 'Settings save'));
+  }
+}
+
+// resetSettings: the user's settings go back to the defaults too (RESET ALL
+// SETTINGS, which keeps the old file as a backup).
+async function removeDemo({ resetSettings = false } = {}) {
   if (!await changeDemo('remove')) return false;
   // Before init(): state.detectedSystems still names the demo systems.
   await forgetDemoRecords();
   if (isScreenOpen()) closeScreen();
+  await state.settingsSaveChain;
+  let settingsText = '';
+  try {
+    if (resetSettings) {
+      await requestSettingsReset({ level: 'global' });
+      settingsText = ' YOUR SETTINGS ARE BACK TO THE DEFAULTS — THE OLD FILE IS settings/lobby240p.conf.bak.';
+    } else {
+      await forgetDemoSettings();
+    }
+  } catch (error) {
+    console.error('Settings after the demo could not be changed:', error);
+    settingsText = ' THE SETTINGS COULD NOT BE CHANGED — CHECK THE settings/ FOLDER.';
+    await loadSettings();
+  }
   await init();
-  showStatus('DEMO LIBRARY REMOVED.', { scope: 'demo', transient: true });
+  showStatus(`DEMO LIBRARY REMOVED.${settingsText}`, { scope: 'demo', transient: !settingsText.includes('COULD NOT') });
   return true;
 }
 
-// REMOVE needs a second ENTER within DEMO_REMOVE_CONFIRM_MS.
-function demoRemoveConfirming() {
-  return state.demo.confirmRemoveUntil > Date.now();
-}
-
+// REMOVE asks first, and about the user's settings when there are any.
 function requestDemoRemoval() {
   if (state.demo.busy) return;
-  if (!demoRemoveConfirming()) {
-    state.demo.confirmRemoveUntil = Date.now() + DEMO_REMOVE_CONFIRM_MS;
-    refreshActiveScreen();
-    setTimeout(() => {
-      if (!demoRemoveConfirming()) refreshActiveScreen();
-    }, DEMO_REMOVE_CONFIRM_MS + 50);
-    return;
+  const changed = userSettingsEntries().length;
+  const paragraphs = [
+    'This deletes runtime/demo/ and forgets the demo games\' plays, Favorites, collection entries and settings. Your own games are not touched.',
+  ];
+  if (changed) {
+    paragraphs.push(`You have ${countOf(changed, 'SETTING').toLowerCase()} of your own. Reset ${changed === 1 ? 'it' : 'them'} to the default${changed === 1 ? '' : 's'} as well? The old settings file is kept as settings/lobby240p.conf.bak.`);
   }
-  removeDemo().catch((error) => console.error('Demo removal failed:', error));
+  openChoiceScreen({
+    id: 'demo-remove',
+    title: 'REMOVE THE DEMO LIBRARY?',
+    paragraphs,
+    choices: changed
+      ? [{ id: 'keep', label: 'REMOVE · KEEP MY SETTINGS' }, { id: 'reset', label: 'REMOVE · RESET MY SETTINGS' }, { id: 'cancel', label: 'CANCEL' }]
+      : [{ id: 'keep', label: 'REMOVE' }, { id: 'cancel', label: 'CANCEL' }],
+    busyChoice: 'keep',
+    onChoice: (id) => {
+      if (id === 'cancel') {
+        returnToDemoRow();
+        return;
+      }
+      removeDemo({ resetSettings: id === 'reset' }).catch((error) => console.error('Demo removal failed:', error));
+    },
+    onBack: returnToDemoRow,
+  });
+}
+
+// CANCEL: back to SETTINGS → LIBRARY DATA, on the DEMO LIBRARY row.
+function returnToDemoRow() {
+  closeScreen();
+  openSettingsScreen({ section: 'library-data' }).then(() => {
+    const screen = state.settingsScreen;
+    if (!screen) return;
+    const rows = settingsSectionRows(currentSettingsSection(), screen.level, screen.context);
+    const index = rows.findIndex((row) => row.label === 'DEMO LIBRARY');
+    if (index >= 0) {
+      screen.row = index;
+      refreshActiveScreen();
+    }
+  }).catch((error) => console.error('SETTINGS failed:', error));
 }
 
 // The DEMO LIBRARY row of SETTINGS → LIBRARY DATA (none while the server's
@@ -136,20 +204,18 @@ function demoLibraryRows() {
   const status = state.demo.status;
   if (!status) return [];
   if (!status.installed && !status.poolEntries) return [];
-  const confirming = status.installed && demoRemoveConfirming();
   const hidden = status.installed ? demoSystemsHidden().length : 0;
   let help;
   if (state.demo.busy) help = 'Working…';
-  else if (confirming) help = 'Press ENTER again to remove the demo library.';
   else if (status.installed) {
-    help = `Installed in runtime/demo/: ${demoSystemCount(status)} systems of fictional games${hidden ? ` (${hidden} hidden by your own games)` : ''}. Removing it deletes runtime/demo/ and forgets the demo games' plays, Favorites and collection entries.`;
+    help = `Installed in runtime/demo/: ${demoSystemCount(status)} systems of fictional games${hidden ? ` (${hidden} hidden by your own games)` : ''}. Removing it deletes runtime/demo/ and forgets the demo games' plays, Favorites, collection entries and settings; it asks whether your own settings go back to the defaults too.`;
   } else {
     help = 'Install fictional games on ten systems, with pictures and preview videos, into runtime/demo/ to look around Lobby240p. Nothing is downloaded. The games cannot be played, and a system with games of your own hides its demo.';
   }
   return [{
     type: 'action',
     label: 'DEMO LIBRARY',
-    value: state.demo.busy ? 'WORKING' : !status.installed ? 'INSTALL' : confirming ? 'PRESS AGAIN' : 'REMOVE',
+    value: state.demo.busy ? 'WORKING' : status.installed ? 'REMOVE' : 'INSTALL',
     help,
     run: () => {
       if (state.demo.busy) return;
@@ -180,7 +246,77 @@ function appendDemoDiagnostics(root) {
   ]);
 }
 
-// ---------- the empty library's question (a screen) ----------
+// ---------- a question with choices (a screen) ----------
+// { id, title, paragraphs, choices: [{ id, label }], onChoice(id), onBack,
+// busyChoice }: arrows or the D-pad choose, Enter / A confirms, Esc / B is
+// onBack; the mouse clicks a choice. While the demo is busy the busyChoice
+// reads WORKING… and nothing runs.
+
+function openChoiceScreen(config) {
+  const dialog = { ...config, choice: 0 };
+  state.choiceScreen = dialog;
+  const move = (delta) => {
+    dialog.choice = (dialog.choice + delta + dialog.choices.length) % dialog.choices.length;
+    renderChoiceScreen();
+  };
+  openScreen({
+    id: dialog.id,
+    choiceDialog: true,
+    commands: {
+      up: () => move(-1),
+      down: () => move(1),
+      left: () => move(-1),
+      right: () => move(1),
+      primary: () => runChoice(dialog.choices[dialog.choice].id),
+      back: () => (dialog.onBack ? dialog.onBack() : closeScreen()),
+    },
+    refresh: renderChoiceScreen,
+    onClose: () => {
+      if (state.choiceScreen === dialog) state.choiceScreen = null;
+    },
+  });
+  renderChoiceScreen();
+}
+
+function runChoice(id) {
+  const dialog = state.choiceScreen;
+  if (!dialog || state.demo.busy) return;
+  dialog.onChoice(id);
+}
+
+function renderChoiceScreen() {
+  const dialog = state.choiceScreen;
+  if (!dialog || !isScreenOpen(dialog.id)) return;
+  const head = screenNode('div', 'es-screen-head');
+  head.appendChild(screenNode('h2', 'es-screen-title', dialog.title));
+  const body = screenNode('div', 'es-screen-report es-demo-prompt');
+  for (const text of dialog.paragraphs) body.appendChild(screenNode('p', 'es-screen-help', text));
+  const choices = screenNode('div', 'es-demo-choices');
+  choices.setAttribute('role', 'listbox');
+  choices.setAttribute('aria-label', dialog.title);
+  dialog.choices.forEach((choice, index) => {
+    const active = index === dialog.choice;
+    const button = screenNode('button', 'es-demo-choice', state.demo.busy && choice.id === dialog.busyChoice ? 'WORKING…' : choice.label);
+    button.classList.toggle('active', active);
+    button.type = 'button';
+    button.tabIndex = -1;
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+    button.addEventListener('click', () => {
+      dialog.choice = index;
+      runChoice(choice.id);
+    });
+    choices.appendChild(button);
+  });
+  body.appendChild(choices);
+  const gamepad = currentInputDevice() === 'gamepad';
+  const foot = screenNode('p', 'es-screen-keys', gamepad ? 'D-PAD CHOOSE · A CONFIRM · B BACK' : '↑ ↓ CHOOSE · ENTER CONFIRM · ESC BACK');
+  el.screen.setAttribute('role', 'dialog');
+  el.screen.setAttribute('aria-label', dialog.title);
+  el.screen.replaceChildren(head, body, foot);
+}
+
+// ---------- the empty library's question ----------
 
 // Asked once per page, after the splash, when the library is empty, the
 // demo can be installed and ui.demoPrompt is on.
@@ -190,77 +326,24 @@ function maybeOfferDemo() {
   if (!state.settings.loaded || effectiveSetting('ui.demoPrompt') === false) return;
   if (!demo.status || demo.status.installed || !demo.status.poolEntries) return;
   demo.offered = true;
-  openDemoPrompt();
-}
-
-function openDemoPrompt() {
-  const prompt = { choice: 0 };
-  state.demoPrompt = prompt;
-  const move = (delta) => {
-    prompt.choice = (prompt.choice + delta + DEMO_PROMPT_CHOICES.length) % DEMO_PROMPT_CHOICES.length;
-    renderDemoPrompt();
-  };
-  openScreen({
+  openChoiceScreen({
     id: 'demo-prompt',
-    commands: {
-      up: () => move(-1),
-      down: () => move(1),
-      left: () => move(-1),
-      right: () => move(1),
-      primary: () => runDemoChoice(DEMO_PROMPT_CHOICES[prompt.choice].id),
-      back: closeScreen,
-    },
-    refresh: renderDemoPrompt,
-    onClose: () => {
-      state.demoPrompt = null;
+    title: 'NO GAMES YET',
+    paragraphs: [
+      'Lobby240p found no games. Put each system\'s games in its own folder in games/roms/ (games/roms/readme.txt lists the folder names), then reload this page.',
+      'Or look around first: the demo library has fictional games on ten systems, with pictures and preview videos. Nothing is downloaded, and SETTINGS → LIBRARY DATA removes it again.',
+    ],
+    choices: DEMO_PROMPT_CHOICES,
+    busyChoice: 'try',
+    onChoice: (id) => {
+      if (id === 'try') {
+        installDemo().catch((error) => console.error('Demo install failed:', error));
+        return;
+      }
+      if (id === 'never') saveSettingChange({ level: 'global' }, 'ui.demoPrompt', false);
+      closeScreen();
     },
   });
-  renderDemoPrompt();
-}
-
-function runDemoChoice(id) {
-  if (state.demo.busy) return;
-  if (id === 'try') {
-    installDemo().catch((error) => console.error('Demo install failed:', error));
-    return;
-  }
-  if (id === 'never') saveSettingChange({ level: 'global' }, 'ui.demoPrompt', false);
-  closeScreen();
-}
-
-function renderDemoPrompt() {
-  const prompt = state.demoPrompt;
-  if (!prompt || !isScreenOpen('demo-prompt')) return;
-  const head = screenNode('div', 'es-screen-head');
-  head.appendChild(screenNode('h2', 'es-screen-title', 'NO GAMES YET'));
-  const body = screenNode('div', 'es-screen-report es-demo-prompt');
-  body.appendChild(screenNode('p', 'es-screen-help',
-    'Lobby240p found no games. Put each system\'s games in its own folder in games/roms/ (games/roms/readme.txt lists the folder names), then reload this page.'));
-  body.appendChild(screenNode('p', 'es-screen-help',
-    'Or look around first: the demo library has fictional games on ten systems, with pictures and preview videos. Nothing is downloaded, and SETTINGS → LIBRARY DATA removes it again.'));
-  const choices = screenNode('div', 'es-demo-choices');
-  choices.setAttribute('role', 'listbox');
-  choices.setAttribute('aria-label', 'Try the demo library?');
-  DEMO_PROMPT_CHOICES.forEach((choice, index) => {
-    const active = index === prompt.choice;
-    const button = screenNode('button', 'es-demo-choice', state.demo.busy && choice.id === 'try' ? 'INSTALLING…' : choice.label);
-    button.classList.toggle('active', active);
-    button.type = 'button';
-    button.tabIndex = -1;
-    button.setAttribute('role', 'option');
-    button.setAttribute('aria-selected', active ? 'true' : 'false');
-    button.addEventListener('click', () => {
-      prompt.choice = index;
-      runDemoChoice(choice.id);
-    });
-    choices.appendChild(button);
-  });
-  body.appendChild(choices);
-  const gamepad = currentInputDevice() === 'gamepad';
-  const foot = screenNode('p', 'es-screen-keys', gamepad ? 'D-PAD CHOOSE · A CONFIRM · B NOT NOW' : '↑ ↓ CHOOSE · ENTER CONFIRM · ESC NOT NOW');
-  el.screen.setAttribute('role', 'dialog');
-  el.screen.setAttribute('aria-label', 'No games yet');
-  el.screen.replaceChildren(head, body, foot);
 }
 
 window.addEventListener('lobby:entered', () => {

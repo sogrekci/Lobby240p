@@ -58,7 +58,6 @@ const state = {
   demo: {
     status: null,
     busy: false,
-    confirmRemoveUntil: 0,
     libraryEmpty: false,
     entered: false,
     offered: false,
@@ -81,7 +80,7 @@ const state = {
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savePicker: null, // the save picker while it is open (saveViews.js)
   searchKeyboard: null, // the on-screen keyboard while it is open (searchKeyboard.js)
-  demoPrompt: null, // the empty library's demo question while it is open (demoView.js)
+  choiceScreen: null, // a question with choices while it is open, e.g. the demo's (demoView.js)
   settingsSaveChain: Promise.resolve(),
   // Client copy of GET /api/runtime (see runtimeState.js).
   runtime: {

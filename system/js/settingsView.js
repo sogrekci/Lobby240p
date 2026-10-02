@@ -177,12 +177,7 @@ function resetSettingsLevel(level) {
   // After any setting still being saved.
   state.settingsSaveChain = state.settingsSaveChain.then(async () => {
     try {
-      const response = await fetch('/api/settings/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      applySettingsPayload(await readJsonResponse(response, 'Settings reset'));
+      await requestSettingsReset(body);
       showStatus(SETTINGS_RESET_ROWS[level].done, { scope: 'settings', transient: true });
     } catch (error) {
       console.error('Settings could not be reset:', error);
@@ -193,6 +188,17 @@ function resetSettingsLevel(level) {
     for (const key of ['emulatorjs.version', 'ui.fullscreenPrompt', 'preview.crt', 'collections.position', 'list.sort', 'library.group']) afterSettingsChanged(key);
   });
   return state.settingsSaveChain;
+}
+
+// POST /api/settings/reset (body { level, systemId?, gamePath? }); the
+// launcher reacts as after any change. Throws when it fails.
+async function requestSettingsReset(body) {
+  const response = await fetch('/api/settings/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  applySettingsPayload(await readJsonResponse(response, 'Settings reset'));
 }
 
 // Values the menu can cycle through. Non-global levels start with null, which

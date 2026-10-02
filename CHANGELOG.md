@@ -8,7 +8,8 @@
   videos, offered when the library is empty (TRY THE DEMO / NOT NOW /
   NEVER ASK) and installed or removed in SETTINGS → LIBRARY DATA. Each
   install picks other games; a system with games of your own hides its
-  demo, and removing it forgets the demo games' plays and Favorites.
+  demo, and removing it forgets the demo games' plays and Favorites and
+  asks whether your own settings go back to the defaults too.
 - BIOS files may be loose in `games/bios/`, in a folder in it or under
   other names: Lobby240p recognises them by name or MD5 and builds the ZIP
   EmulatorJS needs in memory when a game starts (nothing is written).

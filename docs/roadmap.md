@@ -185,6 +185,11 @@ merged when 7.4a–d are done and tested (with the user's OK).
     archive: the question after the splash, TRY THE DEMO (ten systems, grid,
     pictures and videos), REMOVE (records forgotten, the empty view back).
     Until 7.4c, PLAY on a demo game starts EmulatorJS on the placeholder.
+  - Added after review (maintainer, 2026-10-02): REMOVE asks first and,
+    when the user has settings of their own, whether to reset them too
+    (REMOVE · KEEP MY SETTINGS / REMOVE · RESET MY SETTINGS / CANCEL; the
+    reset is RESET ALL SETTINGS with its backup). The demo games' own
+    settings lines always go with the demo.
 - [ ] **7.4c PLAY in the demo.** PLAY looks and works as always; the
   player opens with the chosen layout (GAME PANEL or FULL SCENE) and frame
   (console + TV or CRT TV), but EmulatorJS does not load: the TV shows the

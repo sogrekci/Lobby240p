@@ -100,13 +100,19 @@ empty folder does not). The launcher loads a demo system's gamelist from
   NOT NOW / NEVER ASK (a screen; arrows or the D-pad choose, Enter / A
   confirms, Esc / B is NOT NOW). NEVER ASK sets `ui.demoPrompt` to off;
   the sidebar's empty message points to SETTINGS either way.
-- SETTINGS → LIBRARY DATA → DEMO LIBRARY: INSTALL, or REMOVE (a second
-  Enter within 4 seconds). Both reload the library (`init()`).
+- SETTINGS → LIBRARY DATA → DEMO LIBRARY: INSTALL, or REMOVE, which asks
+  first (a question screen like the one above): with settings of the
+  user's own, REMOVE · KEEP MY SETTINGS / REMOVE · RESET MY SETTINGS /
+  CANCEL, else REMOVE / CANCEL. CANCEL (or Esc / B) returns to the row.
+  "Settings of the user's own" are the settings file's lines except the
+  default file's system lines and the demo games' lines
+  (`userSettingsEntries`). Both reload the library (`init()`).
 - **Removing** deletes `runtime/demo/` and forgets the demo games: library
   state records and the last selection under `/games/demo/` or on a demo
-  system, and their entries in custom collections. Game-level settings
-  lines of demo games stay in the settings file (harmless; RESET removes
-  them).
+  system, their entries in custom collections and their game-level
+  settings lines. RESET MY SETTINGS then runs RESET ALL SETTINGS
+  (`POST /api/settings/reset`, the old file kept as
+  `settings/lobby240p.conf.bak`).
 - LIBRARY HEALTH shows the installed demo, the demo systems hidden by
   real games, and suggests removing it once the library has games of its
   own.

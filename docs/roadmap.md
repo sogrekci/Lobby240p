@@ -148,7 +148,7 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
   clears the search first), ↑ ↓ by a row. Only for a search, not filters.
   Global setting `ui.searchGrid` (on).
 
-- [ ] **Fix:** in the search grid the arrows moved the search box's caret
+- [x] **Fix:** in the search grid the arrows moved the search box's caret
   (the box keeps the focus while typing). While a grid is shown, ← → and
   ↑ ↓ move between its tiles even with the focus in the search box.
 - [ ] **7.3d Grid view everywhere** (the user's idea, 2026-10-02). Setting

@@ -169,8 +169,8 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   narrower; as many rows of 4:3 pictures with a caption as fit; 3 × 3 = 9
   at 1440×900). A tile shows the thumbnail, else the image, else the
   marquee, else the name, with the name and tags under it. ← → move within
-  the grid (the system does not change there), ↑ ↓ by a row and nothing
-  at its edges; Esc outside the search box and the gamepad's B clear the
+  the grid (the system does not change there), even with the focus in the
+  search box while typing; ↑ ↓ by a row and nothing at its edges; Esc outside the search box and the gamepad's B clear the
   search. Only a search turns it on, not the filters; it follows a resize.
   The help bar has a grid context (CLEAR SEARCH).
 - **SEARCH ALL GAMES**: when a search finds nothing on a card other than ALL

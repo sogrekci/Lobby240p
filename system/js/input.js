@@ -160,8 +160,10 @@ function handleLauncherKeydown(e) {
   }
 
   // Left/Right change the system only when focus is NOT in the search box,
-  // so caret movement keeps working while typing.
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inSearch) {
+  // so caret movement keeps working while typing. A search grid takes them
+  // even there: the box keeps the focus while its results show as tiles.
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!inSearch || state.searchGridColumns)) {
+    if (inSearch) e.preventDefault();
     horizontalAction(e.key === 'ArrowLeft' ? -1 : 1);
     return;
   }

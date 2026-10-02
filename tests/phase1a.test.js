@@ -1952,8 +1952,13 @@ async function settingsHarness(options = {}) {
   return { harness, video };
 }
 
+// Returns whether a listener prevented the key's default (e.g. caret moves).
 function pressKey(harness, key, extra = {}) {
-  for (const listener of harness.documentListeners.keydown || []) listener({ key, preventDefault() {}, ...extra });
+  let prevented = false;
+  for (const listener of harness.documentListeners.keydown || []) {
+    listener({ key, preventDefault() { prevented = true; }, ...extra });
+  }
+  return prevented;
 }
 
 // ---------- the SETTINGS screen (es-screen) ----------
@@ -4445,6 +4450,16 @@ test('in the grid the arrows move between tiles and Esc or B clear the search', 
   assert.equal(selected(), 'Hero 1');
   harness.gamepadActions.onRight();
   assert.equal(selected(), 'Hero 10', 'the D-pad too');
+
+  // Typing keeps the focus in the search box: the grid still takes ← → ↑ ↓.
+  harness.document.activeElement = harness.elements.get('es-search-input');
+  assert.equal(pressKey(harness, 'ArrowRight'), true, 'the caret does not move');
+  assert.equal(selected(), 'Hero 11');
+  pressKey(harness, 'ArrowDown');
+  assert.equal(selected(), 'Hero 11', 'no row below');
+  pressKey(harness, 'ArrowLeft');
+  assert.equal(selected(), 'Hero 10');
+  harness.document.activeElement = null;
 
   pressKey(harness, 'Escape');
   assert.equal(harness.elements.get('es-search-input').value, '');

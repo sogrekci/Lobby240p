@@ -157,6 +157,8 @@ n/a.
 5f. Search grid: a search of 1–9 results at 1440×900 (and a smaller
    window: 2 columns, fewer rows), the arrows and the D-pad in it, Esc and
    B, tiles without artwork, OFF.
+5g. Grid view: AUTO on a scraped and a scanned system, GRID and LIST,
+   THIS SYSTEM, L1/R1 and PgUp/PgDn between systems, a long grid.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

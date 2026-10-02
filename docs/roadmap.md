@@ -151,7 +151,7 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
 - [x] **Fix:** in the search grid the arrows moved the search box's caret
   (the box keeps the focus while typing). While a grid is shown, ← → and
   ↑ ↓ move between its tiles even with the focus in the search box.
-- [ ] **7.3d Grid view everywhere** (the user's idea, 2026-10-02). Setting
+- [x] **7.3d Grid view everywhere** (the user's idea, 2026-10-02). Setting
   `list.view`: AUTO (default), LIST, GRID; global and per system (THIS
   SYSTEM can force LIST or GRID; collection cards follow the global
   value). AUTO shows a grid when at least 70 % of the card's games name

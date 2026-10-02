@@ -163,6 +163,16 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   wrapping, whose name starts with that letter (leading non-alphanumeric
   characters are skipped); a digit finds any game starting with a digit.
   Pressing it again walks through that letter's games.
+- **Grid view** (`list.view`: AUTO, LIST, GRID; global and per system,
+  Phase 7.3d): the card's list as tiles (the same tiles as the search grid
+  below), all of them, in as many rows as needed. GRID always, LIST never;
+  AUTO when at least 70 % of the card's games name artwork in the gamelist
+  (`cardWantsGrid`; a fixed threshold, so a system with a scraped gamelist
+  is a grid and a scanned folder a list). A system card may have its own
+  value (THIS SYSTEM); a collection card follows the global one. In a grid
+  ← → move between tiles, so **L1/R1 · PgUp/PgDn change the system** there
+  (`pageAction`; no paging in a grid: held ↑ ↓ and A–Z cover long lists);
+  ◀ ▶ still work with the mouse. The help bar has a grid context.
 - **Search grid** (`ui.searchGrid`, on): when a search leaves as many
   games as fit as tiles, the list becomes a grid (`searchGridLayout`:
   3 columns when the list is at least 444 px wide, 2 from 264 px, none
@@ -172,7 +182,8 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   the grid (the system does not change there), even with the focus in the
   search box while typing; ↑ ↓ by a row and nothing at its edges; Esc outside the search box and the gamepad's B clear the
   search. Only a search turns it on, not the filters; it follows a resize.
-  The help bar has a grid context (CLEAR SEARCH).
+  With `list.view` LIST it is the only grid. The help bar has a
+  search-grid context (CLEAR SEARCH).
 - **SEARCH ALL GAMES**: when a search finds nothing on a card other than ALL
   GAMES, the list offers SEARCH ALL GAMES (a click, or Enter / A with
   nothing selected), which opens ALL GAMES with the same query. On a
@@ -280,7 +291,7 @@ All three input methods call the same semantic operations (`input.js`).
 |---|---|---|---|
 | Previous / next game or row | ↑ ↓ | D-pad / left stick ↑ ↓ | click a row |
 | Previous / next system (in the search grid: the next tile) | ← → | D-pad / stick ← → | ◀ ▶ |
-| Page up / down the list | PageUp / PageDown | L1 / R1 (4 / 5) | scroll the list |
+| Page up / down the list (in a grid: previous / next system) | PageUp / PageDown | L1 / R1 (4 / 5) | scroll the list |
 | Play | Enter | A (0) | PLAY |
 | Back (close a screen; clear a search) | Esc | B (1) | help bar |
 | Favorite | F | Y (3) | ☆ after the title |

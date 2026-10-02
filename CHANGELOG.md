@@ -16,6 +16,9 @@
   GAME MENU's new LIST section (O); A–Z jump with Shift+letter or the
   on-screen keyboard's JUMP; SEARCH ALL GAMES when a search finds nothing
   on a system.
+- A grid view of game pictures (`list.view`: AUTO by the share of games
+  with artwork, LIST, GRID; per system too); in a grid L1/R1 · PgUp/PgDn
+  change the system.
 - A search that leaves as many games as fit shows them as a grid of
   pictures in the sidebar (`ui.searchGrid`); Esc outside the search box
   and the gamepad's B clear a search.

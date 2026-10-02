@@ -315,11 +315,13 @@ function searchAllGames(query = el.searchInput.value) {
   return true;
 }
 
-// ---------- the search grid (Phase 7.3c) ----------
+// ---------- the grid (Phase 7.3c search grid, 7.3d grid view) ----------
 
-// When a search leaves as many games as fit as artwork tiles, the list
-// becomes a grid (ui.searchGrid): 3 columns, or 2 on a narrower sidebar.
-// A tile is a 4:3 picture with the name and tags under it.
+// The card's list can be a grid of artwork tiles: always with list.view
+// GRID, with AUTO when enough of its games name artwork, and whenever a
+// search leaves as many games as fit (ui.searchGrid). 3 columns, or 2 on a
+// narrower sidebar; a tile is a 4:3 picture with the name and tags under it.
+const GRID_VIEW_ARTWORK_SHARE = 0.7;
 const SEARCH_GRID_GAP = 10;
 const SEARCH_GRID_CAPTION = 44;
 const SEARCH_GRID_PADDING = 24;
@@ -343,6 +345,33 @@ function searchGridColumns(query, count) {
   if (!String(query || '').trim() || count === 0 || effectiveSetting('ui.searchGrid') === false) return 0;
   const { columns, capacity } = searchGridLayout();
   return count <= capacity ? columns : 0;
+}
+
+// list.view for the card on show: a system card may have its own value
+// (THIS SYSTEM); a collection card follows the global one.
+function cardListView() {
+  const card = state.systems[state.currentIndex];
+  return effectiveSetting('list.view', card && !isCollectionCard(card) ? card.id : null) || 'auto';
+}
+
+// AUTO: a grid when at least 70 % of the card's games name artwork.
+function cardWantsGrid() {
+  const view = cardListView();
+  if (view !== 'auto') return view === 'grid';
+  const games = state.activeGames;
+  if (games.length === 0) return false;
+  return games.filter(gameArtwork).length / games.length >= GRID_VIEW_ARTWORK_SHARE;
+}
+
+// { columns, mode } of the list to draw: the card's grid view, else the
+// search grid, else the list (columns 0).
+function listLayout(query, count) {
+  if (count > 0 && cardWantsGrid()) {
+    const { columns } = searchGridLayout();
+    if (columns) return { columns, mode: 'view' };
+  }
+  const columns = searchGridColumns(query, count);
+  return { columns, mode: columns ? 'search' : null };
 }
 
 function gameArtwork(game) {

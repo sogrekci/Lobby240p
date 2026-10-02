@@ -270,6 +270,17 @@
       help: 'How every game list is sorted. LIST ORDER keeps each list\'s own order: the gamelist\'s on a system, the card\'s on a collection (LAST PLAYED by recency …). NAME A–Z, YEAR oldest first; RATING, LAST PLAYED, PLAY COUNT and PLAY TIME highest first.',
     },
     {
+      key: 'list.view',
+      type: 'enum',
+      values: ['auto', 'list', 'grid'],
+      labels: { auto: 'AUTO', list: 'LIST', grid: 'GRID' },
+      default: 'auto',
+      levels: ['global', 'system'],
+      category: 'list',
+      label: 'View',
+      help: 'LIST shows names, GRID shows the games\' pictures. AUTO picks GRID for a system or card whose games mostly (70 %) have pictures in the gamelist. In a grid ← → move between games and L1/R1 · PgUp/PgDn change the system. With LIST a search with few results still shows a grid.',
+    },
+    {
       key: 'library.group',
       type: 'boolean',
       default: false,

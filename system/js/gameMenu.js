@@ -66,6 +66,7 @@ function gameMenuListRows() {
   const filters = listFilters();
   return [
     { type: 'setting', definition: LobbySettingsSchema.getDefinition('list.sort'), level: 'global' },
+    { type: 'setting', definition: LobbySettingsSchema.getDefinition('list.view'), level: 'global' },
     { type: 'setting', definition: LobbySettingsSchema.getDefinition('library.group'), level: 'global' },
     { type: 'setting', definition: LobbySettingsSchema.getDefinition('library.region'), level: 'global' },
     ...LIST_FILTERS.map((filter) => ({

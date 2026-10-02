@@ -118,6 +118,7 @@ not reach the handhelds), and the user can see, change or delete them.
 | `ui.sounds` | on/off (on) | global | the interface sounds (see [launcher.md](launcher.md#interface-sounds)) |
 | `ui.soundVolume` | 0–100, step 10 (40) | global | how loud they are |
 | `list.sort` | `default`, `name`, `year`, `rating`, `lastplayed`, `playcount`, `playtime` (default) | global | how every game list is sorted; `default` keeps each list's own order (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
+| `list.view` | `auto`, `list`, `grid` (auto) | global, system | the list as names or as a grid of pictures; AUTO by the share of games with artwork (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `collections.show.<name>` | on/off (on) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |

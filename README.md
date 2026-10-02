@@ -74,9 +74,11 @@ state—never ROM data or absolute filesystem paths.
   versions, off by default): `Hero (USA)`, `Hero (Europe) (Rev 1)` … become
   one row showing the version you played last, else your preferred region;
   the GAME MENU's VERSIONS picks another.
-- Turns a **search** with only a few results into a grid of game pictures
-  in the sidebar (arrows move within it; Esc or B clears the search);
-  SETTINGS → INTERFACE → Search grid turns it off.
+- Shows a system's games as a **grid of pictures** when most of them have
+  artwork (SETTINGS → LIST → View: AUTO, LIST or GRID, also per system); in
+  a grid the arrows move between games and L1/R1 · PgUp/PgDn change the
+  system. A search with only a few results becomes a grid too (Esc or B
+  clears it); SETTINGS → INTERFACE → Search grid turns that off.
 - Shows your **statistics** (T, or SETTINGS → STATISTICS): total play time
   and plays, this month and last month, play time per system, and your
   most played games.
@@ -548,7 +550,8 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **B / Circle** (button 1): back from SETTINGS and the other screens
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
-- **L1 / R1** (buttons 4, 5): one page up/down the game list
+- **L1 / R1** (buttons 4, 5): one page up/down the game list (in a grid of
+  pictures: the previous/next system)
 - **R2** (button 7): search with an on-screen keyboard (A types, X deletes,
   Y adds a space, JUMP jumps to a letter instead, B or R2 closes it)
 - **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):

@@ -355,9 +355,10 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   state.filteredGames = q ? listed.filter((g) => g.name.toLowerCase().includes(q)) : listed;
 
   el.sidebarList.innerHTML = '';
-  // The search grid (listView.js) only for a search that fits it.
-  const columns = searchGridColumns(q, state.filteredGames.length);
-  state.searchGridColumns = columns;
+  // The grid view or the search grid (listView.js), else the list.
+  const { columns, mode } = listLayout(q, state.filteredGames.length);
+  state.gridColumns = columns;
+  state.gridMode = mode;
   el.sidebarList.classList.toggle('is-grid', columns > 0);
   el.sidebarList.style.gridTemplateColumns = columns ? `repeat(${columns}, minmax(0, 1fr))` : '';
   if (state.activeGames.length === 0) {

@@ -32,18 +32,25 @@ function activateCurrentAction(source = 'keyboard') {
   }
 }
 
-// ← → change the system, or move within the search grid (listView.js);
-// ↑ ↓ move a row of it. At the grid's edges nothing moves.
+// ← → change the system, or move within a grid (listView.js); ↑ ↓ move a
+// row of it. At the grid's edges nothing moves.
 function horizontalAction(delta) {
-  if (state.searchGridColumns) {
+  if (state.gridColumns) {
     moveGameSelection(delta);
     return;
   }
   stepSystem(delta);
 }
 
+// L1/R1 · PgUp/PgDn: a page of the list, or in a grid (where ← → move
+// between tiles) the previous / next system.
+function pageAction(delta) {
+  if (state.gridColumns) stepSystem(delta);
+  else pageGameList(delta);
+}
+
 function verticalAction(delta) {
-  const columns = state.searchGridColumns;
+  const columns = state.gridColumns;
   if (!columns) {
     moveGameSelection(delta);
     return;
@@ -83,8 +90,8 @@ function surpriseShortcut() {
 // Enter). They are ignored while typing in search and with Ctrl/Cmd/Alt, so
 // browser shortcuts such as Cmd+R keep working.
 const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
-  PageUp: () => pageGameList(-1),
-  PageDown: () => pageGameList(1),
+  PageUp: () => pageAction(-1),
+  PageDown: () => pageAction(1),
   f: toggleFavoriteShortcut,
   r: surpriseShortcut,
   h: () => toggleSettingsShortcut('library-health'),
@@ -162,7 +169,7 @@ function handleLauncherKeydown(e) {
   // Left/Right change the system only when focus is NOT in the search box,
   // so caret movement keeps working while typing. A search grid takes them
   // even there: the box keeps the focus while its results show as tiles.
-  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!inSearch || state.searchGridColumns)) {
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!inSearch || state.gridColumns)) {
     if (inSearch) e.preventDefault();
     horizontalAction(e.key === 'ArrowLeft' ? -1 : 1);
     return;
@@ -205,8 +212,8 @@ function initializeGamepadNavigation() {
       onContinueHoldStart: () => { if (!isScreenOpen() && state.saves.states.length > 0) showContinueHold(true); },
       onContinueHoldEnd: () => showContinueHold(false),
       onSearch: () => screenCommand('search') || (focusLauncherList(), openSearchKeyboard()),
-      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), pageGameList(-1)),
-      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), pageGameList(1)),
+      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), pageAction(-1)),
+      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), pageAction(1)),
       onGameMenu: () => screenCommand('select') || (focusLauncherList(), toggleGameMenu()),
       onSettings: () => screenCommand('start') || (focusLauncherList(), toggleSettingsShortcut()),
     }).map(([name, action]) => [name, () => { window.LobbyHelpBar?.noteInputDevice('gamepad'); action(); }])),

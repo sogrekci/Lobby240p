@@ -30,8 +30,20 @@ const HELP_BAR_TEXT = Object.freeze({
       ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'PAGE'],
       ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
   },
-  // The search grid: the arrows move in it; Esc / B clear the search.
+  // A grid view: the arrows move in it, L1/R1 · PgUp/PgDn change the system.
   grid: {
+    keyboard: [['↑↓←→', 'GAME'], ['PGUP/PGDN', 'SYSTEM', { action: 'nextSystem' }], ['ENTER', 'PLAY', { action: 'play' }],
+      ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
+      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }],
+      ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],
+      ['T', 'STATISTICS', { action: 'statistics' }], ['M', 'SETTINGS', { action: 'settings' }]],
+    gamepad: [['D-PAD', 'GAME'], ['L1/R1', 'SYSTEM', { action: 'nextSystem' }], ['A', 'PLAY', { action: 'play' }],
+      ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
+      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }],
+      ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
+  },
+  // The search grid: the arrows move in it; Esc / B clear the search.
+  'search-grid': {
     keyboard: [['↑↓←→', 'GAME'], ['ENTER', 'PLAY', { action: 'play' }],
       ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['F', 'FAVORITE', { action: 'favorite' }],
       ['G', 'GAME MENU', { action: 'gameMenu' }], ['ESC', 'CLEAR SEARCH', { action: 'clearSearch' }]],
@@ -96,6 +108,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   settings: () => toggleSettingsShortcut(),
   statistics: () => toggleSettingsShortcut('statistics'),
   clearSearch: () => clearSearchShortcut(),
+  nextSystem: () => stepSystem(1),
   back: () => screenCommand('back'),
   primary: () => screenCommand('primary'),
   section: () => screenCommand('nextSection'),
@@ -141,7 +154,8 @@ function helpBarContext() {
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';
   if (isScreenOpen('search-keyboard')) return 'search-keyboard';
-  return state.searchGridColumns ? 'grid' : 'launcher';
+  if (!state.gridColumns) return 'launcher';
+  return state.gridMode === 'search' ? 'search-grid' : 'grid';
 }
 
 function helpBarEnabled() {

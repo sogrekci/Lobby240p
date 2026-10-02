@@ -4417,7 +4417,7 @@ test('a search that fits becomes a grid of artwork tiles; more results, no searc
   assert.equal(tiles().length, 4);
   assert.equal(findNodes(tiles()[0], hasClass('es-game-tile-art'))[0].src, '/games/roms/A/media/hero1.png');
   assert.match(collectElementText(findNodes(tiles()[1], hasClass('es-game-tile-placeholder'))[0]), /Hero 10/, 'no artwork: the name');
-  assert.equal(harness.api.helpBarContext(), 'grid');
+  assert.equal(harness.api.helpBarContext(), 'search-grid');
 
   search(harness, 'hero 2');
   assert.equal(findNodes(tiles()[0], hasClass('es-game-tile-art'))[0].src, '/games/roms/A/media/hero2-box.png', 'the thumbnail (box) first');
@@ -4463,7 +4463,7 @@ test('in the grid the arrows move between tiles and Esc or B clear the search', 
 
   pressKey(harness, 'Escape');
   assert.equal(harness.elements.get('es-search-input').value, '');
-  assert.equal(api.state.searchGridColumns, 0);
+  assert.equal(api.state.gridColumns, 0);
   pressKey(harness, 'ArrowRight');
   assert.equal(card(), 'B', 'back in the list ← → change the system');
 
@@ -4489,4 +4489,71 @@ test('the grid fits the sidebar: 3 or 2 columns, as many rows as fit, else a lis
   assert.deepEqual({ ...harness.api.searchGridLayout() }, { columns: 0, capacity: 0 });
   search(harness, 'hero 1');
   assert.equal(hasClass('is-grid')(list), false, 'too narrow for tiles');
+});
+
+// ---------- Phase 7.3d: the grid view ----------
+
+function artGames(prefix, count, withArt) {
+  return Array.from({ length: count }, (_, index) => game(`${prefix} ${index + 1}`, {
+    romPath: `/games/roms/${prefix}/${prefix} ${index + 1}.zip`,
+    image: index < withArt ? `/games/roms/${prefix}/media/${index + 1}.png` : null,
+  }));
+}
+
+test('list.view AUTO shows a grid where 70 % of the games have pictures; LIST, GRID and THIS SYSTEM override', async () => {
+  const games = { A: artGames('A', 10, 7), B: artGames('B', 10, 6) };
+  const harness = await collectionHarness({ games });
+  const list = harness.elements.get('es-sidebar-list');
+  const isGrid = () => hasClass('is-grid')(list);
+  assert.equal(isGrid(), true, 'A: 7 of 10 have pictures');
+  assert.equal(findNodes(list, hasClass('es-game-tile')).length, 10);
+  assert.equal(harness.api.helpBarContext(), 'grid');
+  await openCard(harness, 'B');
+  assert.equal(isGrid(), false, 'B: 6 of 10');
+  await openCard(harness, 'auto-allgames');
+  assert.equal(isGrid(), false, 'ALL GAMES: 13 of 20');
+
+  const forced = await collectionHarness({ games, settingsText: 'global.list.view=grid\nA.list.view=list\n' });
+  assert.equal(hasClass('is-grid')(forced.elements.get('es-sidebar-list')), false, 'THIS SYSTEM: A forced to LIST');
+  await openCard(forced, 'B');
+  assert.equal(hasClass('is-grid')(forced.elements.get('es-sidebar-list')), true, 'global GRID');
+  await openCard(forced, 'auto-allgames');
+  assert.equal(hasClass('is-grid')(forced.elements.get('es-sidebar-list')), true, 'a card follows the global value');
+
+  // The GAME MENU's LIST changes the global view at once.
+  pressKey(harness, 'o');
+  selectScreenRow(harness, /^VIEW/);
+  pressKey(harness, 'ArrowRight'); // AUTO -> LIST
+  await harness.api.state.settingsSaveChain;
+  assert.match(harness.settingsServer.text, /^global\.list\.view=list$/m);
+  pressKey(harness, 'Escape');
+  await openCard(harness, 'A');
+  assert.equal(isGrid(), false, 'LIST: a list even with pictures');
+  search(harness, 'a 1');
+  assert.equal(isGrid(), true, 'LIST still turns a search that fits into the search grid');
+  assert.equal(harness.api.helpBarContext(), 'search-grid');
+});
+
+test('in a grid view the arrows move between games and L1/R1 · PgUp/PgDn change the system', async () => {
+  const harness = await collectionHarness({ games: { A: artGames('A', 10, 10), B: artGames('B', 3, 0) }, gamepad: true });
+  const { api } = harness;
+  const card = () => api.state.systems[api.state.currentIndex].id;
+  const selected = () => api.state.filteredGames.indexOf(api.state.activeGame);
+  assert.equal(api.state.gridColumns, 3);
+  pressKey(harness, 'ArrowRight');
+  pressKey(harness, 'ArrowDown');
+  assert.equal(selected(), 4);
+  assert.equal(card(), 'A');
+  pressKey(harness, 'PageDown');
+  await flushAsync(12);
+  assert.equal(card(), 'B', 'PgDn: the next system');
+  assert.equal(api.state.gridColumns, 0, 'B has no pictures: a list');
+  pressKey(harness, 'PageDown');
+  assert.equal(card(), 'B', 'in a list PgDn pages again');
+  pressKey(harness, 'ArrowLeft');
+  await flushAsync(12);
+  assert.equal(card(), 'A');
+  harness.gamepadActions.onNextView();
+  await flushAsync(12);
+  assert.equal(card(), 'B', 'R1 too');
 });

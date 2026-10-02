@@ -540,7 +540,7 @@ function createHarness(options = {}) {
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
-    uiSounds, playUiSound, searchGridLayout, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
+    uiSounds, playUiSound, searchGridLayout, relayoutList, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
@@ -4489,6 +4489,26 @@ test('the grid fits the sidebar: 3 or 2 columns, as many rows as fit, else a lis
   assert.deepEqual({ ...harness.api.searchGridLayout() }, { columns: 0, capacity: 0 });
   search(harness, 'hero 1');
   assert.equal(hasClass('is-grid')(list), false, 'too narrow for tiles');
+
+  // Wider again (a resize, a hidden tab shown): the grid comes back.
+  assert.equal(harness.api.relayoutList(), false, 'same size: nothing to do');
+  list.clientWidth = 558;
+  assert.equal(harness.api.relayoutList(), true);
+  assert.equal(list.style.gridTemplateColumns, 'repeat(3, minmax(0, 1fr))');
+  assert.equal(harness.api.state.activeGame.name, 'Hero 1', 'the selection stays');
+});
+
+test('a grid view drawn while the sidebar had no room appears once it has', async () => {
+  const harness = await collectionHarness({ games: { A: artGames('A', 10, 10), B: [] } });
+  const list = harness.elements.get('es-sidebar-list');
+  list.clientWidth = 24;
+  list.clientHeight = 24;
+  harness.api.applySearch('');
+  assert.equal(harness.api.state.gridColumns, 0, 'a hidden tab: no room for tiles');
+  list.clientWidth = 558;
+  list.clientHeight = 704;
+  assert.equal(harness.api.relayoutList(), true);
+  assert.equal(harness.api.state.gridColumns, 3);
 });
 
 // ---------- Phase 7.3d: the grid view ----------

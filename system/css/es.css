@@ -192,7 +192,9 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-game-desc-box:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
 .es-sidebar-hint{ color: var(--card-ink-muted); font-size: 12px; line-height: 1.7; padding: 10px 12px; }
 /* The search grid (listView.js): tiles of artwork when a search fits. */
-.es-sidebar-list.is-grid{ display: grid; gap: 10px; align-content: start; }
+/* Rows as tall as their tiles: with overflow hidden on a tile its rows would
+   otherwise shrink to fit the list instead of scrolling. */
+.es-sidebar-list.is-grid{ display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; }
 .es-game-tile{
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px; margin: 0; line-height: 1.4;
   animation: es-tile-in 160ms ease-out;

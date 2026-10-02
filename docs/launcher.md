@@ -181,7 +181,9 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   marquee, else the name, with the name and tags under it. ← → move within
   the grid (the system does not change there), even with the focus in the
   search box while typing; ↑ ↓ by a row and nothing at its edges; Esc outside the search box and the gamepad's B clear the
-  search. Only a search turns it on, not the filters; it follows a resize.
+  search. Only a search turns it on, not the filters. Both grids follow
+  the sidebar's size: a ResizeObserver draws the list again when the
+  columns that fit change (a resize, a hidden tab shown; `relayoutList`).
   With `list.view` LIST it is the only grid. The help bar has a
   search-grid context (CLEAR SEARCH).
 - **SEARCH ALL GAMES**: when a search finds nothing on a card other than ALL

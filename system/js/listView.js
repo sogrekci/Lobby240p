@@ -366,6 +366,7 @@ function cardWantsGrid() {
 // { columns, mode } of the list to draw: the card's grid view, else the
 // search grid, else the list (columns 0).
 function listLayout(query, count) {
+  state.layoutColumns = searchGridLayout().columns;
   if (count > 0 && cardWantsGrid()) {
     const { columns } = searchGridLayout();
     if (columns) return { columns, mode: 'view' };
@@ -421,13 +422,23 @@ function createGameTile(game, index, onActivate, tag = null) {
   return tile;
 }
 
-// The grid follows the sidebar's size.
-let searchGridResizeTimer = null;
-window.addEventListener?.('resize', () => {
-  clearTimeout(searchGridResizeTimer);
-  searchGridResizeTimer = setTimeout(() => {
-    if (el.searchInput.value.trim() && state.activeLoadSource && state.activeLoadSource !== 'error') {
-      applySearch(el.searchInput.value);
-    }
-  }, 150);
-});
+// The grid follows the sidebar's size: when the columns that fit change (a
+// resize, a hidden tab shown, the window's first layout), the list is drawn
+// again, keeping the search and the selection.
+function relayoutList() {
+  if (!state.activeLoadSource || state.activeLoadSource === 'error') return false;
+  if (searchGridLayout().columns === state.layoutColumns) return false;
+  applySearch(el.searchInput.value || '');
+  return true;
+}
+
+let listRelayoutTimer = null;
+function scheduleListRelayout() {
+  clearTimeout(listRelayoutTimer);
+  listRelayoutTimer = setTimeout(relayoutList, 100);
+}
+if (typeof window.ResizeObserver === 'function') {
+  new window.ResizeObserver(scheduleListRelayout).observe(el.sidebarList);
+} else {
+  window.addEventListener?.('resize', scheduleListRelayout);
+}

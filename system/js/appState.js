@@ -49,6 +49,7 @@ const state = {
   // 'view' (list.view) or 'search' (a search that fits).
   gridColumns: 0,
   gridMode: null,
+  layoutColumns: null, // the columns that fitted when the list was drawn
   // settings/collections.json (collectionCards.js); readError blocks changes.
   customCollections: {
     loaded: false,

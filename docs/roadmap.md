@@ -64,7 +64,7 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02) | Done; v1.0.0 release gate next |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 planned (2026-10-02) | In progress, part of v1.0.0 |
 | — | v1.0.0 release gate | After Phase 7 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
@@ -130,6 +130,88 @@ how they work is in [launcher.md](launcher.md) and
 **Later (v1.x):** background music (or never), attract mode. The shortcut
 help overlay was dropped (the help bar does that job); a general grid view
 became 7.3d.
+
+### 7.4 A complete v1 — planned (2026-10-02)
+
+The user wants v1.0.0 complete in the basics and satisfying to use; more
+ideas may follow the comprehensive test. Plan agreed with the user on
+2026-10-02 (decisions below). One branch `phase-7.4`, one commit per step,
+merged when 7.4a–d are done and tested (with the user's OK).
+
+**Steps:**
+
+- [ ] **7.4a BIOS from loose files.** EmulatorJS takes one BIOS URL per
+  game, so a system that needs several files needs a ZIP (`psx.zip`,
+  `nds.zip` …). The server builds that ZIP **in memory** from what
+  `games/bios/` holds and serves it (e.g. `/api/bios/pack/psx.zip`);
+  nothing is written to `games/`. Sources: the expected ZIP's members,
+  loose files, a `games/bios/<system>/` folder, and files with a known MD5
+  under another name (`SCPH5501.BIN`), which enter under the expected
+  name. A complete ZIP is used as it is; an incomplete one is completed
+  from loose files. A one-file BIOS with the right MD5 and another name is
+  served under the expected name. A small stored-ZIP writer (no
+  dependency), cached until a source file's size or time changes. The
+  badge and LIBRARY HEALTH say what was assembled. To verify: EmulatorJS
+  opens the stored ZIP (a real PSX and NDS BIOS in the browser).
+- [ ] **7.4b The demo library.** The 8 demo gamelists leave
+  `games/roms/` (a tracked demo gamelist hides a user's own ROMs of that
+  system today) and `games/` becomes wholly the user's.
+  - A **pool** in the demo pack, `pool.txt`, in a readable block format:
+    every unique entry of the user's gamelists (unique = name + description:
+    115 entries, 79 names; a name with several descriptions keeps them
+    all), with genre, developer, publisher, year, rating and players.
+    Images and videos are not part of an entry.
+  - **Install** generates gamelists for **10 systems × 20 games** (the 8
+    of today plus **NDS and Game Boy**) into the
+    writable `runtime/demo/`: entries are repeated across systems (115 for
+    200 places) but a name appears once per system; the picture and video
+    of each game are random, chosen once at install. Each demo game has a
+    path of its own (`/games/demo/roms/<system>/<name>.zip`, served from the
+    demo pack), so Favorites, history, collections and STATISTICS work in
+    the demo. **Remove** deletes `runtime/demo/` and the demo's records.
+  - A **prompt** after the start screen when the library has no games
+    (TRY THE DEMO / NOT NOW / NEVER ASK, with a note on where ROMs go);
+    SETTINGS → LIBRARY DATA → DEMO LIBRARY: INSTALL / REMOVE.
+  - A system with real games hides its demo; LIBRARY HEALTH suggests
+    removing the demo once real games exist.
+  - `docs/legal/demo-media-sources.md` follows the new paths.
+- [ ] **7.4c PLAY in the demo.** PLAY looks and works as always; the
+  player opens with the chosen layout (GAME PANEL or FULL SCENE) and frame
+  (console + TV or CRT TV), but EmulatorJS does not load: the TV shows the
+  game's preview video with the CRT effect and a small DEMO label (a retro
+  "INSERT CARTRIDGE" test screen without a video). The pause menu and EXIT
+  work; SAVE & EXIT and CONTINUE do not appear. A demo launch counts as a
+  play (Last Played, Most Played, STATISTICS fill in the demo). Popup mode
+  shows the same.
+- [ ] **7.4d EmulatorJS per system and game.** The version is already
+  settable globally, per system and per game (7.0b); `emulatorjs.md` still
+  says "global or per system" and is corrected. New:
+  - `emulatorjs.core` (system and game): DEFAULT or one of the cores the
+    chosen version has for the system (NDS: melonDS, DeSmuME, DeSmuME 2015;
+    PSX, NES, N64, arcade … have several). Today only EmulatorJS's own menu
+    can change the core, stored in the browser and invisible to Lobby240p.
+  - The offline install counts game-level versions and chosen cores
+    (INSTALL MY SYSTEMS, a row for a missing version); today a game-level
+    version in OFFLINE mode blocks PLAY and SETTINGS offers no install.
+  - The DS frame's core options are melonDS's (`melonds_screen_gap`): the
+    frame learns each core's options, or says it lines up with melonDS.
+
+**Decisions (user, 2026-10-02):**
+
+- **A.** BIOS ZIPs are built in memory, never written to `games/`; a
+  `games/bios/<system>/` folder counts too.
+- **B.** The demo pool is `pool.txt` in a block format; unique by name and
+  description (115 entries); generated gamelists go to `runtime/demo/`,
+  not `games/roms/`; images and videos are random per game.
+- **C.** Demo systems: today's 8 (arcade, atari5200, gba, mastersystem,
+  megadrive, nes, psx, snes) plus NDS and Game Boy (the user preferred PSX
+  to N64; PSX is already one of the 8, so Game Boy).
+- **D.** Demo PLAY opens the player with its frame and shows the preview
+  video with the CRT effect and a DEMO label instead of EmulatorJS.
+- **E.** `emulatorjs.core` per system and game is in v1, with the offline
+  install fix and the documentation correction.
+- **F.** The help bar stays as it is (a "basic items + MORE" bar was
+  proposed and declined).
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player-and-frames.md](player-and-frames.md),

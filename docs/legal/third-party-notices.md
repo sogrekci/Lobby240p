@@ -154,8 +154,9 @@ listed below.
 
 ## ScreenScraper demo media
 
-- **Purpose:** five PNG images and five MP4 videos under `games/demo/` exercise
-  Lobby240p's artwork, preview-video and CRT behavior.
+- **Purpose:** five PNG images and five MP4 videos in `system/demo/media/`
+  exercise Lobby240p's artwork, preview-video and CRT behavior in the optional
+  demo library.
 - **Source:** collected through [ScreenScraper](https://www.screenscraper.fr/).
 - **Ownership statement:** Lobby240p does not claim ownership of the scraped
   media.
@@ -172,9 +173,10 @@ listed below.
   distributor needing individual contributor clearance should omit or replace
   the samples.
 
-The sample `gamelist.xml` files contain fictional UI-demonstration metadata
-created for Lobby240p; they are not factual ScreenScraper catalog entries.
-`games/demo/demogame.zip` contains only a tiny non-playable RAR-format
+The demo pool (`system/demo/pool.txt`, from which the demo library's
+`gamelist.xml` files are generated) contains fictional UI-demonstration
+metadata created for Lobby240p; it is not factual ScreenScraper catalog data.
+`system/demo/placeholder.zip` contains only a tiny non-playable RAR-format
 placeholder header despite its `.zip` name. It is not a playable ROM.
 
 ## Names and trademarks

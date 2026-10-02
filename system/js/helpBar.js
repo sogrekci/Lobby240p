@@ -60,6 +60,10 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['↑↓', 'SCROLL'], ['PGUP/PGDN', 'SECTION', { action: 'section' }], ['T', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
     gamepad: [['↑↓', 'SCROLL'], ['L1/R1', 'SECTION', { action: 'section' }], ['B', 'BACK', { action: 'back' }]],
   },
+  'demo-prompt': {
+    keyboard: [['↑↓', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'primary' }], ['ESC', 'NOT NOW', { action: 'back' }]],
+    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM', { action: 'primary' }], ['B', 'NOT NOW', { action: 'back' }]],
+  },
   'save-picker': {
     keyboard: [['←→↑↓', 'SELECT'], ['ENTER', 'START FROM SAVE', { action: 'primary' }], ['DEL', 'DELETE', { action: 'delete' }],
       ['L', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
@@ -153,6 +157,7 @@ function helpBarContext() {
   }
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';
+  if (isScreenOpen('demo-prompt')) return 'demo-prompt';
   if (isScreenOpen('search-keyboard')) return 'search-keyboard';
   if (!state.gridColumns) return 'launcher';
   return state.gridMode === 'search' ? 'search-grid' : 'grid';

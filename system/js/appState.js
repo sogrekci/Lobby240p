@@ -51,6 +51,18 @@ const state = {
   gridColumns: 0,
   gridMode: null,
   layoutColumns: null, // the columns that fitted when the list was drawn
+  // The demo library (demoView.js): the server's status (null: unknown),
+  // whether an install or removal runs, whether the library was empty at
+  // the last init(), whether the user entered (past the splash) and whether
+  // the empty library was already offered the demo on this page.
+  demo: {
+    status: null,
+    busy: false,
+    confirmRemoveUntil: 0,
+    libraryEmpty: false,
+    entered: false,
+    offered: false,
+  },
   // settings/collections.json (collectionCards.js); readError blocks changes.
   customCollections: {
     loaded: false,
@@ -69,6 +81,7 @@ const state = {
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savePicker: null, // the save picker while it is open (saveViews.js)
   searchKeyboard: null, // the on-screen keyboard while it is open (searchKeyboard.js)
+  demoPrompt: null, // the empty library's demo question while it is open (demoView.js)
   settingsSaveChain: Promise.resolve(),
   // Client copy of GET /api/runtime (see runtimeState.js).
   runtime: {
@@ -209,6 +222,12 @@ function isCollectionCard(card) {
 // The real systems of the library, without the collection cards.
 function librarySystems() {
   return state.systems.filter((system) => !isCollectionCard(system));
+}
+
+// A system's folder URL: games/roms/<id>, or for a demo system (Phase 7.4b)
+// the demo install, served as /games/demo/roms/<id>.
+function systemFolderUrl(system) {
+  return system?.demo === true ? `/games/demo/roms/${system.id}` : `/games/roms/${system.id}`;
 }
 
 // The system folder of a game (default: the selected one). On a system card

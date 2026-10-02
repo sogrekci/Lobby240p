@@ -33,7 +33,7 @@ async function analyzeDiagnosticMedia(games, pathsAreKnownPresent = false) {
 }
 
 async function analyzeGamelistSystem(system, info) {
-  const systemUrlBase = `/games/roms/${system.id}`;
+  const systemUrlBase = systemFolderUrl(system);
   const response = await fetch(`${systemUrlBase}/gamelist.xml`);
   if (!response.ok) throw createLoadError('gamelist-http', `HTTP ${response.status}`);
   const parsed = parseGamelist(await response.text(), systemUrlBase);
@@ -258,6 +258,7 @@ function renderLibraryHealth(report) {
     `IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`,
     `MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`,
   ]);
+  appendDemoDiagnostics(root);
   appendBiosDiagnostics(root, report.bios);
   appendDiagnosticSection(root, 'UNSUPPORTED', [
     report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`,

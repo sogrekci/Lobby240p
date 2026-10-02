@@ -53,7 +53,7 @@ async function loadSystemGamesUncached(systemId) {
   }
 
   if (sysMeta.hasGamelist) {
-    const systemUrlBase = `/games/roms/${systemId}`;
+    const systemUrlBase = systemFolderUrl(sysMeta);
     let xmlText;
     try {
       const xmlRes = await fetch(`${systemUrlBase}/gamelist.xml`);

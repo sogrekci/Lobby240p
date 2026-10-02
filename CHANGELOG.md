@@ -4,6 +4,11 @@
 
 ### Added
 
+- A demo library: fictional games on ten systems with pictures and preview
+  videos, offered when the library is empty (TRY THE DEMO / NOT NOW /
+  NEVER ASK) and installed or removed in SETTINGS → LIBRARY DATA. Each
+  install picks other games; a system with games of your own hides its
+  demo, and removing it forgets the demo games' plays and Favorites.
 - BIOS files may be loose in `games/bios/`, in a folder in it or under
   other names: Lobby240p recognises them by name or MD5 and builds the ZIP
   EmulatorJS needs in memory when a game starts (nothing is written).
@@ -57,6 +62,9 @@
 
 ### Changed
 
+- The demo is no longer part of `games/`: the eight sample gamelists left
+  `games/roms/` (a sample gamelist hid your own games of that system), the
+  demo media moved to `system/demo/`, and `games/` is wholly yours.
 - Long lists draw only the rows in view: a card of 40,000 games draws,
   searches, sorts and scrolls as quickly as a small one, and the start
   with such a library takes about 1.5 s (the ROM existence check is about

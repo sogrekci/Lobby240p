@@ -82,6 +82,7 @@ extend the older files where the behaviour belongs.
 | `phase7-collections.test.js` | the custom collections module and `/api/collections` |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
+| `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 
 ### Fixtures

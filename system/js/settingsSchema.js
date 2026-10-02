@@ -20,7 +20,7 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections', 'library-data']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // labels: optional display names for enum values
@@ -224,6 +224,15 @@
       category: 'interface',
       label: 'Controls help bar',
       help: 'Show the keys and gamepad buttons of the current screen at the bottom.',
+    },
+    {
+      key: 'ui.demoPrompt',
+      type: 'boolean',
+      default: true,
+      levels: ['global'],
+      category: 'library-data',
+      label: 'Demo prompt',
+      help: 'Offer the demo library when the library has no games.',
     },
     {
       key: 'ui.searchGrid',

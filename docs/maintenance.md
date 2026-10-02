@@ -128,7 +128,7 @@ PORT=8090 LOBBY240P_TEST_ARCHIVE_ROOT=/tmp/lobby-large node system/server.js
   games all name an image, the default), `noart` (a gamelist without
   artwork) or `scan` (ROM files only). Every tenth game also gets a
   (Europe) version, for 1G1R.
-- The demo pictures (800×600) are copied into the folder once; every
+- The demo pictures (`system/demo/media/`, 800×600) are copied into the folder once; every
   game's image is a hard link to one of them, so each has its own URL
   without using disk space (45,000 games: about 20 MB).
 - `LOBBY240P_TEST_ARCHIVE_ROOT` points only the game content (and the
@@ -162,17 +162,20 @@ Making a release:
 ### The repository
 
 Tracked: the application (`system/`), start scripts, `tools/`, `tests/`
-with its fixtures, `docs/`, the demo library (sample gamelists and
-`games/demo/`), README, `CHANGELOG.md`, `LICENSE`, the README files of
-`settings/`, `saves/` and `runtime/`, and `games/bios/readme.txt`.
+with its fixtures, `docs/`, the demo pack (`system/demo/`: the pool, the
+media and the placeholder), README, `CHANGELOG.md`, `LICENSE`, the README
+files of `settings/`, `saves/` and `runtime/`, `games/bios/readme.txt` and
+`games/roms/readme.txt`. `games/roms/` holds nothing else in git: an
+installed demo lives in `runtime/demo/` (Phase 7.4b), so a tracked demo
+gamelist can no longer hide a user's own games.
 
 `.gitignore` keeps out:
 
 - personal library content (`games/roms/**`, `games/bios/*`), so a copied
-  ROM or BIOS is not added by accident (the demo gamelists already tracked
-  stay tracked);
+  ROM or BIOS is not added by accident;
 - everything Lobby240p writes to `settings/`, `saves/` and `runtime/`
-  (settings, library state, saves, installed runtimes and frame pictures);
+  (settings, library state, saves, installed runtimes, frame pictures and
+  an installed demo);
 - OS and editor debris.
 
 Tests and fixtures stay in the repository: they document the security and
@@ -181,8 +184,8 @@ lifecycle contracts. The fixtures are dummy text, never real games.
 ### A user package
 
 A convenience ZIP for users may contain: `start.sh`, `start.bat`,
-`system/`, `games/` (demo only), `settings/`, `saves/` and `runtime/` (each
-with only its README), `README.md`, `CHANGELOG.md`, `LICENSE` and
+`system/` (the demo pack included), `games/` (only its readme files),
+`settings/`, `saves/` and `runtime/` (each with only its README), `README.md`, `CHANGELOG.md`, `LICENSE` and
 `docs/legal/`. It may omit `tests/`, `tools/` and the technical docs;
 ordinary GitHub source archives include them, which is expected.
 

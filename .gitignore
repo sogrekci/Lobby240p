@@ -5,12 +5,13 @@ Thumbs.db
 *.tmp
 *~
 
-# Personal library content. Existing tracked demo manifests remain tracked;
-# this prevents newly copied ROMs, media, saves, and BIOS files being added by
-# accident.
+# Personal library content: only the two readme files are tracked, so newly
+# copied ROMs, media, saves and BIOS files are never added by accident. (The
+# demo library lives in system/demo/ and runtime/demo/ since Phase 7.4b.)
 /games/bios/*
 !/games/bios/readme.txt
 /games/roms/**/*
+!/games/roms/readme.txt
 
 # Writable data areas: only their README files are tracked. Everything
 # Lobby240p writes here (settings, saves, downloaded runtimes) stays local.

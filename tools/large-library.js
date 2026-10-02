@@ -14,7 +14,7 @@
 //   noart  a gamelist without artwork
 //   scan   no gamelist: only ROM files (the folder scan reads them)
 // Every tenth game also gets a (Europe) version, for 1G1R. The demo
-// pictures (games/demo/*.png, 800×600) are copied once into the folder and
+// pictures (system/demo/media/*.png, 800×600) are copied once into the folder and
 // every game's image is a hard link to one of them: its own URL, as in a
 // real library, without using disk space. --force replaces an existing
 // folder.
@@ -24,7 +24,7 @@ const path = require('node:path');
 
 const DEFAULT_SYSTEMS = 'nes:5000,snes:3000,megadrive:2000,psx:1500:noart,gba:1000:scan';
 const EXTENSIONS = Object.freeze({ nes: 'nes', snes: 'sfc', megadrive: 'md', psx: 'cue', gba: 'gba', gb: 'gb', n64: 'z64' });
-const PICTURES = ['1.png', '2.png', '3.png'].map((name) => path.resolve(__dirname, '..', 'games', 'demo', name));
+const PICTURES = ['1.png', '2.png', '3.png'].map((name) => path.resolve(__dirname, '..', 'system', 'demo', 'media', name));
 const GENRES = ['Platform', 'Shooter', 'Racing', 'Puzzle', 'Fighting', 'Role-Playing', 'Sports'];
 
 function parseArguments(argv) {

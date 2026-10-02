@@ -23,7 +23,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -387,6 +387,26 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
+  // In-memory /api/demo: options.demo is the status; installing names the
+  // systems of options.demoSystems (default nes and snes).
+  const demoServer = {
+    status: { installed: false, systems: {}, poolEntries: 115, installedAt: null, ...(options.demo || {}) },
+    posts: [],
+    failPost: !!options.demoPostFails,
+    handle(request) {
+      if ((request.method || 'GET') === 'POST') {
+        const { action } = JSON.parse(request.body);
+        this.posts.push(action);
+        if (this.failPost) return { ok: false, status: 500, json: async () => ({ error: 'failed' }) };
+        this.status = action === 'install'
+          ? { ...this.status, installed: true, installedAt: 1, systems: Object.fromEntries((options.demoSystems || ['nes', 'snes']).map((id) => [id, 20])) }
+          : { ...this.status, installed: false, installedAt: null, systems: {} };
+        options.onDemoChange?.(action, this.status);
+      }
+      const payload = this.status;
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  };
   // In-memory /api/collections, validated like the server.
   const collectionsServer = {
     doc: options.collections ?? null,
@@ -469,6 +489,7 @@ function createHarness(options = {}) {
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/collections') return collectionsServer.handle(request);
+    if (url === '/api/demo') return demoServer.handle(request);
     if (url === '/api/runtime') {
       const payload = { ...runtimeServer.info, job: runtimeServer.job };
       return { ok: true, status: 200, json: async () => payload };
@@ -554,6 +575,7 @@ function createHarness(options = {}) {
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
+    maybeOfferDemo, installDemo, removeDemo, demoLibraryRows, isDemoRomPath, systemFolderUrl,
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
@@ -568,6 +590,7 @@ function createHarness(options = {}) {
     savesServer,
     libraryStateServer,
     collectionsServer,
+    demoServer,
     runtimeServer,
     framesServer,
     elements,
@@ -1647,8 +1670,9 @@ test('preview and CRT work wait for launcher entry, then resume the current gene
   assert.equal(harness.images.length, 0);
 
   harness.elements.delete('splash-screen');
-  assert.equal(harness.windowListeners['lobby:entered'].length, 1);
-  harness.windowListeners['lobby:entered'][0]();
+  // The launcher's listener and the demo's (demoView.js).
+  assert.equal(harness.windowListeners['lobby:entered'].length, 2);
+  for (const listener of harness.windowListeners['lobby:entered']) listener();
   await flushAsync();
   assert.equal(harness.video.getAttribute('src'), '/games/roms/S/media/videos/Preview.mp4');
   assert.deepEqual(harness.crt.attached, ['/games/roms/S/media/videos/Preview.mp4']);
@@ -2345,7 +2369,9 @@ test('SETTINGS offers library data export and import at the global level only', 
   await flushAsync();
   await openSettings(harness, 'library-data');
 
-  assert.deepEqual(screenRowTexts(harness), ['EXPORT LIBRARY DATA ENTER', 'IMPORT LIBRARY DATA ENTER']);
+  // The DEMO LIBRARY row needs the server's demo status (init() loads it).
+  assert.deepEqual(screenRowTexts(harness), ['DEMO PROMPT ◀ ON ▶', 'EXPORT LIBRARY DATA ENTER', 'IMPORT LIBRARY DATA ENTER']);
+  pressKey(harness, 'ArrowDown');
   assert.match(screenDetailText(harness), /Save Favorites, play history/);
   pressKey(harness, 'Tab'); // THIS SYSTEM
   assert.equal(screenSectionIds(harness).includes('library-data'), false);
@@ -4674,4 +4700,189 @@ test('a long grid is virtual too: rows of tiles, the window follows the selectio
   api.moveGameSelection(899);
   assert.equal(api.state.activeGame.name, 'A 903');
   assert.ok(drawnRows(list).some((tile) => tile.title === 'A 903' && tile.getAttribute('aria-selected') === 'true'));
+});
+
+// ---------- the demo library (Phase 7.4b) ----------
+
+// /api/systems lists `own` and, while the demo is installed, a demo nes; the
+// fake parseGamelist turns the gamelist text into one game named after it.
+function demoHarness({ own = [], ...options } = {}) {
+  const fetches = [];
+  let installed = !!options.demo?.installed;
+  const harness = createHarness({
+    ...options,
+    onDemoChange: (action) => { installed = action === 'install'; },
+    fetch: async (url, request = {}) => {
+      fetches.push(url);
+      if (url === '/api/systems') {
+        const systems = [...own, ...(installed ? [{ id: 'nes', hasGamelist: true, hasGames: true, demo: true }] : [])];
+        return { ok: true, status: 200, json: async () => systems };
+      }
+      if (url.endsWith('/gamelist.xml')) return { ok: true, status: 200, text: async () => 'Demo One' };
+      if (url === '/api/exists') {
+        const paths = JSON.parse(request.body).paths;
+        return { ok: true, status: 200, json: async () => Object.fromEntries(paths.map((entry) => [entry, true])) };
+      }
+      return { ok: true, status: 200, json: async () => ({ games: [] }) };
+    },
+  });
+  return { harness, fetches };
+}
+
+function enterLauncher(harness) {
+  for (const listener of harness.windowListeners['lobby:entered'] || []) listener();
+}
+
+function demoChoiceTexts(harness) {
+  return findNodes(harness.elements.get('es-screen'), hasClass('es-demo-choice'))
+    .map((node) => `${collectElementText(node)}${node.classList.contains('active') ? ' *' : ''}`);
+}
+
+test('an empty library offers the demo once the user enters; NEVER ASK turns the question off', async () => {
+  const { harness } = demoHarness();
+  await harness.api.init();
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen(), false, 'not before the splash is gone');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /SETTINGS → LIBRARY DATA has a demo library/);
+
+  enterLauncher(harness);
+  assert.equal(harness.api.isScreenOpen('demo-prompt'), true);
+  assert.equal(harness.api.helpBarContext(), 'demo-prompt');
+  assert.match(collectElementText(harness.elements.get('es-screen')), /NO GAMES YET.*games\/roms\/readme\.txt/);
+  assert.deepEqual(demoChoiceTexts(harness), ['TRY THE DEMO *', 'NOT NOW', 'NEVER ASK']);
+  pressKey(harness, 'ArrowUp');
+  assert.deepEqual(demoChoiceTexts(harness), ['TRY THE DEMO', 'NOT NOW', 'NEVER ASK *'], 'the choice wraps');
+  pressKey(harness, 'Enter');
+  await harness.api.state.settingsSaveChain;
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.deepEqual(harness.settingsServer.requests.at(-1).changes, [{ level: 'global', key: 'ui.demoPrompt', value: false }]);
+  assert.deepEqual(harness.demoServer.posts, []);
+
+  // Asked once per page; and with the setting off, never.
+  harness.api.maybeOfferDemo();
+  assert.equal(harness.api.isScreenOpen(), false);
+  harness.api.state.demo.offered = false;
+  harness.api.maybeOfferDemo();
+  assert.equal(harness.api.isScreenOpen(), false, 'ui.demoPrompt is off');
+});
+
+test('NOT NOW closes the question; the gamepad and the mouse answer it too', async () => {
+  const { harness } = demoHarness();
+  await harness.api.init();
+  await flushAsync();
+  enterLauncher(harness);
+  harness.api.screenCommand('down');
+  harness.api.screenCommand('primary');
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.deepEqual(harness.settingsServer.requests, [], 'NOT NOW saves nothing');
+
+  harness.api.state.demo.offered = false;
+  harness.api.maybeOfferDemo();
+  harness.api.screenCommand('back');
+  assert.equal(harness.api.isScreenOpen(), false, 'B / Esc is NOT NOW');
+
+  harness.api.state.demo.offered = false;
+  harness.api.maybeOfferDemo();
+  const [, notNow] = findNodes(harness.elements.get('es-screen'), hasClass('es-demo-choice'));
+  notNow.listeners.click[0]({});
+  assert.equal(harness.api.isScreenOpen(), false);
+});
+
+test('a library with games, an installed demo or an unknown demo status asks nothing', async () => {
+  const own = demoHarness({ own: [{ id: 'snes', hasGamelist: true, hasGames: true }] });
+  await own.harness.api.init();
+  await flushAsync();
+  enterLauncher(own.harness);
+  assert.equal(own.harness.api.isScreenOpen(), false);
+
+  const empty = demoHarness({ demo: { poolEntries: 0 } });
+  await empty.harness.api.init();
+  await flushAsync();
+  enterLauncher(empty.harness);
+  assert.equal(empty.harness.api.isScreenOpen(), false, 'no pool, no demo');
+});
+
+test('TRY THE DEMO installs it and the library shows the demo systems from their own folder', async () => {
+  const { harness, fetches } = demoHarness();
+  await harness.api.init();
+  await flushAsync();
+  enterLauncher(harness);
+  pressKey(harness, 'Enter');
+  await flushAsync(12);
+  assert.deepEqual(harness.demoServer.posts, ['install']);
+  assert.equal(harness.api.isScreenOpen(), false);
+  assert.equal(harness.api.state.systems.find((system) => system.id === 'nes')?.demo, true);
+  assert.ok(fetches.includes('/games/demo/roms/nes/gamelist.xml'));
+  assert.equal(harness.api.state.activeGame?.romPath, '/games/demo/roms/nes/Demo One.zip');
+  assert.match(harness.elements.get('es-status-text').textContent, /DEMO LIBRARY INSTALLED — 2 SYSTEMS/);
+  assert.equal(harness.api.systemFolderUrl({ id: 'nes' }), '/games/roms/nes');
+  assert.equal(harness.api.isDemoRomPath('/games/demo/roms/nes/Demo One.zip'), true);
+  assert.equal(harness.api.isDemoRomPath('/games/roms/nes/Demo One.zip'), false);
+
+  // Removing it empties the library again: the demo system's panel goes.
+  assert.equal(harness.elements.get('es-system-logo-fallback').textContent, 'nes');
+  await harness.api.removeDemo();
+  await flushAsync(12);
+  assert.deepEqual(harness.demoServer.posts, ['install', 'remove']);
+  assert.equal(harness.api.state.systems.length, 0);
+  assert.equal(harness.api.state.activeGame, null);
+  assert.equal(harness.elements.get('es-system-logo-fallback').textContent, '');
+  assert.equal(harness.api.isScreenOpen(), false, 'the question is not asked again on this page');
+});
+
+test('REMOVE in LIBRARY DATA asks twice, then forgets the demo games and their collection entries', async () => {
+  const DEMO_ROM = '/games/demo/roms/nes/Demo One.zip';
+  const OWN_ROM = '/games/roms/snes/B.sfc';
+  const key = (systemId, romPath) => JSON.stringify([systemId, romPath]);
+  const { harness } = demoHarness({
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    own: [{ id: 'snes', hasGamelist: true, hasGames: true }],
+    demo: { installed: true, systems: { nes: 20, gb: 20 } },
+    serverLibraryState: {
+      version: 4,
+      selection: { systemId: 'nes', romPath: DEMO_ROM },
+      games: {
+        [key('nes', DEMO_ROM)]: { systemId: 'nes', romPath: DEMO_ROM, lastPlayed: 5, playCount: 1, favorite: true },
+        [key('snes', OWN_ROM)]: { systemId: 'snes', romPath: OWN_ROM, lastPlayed: 6, playCount: 2 },
+      },
+    },
+    collections: { version: 1, collections: [{ id: 'mixed1', name: 'Mixed', games: [['nes', DEMO_ROM], ['snes', OWN_ROM]] }] },
+  });
+  await harness.api.init();
+  await flushAsync(12);
+  await openSettings(harness, 'library-data');
+  const rows = screenRowTexts(harness);
+  assert.equal(rows.at(-1), 'DEMO LIBRARY REMOVE');
+  for (let index = 0; index < rows.length - 1; index++) pressKey(harness, 'ArrowDown');
+  assert.match(screenDetailText(harness), /2 systems of fictional games \(1 hidden by your own games\)/);
+
+  pressKey(harness, 'Enter');
+  assert.equal(screenRowTexts(harness).at(-1), 'DEMO LIBRARY PRESS AGAIN');
+  assert.deepEqual(harness.demoServer.posts, []);
+  pressKey(harness, 'Enter');
+  await flushAsync(16);
+  await harness.api.state.customCollections.saving;
+  assert.deepEqual(harness.demoServer.posts, ['remove']);
+  assert.equal(harness.api.isScreenOpen(), false);
+  const saved = harness.libraryStateServer.state;
+  assert.deepEqual(Object.keys(saved.games), [key('snes', OWN_ROM)]);
+  assert.notEqual(saved.selection?.romPath, DEMO_ROM);
+  assert.deepEqual(harness.collectionsServer.doc.collections[0].games, [['snes', OWN_ROM]]);
+  assert.deepEqual([...harness.api.state.systems.filter((system) => !system.collection).map((system) => system.id)], ['snes']);
+  assert.match(harness.elements.get('es-status-text').textContent, /DEMO LIBRARY REMOVED/);
+});
+
+test('LIBRARY HEALTH names an installed demo and the demo systems your own games hide', async () => {
+  const { harness } = demoHarness({
+    own: [{ id: 'snes', hasGamelist: true, hasGames: true }],
+    demo: { installed: true, systems: { nes: 20, snes: 20 } },
+  });
+  await harness.api.init();
+  await flushAsync(12);
+  await openSettings(harness, 'library-health');
+  const text = collectElementText(harness.elements.get('es-screen'));
+  assert.match(text, /DEMO LIBRARY INSTALLED IN runtime\/demo\/ — 1 SYSTEM SHOWN/);
+  assert.match(text, /SNES: HIDDEN — YOUR OWN GAMES ARE SHOWN/);
+  assert.match(text, /YOU HAVE GAMES OF YOUR OWN NOW: SETTINGS → LIBRARY DATA → DEMO LIBRARY REMOVES THE DEMO/);
 });

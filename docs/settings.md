@@ -114,6 +114,7 @@ not reach the handhelds), and the user can see, change or delete them.
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
+| `ui.demoPrompt` | on/off (on) | global | offer the demo library when the library has no games (SETTINGS → LIBRARY DATA; see [library.md](library.md#the-demo-library)) |
 | `ui.searchGrid` | on/off (on) | global | a search that fits shows a grid of pictures (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `ui.sounds` | on/off (on) | global | the interface sounds (see [launcher.md](launcher.md#interface-sounds)) |
 | `ui.soundVolume` | 0–100, step 10 (40) | global | how loud they are |
@@ -180,7 +181,7 @@ picked up.
   there is a system or game to edit. Tab / Shift+Tab or the gamepad's
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
-  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS) plus LIBRARY DATA, STATISTICS (see [library.md](library.md#statistics)),
+  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus STATISTICS (see [library.md](library.md#statistics)),
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
   there (THIS GAME: PLAYER, FRAMES, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,
@@ -189,7 +190,7 @@ picked up.
   inherited value is dimmed and names its source (`OFF · GLOBAL`,
   `CRT GEOM · DEFAULT`); the first choice is inherit, which removes the
   line. ← → or ◀ ▶ (mouse) change the value, Enter steps it forward.
-  Action rows (installs, export / import, reset) run with Enter or a click
+  Action rows (installs, export / import, the demo library, reset) run with Enter or a click
   on their value.
 - **Detail** (right): the help text, where the value comes from ("Set here
   (SYSTEM).", "Inherited from GLOBAL.", "Built-in default."), notes such as

@@ -48,7 +48,11 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'interface', label: 'INTERFACE' },
   { id: 'list', label: 'LIST' },
   { id: 'collections', label: 'COLLECTIONS' },
-  { id: 'library-data', label: 'LIBRARY DATA', actions: (level) => (level === 'global' && libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []) },
+  {
+    id: 'library-data',
+    label: 'LIBRARY DATA',
+    actions: (level) => (level === 'global' ? [...(libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []), ...demoLibraryRows()] : []),
+  },
   { id: 'statistics', label: 'STATISTICS', report: true },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
   { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },

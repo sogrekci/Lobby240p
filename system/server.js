@@ -26,6 +26,7 @@ const settingsConf = require('./js/settingsConf');
 const settingsSchema = require('./js/settingsSchema');
 const libraryState = require('./js/libraryState');
 const customCollections = require('./js/customCollections');
+const { createDemoLibrary } = require('./demoLibrary');
 const emulatorJsRuntime = require('./js/emulatorjsRuntime');
 const { createRuntimeInventory } = require('./runtimeInventory');
 const { createRuntimeInstaller } = require('./runtimeInstaller');
@@ -55,6 +56,17 @@ const dataStore = createDataStore(DATA_ARCHIVE_ROOT);
 // Downloaded EmulatorJS runtimes are served read-only at /runtime/…; the
 // settings/ and saves/ areas are never served.
 const RUNTIME_DIR = dataStore.areaRoot('runtime');
+// The demo library (Phase 7.4b): its pack ships in system/demo/, an install
+// lives in runtime/demo/. Both appear under /games/demo/ (media/ and roms/),
+// so the demo games have library paths; games/ is never written.
+const DEMO_PACK_DIR = path.join(SYSTEM_DIR, 'demo');
+const DEMO_MEDIA_DIR = path.join(DEMO_PACK_DIR, 'media');
+const DEMO_ROMS_DIR = path.join(RUNTIME_DIR, 'demo', 'roms');
+const DEMO_LIBRARY_ROOTS = Object.freeze([
+  [path.join(GAMES_DIR, 'demo', 'media'), DEMO_MEDIA_DIR],
+  [path.join(GAMES_DIR, 'demo', 'roms'), DEMO_ROMS_DIR],
+]);
+const demoLibrary = createDemoLibrary({ dataStore, packDir: DEMO_PACK_DIR });
 // Manifests of the EmulatorJS versions Lobby240p can install and verify.
 const EMULATORJS_MANIFEST_DIR = path.join(SYSTEM_DIR, 'data', 'emulatorjs');
 const runtimeInventory = createRuntimeInventory({
@@ -288,6 +300,16 @@ function listSystems(req, res) {
           const hasGames = hasGamelist || discoverRomFiles(e.name, systemDir).romFiles.length > 0;
           return { id: e.name, hasGamelist, hasGames };
         });
+      // An installed demo adds its systems; a system with games of its own
+      // hides its demo.
+      for (const id of demoLibrary.installedSystems().keys()) {
+        const own = systems.findIndex((system) => system.id === id);
+        if (own >= 0 && systems[own].hasGames) continue;
+        const demo = { id, hasGamelist: true, hasGames: true, demo: true };
+        if (own >= 0) systems[own] = demo;
+        else systems.push(demo);
+      }
+      systems.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(systems));
     } catch (error) {
@@ -520,6 +542,19 @@ function serveStatic(req, res, filePath, staticRoot) {
 // same boundary as static /games/ serving (lexical containment, no hidden
 // segments, no symlink components), so it cannot be used to probe project
 // files, dotfiles or targets reached through links.
+// Where a raw /games/ path lives: games/, or for /games/demo/media/ and
+// /games/demo/roms/ the demo pack and install. { root, filePath } or null.
+function libraryLocation(rawPath) {
+  const target = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
+  if (!target) return null;
+  for (const [virtualRoot, root] of DEMO_LIBRARY_ROOTS) {
+    if (isPathContained(virtualRoot, target) && target !== virtualRoot) {
+      return { root, filePath: path.join(root, path.relative(virtualRoot, target)) };
+    }
+  }
+  return { root: GAMES_DIR, filePath: target };
+}
+
 // A checker for library files. The folder of a file is checked once per
 // checker (no symlink on the way, its real path inside games/), then a file
 // costs one lstat: a regular file, not a symlink, so its real path is inside
@@ -531,10 +566,12 @@ function createLibraryFileCheck() {
     if (typeof rawPath !== 'string' || !rawPath.startsWith('/games/') || rawPath.includes('\0')) {
       return false;
     }
-    const filePath = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
-    if (!filePath || hasHiddenPathSegment(GAMES_DIR, filePath)) return false;
+    const location = libraryLocation(rawPath);
+    if (!location) return false;
+    const { root, filePath } = location;
+    if (hasHiddenPathSegment(root, filePath)) return false;
     const folder = path.dirname(filePath);
-    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(GAMES_DIR, folder));
+    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(root, folder));
     if (!folders.get(folder)) return false;
     try {
       const stats = fs.lstatSync(filePath);
@@ -894,6 +931,24 @@ function putLibraryState(req, res) {
   });
 }
 
+// ---------- the demo library (system/demo/ → runtime/demo/) ----------
+
+// Body { action: "install" | "remove" }; answers the new status.
+function postDemo(req, res) {
+  readJsonBody(req, res, 1024, '/api/demo', (payload) => {
+    const action = payload?.action;
+    if (action !== 'install' && action !== 'remove') return sendJson(res, 400, { error: 'action must be install or remove' });
+    try {
+      if (action === 'install') demoLibrary.install();
+      else demoLibrary.remove();
+    } catch (error) {
+      console.error(`Demo ${action} error:`, error);
+      return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: `the demo could not be ${action === 'install' ? 'installed' : 'removed'}` });
+    }
+    sendJson(res, 200, demoLibrary.status());
+  });
+}
+
 // ---------- custom collections (settings/collections.json) ----------
 
 // The launcher changes collections rarely and saves the whole document; the
@@ -1076,7 +1131,13 @@ function handleSaves(req, res, requestPath) {
 
 // URL prefix → directory for static serving. Everything else is not served.
 function staticRootFor(requestPath) {
-  for (const [prefix, root] of [['/system', SYSTEM_DIR], ['/games', GAMES_DIR], ['/runtime', RUNTIME_DIR]]) {
+  for (const [prefix, root] of [
+    ['/system', SYSTEM_DIR],
+    ['/games/demo/media', DEMO_MEDIA_DIR],
+    ['/games/demo/roms', DEMO_ROMS_DIR],
+    ['/games', GAMES_DIR],
+    ['/runtime', RUNTIME_DIR],
+  ]) {
     if (requestPath === prefix || requestPath.startsWith(`${prefix}/`)) return { prefix, root };
   }
   return null;
@@ -1133,6 +1194,12 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/runtime') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getRuntime(req, res);
+    }
+
+    if (requestPath === '/api/demo') {
+      if (req.method === 'GET') return sendJson(res, 200, demoLibrary.status());
+      if (req.method === 'POST') return postDemo(req, res);
+      return methodNotAllowed(res, ['GET', 'POST']);
     }
 
     if (requestPath === '/api/collections') {

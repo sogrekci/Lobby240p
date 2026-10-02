@@ -21,6 +21,25 @@ function updatePlayAvailability() {
   renderSaveButtons();
 }
 
+// No system: the panel of a system shown before (the library became empty,
+// e.g. after removing the demo) goes.
+function clearSystemPanel() {
+  ++state.systemGeneration;
+  state.activeGames = [];
+  state.filteredGames = [];
+  state.activeGame = null;
+  el.systemLogo.style.backgroundImage = '';
+  el.systemLogo.classList.remove('visible');
+  el.systemLogo.removeAttribute('aria-label');
+  el.systemLogoFallback.textContent = '';
+  el.biosBadge.hidden = true;
+  el.runtimeBadge.hidden = true;
+  state.gridColumns = 0;
+  state.gridMode = null;
+  el.sidebarList.classList.remove('is-grid');
+  el.sidebarList.style.gridTemplateColumns = '';
+}
+
 async function init() {
   if (state.initializing) return;
   state.initializing = true;
@@ -39,6 +58,7 @@ async function init() {
   const libraryStateReady = loadLibraryState();
   const runtimeReady = loadRuntimeInfo();
   const collectionsReady = loadCustomCollections();
+  const demoReady = loadDemoStatus();
   loadFrameInfo();
 
   try {
@@ -52,9 +72,14 @@ async function init() {
     state.detectedSystems = all.filter((system) => !isReservedCardId(system.id));
     const systems = state.detectedSystems.filter((system) => system.hasGames);
     state.systems = systems;
+    state.demo.libraryEmpty = systems.length === 0;
     if (state.systems.length === 0) {
+      clearSystemPanel();
       el.sidebarTitle.textContent = '0 GAMES';
-      showListMessage('<p class="es-sidebar-hint">The ROM shelves are empty.</p>');
+      showListMessage('<p class="es-sidebar-hint">The ROM shelves are empty. SETTINGS → LIBRARY DATA has a demo library to look around with.</p>');
+      await settingsReady;
+      await demoReady;
+      if (initializationGeneration === state.initializationGeneration) maybeOfferDemo();
       return;
     }
 

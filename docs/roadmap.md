@@ -156,7 +156,7 @@ merged when 7.4a–d are done and tested (with the user's OK).
   with its members in EmulatorJS's file system); NDS and PSX were not run
   (no melonDS in the local runtime; no PSX game at hand) and go to the
   maintainer's test.
-- [ ] **7.4b The demo library.** The 8 demo gamelists leave
+- [x] **7.4b The demo library.** The 8 demo gamelists leave
   `games/roms/` (a tracked demo gamelist hides a user's own ROMs of that
   system today) and `games/` becomes wholly the user's.
   - A **pool** in the demo pack, `pool.txt`, in a readable block format:
@@ -178,6 +178,13 @@ merged when 7.4a–d are done and tested (with the user's OK).
   - A system with real games hides its demo; LIBRARY HEALTH suggests
     removing the demo once real games exist.
   - `docs/legal/demo-media-sources.md` follows the new paths.
+  - Done: the pack is `system/demo/` (pool, media, placeholder); the server
+    maps `/games/demo/roms/` to `runtime/demo/roms/` and `/games/demo/media/`
+    to `system/demo/media/`; NEVER ASK is the global `ui.demoPrompt`; REMOVE
+    asks for a second Enter. Verified in the browser with an empty test
+    archive: the question after the splash, TRY THE DEMO (ten systems, grid,
+    pictures and videos), REMOVE (records forgotten, the empty view back).
+    Until 7.4c, PLAY on a demo game starts EmulatorJS on the placeholder.
 - [ ] **7.4c PLAY in the demo.** PLAY looks and works as always; the
   player opens with the chosen layout (GAME PANEL or FULL SCENE) and frame
   (console + TV or CRT TV), but EmulatorJS does not load: the TV shows the

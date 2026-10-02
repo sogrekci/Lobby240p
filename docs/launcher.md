@@ -54,7 +54,9 @@ and a clickable help bar; see [roadmap.md](roadmap.md).)
 
 A screen is a full view over the right column (the system and game
 panels), managed by `screenHost.js`: SETTINGS
-([settings.md](settings.md#the-settings-screen)) and the GAME MENU (below).
+([settings.md](settings.md#the-settings-screen)), the GAME MENU (below)
+and the empty library's demo question
+([library.md](library.md#the-demo-library)).
 The save picker ([saves.md](saves.md)) and the on-screen keyboard cover
 the game panel only (`area: 'game'`); the system panel stays, inactive.
 

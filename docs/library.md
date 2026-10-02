@@ -5,8 +5,9 @@
 `system/js/libraryData.js`, `system/js/gameIdentity.js`,
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
-`system/js/customCollections.js`, `system/js/libraryHealth.js`, the
-library routes of `system/server.js`.
+`system/js/customCollections.js`, `system/js/libraryHealth.js`,
+`system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
+`system/server.js`.
 **Related:** [launcher.md](launcher.md) (the carousel and the sidebar),
 [bios.md](bios.md).
 
@@ -51,7 +52,64 @@ the core, the aliases and the BIOS entry loaded from `bios.json`. System
 logos are `systems_data/logo/<id>.svg`; a missing logo falls back to text.
 
 The server's `/api/systems` lists every folder; the launcher shows those
-with `hasGames` and remembers the others for Library Health.
+with `hasGames` and remembers the others for Library Health. An installed
+demo adds its systems, marked `demo: true` (see
+[The demo library](#the-demo-library)).
+
+## The demo library
+
+An optional set of fictional games (Phase 7.4b) for looking around before
+the library has games of its own. The **pack** ships in `system/demo/`:
+
+- `pool.txt`: the entries, blocks of `NAME:`, `DESC:`, `GENRE:`,
+  `DEVELOPER:`, `PUBLISHER:`, `RELEASED:` (YYYY-MM-DD), `RATING:` (0–1)
+  and `PLAYERS:` lines, each block ended by `---` (`#` starts a comment;
+  an entry needs a name and a description). The 115 entries are unique by
+  name and description.
+- `media/1.png` … `5.png`, `1.mp4` … `5.mp4`: the pictures and videos
+  ([legal/demo-media-sources.md](legal/demo-media-sources.md)).
+- `placeholder.zip`: 24 bytes, not a game.
+
+**Installing** (`POST /api/demo {"action":"install"}`, `demoLibrary.js`)
+writes `runtime/demo/` through the data store: for each of the ten demo
+systems (`arcade`, `atari5200`, `gb`, `gba`, `mastersystem`, `megadrive`,
+`nds`, `nes`, `psx`, `snes`) a `roms/<id>/gamelist.xml` of 20 entries
+picked at random from the pool (an entry may appear on several systems,
+a name once per system), each with a random picture and video, and a copy
+of the placeholder per game; `install.json` last (a demo without it is not
+installed). Installing again replaces the demo with a new pick.
+
+**Serving:** the server maps two prefixes before `/games/`:
+`/games/demo/roms/` → `runtime/demo/roms/` and `/games/demo/media/` →
+`system/demo/media/`, for files and for `/api/exists`. A demo game
+therefore has a library path of its own
+(`/games/demo/roms/snes/<name>.zip`) and Favorites, history,
+collections, settings and STATISTICS work as for any game; the gamelists'
+media paths (`../../media/2.png`) resolve to the media folder. `games/` is
+never written.
+
+**Systems:** `/api/systems` adds each installed demo system as
+`{id, hasGamelist: true, hasGames: true, demo: true}`, unless a folder of
+that id has games of its own: a system with real games hides its demo (an
+empty folder does not). The launcher loads a demo system's gamelist from
+`/games/demo/roms/<id>/` (`systemFolderUrl`).
+
+**In the launcher** (`demoView.js`):
+
+- An empty library asks once per page, after the splash: TRY THE DEMO /
+  NOT NOW / NEVER ASK (a screen; arrows or the D-pad choose, Enter / A
+  confirms, Esc / B is NOT NOW). NEVER ASK sets `ui.demoPrompt` to off;
+  the sidebar's empty message points to SETTINGS either way.
+- SETTINGS → LIBRARY DATA → DEMO LIBRARY: INSTALL, or REMOVE (a second
+  Enter within 4 seconds). Both reload the library (`init()`).
+- **Removing** deletes `runtime/demo/` and forgets the demo games: library
+  state records and the last selection under `/games/demo/` or on a demo
+  system, and their entries in custom collections. Game-level settings
+  lines of demo games stay in the settings file (harmless; RESET removes
+  them).
+- LIBRARY HEALTH shows the installed demo, the demo systems hidden by
+  real games, and suggests removing it once the library has games of its
+  own.
 
 ## Game lists
 
@@ -300,7 +358,8 @@ information and the settings issues:
 - EmulatorJS: source, version, installed runtimes, offline readiness per
   system;
 - console frames: pictures installed and verified, systems with a frame;
-- settings: ignored lines of the settings file, library-state problems.
+- settings: ignored lines of the settings file, library-state problems;
+- the demo library, when installed (above).
 
 It reads metadata and file existence only; it never reads ROM contents,
 builds an index or changes anything, and it loads only when opened.

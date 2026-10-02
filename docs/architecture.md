@@ -58,6 +58,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   │   zipWriter.js
 │   ├── runtimeInventory.js, runtimeInstaller.js   EmulatorJS installs
 │   ├── frameInstaller.js        console frame picture pack
+│   ├── demoLibrary.js           the demo library: install and remove
+│   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)
 │   ├── css/style.css, css/es.css
@@ -70,9 +72,12 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── games/                       the user's library (served at /games/)
 │   ├── roms/<system id>/        ROMs, gamelist.xml, media/
 │   └── bios/                    BIOS files (flat)
+│                                (/games/demo/ is served from system/demo/media/
+│                                and runtime/demo/roms/: the demo library)
 ├── settings/                    written by Lobby240p (never served)
 ├── saves/                       written by Lobby240p (never served)
-├── runtime/                     written by Lobby240p (served read-only at /runtime/)
+├── runtime/                     written by Lobby240p (served read-only at /runtime/):
+│                                EmulatorJS versions, frame pictures, demo/
 ├── tools/                       maintainer tools
 └── tests/                       Node test suite and fixtures
 ```
@@ -160,7 +165,7 @@ after another in the global scope, in the order of `index.html`:
    `savesClient.js`, `consoleFrames.js`.
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
-   `screenHost.js`, `settingsView.js`, `settingsScreen.js`,
+   `screenHost.js`, `demoView.js`, `settingsView.js`, `settingsScreen.js`,
    `runtimeState.js`, `frameState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `playerHost.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).

@@ -118,8 +118,8 @@ a gamepad):
 - **THIS GAME** — only the selected game, for the settings that support it.
 
 The settings are grouped in sections on the left: PREVIEWS, PLAYER, FRAMES,
-SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA, LIBRARY HEALTH and
-RESET (PageUp/PageDown, or L1/R1). Up/Down select a row, Left/Right or
+SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA, STATISTICS,
+LIBRARY HEALTH and RESET (PageUp/PageDown, or L1/R1). Up/Down select a row, Left/Right or
 Enter change it; with the mouse, click ◀ or ▶. The panel on the right
 explains the selected setting, says where its value comes from, and shows
 a picture of frames and shaders. Changes are saved immediately; Escape (or
@@ -175,7 +175,8 @@ reports:
 - BIOS in two levels: **your library** (only systems with playable games,
   problems first) and **all systems** (one line; Enter/A or a click shows
   every BIOS file with its contents), plus hints for common mistakes;
-- systems with no compatible EmulatorJS core mapping; and
+- systems with no compatible EmulatorJS core mapping;
+- the [demo library](#demo-library), when installed; and
 - ignored lines in `settings/lobby240p.conf` and problems with the library
   data file.
 
@@ -186,8 +187,8 @@ files are only read and hashed.
 
 Lobby240p never writes to `games/`. It writes only to three folders beside it:
 `settings/` (settings and library data), `saves/` (save states and exported
-save files) and `runtime/` (downloaded EmulatorJS runtimes and console frame
-pictures). Each write is
+save files) and `runtime/` (downloaded EmulatorJS runtimes, console frame
+pictures and the [demo library](#demo-library)). Each write is
 atomic, so an interrupted save keeps the previous file. Deleting `settings/`
 resets Lobby240p to its defaults.
 
@@ -256,7 +257,7 @@ Lobby240p/                    # this folder may have any name
 │               └── Game.bin
 ├── settings/                 # written by Lobby240p: settings + library data
 ├── saves/                    # written by Lobby240p: save states and exported save files
-├── runtime/                  # written by Lobby240p: EmulatorJS runtimes, console frame pictures
+├── runtime/                  # written by Lobby240p: EmulatorJS runtimes, console frame pictures, the demo
 └── system/                   # Lobby240p application; do not put ROMs here
 ```
 
@@ -727,17 +728,35 @@ OFFLINE source for a fully local launch path. The full security model is in
 
 ## Demo library
 
-The bundled demo library exists so the launcher does not greet a first-time
-user with a magnificent wall of nothing:
+So a first-time user is not greeted by a magnificent wall of nothing,
+Lobby240p can install a **demo library**: fictional games on ten systems
+(Arcade, Atari 5200, Game Boy, Game Boy Advance, Master System, Mega Drive,
+Nintendo DS, NES, PlayStation and SNES), 20 per system, with pictures and
+preview videos.
 
-- The sample `gamelist.xml` files under `games/roms/` contain fictional titles,
-  descriptions, developers and publishers written solely to demonstrate the
-  interface. They are not a real catalog and must not be treated as factual
-  game metadata.
-- Every demo entry points to `games/demo/demogame.zip`. That file is a tiny,
-  intentionally non-playable placeholder (and contains a RAR header despite
+- When the library has no games, Lobby240p asks once you enter:
+  **TRY THE DEMO**, **NOT NOW** or **NEVER ASK** (the *Demo prompt* setting
+  in SETTINGS → LIBRARY DATA turns the question back on).
+- **SETTINGS → LIBRARY DATA → DEMO LIBRARY** installs it, or removes it
+  (press Enter twice). Removing it deletes `runtime/demo/` and forgets the
+  demo games' plays, Favorites and collection entries; your own games are
+  not touched.
+- Each install picks 20 entries per system from `system/demo/pool.txt` and a
+  random picture and video for each. A system with games of your own hides
+  its demo, and LIBRARY HEALTH suggests removing the demo once you have
+  games. Favorites, history, collections and STATISTICS work in the demo.
+- Nothing is downloaded and nothing is written to `games/`: the demo is
+  written to `runtime/demo/` and served as `/games/demo/`.
+
+What the demo contains:
+
+- The names, descriptions, developers and publishers in `pool.txt` are
+  fictional, written solely to demonstrate the interface. They are not a
+  real catalog and must not be treated as factual game metadata.
+- Every demo game is a copy of `system/demo/placeholder.zip`, a tiny,
+  intentionally non-playable placeholder (it contains a RAR header despite
   its `.zip` name); it is not a ROM or a playable demo game.
-- The PNG/MP4 preview samples under `games/demo/` were collected through
+- The PNG/MP4 preview samples in `system/demo/media/` were collected through
   [ScreenScraper](https://www.screenscraper.fr/) to demonstrate image, video
   and CRT-preview behavior. Lobby240p does not claim ownership of that scraped
   media. ScreenScraper currently publishes a CC BY-NC-SA 4.0 notice and general
@@ -749,23 +768,6 @@ user with a magnificent wall of nothing:
   individual per-file contributors remain generalized rather than exposed by
   ScreenScraper, so its site-wide notice is not presented as proof that it owns
   every underlying work.
-
-Before importing a real collection, remove these eight bundled sample files:
-
-```text
-games/roms/arcade/gamelist.xml
-games/roms/atari5200/gamelist.xml
-games/roms/gba/gamelist.xml
-games/roms/mastersystem/gamelist.xml
-games/roms/megadrive/gamelist.xml
-games/roms/nes/gamelist.xml
-games/roms/psx/gamelist.xml
-games/roms/snes/gamelist.xml
-```
-
-Then remove `games/demo/`, or replace those samples with your own scraper
-output. Do this before copying a personal library so the placeholder path is
-never confused with user content. Do **not** delete `games/roms/` itself.
 
 ## Troubleshooting
 

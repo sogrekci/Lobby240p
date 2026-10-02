@@ -148,6 +148,25 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
   clears the search first), ↑ ↓ by a row. Only for a search, not filters.
   Global setting `ui.searchGrid` (on).
 
+- [ ] **Fix:** in the search grid the arrows moved the search box's caret
+  (the box keeps the focus while typing). While a grid is shown, ← → and
+  ↑ ↓ move between its tiles even with the focus in the search box.
+- [ ] **7.3d Grid view everywhere** (the user's idea, 2026-10-02). Setting
+  `list.view`: AUTO (default), LIST, GRID; global and per system (THIS
+  SYSTEM can force LIST or GRID; collection cards follow the global
+  value). AUTO shows a grid when at least 70 % of the card's games name
+  artwork (thumbnail, image or marquee in the gamelist), else a list; a
+  fixed threshold, not a setting. With LIST, a search that fits still
+  turns into the search grid. In a grid ← → move between tiles, so
+  **L1/R1 · PgUp/PgDn change the system** there (no paging in a grid; held
+  ↑ ↓ and A–Z cover long lists); ◀ ▶ still work with the mouse. The help
+  bar follows the mode.
+- [ ] **Large archive measurement:** a maintainer tool generates a large
+  fake library (thousands of games with gamelists, artwork and empty ROM
+  files) for a second server (`PORT`, `LOBBY240P_TEST_ARCHIVE_ROOT`);
+  render and scroll times of the list and the grid are measured, and the
+  grid draws only the visible tiles if the numbers call for it.
+
 **Decisions (user, 2026-10-01):**
 
 - **A. Must-have for v1.0.0:** UI sounds and the statistics screen; the

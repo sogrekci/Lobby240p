@@ -113,6 +113,28 @@ Rerun it when EmulatorJS's shaders change (see the checklist in
 [emulatorjs.md](emulatorjs.md)); `tests/shader-previews.test.js` checks
 that every `player.shader` value has a picture.
 
+### `tools/large-library.js`
+
+Builds a large fake library for measuring the launcher with thousands of
+games (Phase 7.3d): gamelists, artwork and empty ROM files, in a folder
+outside the repository, served by a second server.
+
+```sh
+node tools/large-library.js /tmp/lobby-large [--systems nes:5000,psx:1500:noart,gba:1000:scan] [--force]
+PORT=8090 LOBBY240P_TEST_ARCHIVE_ROOT=/tmp/lobby-large node system/server.js
+```
+
+- `--systems` lists `<folder>:<games>[:<kind>]`: `art` (a gamelist whose
+  games all name an image, the default), `noart` (a gamelist without
+  artwork) or `scan` (ROM files only). Every tenth game also gets a
+  (Europe) version, for 1G1R.
+- The demo pictures (800×600) are copied into the folder once; every
+  game's image is a hard link to one of them, so each has its own URL
+  without using disk space (45,000 games: about 20 MB).
+- `LOBBY240P_TEST_ARCHIVE_ROOT` points only the game content (and the
+  settings, saves and runtime areas) at the folder; the application comes
+  from the repository.
+
 ## Releases
 
 - Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0

@@ -161,13 +161,16 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
   **L1/R1 · PgUp/PgDn change the system** there (no paging in a grid; held
   ↑ ↓ and A–Z cover long lists); ◀ ▶ still work with the mouse. The help
   bar follows the mode.
-- [ ] **7.3e Virtual lists** (decided 2026-10-02 after the measurement
+- [x] **7.3e Virtual lists** (decided 2026-10-02 after the measurement
   below). The list and the grid draw only the rows in view plus a small
   buffer once a card has more than a few hundred games, so drawing,
   searching, sorting and filtering take a few ms whatever the library's
   size; the highlight touches only the old and the new row. Small lists
   keep drawing every row. Keyboard, gamepad, mouse, A–Z, paging and the
-  screen-reader attributes keep working on the rows in view.
+  screen-reader attributes keep working on the rows in view. Built
+  2026-10-02 with a faster `/api/exists` (each folder checked once per
+  request): a 39,600-game card draws in 8 ms (grid) / 2 ms (list), a step
+  takes 0.5 ms, the start takes 1.5 s (was 14 s).
 - [x] **Large archive measurement:** a maintainer tool generates a large
   fake library (thousands of games with gamelists, artwork and empty ROM
   files) for a second server (`PORT`, `LOBBY240P_TEST_ARCHIVE_ROOT`);

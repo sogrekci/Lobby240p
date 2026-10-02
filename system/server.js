@@ -520,18 +520,33 @@ function serveStatic(req, res, filePath, staticRoot) {
 // same boundary as static /games/ serving (lexical containment, no hidden
 // segments, no symlink components), so it cannot be used to probe project
 // files, dotfiles or targets reached through links.
+// A checker for library files. The folder of a file is checked once per
+// checker (no symlink on the way, its real path inside games/), then a file
+// costs one lstat: a regular file, not a symlink, so its real path is inside
+// too. /api/exists checks a whole gamelist with one checker: 40,000 ROMs of
+// one folder took 2.5 s with the full check per file (Phase 7.3e).
+function createLibraryFileCheck() {
+  const folders = new Map();
+  return (rawPath) => {
+    if (typeof rawPath !== 'string' || !rawPath.startsWith('/games/') || rawPath.includes('\0')) {
+      return false;
+    }
+    const filePath = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
+    if (!filePath || hasHiddenPathSegment(GAMES_DIR, filePath)) return false;
+    const folder = path.dirname(filePath);
+    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(GAMES_DIR, folder));
+    if (!folders.get(folder)) return false;
+    try {
+      const stats = fs.lstatSync(filePath);
+      return stats.isFile() && !stats.isSymbolicLink();
+    } catch (error) {
+      return false;
+    }
+  };
+}
+
 function libraryFileExists(rawPath) {
-  if (typeof rawPath !== 'string' || !rawPath.startsWith('/games/') || rawPath.includes('\0')) {
-    return false;
-  }
-  const filePath = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
-  if (!filePath || hasHiddenPathSegment(GAMES_DIR, filePath)) return false;
-  if (!isPathSymlinkFree(GAMES_DIR, filePath)) return false;
-  try {
-    return fs.statSync(filePath).isFile();
-  } catch (error) {
-    return false;
-  }
+  return createLibraryFileCheck()(rawPath);
 }
 
 function sendJson(res, status, payload, extraHeaders = {}) {
@@ -647,8 +662,9 @@ function checkExists(req, res) {
     }
 
     const result = Object.create(null);
+    const exists = createLibraryFileCheck();
     for (const p of paths) {
-      result[p] = libraryFileExists(p);
+      result[p] = exists(p);
     }
     sendJson(res, 200, result);
   });

@@ -291,7 +291,7 @@ function jumpToLetter(letter) {
     if (!matches(games[index])) continue;
     if (games[index] !== state.activeGame) {
       selectGame(games[index], state.systemGeneration);
-      el.sidebarList.children[index]?.scrollIntoView?.({ block: 'nearest' });
+      scrollListToIndex(index);
     }
     return true;
   }
@@ -435,7 +435,14 @@ function relayoutList() {
 let listRelayoutTimer = null;
 function scheduleListRelayout() {
   clearTimeout(listRelayoutTimer);
-  listRelayoutTimer = setTimeout(relayoutList, 100);
+  listRelayoutTimer = setTimeout(() => {
+    // Same columns: a virtual list measures its rows again (a tile's height
+    // follows the sidebar's width) and draws the rows now in view.
+    if (!relayoutList() && listView.virtual) {
+      listView.rowStep = 0;
+      renderListWindow(true);
+    }
+  }, 100);
 }
 if (typeof window.ResizeObserver === 'function') {
   new window.ResizeObserver(scheduleListRelayout).observe(el.sidebarList);

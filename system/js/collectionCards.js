@@ -259,7 +259,7 @@ async function surpriseMe(random = Math.random) {
   el.searchInput.disabled = true;
   clearBiosCheck();
   el.sidebarTitle.textContent = 'SURPRISE';
-  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Shuffling the cartridges…</p>';
+  showListMessage('<p class="es-sidebar-hint">Shuffling the cartridges…</p>');
   clearGamePanel();
 
   const supportedSystems = state.systems
@@ -283,7 +283,7 @@ async function surpriseMe(random = Math.random) {
   const target = pickSurpriseCandidate(candidates, previousSelection, random);
   if (!target) {
     el.sidebarTitle.textContent = 'NO SURPRISE';
-    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">No playable games were found.</p>';
+    showListMessage('<p class="es-sidebar-hint">No playable games were found.</p>');
     showStatus('NOTHING PLAYABLE TURNED UP — CHECK THE LIBRARY AND TRY AGAIN.', {
       scope: 'surprise',
     });

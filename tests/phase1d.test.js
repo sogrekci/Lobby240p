@@ -231,3 +231,24 @@ test('recursive scanning ignores nested directory symlinks and still returns nor
   const games = (await response.json()).games;
   assert.equal(games.find((game) => game.name === 'Game').image, null);
 });
+
+test('/api/exists checks each folder once per request without letting a symlinked folder through', async (t) => {
+  if (!symlinksAvailable) return t.skip('symlink creation is unavailable on this platform');
+  const paths = [
+    '/games/roms/nes/game.nes',
+    '/games/roms/nes/nested/secret.zip',
+    '/games/roms/escape/secret.zip',
+    '/games/roms/nes/game.nes',
+    '/games/roms/nes/missing.nes',
+  ];
+  const response = await request('/api/exists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths }),
+  });
+  const result = await response.json();
+  assert.equal(result['/games/roms/nes/game.nes'], true);
+  assert.equal(result['/games/roms/nes/nested/secret.zip'], false, 'a symlinked folder below a safe one');
+  assert.equal(result['/games/roms/escape/secret.zip'], false, 'a symlinked system folder');
+  assert.equal(result['/games/roms/nes/missing.nes'], false);
+});

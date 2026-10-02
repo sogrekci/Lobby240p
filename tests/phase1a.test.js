@@ -23,7 +23,7 @@ const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..',
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -120,6 +120,14 @@ class FakeElement {
   set innerHTML(value) { this._innerHTML = value; this.children = []; }
   get innerHTML() { return this._innerHTML; }
   appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
+  insertBefore(child, reference) {
+    child.remove?.();
+    const index = reference ? this.children.indexOf(reference) : -1;
+    if (index < 0) this.children.push(child);
+    else this.children.splice(index, 0, child);
+    child.parentElement = this;
+    return child;
+  }
   remove() {
     if (!this.parentElement) return;
     this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
@@ -4576,4 +4584,94 @@ test('in a grid view the arrows move between games and L1/R1 · PgUp/PgDn change
   harness.gamepadActions.onNextView();
   await flushAsync(12);
   assert.equal(card(), 'B', 'R1 too');
+});
+
+// ---------- Phase 7.3e: virtual lists ----------
+
+async function virtualHarness(games, options = {}) {
+  const harness = await collectionHarness({ games, ...options });
+  const list = harness.elements.get('es-sidebar-list');
+  list.clientWidth = 558;
+  list.clientHeight = 704;
+  list.scrollTop = 0;
+  harness.api.applySearch('');
+  return { harness, list };
+}
+
+function drawnRows(list) {
+  return list.children.filter((node) => node.getAttribute?.('role') === 'option');
+}
+
+function spacers(list) {
+  return list.children.filter(hasClass('es-list-spacer'));
+}
+
+test('a long list draws only the rows in view; the spacers keep its height and the highlight follows', async () => {
+  const { harness, list } = await virtualHarness({ A: artGames('A', 1000, 0), B: [] });
+  const { api } = harness;
+  const rowStep = 54; // 52 px rows + 2 px gap without a layout
+  let rows = drawnRows(list);
+  assert.ok(rows.length > 10 && rows.length < 40, `${rows.length} rows drawn`);
+  const [top, bottom] = spacers(list);
+  assert.equal(top.hidden, true, 'at the top nothing is skipped');
+  assert.equal(bottom.style.height, `${(1000 - rows.length) * rowStep}px`);
+  assert.equal(rows[0].getAttribute('aria-selected'), 'true');
+  assert.equal(list.getAttribute('aria-activedescendant'), rows[0].id);
+
+  // Far down: the list scrolls there, draws that window and highlights it.
+  api.moveGameSelection(600);
+  assert.equal(api.state.activeGame.name, 'A 601');
+  rows = drawnRows(list);
+  const active = rows.find((row) => row.getAttribute('aria-selected') === 'true');
+  assert.equal(active.title, 'A 601');
+  assert.equal(list.getAttribute('aria-activedescendant'), active.id);
+  assert.equal(rows.filter((row) => row.getAttribute('aria-selected') === 'true').length, 1);
+  assert.ok(list.scrollTop > 600 * rowStep - 704 && list.scrollTop <= 600 * rowStep + 12);
+  const firstIndex = Number(rows[0].id.split('-').at(-1));
+  assert.equal(spacers(list)[0].style.height, `${firstIndex * rowStep}px`);
+
+  // Paging moves a page of what fits; the click on a drawn row selects it.
+  api.pageGameList(1);
+  assert.equal(api.state.activeGame.name, `A ${601 + Math.floor(704 / rowStep)}`);
+  drawnRows(list)[0].click();
+  assert.equal(api.state.activeGame.name, drawnRows(list)[0].title);
+
+  // A search that leaves a few games draws them all (and as a grid when they fit).
+  search(harness, 'a 99');
+  assert.deepEqual(drawnRows(list).map((row) => row.title), ['A 99', 'A 990', 'A 991', 'A 992', 'A 993', 'A 994', 'A 995', 'A 996', 'A 997', 'A 998', 'A 999']);
+  assert.equal(spacers(list).length, 0);
+});
+
+test('scrolling a long list draws the rows that come into view and keeps those that stay', async () => {
+  const { harness, list } = await virtualHarness({ A: artGames('A', 1000, 0), B: [] });
+  const before = drawnRows(list);
+  list.scrollTop = 54 * 10;
+  for (const listener of list.listeners.scroll || []) listener({});
+  harness.animationFrames.splice(0).forEach((frame) => frame());
+  const after = drawnRows(list);
+  assert.equal(after.includes(before.at(-1)), true, 'rows still in the window are kept');
+  assert.equal(after.includes(before[0]), false, 'rows above the buffer go');
+  list.scrollTop = 54 * 500;
+  for (const listener of list.listeners.scroll || []) listener({});
+  harness.animationFrames.splice(0).forEach((frame) => frame());
+  const far = drawnRows(list);
+  assert.equal(far.includes(before.at(-1)), false);
+  assert.ok(far.some((row) => row.title === 'A 501'));
+});
+
+test('a long grid is virtual too: rows of tiles, the window follows the selection', async () => {
+  const { harness, list } = await virtualHarness({ A: artGames('A', 1000, 1000), B: [] });
+  const { api } = harness;
+  assert.equal(api.state.gridColumns, 3);
+  const tiles = drawnRows(list);
+  assert.equal(tiles.length % 3, 0, 'whole rows of tiles');
+  assert.ok(tiles.length < 60);
+  const rowStep = ((558 - 24 - 20) / 3) * 0.75 + 44 + 10;
+  const rows = Math.ceil(1000 / 3);
+  assert.equal(spacers(list)[1].style.height, `${(rows - tiles.length / 3) * rowStep - 10}px`, 'less the gap after it');
+  pressKey(harness, 'ArrowDown');
+  assert.equal(api.state.activeGame.name, 'A 4');
+  api.moveGameSelection(899);
+  assert.equal(api.state.activeGame.name, 'A 903');
+  assert.ok(drawnRows(list).some((tile) => tile.title === 'A 903' && tile.getAttribute('aria-selected') === 'true'));
 });

@@ -2,7 +2,7 @@
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
-`system/js/collectionCards.js`, `system/js/listView.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
+`system/js/collectionCards.js`, `system/js/listView.js`, `system/js/virtualList.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`, `system/js/uiSounds.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
@@ -190,6 +190,33 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   GAMES, the list offers SEARCH ALL GAMES (a click, or Enter / A with
   nothing selected), which opens ALL GAMES with the same query. On a
   filtered card the message says the search ran on the filtered games.
+
+## Long lists
+
+`virtualList.js` draws the rows of the sidebar (Phase 7.3e). A list of more
+than 300 games is **virtual**: only the rows in view and six rows either
+side exist, between two spacers that keep the scroll height (a grid's
+spacer spans its columns and allows for the row gap). A row's height is
+measured on the first one drawn (the CSS sizes without a layout); the rows
+of a grid hold its columns of tiles.
+
+- Scrolling (`scroll`, one animation frame at a time) draws the rows that
+  come into view and keeps those that stay, so their pictures do not
+  reload; a resize measures the rows again.
+- Moving the selection scrolls to it (`scrollListToIndex`) and draws that
+  window; the highlight touches only the old and the new row, and
+  `aria-activedescendant` names the active row while it is drawn.
+- Paging uses the rows that fit; A–Z, clicks and the restored selection
+  work as in a short list.
+- Everything that writes the list (hints, errors, a new card) goes through
+  `showListMessage` or `drawGameList`, which reset the virtual state.
+
+Measured with `tools/large-library.js` (Apple Silicon, 2026-10-02), a card
+of 39,600 games: drawing 1.3 s (grid) / 0.4 s (list) became 8 ms / 2 ms, a
+step of the selection 36–63 ms became 0.5 ms, typing the first letter of a
+search 7 ms, the start to a 39,600-game grid 14 s became 1.5 s (with the
+faster existence check, see [server-and-api.md](server-and-api.md)), and
+ALL GAMES of 45,100 games opens in about 1 s.
 
 ## Shared state and generations
 

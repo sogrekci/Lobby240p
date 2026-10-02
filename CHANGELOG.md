@@ -54,6 +54,10 @@
 
 ### Changed
 
+- Long lists draw only the rows in view: a card of 40,000 games draws,
+  searches, sorts and scrolls as quickly as a small one, and the start
+  with such a library takes about 1.5 s (the ROM existence check is about
+  three times faster too).
 - The game panel shows PLAY and CONTINUE ▼ side by side and a ☆ after the
   title; the sidebar's SETTINGS, LIBRARY HEALTH and SAVES buttons and the
   SAVES list are gone. Gamepad: Select opens the GAME MENU, R2 searches.

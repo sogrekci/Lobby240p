@@ -31,7 +31,7 @@ async function init() {
   el.arrowRight.disabled = true;
   el.searchInput.disabled = true;
   el.sidebarTitle.textContent = 'LOADING';
-  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Reading the library…</p>';
+  showListMessage('<p class="es-sidebar-hint">Reading the library…</p>');
   clearGamePanel();
   // Settings and library state (Favorites, history, last selection) load
   // alongside the library; failures fall back to defaults / this browser.
@@ -54,7 +54,7 @@ async function init() {
     state.systems = systems;
     if (state.systems.length === 0) {
       el.sidebarTitle.textContent = '0 GAMES';
-      el.sidebarList.innerHTML = '<p class="es-sidebar-hint">The ROM shelves are empty.</p>';
+      showListMessage('<p class="es-sidebar-hint">The ROM shelves are empty.</p>');
       return;
     }
 
@@ -99,7 +99,7 @@ async function init() {
     state.filteredGames = [];
     ++state.systemGeneration;
     el.sidebarTitle.textContent = 'NO SIGNAL';
-    el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Lobby240p could not read the library.</p>';
+    showListMessage('<p class="es-sidebar-hint">Lobby240p could not read the library.</p>');
     showStatus('LIBRARY LOAD FAILED — CHECK THE SERVER, THEN TRY AGAIN.', {
       actionLabel: 'RETRY',
       onAction: init,
@@ -118,19 +118,6 @@ function stepSystem(delta) {
   if (len === 0) return;
   renderSystem(state.collectionCarousel ? stepCarousel(delta) : (state.currentIndex + delta + len) % len);
   playUiSound('card');
-}
-
-function setActiveListRow(index) {
-  let activeId = null;
-  Array.from(el.sidebarList.children).forEach((row, rowIndex) => {
-    if (row.getAttribute('role') !== 'option') return;
-    const active = rowIndex === index;
-    row.classList.toggle('active', active);
-    row.setAttribute('aria-selected', active ? 'true' : 'false');
-    if (active) activeId = row.id;
-  });
-  if (activeId) el.sidebarList.setAttribute('aria-activedescendant', activeId);
-  else el.sidebarList.removeAttribute('aria-activedescendant');
 }
 
 // tag: the game's source system on a collection card.
@@ -171,13 +158,14 @@ function moveGameSelection(delta) {
   if (nextIdx === currentIdx) return;
   selectGame(state.filteredGames[nextIdx], state.systemGeneration);
   playUiSound('move');
-  const row = el.sidebarList.children[nextIdx];
-  if (row) row.scrollIntoView({ block: 'nearest' });
+  scrollListToIndex(nextIdx);
 }
 
 // L1/R1 · PgUp/PgDn: one visible page of rows, stopping at the first and
 // the last row. The page is what the list shows (10 rows before layout).
 function gameListPageSize() {
+  const virtualPage = virtualListPageSize();
+  if (virtualPage) return virtualPage;
   const [first, second] = el.sidebarList.children;
   const rowStep = second && first ? second.offsetTop - first.offsetTop : 0;
   const height = el.sidebarList.clientHeight;
@@ -218,6 +206,7 @@ function renderSystem(index, options = {}) {
   el.sidebarTitle.textContent = 'LOADING';
   el.sidebarList.setAttribute('role', 'listbox');
   el.sidebarList.setAttribute('aria-label', 'Games');
+  resetListView();
   el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${collection?.wholeLibrary
     ? 'Checking the whole library…'
     : 'Loading games…'}</p>`;
@@ -303,7 +292,7 @@ function displaySystemLoadFailure(sys, error, generation, restore = null) {
   state.activeLoadSource = 'error';
   el.searchInput.disabled = true;
   el.sidebarTitle.textContent = 'LOAD ERROR';
-  el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${escapeHtml(error.message)}</p>`;
+  showListMessage(`<p class="es-sidebar-hint">${escapeHtml(error.message)}</p>`);
   clearGamePanel();
 
   const options = { scope: 'system' };
@@ -319,7 +308,7 @@ async function scanSystemFallback(systemId, generation, restoreRomPath = null) {
   if (!ownsSystemGeneration(generation, systemId)) return;
   showStatus('SCANNING THE FOLDER — METADATA WILL BE SKIPPED.', { scope: 'system' });
   el.sidebarTitle.textContent = 'SCANNING';
-  el.sidebarList.innerHTML = '<p class="es-sidebar-hint">Checking the filesystem…</p>';
+  showListMessage('<p class="es-sidebar-hint">Checking the filesystem…</p>');
 
   try {
     const scan = await requestSystemScan(systemId);
@@ -354,7 +343,7 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   if (preferredRomPath && !listed.some(preferred) && preferVersion(preferredRomPath, preferredSystemId)) listed = listedGames();
   state.filteredGames = q ? listed.filter((g) => g.name.toLowerCase().includes(q)) : listed;
 
-  el.sidebarList.innerHTML = '';
+  showListMessage();
   // The grid view or the search grid (listView.js), else the list.
   const { columns, mode } = listLayout(q, state.filteredGames.length);
   state.gridColumns = columns;
@@ -362,7 +351,7 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   el.sidebarList.classList.toggle('is-grid', columns > 0);
   el.sidebarList.style.gridTemplateColumns = columns ? `repeat(${columns}, minmax(0, 1fr))` : '';
   if (state.activeGames.length === 0) {
-    el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${escapeHtml(state.activeEmptyMessage)}</p>`;
+    showListMessage(`<p class="es-sidebar-hint">${escapeHtml(state.activeEmptyMessage)}</p>`);
     clearGamePanel();
     return;
   }
@@ -386,14 +375,17 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   // A row names the game's system on a collection card and how many
   // versions it groups.
   const tagged = isCollectionCard(state.systems[state.currentIndex]);
-  state.filteredGames.forEach((game, index) => {
+  // Only the rows in view exist in a long list (virtualList.js).
+  const games = state.filteredGames;
+  drawGameList(games.length, columns, (index) => {
+    const game = games[index];
     const versions = versionsOf(game).length;
     const tag = [tagged ? systemTag(game.systemId) : null, versions > 1 ? `${versions} VERSIONS` : null]
       .filter(Boolean).join(' · ') || null;
     const activate = () => selectGame(game, generation);
-    el.sidebarList.appendChild(columns
+    return columns
       ? createGameTile(game, index, activate, tag)
-      : createGameRow(game.name, index, activate, tag));
+      : createGameRow(game.name, index, activate, tag);
   });
 
   // Keep the selection if the selected game is still listed after searching;
@@ -404,6 +396,8 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
       (!preferredSystemId || game.systemId === preferredSystemId))
     : null;
   selectGame(stillVisible ? state.activeGame : (preferredGame || state.filteredGames[0]), generation);
+  // A restored selection far down a long list comes into view.
+  scrollListToIndex(state.filteredGames.indexOf(state.activeGame));
 }
 
 el.searchInput.addEventListener('input', (e) => applySearch(e.target.value));

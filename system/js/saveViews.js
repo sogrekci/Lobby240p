@@ -41,12 +41,10 @@ async function refreshSaveButtons(game = state.activeGame) {
 
 // ---------- which states can load ----------
 
-// What launching the game would run: the EmulatorJS version and the core it
-// uses for the system (null when the core table is unknown).
+// What launching the game would run: the EmulatorJS version and the core
+// (emulatorjs.core included; null when the core table is unknown).
 function launchRuntimeFor(systemId, romPath) {
-  const version = effectiveSetting('emulatorjs.version', systemId, romPath) || state.runtime.reference;
-  const ejsSystem = getSystemInfo(systemId).core;
-  const core = ejsSystem && state.runtime.loaded ? emulatorCoreFor(version, ejsSystem) : null;
+  const { version, core } = launchCoreFor(systemId, romPath);
   return { version, core: core || null };
 }
 

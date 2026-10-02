@@ -103,7 +103,7 @@ Format and semantics: [settings.md](settings.md), [library.md](library.md).
 |---|---|
 | `GET /api/runtime` | `{ reference, downloadable: [{ version, totalBytes, sharedBytes, coreBytes }], installed: [ … inventory entries … ], coreTables: { version: { system: [cores] } }, job }`. |
 | `GET /api/runtime/install` | The current install job, or `null`. |
-| `POST /api/runtime/install` | Body `{ version, scope: "mine" \| "all", systems: [EmulatorJS system ids] }` (16 KB). Starts a job and answers 202; 409 while another job runs, 404 for a version without a manifest. |
+| `POST /api/runtime/install` | Body `{ version, scope: "mine" \| "all", systems: [EmulatorJS system ids or core names] }` (16 KB). Starts a job and answers 202; 409 while another job runs, 404 for a version without a manifest. |
 | `DELETE /api/runtime/install` | Cancels the running job. |
 
 Details: [emulatorjs.md](emulatorjs.md).

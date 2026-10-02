@@ -211,6 +211,15 @@ n/a.
     renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and
     ALL SYSTEMS (Enter/A expands) with the right statuses and hints; the
     system badge matches; PLAY still works; nothing under `games/` changes.
+18. EmulatorJS core: EMULATORJS CORE for a system and for one game (e.g.
+    the DS on DeSmuME, NES on Nestopia): the game boots on that core (GAME
+    INFO names it), the DS frame falls back to the CRT TV with its note,
+    INSTALL MY SYSTEMS / INSTALL THIS GAME include the core, OFFLINE mode
+    plays it after the install; a version without that core shows the badge.
+19. Demo library: the question on an empty library (each answer, keyboard,
+    gamepad, mouse), INSTALL / REMOVE in LIBRARY DATA (both settings
+    answers), PLAY on a demo game in the in-page player and in a popup
+    (video with sound, the pause menu, EXIT), STATISTICS fill in.
 
 ### Gamepad (standard mapping)
 
@@ -260,6 +269,7 @@ Test one legal game per core, through the CDN and through a local runtime.
 | psx | pcsx_rearmed | required | | | | | |
 | n64 | mupen64plus_next | — | | | | | |
 | nds | melonds | required | | | | | |
+| nds | desmume, desmume2015 (`emulatorjs.core`) | required | | | | | |
 | psp | ppsspp (threads) | — | | | | | |
 | arcade | fbneo | — | | | | | |
 | atari2600 | stella2014 | — | | | | | |

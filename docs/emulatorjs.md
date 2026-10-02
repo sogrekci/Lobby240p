@@ -32,7 +32,7 @@ isolated in one feature-detected adapter (below).
   `stable` path: a new EmulatorJS release must not change Lobby240p without
   a test. Accepted versions match `4.x.y` with an optional pre-release
   suffix.
-- `emulatorjs.version` (global or per system) selects another version: the
+- `emulatorjs.version` (global, per system or per game) selects another version: the
   reference, any version with a shipped manifest (4.2.0–4.2.3), or an
   installed one. Versions other than the reference are labelled "not tested
   with Lobby240p".
@@ -66,6 +66,36 @@ isolated in one feature-detected adapter (below).
 - Without runtime information from the server, launches fall back to
   AUTO / CDN.
 
+## Choosing a core
+
+`emulatorjs.core` (per system and per game, Phase 7.4d; not global, since
+the cores differ by system): DEFAULT, or one of the cores the version's
+table lists for the system (`emulatorCoresFor`; for a system Lobby240p
+passes as a core name, such as `a5200` or `mame2003`, that core comes
+first, then the others of its system). `launchCoreFor(systemId, romPath)`
+in `runtimeState.js` resolves the version, the chosen core and the core
+that runs; everything that needs the core uses it: the launch, the runtime
+badge, the offline check, the save compatibility, GAME INFO, the installs
+and LIBRARY HEALTH.
+
+- The player gets the chosen core as `core` (`EJS_core`). EmulatorJS 4.2.3
+  (`getCore`) maps a core name back to its system, so it runs that core;
+  a core picked in EmulatorJS's own menu for the game (its
+  `retroarch_core` setting in the browser) still wins, like the shader.
+  Verified 2026-10-02: Master System with `genesis_plus_gx` loaded that
+  core from the installed runtime and `getCore()` answered it.
+- `EJS_gameID` stays built from the system's EmulatorJS id, so the game's
+  identity and EmulatorJS's own settings for it do not change with the
+  core. Save states record the core that made them; CONTINUE skips states
+  of another core (see [saves.md](saves.md)).
+- A chosen core the version lacks (another version selected later) blocks
+  PLAY: `⚠ NO <CORE> IN EMULATORJS <version>`. The value is checked only
+  for its form in the settings file (`[a-z0-9_]`, 40 characters).
+- Console frames measured for one core name it (`core` in `frames.json`):
+  the DS picture lines up with melonDS's screen gap, so with DeSmuME the
+  DS uses the CRT TV and SETTINGS and GAME INFO say why (see
+  [player-and-frames.md](player-and-frames.md#nintendo-ds)).
+
 ## Runtime manifests
 
 `system/data/emulatorjs/<version>.json` (format 1), built by
@@ -88,9 +118,16 @@ from 4.2.2.
 
 SETTINGS rows (for the selected version):
 
-- global: **INSTALL MY SYSTEMS** (the default cores of the systems in the
-  library) and **INSTALL ALL CORES**;
-- system level: **INSTALL THIS SYSTEM**.
+- global: **INSTALL MY SYSTEMS** (the cores the library runs with the
+  global version: each system's, the chosen cores included, and each game's
+  with a version or core of its own, `libraryCoresUsing`), **INSTALL ALL
+  CORES**, and **INSTALL <version> FOR MY GAMES** for every other version
+  systems or games use (MANUAL when it cannot be downloaded);
+- system level: **INSTALL THIS SYSTEM**; game level: **INSTALL THIS GAME**
+  (the core it runs, with its version).
+
+The request names the cores (`systems` accepts EmulatorJS system ids and
+core names; a core name stands for itself).
 
 Each shows the remaining download size or INSTALLED. A version without a
 manifest shows MANUAL: download the release from GitHub and extract its
@@ -194,8 +231,8 @@ planned for v1.0.0; see [roadmap.md](roadmap.md)):
    the update-check URL, BIOS archive extraction, `getRetroArchCfg`, the
    shader names in `settingsSchema.js`. Read the diff of `src/emulator.js`.
 3. Core table: added or removed cores and each system's **default core**
-   (nds must stay melonDS for the DS frame's screen gap; arcade FBNeo for
-   the arcade monitor).
+   (nds must stay melonDS for the DS frame's screen gap, or the frame's
+   `core` must follow; arcade FBNeo for the arcade monitor).
 4. Core-specific behaviour: melonDS option names, FBNeo's aspect for
    rotated games, PSP threads, DOS support.
 5. Offline CSP and COOP/COEP: any new network request.

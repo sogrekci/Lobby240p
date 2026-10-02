@@ -206,7 +206,7 @@ merged when 7.4a–d are done and tested (with the user's OK).
     game in the cabinet and a PlayStation game in the CRT TV (no BIOS
     badge), the pause menu without SAVE & EXIT pausing the video, RESUME,
     EXIT with play time recorded, the test screen.
-- [ ] **7.4d EmulatorJS per system and game.** The version is already
+- [x] **7.4d EmulatorJS per system and game.** The version is already
   settable globally, per system and per game (7.0b); `emulatorjs.md` still
   says "global or per system" and is corrected. New:
   - `emulatorjs.core` (system and game): DEFAULT or one of the cores the
@@ -218,6 +218,14 @@ merged when 7.4a–d are done and tested (with the user's OK).
     version in OFFLINE mode blocks PLAY and SETTINGS offers no install.
   - The DS frame's core options are melonDS's (`melonds_screen_gap`): the
     frame learns each core's options, or says it lines up with melonDS.
+  - Done: `emulatorjs.core` (system and game only) with the version's cores
+    as choices; the chosen core goes to the player as `EJS_core` (verified:
+    Master System on `genesis_plus_gx` from the installed runtime); a
+    missing chosen core blocks PLAY with a badge; INSTALL MY SYSTEMS counts
+    chosen cores and game-level versions, a row per other version in use,
+    INSTALL THIS GAME. The DS frame says it lines up with melonDS (DeSmuME's
+    options could not be verified offline): with another core the DS uses
+    the CRT TV and SETTINGS / GAME INFO say why.
 
 **Decisions (user, 2026-10-02):**
 

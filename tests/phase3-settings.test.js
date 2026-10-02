@@ -179,7 +179,8 @@ test('every definition is well formed and its default is a valid value', () => {
     keys.add(definition.key);
     assert.ok(schema.CATEGORIES.includes(definition.category), definition.key);
     assert.ok(definition.levels.length > 0 && definition.levels.every((level) => schema.LEVELS.includes(level)));
-    assert.ok(definition.levels.includes('global'), `${definition.key} must allow a global value`);
+    // emulatorjs.core is per system by nature (the cores differ by system).
+    if (definition.key !== 'emulatorjs.core') assert.ok(definition.levels.includes('global'), `${definition.key} must allow a global value`);
     assert.notEqual(schema.formatValue(definition, definition.default), null, definition.key);
     assert.ok(definition.label && definition.help);
   }
@@ -277,7 +278,8 @@ test('the default file documents every global setting and sets only the system d
   assert.deepEqual(entries.find((entry) => entry.scope.systemId === 'gba').value, 'crt-zfast');
   assert.deepEqual(issues, []);
   for (const definition of schema.DEFINITIONS) {
-    assert.ok(text.includes(`# global.${definition.key}=`), definition.key);
+    const scope = definition.levels.includes('global') ? 'global' : '<system>';
+    assert.ok(text.includes(`# ${scope}.${definition.key}=`), definition.key);
   }
 });
 
@@ -425,4 +427,16 @@ test('in the default file every global setting is written under its own template
   const lines = conf.serializeConf(model).split('\n');
   assert.equal(lines[lines.indexOf('# global.preview.crt=true') + 1], 'global.preview.crt=false');
   assert.equal(lines[lines.indexOf('# global.ui.fullscreenPrompt=true') + 1], 'global.ui.fullscreenPrompt=false');
+});
+
+test('emulatorjs.core is set per system or game: default or a core name', () => {
+  const definition = schema.getDefinition('emulatorjs.core');
+  assert.deepEqual(definition.levels, ['system', 'game']);
+  assert.deepEqual(schema.parseValue(definition, 'desmume2015'), { ok: true, value: 'desmume2015' });
+  assert.deepEqual(schema.parseValue(definition, 'default'), { ok: true, value: 'default' });
+  assert.equal(schema.parseValue(definition, 'Mel ONDS').ok, false);
+  assert.equal(schema.validateChange({ level: 'global', key: 'emulatorjs.core', value: 'melonds' }).ok, false);
+  assert.equal(schema.validateChange({ level: 'system', systemId: 'nds', key: 'emulatorjs.core', value: 'desmume' }).text, 'desmume');
+  assert.equal(schema.validateChange({ level: 'game', systemId: 'nds', gamePath: 'Game.nds', key: 'emulatorjs.core', value: 'melonds' }).text, 'melonds');
+  assert.match(schema.createDefaultConfText(), /^# <system>\.emulatorjs\.core=default$/m);
 });

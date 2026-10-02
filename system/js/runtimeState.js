@@ -7,7 +7,8 @@
 //   offline the installed runtime only (PLAY is blocked when the core is
 //           not installed), never a network request
 // A version whose EmulatorJS has no core for the system blocks PLAY in every
-// mode (e.g. DOS needs 4.2.2 or newer).
+// mode (e.g. DOS needs 4.2.2 or newer), and so does a core chosen with
+// emulatorjs.core that the version does not have (Phase 7.4d).
 
 function applyRuntimeInfo(payload) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.installed) ||
@@ -51,6 +52,35 @@ function emulatorCoreFor(version, ejsSystem) {
   return Object.values(table).some((cores) => cores.includes(ejsSystem)) ? ejsSystem : null;
 }
 
+// The cores a version offers for an EmulatorJS system id, the default first
+// ([] when it has none; undefined when its core table is unknown). A core
+// name (a5200, mame2003) comes first in its system's list.
+function emulatorCoresFor(version, ejsSystem) {
+  const table = state.runtime.coreTables[version];
+  if (!table) return undefined;
+  if (Array.isArray(table[ejsSystem]) && table[ejsSystem].length > 0) return table[ejsSystem].slice();
+  const listed = Object.values(table).find((cores) => cores.includes(ejsSystem));
+  return listed ? [ejsSystem, ...listed.filter((core) => core !== ejsSystem)] : [];
+}
+
+// What a game (or, without romPath, a system) runs: the EmulatorJS version,
+// the core chosen with emulatorjs.core (null for DEFAULT), the core that
+// runs (undefined when the version's core table is unknown, null when the
+// version has no core for it) and `param`, what the player gets as EJS_core
+// (the system id, or the chosen core).
+function launchCoreFor(systemId, romPath = null) {
+  const ejsSystem = getSystemInfo(systemId).core;
+  const version = effectiveSetting('emulatorjs.version', systemId, romPath) || state.runtime.reference || LobbyEmulatorJsRuntime.REFERENCE_VERSION;
+  const setting = effectiveSetting('emulatorjs.core', systemId, romPath);
+  const chosen = setting && setting !== 'default' ? setting : null;
+  const cores = ejsSystem && state.runtime.loaded ? emulatorCoresFor(version, ejsSystem) : undefined;
+  let core;
+  if (cores === undefined) core = chosen || undefined;
+  else if (cores.length === 0) core = null;
+  else core = chosen ? (cores.includes(chosen) ? chosen : null) : cores[0];
+  return { version, ejsSystem, chosen, cores, core, param: chosen || ejsSystem };
+}
+
 function versionChoices() {
   const versions = new Set([state.runtime.reference || LobbyEmulatorJsRuntime.REFERENCE_VERSION]);
   for (const entry of state.runtime.downloadable) versions.add(entry.version);
@@ -68,11 +98,19 @@ function versionTag(version) {
 // Decides how to launch a game of `systemId` (folder id) whose EmulatorJS
 // system id is `ejsSystem`. `blocked` explains why PLAY must stay disabled.
 function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
-  const version = effectiveSetting('emulatorjs.version', systemId, romPath) || LobbyEmulatorJsRuntime.REFERENCE_VERSION;
+  const launch = launchCoreFor(systemId, romPath);
+  const { version, core } = launch;
   const source = effectiveSetting('emulatorjs.source') || 'auto';
-  const result = { version, source, runtime: 'cdn', fallback: source === 'auto', blocked: null };
+  const result = { version, source, runtime: 'cdn', fallback: source === 'auto', blocked: null, core: launch.param };
 
-  const core = state.runtime.loaded ? emulatorCoreFor(version, ejsSystem) : undefined;
+  if (core === null && launch.chosen && launch.cores.length > 0) {
+    result.blocked = {
+      code: 'no-chosen-core',
+      badge: `⚠ NO ${launch.chosen.toUpperCase()} IN EMULATORJS ${version}`,
+      message: `EMULATORJS ${version} HAS NO ${launch.chosen.toUpperCase()} CORE — CHOOSE ANOTHER CORE OR VERSION IN SETTINGS.`,
+    };
+    return result;
+  }
   if (core === null) {
     result.blocked = {
       code: 'no-core',
@@ -134,12 +172,42 @@ function runtimeJobActive() {
   return status === 'running' || status === 'finishing';
 }
 
-// EmulatorJS system ids of the library's playable systems that use `version`.
-function librarySystemsUsing(version) {
-  return librarySystems()
-    .filter((system) => (effectiveSetting('emulatorjs.version', system.id) || state.runtime.reference) === version)
-    .map((system) => getSystemInfo(system.id).core)
-    .filter(Boolean);
+// The cores (or EmulatorJS system ids, when the core table is unknown) the
+// library runs with `version`: each playable system's, and each game's with
+// a version or core of its own (game-level settings lines).
+function libraryCoresUsing(version) {
+  const wanted = new Set();
+  const add = (systemId, romPath) => {
+    const launch = launchCoreFor(systemId, romPath);
+    if (launch.version !== version || !launch.ejsSystem || isDemoSystem(systemId)) return;
+    if (launch.core) wanted.add(launch.core);
+    else if (launch.core === undefined) wanted.add(launch.param);
+  };
+  for (const system of librarySystems()) add(system.id);
+  for (const entry of state.settings.entries) {
+    if (entry.scope.level !== 'game' || !entry.scope.systemId || !entry.scope.gamePath) continue;
+    if (entry.key !== 'emulatorjs.version' && entry.key !== 'emulatorjs.core') continue;
+    add(entry.scope.systemId, gameRomPath(entry.scope.systemId, entry.scope.gamePath));
+  }
+  return [...wanted];
+}
+
+// A game's ROM path from its settings path (relative to the system folder,
+// or root-relative for a ROM elsewhere; see settingsSchema.gamePathFor).
+function gameRomPath(systemId, gamePath) {
+  return gamePath.startsWith('/') ? gamePath : `/games/roms/${systemId}/${gamePath}`;
+}
+
+// Versions the library uses besides `version` (systems or games set to
+// another one).
+function otherLibraryVersions(version) {
+  const versions = new Set();
+  for (const system of librarySystems()) versions.add(launchCoreFor(system.id).version);
+  for (const entry of state.settings.entries) {
+    if (entry.key === 'emulatorjs.version' && entry.scope.level !== 'global') versions.add(entry.value);
+  }
+  versions.delete(version);
+  return [...versions].filter((entry) => LobbyEmulatorJsRuntime.isValidVersion(entry)).sort();
 }
 
 // Bytes still to download for the shared files and these systems' cores.
@@ -149,6 +217,7 @@ function remainingInstallBytes(version, ejsSystems) {
   const installed = installedRuntime(version);
   const sharedDone = installed?.sharedComplete === true && installed.label !== 'unverified';
   let bytes = sharedDone ? 0 : entry.sharedBytes || 0;
+  // A core name stands for itself (emulatorCoreFor maps it to itself).
   const cores = ejsSystems === 'all'
     ? Object.keys(entry.coreBytes || {})
     : [...new Set(ejsSystems.map((id) => emulatorCoreFor(version, id)).filter(Boolean))];
@@ -159,12 +228,15 @@ function remainingInstallBytes(version, ejsSystems) {
 }
 
 // Install rows of the settings screen: the global level installs for the
-// library or every core, the system level for that system; none per game.
+// library (its version, and a row for each other version the library's
+// systems or games use) or every core, the system and game levels for that
+// system or game (its version and core).
 function runtimeInstallRows(level, context) {
-  if (!state.runtime.loaded || level === 'game') return [];
+  if (!state.runtime.loaded) return [];
+  const romPath = level === 'game' ? context.romPath : null;
   const version = level === 'global'
     ? effectiveSetting('emulatorjs.version') || state.runtime.reference
-    : effectiveSetting('emulatorjs.version', context.systemId) || state.runtime.reference;
+    : effectiveSetting('emulatorjs.version', context.systemId, romPath) || state.runtime.reference;
 
   if (runtimeJobActive()) {
     const job = state.runtime.job;
@@ -178,37 +250,53 @@ function runtimeInstallRows(level, context) {
     }];
   }
 
-  if (!state.runtime.downloadable.some((entry) => entry.version === version)) {
-    const help = `Lobby240p cannot download EmulatorJS ${version}. Download that release from github.com/EmulatorJS/EmulatorJS/releases and extract its data/ folder into runtime/emulatorjs/${version}/.`;
-    return [{ type: 'action', label: `INSTALL ${version}`, value: 'MANUAL', help, run: () => showStatus(help.toUpperCase(), { scope: 'settings' }) }];
-  }
+  const manualRow = (target) => {
+    const help = `Lobby240p cannot download EmulatorJS ${target}. Download that release from github.com/EmulatorJS/EmulatorJS/releases and extract its data/ folder into runtime/emulatorjs/${target}/.`;
+    return { type: 'action', label: `INSTALL ${target}`, value: 'MANUAL', help, run: () => showStatus(help.toUpperCase(), { scope: 'settings' }) };
+  };
+  const downloadable = (target) => state.runtime.downloadable.some((entry) => entry.version === target);
+  if (!downloadable(version)) return [manualRow(version)];
 
-  const installRow = (label, systems, scope, help) => {
-    const bytes = remainingInstallBytes(version, systems);
+  const installRow = (label, systems, scope, help, target = version) => {
+    const bytes = remainingInstallBytes(target, systems);
     const upToDate = bytes === 0;
     return {
       type: 'action',
       label,
       value: upToDate ? 'INSTALLED' : formatMegabytes(bytes),
-      help: upToDate ? `Everything this needs from EmulatorJS ${version} is installed and verified.` : help,
+      help: upToDate ? `Everything this needs from EmulatorJS ${target} is installed and verified.` : help,
       run: upToDate
-        ? () => showStatus(`EMULATORJS ${version} IS ALREADY INSTALLED FOR THIS.`, { scope: 'settings', transient: true })
-        : () => startRuntimeInstall(version, scope, scope === 'all' ? [] : systems),
+        ? () => showStatus(`EMULATORJS ${target} IS ALREADY INSTALLED FOR THIS.`, { scope: 'settings', transient: true })
+        : () => startRuntimeInstall(target, scope, scope === 'all' ? [] : systems),
     };
   };
 
   if (level === 'global') {
-    return [
-      installRow('INSTALL MY SYSTEMS', librarySystemsUsing(version), 'mine',
-        `Download and verify EmulatorJS ${version} with the cores your library uses, for offline play.`),
+    const rows = [
+      installRow('INSTALL MY SYSTEMS', libraryCoresUsing(version), 'mine',
+        `Download and verify EmulatorJS ${version} with the cores your library uses (the cores chosen for systems and games included), for offline play.`),
       installRow('INSTALL ALL CORES', 'all', 'all',
         `Download and verify EmulatorJS ${version} with every core.`),
     ];
+    // Systems or games set to another version get a row of their own.
+    for (const other of otherLibraryVersions(version)) {
+      rows.push(downloadable(other)
+        ? installRow(`INSTALL ${other} FOR MY GAMES`, libraryCoresUsing(other), 'mine',
+          `Download and verify EmulatorJS ${other}, which systems or games of your library use, with their cores.`, other)
+        : manualRow(other));
+    }
+    return rows;
   }
-  const ejsSystem = context.systemId ? getSystemInfo(context.systemId).core : null;
-  if (!ejsSystem || level !== 'system') return [];
-  return [installRow('INSTALL THIS SYSTEM', [ejsSystem], 'mine',
-    `Download and verify EmulatorJS ${version} with this system's core.`)];
+  if (!context.systemId || isDemoSystem(context.systemId)) return [];
+  const launch = launchCoreFor(context.systemId, romPath);
+  if (!launch.ejsSystem) return [];
+  const wanted = [launch.core || launch.param];
+  if (level === 'game') {
+    return [installRow('INSTALL THIS GAME', wanted, 'mine',
+      `Download and verify EmulatorJS ${version} with the core this game runs (${String(launch.core || launch.param).toUpperCase()}).`)];
+  }
+  return [installRow('INSTALL THIS SYSTEM', wanted, 'mine',
+    `Download and verify EmulatorJS ${version} with the core this system runs (${String(launch.core || launch.param).toUpperCase()}).`)];
 }
 
 // One-line description of a version for the SETTINGS hint.
@@ -308,12 +396,14 @@ function appendRuntimeDiagnostics(root) {
     let counted = 0;
     for (const system of librarySystems()) {
       const info = getSystemInfo(system.id);
-      if (!info.core) continue;
+      if (!info.core || isDemoSystem(system.id)) continue;
       counted++;
-      const systemVersion = effectiveSetting('emulatorjs.version', system.id) || state.runtime.reference;
-      const core = emulatorCoreFor(systemVersion, info.core);
+      const launch = launchCoreFor(system.id);
+      const systemVersion = launch.version;
+      const { core } = launch;
       const installed = installedRuntime(systemVersion);
-      if (core === null) details.push(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`);
+      if (core === null && launch.chosen) details.push(`${info.label}: NO ${launch.chosen.toUpperCase()} CORE IN EMULATORJS ${systemVersion}`);
+      else if (core === null) details.push(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`);
       else if (installed?.sharedComplete && (core === undefined || installed.cores.includes(core))) ready++;
       else details.push(`${info.label}: ${core || 'CORE'} NOT INSTALLED (EMULATORJS ${systemVersion})`);
     }

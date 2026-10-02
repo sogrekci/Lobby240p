@@ -208,6 +208,16 @@
       help: `Version used to run games. ${runtime.REFERENCE_VERSION} is the one Lobby240p is tested with.`,
     },
     {
+      // Per system by nature: the cores differ from system to system.
+      key: 'emulatorjs.core',
+      type: 'core',
+      default: 'default',
+      levels: ['system', 'game'],
+      category: 'emulatorjs',
+      label: 'EmulatorJS core',
+      help: 'The emulator core of a system or game: DEFAULT is the EmulatorJS version\'s own choice. A core chosen in EmulatorJS\'s own menu for a game still wins.',
+    },
+    {
       key: 'ui.fullscreenPrompt',
       type: 'boolean',
       default: true,
@@ -428,6 +438,11 @@
         return definition.values.includes(value)
           ? { ok: true, value }
           : { ok: false, error: `expected one of: ${definition.values.join(', ')}` };
+      // A core name; whether the version has it is checked at launch.
+      case 'core':
+        return /^[a-z0-9_]{1,40}$/.test(value)
+          ? { ok: true, value }
+          : { ok: false, error: 'expected default or an EmulatorJS core name such as melonds' };
       case 'version':
         return runtime.isValidVersion(value)
           ? { ok: true, value }
@@ -585,10 +600,13 @@
       for (const definition of definitions) {
         const values = definition.type === 'enum'
           ? definition.values.join(' | ')
-          : definition.type === 'boolean' ? 'true | false' : definition.type;
+          : definition.type === 'boolean' ? 'true | false'
+            : definition.type === 'core' ? 'default | a core name' : definition.type;
         const levels = definition.levels.join(', ');
         lines.push(`# ${definition.label}: ${definition.help} [${values}] (levels: ${levels})`);
-        lines.push(`# global.${definition.key}=${formatValue(definition, definition.default)}`);
+        // A setting without a global value is shown for one system.
+        const example = definition.levels.includes('global') ? 'global' : '<system>';
+        lines.push(`# ${example}.${definition.key}=${formatValue(definition, definition.default)}`);
       }
     }
     lines.push('', '# --- SYSTEM DEFAULTS ---');

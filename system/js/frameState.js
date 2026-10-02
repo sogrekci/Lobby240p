@@ -55,10 +55,30 @@ function frameUrl(file) {
 // else null. player.consoleTv picks the television: one shared frame's TV
 // for every system, or each system's own. A shared TV whose picture is not
 // installed falls back to the system's own.
+// A picture measured for one core (`core`: the DS frame lines up with
+// melonDS's screen gap) is not used with another one (emulatorjs.core,
+// Phase 7.4d). Returns the core that runs instead, or null.
+function frameCoreMismatch(frame, systemId, romPath = null) {
+  if (!frame?.core) return null;
+  const launch = launchCoreFor(systemId, romPath);
+  const runs = launch.core || launch.chosen;
+  return runs && runs !== frame.core ? runs : null;
+}
+
+// Why an installed console picture is not used for this game, or null.
+function consoleFrameCoreNote(systemId, romPath = null) {
+  if (!state.frames.loaded) return null;
+  const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);
+  if (!frame || !state.frames.installed.includes(frame.file)) return null;
+  const runs = frameCoreMismatch(frame, systemId, romPath);
+  return runs ? `The ${getSystemInfo(systemId).label} picture lines up with the ${frame.core.toUpperCase()} core; with ${runs.toUpperCase()} it uses the ${consoleFallbackFrame(systemId) === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.` : null;
+}
+
 function installedConsoleFrame(systemId, romPath = null) {
   if (!state.frames.loaded) return null;
   const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);
   if (!frame || !state.frames.installed.includes(frame.file)) return null;
+  if (frameCoreMismatch(frame, systemId, romPath)) return null;
   // A handheld is its own frame: it has no television to replace.
   const choice = frame.handheld ? 'own' : (effectiveSetting('player.consoleTv', systemId, romPath) || 'nes');
   const tvFrame = choice === 'own' ? null : LobbyConsoleFrames.tvFrameFor(state.frames.manifest, choice);

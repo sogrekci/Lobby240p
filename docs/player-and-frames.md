@@ -255,6 +255,7 @@ polygons):
 | `handheld` | the device is its own frame (below) |
 | `overlays` | boxes of the picture drawn **in front of** the game (the DS hinge) |
 | `coreOptions` | EmulatorJS core options the frame needs (sent as `coreopt`) |
+| `core` | the core the picture is measured for: with another core (`emulatorjs.core`) the picture is not used |
 
 27 pictures: 19 TV consoles (nes, famicom, fds, snes, sfc, n64,
 megadrive, genesis, sega32x, mastersystem, segacd, saturn, psx, 3do,
@@ -339,7 +340,10 @@ screens keep touch games playable). melonDS draws the two screens in one
 picture; the frame sends `melonds_screen_layout=Top/Bottom` and
 `melonds_screen_gap=98`, which makes melonDS's gap as tall as the hinge in
 the photo (98 DS pixels), and draws the hinge over the gap as an overlay.
-This depends on the DS core being melonDS.
+This depends on the DS core being melonDS: the frame says so (`"core":
+"melonds"`), and with DeSmuME or DeSmuME 2015 (`emulatorjs.core`) the DS
+uses the CRT TV without the options; SETTINGS (the frame's picture) and
+GAME INFO explain it (`consoleFrameCoreNote` in `frameState.js`).
 
 ### Installing, verifying, removing
 

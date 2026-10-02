@@ -202,10 +202,12 @@ async function requestSettingsReset(body) {
 }
 
 // Values the menu can cycle through. Non-global levels start with null, which
-// means "inherit" (the line is removed from the file).
-function settingChoices(definition, level) {
+// means "inherit" (the line is removed from the file). The cores depend on the
+// system and the version it uses at that level (context).
+function settingChoices(definition, level, context = null) {
   let values = null;
-  if (definition.type === 'boolean') values = [true, false];
+  if (definition.type === 'core') values = coreChoices(level, context);
+  else if (definition.type === 'boolean') values = [true, false];
   else if (definition.type === 'enum') values = [...definition.values];
   else if (definition.type === 'version') values = versionChoices();
   else if (definition.type === 'integer' && Number.isSafeInteger(definition.step)) {
@@ -214,6 +216,27 @@ function settingChoices(definition, level) {
   }
   if (!values) return null;
   return level === 'global' ? values : [null, ...values];
+}
+
+// DEFAULT and the cores the version has for the system; a core set by hand
+// that the version lacks stays reachable.
+function coreChoices(level, context) {
+  if (!context?.systemId) return ['default'];
+  const launch = launchCoreFor(context.systemId, level === 'game' ? context.romPath : null);
+  const values = ['default', ...(launch.cores || [])];
+  if (launch.chosen && !values.includes(launch.chosen)) values.push(launch.chosen);
+  return values;
+}
+
+// The detail note of the core row: what runs and what the version offers.
+function coreHint(context, level) {
+  if (!context?.systemId) return '';
+  const launch = launchCoreFor(context.systemId, level === 'game' ? context.romPath : null);
+  if (!launch.ejsSystem) return 'This system has no EmulatorJS core.';
+  if (launch.cores === undefined) return `EmulatorJS ${launch.version}: its cores are not known to Lobby240p.`;
+  if (launch.cores.length === 0) return `EmulatorJS ${launch.version} has no core for this system.`;
+  const runs = launch.core ? `Runs ${launch.core.toUpperCase()}` : `${launch.chosen.toUpperCase()} is not in EmulatorJS ${launch.version}: PLAY is blocked`;
+  return `${runs}. EmulatorJS ${launch.version} offers ${launch.cores.map((core) => core.toUpperCase()).join(', ')} (the first is its default).`;
 }
 
 function formatSettingDisplay(definition, value) {
@@ -254,7 +277,7 @@ function settingRowState(definition, level, context) {
 // Steps a setting to its previous (-1) or next (+1) value at a level and
 // saves it. At the system and game levels the first choice is "inherit".
 function stepSetting(definition, level, context, delta) {
-  const choices = settingChoices(definition, level);
+  const choices = settingChoices(definition, level, context);
   if (!choices) return state.settingsSaveChain;
   const { current } = settingRowState(definition, level, context);
   const index = Math.max(0, choices.indexOf(current));

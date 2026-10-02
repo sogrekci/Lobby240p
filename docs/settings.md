@@ -112,6 +112,7 @@ not reach the handhelds), and the user can see, change or delete them.
 | `saves.keepStates` | 1–50 (10) | global, game | manual save states kept per game |
 | `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
+| `emulatorjs.core` | `default` or a core name (default) | system, game | the core of a system or game (see [emulatorjs.md](emulatorjs.md#choosing-a-core)); the only setting without a global value, documented in the default file as `<system>.emulatorjs.core=default` |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |
 | `ui.demoPrompt` | on/off (on) | global | offer the demo library when the library has no games (SETTINGS → LIBRARY DATA; see [library.md](library.md#the-demo-library)) |

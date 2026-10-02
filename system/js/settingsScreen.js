@@ -422,7 +422,7 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
     : rowState.inherited ? `${rowState.text} · ${String(rowState.source).toUpperCase()}` : rowState.text;
   item.appendChild(screenNode('span', 'es-screen-row-label', label));
   const value = screenNode('span', rowState?.inherited ? 'es-screen-row-value inherited' : 'es-screen-row-value');
-  const adjustable = choice ? row.choices.length > 1 : settingChoices(definition, level) !== null;
+  const adjustable = choice ? row.choices.length > 1 : settingChoices(definition, level, screen.context) !== null;
   const step = (delta, symbol, label) => {
     const button = screenNode('button', 'es-screen-step', symbol);
     button.type = 'button';
@@ -486,6 +486,8 @@ function settingPreview(definition, value, context, level) {
       const installed = context.systemId ? installedConsoleFrame(context.systemId, level === 'game' ? context.romPath : null) : null;
       if (installed) return { src: installed.url, note: `The console picture of ${label}. The TV is enlarged behind the console when a game runs.` };
       const fallback = context.systemId ? consoleFallbackFrame(context.systemId) : 'crt-tv';
+      const coreNote = context.systemId ? consoleFrameCoreNote(context.systemId, level === 'game' ? context.romPath : null) : null;
+      if (coreNote) return { src: FRAME_PICTURES[fallback], note: coreNote };
       return {
         src: FRAME_PICTURES[fallback],
         note: `No console picture for ${label}${state.frames.installed.length ? '' : ' (INSTALL CONSOLE FRAMES below)'}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`,
@@ -515,6 +517,9 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     detail.appendChild(screenNode('p', 'es-screen-source', settingSourceText(rowState)));
     if (definition.type === 'version') {
       detail.appendChild(screenNode('p', 'es-screen-note', versionHint(rowState.value || state.runtime.reference)));
+    }
+    if (definition.type === 'core') {
+      detail.appendChild(screenNode('p', 'es-screen-note', coreHint(screen.context, row.level || screen.level)));
     }
     const preview = settingPreview(definition, rowState.value, screen.context, row.level || screen.level);
     if (preview) {

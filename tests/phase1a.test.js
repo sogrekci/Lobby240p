@@ -2561,7 +2561,8 @@ test('SETTINGS offers installs with remaining sizes, starts one and reports comp
   selectScreenRow(harness, /^INSTALL MY SYSTEMS /);
   pressKey(harness, 'Enter');
   await flushAsync();
-  assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.3', scope: 'mine', systems: ['nes'] }]);
+  // The cores the library runs (a core name stands for itself in the installer).
+  assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.3', scope: 'mine', systems: ['fceumm'] }]);
   rows = screenRowTexts(harness);
   assert.ok(rows.includes('INSTALLING 4.2.3 0%'), rows.join(' | '));
 
@@ -4977,4 +4978,92 @@ test('PLAY on a demo game opens the player without EmulatorJS, BIOS or saves; th
   assert.equal(harness.elements.get('es-player-dialog-save').hidden, true, 'no SAVE & EXIT');
   harness.elements.get('es-player-dialog-resume').click();
   assert.equal(demo.paused, false);
+});
+
+// ---------- EmulatorJS per system and game (Phase 7.4d) ----------
+
+const NDS_TABLES = {
+  '4.2.3': { nds: ['melonds', 'desmume', 'desmume2015'], nes: ['fceumm', 'nestopia'] },
+  '4.2.1': { nds: ['melonds'], nes: ['fceumm', 'nestopia'] },
+};
+
+test('emulatorjs.core chooses a system\'s core in SETTINGS and PLAY runs it', async () => {
+  const harness = await runtimeHarness({ systemId: 'nds', core: 'nds', info: runtimeInfo({ tables: NDS_TABLES }) });
+  await openSettings(harness, 'emulatorjs');
+  assert.equal(screenRowTexts(harness).some((text) => text.startsWith('EMULATORJS CORE')), false, 'not at the global level');
+  pressKey(harness, 'Tab'); // THIS SYSTEM
+  selectScreenRow(harness, /^EMULATORJS CORE/);
+  assert.match(screenDetailText(harness), /Runs MELONDS\. EmulatorJS 4\.2\.3 offers MELONDS, DESMUME, DESMUME2015/);
+  for (let press = 0; press < 3; press++) pressKey(harness, 'ArrowRight'); // DEFAULT, MELONDS, DESMUME
+  await harness.api.state.settingsSaveChain;
+  assert.match(harness.settingsServer.text, /^nds\.emulatorjs\.core=desmume$/m);
+  assert.match(screenDetailText(harness), /Runs DESMUME\./);
+  pressKey(harness, 'Escape');
+
+  harness.elements.get('es-play-btn').click();
+  const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
+  assert.equal(query.get('core'), 'desmume');
+});
+
+test('a chosen core the version does not have blocks PLAY with a badge', async () => {
+  const harness = await runtimeHarness({
+    systemId: 'nds', core: 'nds', info: runtimeInfo({ tables: NDS_TABLES }),
+    settingsText: 'nds.emulatorjs.core=desmume\nnds.emulatorjs.version=4.2.1\n',
+  });
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  assert.equal(harness.elements.get('es-runtime-badge').textContent, '⚠ NO DESMUME IN EMULATORJS 4.2.1');
+});
+
+test('the offline install counts chosen cores and games with a version of their own', async () => {
+  const info = runtimeInfo({ tables: NDS_TABLES });
+  const sizes = { sharedBytes: 1048576, coreBytes: { fceumm: 1048576, nestopia: 2097152 } };
+  info.downloadable = [{ version: '4.2.3', totalBytes: 1, ...sizes }, { version: '4.2.1', totalBytes: 1, ...sizes }];
+  const harness = await runtimeHarness({
+    info,
+    settingsText: 'nes.emulatorjs.core=nestopia\nnes["Other.bin"].emulatorjs.version=4.2.1\n',
+  });
+  await openSettings(harness, 'emulatorjs');
+  const rows = screenRowTexts(harness);
+  assert.ok(rows.includes('INSTALL MY SYSTEMS 3.0 MB'), rows.join(' | '));
+  assert.ok(rows.includes('INSTALL 4.2.1 FOR MY GAMES 3.0 MB'), 'a game set to 4.2.1 gets a row');
+  pressKey(harness, 'Tab');
+  pressKey(harness, 'Tab'); // THIS GAME
+  assert.ok(screenRowTexts(harness).includes('INSTALL THIS GAME 3.0 MB'), screenRowTexts(harness).join(' | '));
+
+  pressKey(harness, 'Tab'); // back to GLOBAL
+  selectScreenRow(harness, /^INSTALL 4\.2\.1 FOR MY GAMES/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.1', scope: 'mine', systems: ['nestopia'] }]);
+  harness.runtimeServer.job = { ...harness.runtimeServer.job, status: 'done', doneFiles: 10, doneBytes: 1000 };
+  await harness.api.pollRuntimeInstall();
+});
+
+test('the DS picture is used only with melonDS: another core gets the CRT TV and no screen gap', async () => {
+  const selected = game('Billiards', { romPath: '/games/roms/nds/Billiards.nds' });
+  const harness = createHarness({
+    playerMode: 'inline', framesInstalled: ['nds.png'],
+    runtimeInfo: runtimeInfo({ tables: NDS_TABLES }),
+    settingsText: 'nds.emulatorjs.core=desmume2015\n',
+  });
+  await harness.api.loadSettings();
+  await harness.api.loadRuntimeInfo();
+  await harness.api.loadFrameInfo();
+  harness.api.state.systems = [{ id: 'nds', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nds = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+
+  await openSettings(harness, 'frames');
+  pressKey(harness, 'Tab'); // THIS SYSTEM
+  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
+  assert.match(screenDetailText(harness), /lines up with the MELONDS core; with DESMUME2015 it uses the CRT TV/);
+  pressKey(harness, 'Escape');
+
+  harness.elements.get('es-play-btn').click();
+  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.equal(query.get('core'), 'desmume2015');
+  assert.deepEqual(query.getAll('coreopt'), []);
+  assert.equal(harness.elements.get('es-player').dataset.frame, 'crt-tv');
+  harness.api.closeInlinePlayer();
 });

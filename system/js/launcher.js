@@ -36,7 +36,8 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
 
   const gameId = LobbyGameIdentity.createGameId(info.core, game.romPath);
   const params = new URLSearchParams({
-    core: info.core,
+    // The system id, or the core chosen with emulatorjs.core (runtimeState.js).
+    core: runtime?.core || info.core,
     system: systemId,
     rom: game.romPath,
     name: game.name,

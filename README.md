@@ -601,9 +601,13 @@ In **SETTINGS**, the install rows download the selected EmulatorJS version
 into `runtime/emulatorjs/<version>/`:
 
 - **INSTALL MY SYSTEMS** — the shared files plus the core each of your systems
-  uses (all its variants), typically a few to a few dozen MB;
+  and games uses (the cores you chose included, all their variants),
+  typically a few to a few dozen MB;
 - **INSTALL ALL CORES** — every core of that version (about 230–245 MB);
-- **INSTALL THIS SYSTEM** (when editing one system) — just that system's core.
+- **INSTALL <version> FOR MY GAMES** — when systems or games use another
+  version, the same for that version;
+- **INSTALL THIS SYSTEM** / **INSTALL THIS GAME** (when editing one system
+  or game) — just the core it runs, with its version.
 
 Each row shows how much is still to download. Every file is checked against
 the size and SHA-256 recorded in Lobby240p's manifest for that version, and
@@ -629,11 +633,23 @@ your key mapping.)
 
 ### Other EmulatorJS versions
 
-**SETTINGS → EMULATORJS VERSION** can be set globally or per system (for
-example, keep one system on an older release if its core regressed). Versions
+**SETTINGS → EMULATORJS VERSION** can be set globally, per system or per
+game (for example, keep one system on an older release if its core
+regressed). Versions
 other than 4.2.3 are not tested with Lobby240p. The DOS core
 (`dosbox_pure`) only exists in 4.2.2 and newer; choosing an older version for
 DOS shows a badge such as **NO CORE IN EMULATORJS 4.2.0**.
+
+### Choosing a core
+
+Some systems have more than one core in EmulatorJS (Nintendo DS: melonDS,
+DeSmuME, DeSmuME 2015; NES: FCEUmm, Nestopia; PlayStation, Master System,
+Mega Drive, arcade, N64 …). **SETTINGS → EMULATORJS CORE**, for a system
+or a game, chooses one; DEFAULT is the version's own choice, and the
+setting's panel lists what the version offers. A core the chosen version
+does not have shows a badge such as **NO DESMUME IN EMULATORJS 4.2.1**. A
+core chosen in EmulatorJS's own menu for a game still wins. The DS console
+frame lines up with melonDS: with another DS core the CRT TV is used.
 
 To use a version Lobby240p cannot download (for example `4.3.0-pre` or a
 custom build), download that release from the

@@ -12,6 +12,10 @@
   install picks other games; a system with games of your own hides its
   demo, and removing it forgets the demo games' plays and Favorites and
   asks whether your own settings go back to the defaults too.
+- The EmulatorJS core per system or game (`emulatorjs.core`, e.g. DeSmuME
+  instead of melonDS for the DS), and the offline install covers the cores
+  and versions chosen for systems and games (INSTALL THIS GAME, a row for
+  each other version in use).
 - BIOS files may be loose in `games/bios/`, in a folder in it or under
   other names: Lobby240p recognises them by name or MD5 and builds the ZIP
   EmulatorJS needs in memory when a game starts (nothing is written).

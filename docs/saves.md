@@ -141,8 +141,9 @@ starts from the beginning). So each state records what made it:
   unknown core that is not held against them.
 
 The launcher compares each state with what launching the game would run
-now (`launchRuntimeFor`: the game's `emulatorjs.version` and that version's
-core for the system; `saveCompatibility` in `saveViews.js`):
+now (`launchRuntimeFor`: the game's `emulatorjs.version` and the core it
+runs, the one chosen with `emulatorjs.core` or that version's default for
+the system; `saveCompatibility` in `saveViews.js`):
 
 - **CONTINUE** starts from the newest *compatible* state, and is hidden
   when none is;

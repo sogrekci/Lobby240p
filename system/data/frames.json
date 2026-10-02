@@ -3,7 +3,7 @@
   "pack": {"id": "ckau", "name": "Console frames (ckau-book)", "repo": "CkauNui/ckau-book-addons-Colorful-4K-Images", "commit": "5a23cf5e71f9924ae97804f60259bd81e8109a7f", "path": "ckau-book-addons/_inc/arts/4K/", "license": "CC BY-NC-SA 4.0", "credit": "Console art by Ckau (@CkauNui) and contributors, ckau-book EmulationStation theme; most console photos from the Vanamo Online Game Museum (Evan-Amos)."},
   "imageSize": [2160, 2160],
   "tvAlias": {"nes": "famicom"},
-  "about": "Geometry in image pixels, measured by Lobby240p (screen, tv box, content box, occluders = objects in front of the TV, remove = boxes of objects left out). A handheld frame is the device itself: its tv box is the device, its content box the same, and it never borrows another frame's TV. overlays are parts of the picture drawn in front of the game (the DS hinge between its two screens); coreOptions are EmulatorJS core options the frame needs (melonDS draws the two screens with a gap of the hinge's height, 98 DS pixels). The pictures are downloaded from the pinned commit, not bundled. Measure with tools/frame-measure.js.",
+  "about": "Geometry in image pixels, measured by Lobby240p (screen, tv box, content box, occluders = objects in front of the TV, remove = boxes of objects left out). A handheld frame is the device itself: its tv box is the device, its content box the same, and it never borrows another frame's TV. overlays are parts of the picture drawn in front of the game (the DS hinge between its two screens); coreOptions are EmulatorJS core options the frame needs (melonDS draws the two screens with a gap of the hinge's height, 98 DS pixels); core names the core they belong to: with another core the picture is not used. The pictures are downloaded from the pinned commit, not bundled. Measure with tools/frame-measure.js.",
   "files": {
     "nes.png": {"size": 1626059, "sha256": "712c74b5f591cd3c8d42050f33a7a253c57cc5d3e57aa328efcbdb0d41423c6e"},
     "famicom.png": {"size": 1558749, "sha256": "ec29f967cefc0ec2888e4b33e79279ef5ef7b9f46764f9f52b8160cfcbb26ecd"},
@@ -60,6 +60,6 @@
     "ngp": {"file": "ngp.png", "systems": ["ngp", "neogeopocket"], "handheld": true, "screen": [708, 644, 732, 680], "tv": [152, 536, 1852, 1232], "content": [152, 536, 1852, 1232]},
     "psp": {"file": "psp.png", "systems": ["psp"], "handheld": true, "screen": [544, 752, 1072, 608], "tv": [92, 676, 1948, 948], "content": [92, 676, 1948, 948]},
     "lynx": {"file": "atarilynx.png", "systems": ["lynx", "atarilynx"], "handheld": true, "screen": [805, 895, 565, 350], "tv": [100, 632, 1944, 1036], "content": [100, 632, 1944, 1036]},
-    "nds": {"file": "nds.png", "systems": ["nds"], "handheld": true, "screen": [740, 380, 682, 1283], "tv": [297, 260, 1524, 1570], "content": [297, 260, 1524, 1570], "overlays": [[740, 888, 682, 268]], "coreOptions": {"melonds_screen_layout": "Top/Bottom", "melonds_screen_gap": "98"}}
+    "nds": {"file": "nds.png", "systems": ["nds"], "handheld": true, "screen": [740, 380, 682, 1283], "tv": [297, 260, 1524, 1570], "content": [297, 260, 1524, 1570], "overlays": [[740, 888, 682, 268]], "core": "melonds", "coreOptions": {"melonds_screen_layout": "Top/Bottom", "melonds_screen_gap": "98"}}
   }
 }

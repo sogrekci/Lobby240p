@@ -382,6 +382,8 @@ function gameMenuFrameText(menu) {
       const tv = installed.tvFrame ? `, ${LobbySettingsSchema.getDefinition('player.consoleTv').labels[choice] || 'SHARED TV'}` : '';
       return `CONSOLE + TV (${label} picture${tv})`;
     }
+    const coreNote = consoleFrameCoreNote(systemId, game.romPath);
+    if (coreNote) return `CONSOLE + TV: ${coreNote.toUpperCase()}`;
     return `CONSOLE + TV: NO PICTURE, SO THE ${consoleFallbackFrame(systemId) === 'arcade' ? 'ARCADE CABINET' : 'CRT TV'}`;
   }
   return { 'crt-tv': 'CRT TV', arcade: 'ARCADE CABINET', none: 'NONE' }[frame] || String(frame).toUpperCase();
@@ -405,14 +407,15 @@ function renderGameInfo(menu) {
   appendDiagnosticSection(root, 'FILE', [game.romPath]);
   const info = getSystemInfo(systemId);
   const runtime = info.core ? resolveLaunchRuntime(systemId, info.core, game.romPath) : null;
-  const core = runtime && state.runtime.loaded ? emulatorCoreFor(runtime.version, info.core) : null;
+  const launch = runtime ? launchCoreFor(systemId, game.romPath) : null;
+  const core = launch?.core || launch?.param || null;
   const bios = !info.bios
     ? 'BIOS NOT NEEDED'
     : state.biosSystemId === systemId && state.biosStatus === 'present'
       ? `BIOS ${state.biosFileName || info.bios.file}${state.biosUrl?.startsWith('/api/bios/pack/') ? ' (ASSEMBLED FROM games/bios/)' : ''}`
       : `BIOS ${info.bios.file}: ${state.biosStatus === 'checking' ? 'CHECKING' : 'MISSING'}`;
   appendDiagnosticSection(root, 'EMULATION', runtime ? [
-    `CORE ${core || info.core} · EMULATORJS ${runtime.version} (${runtime.runtime === 'local' ? 'INSTALLED RUNTIME' : 'CDN'})`,
+    `CORE ${core || info.core}${launch?.chosen ? ' (CHOSEN)' : ''} · EMULATORJS ${runtime.version} (${runtime.runtime === 'local' ? 'INSTALLED RUNTIME' : 'CDN'})`,
     bios,
   ] : ['NO EMULATORJS CORE FOR THIS SYSTEM']);
   appendDiagnosticSection(root, 'FRAME', [gameMenuFrameText(menu)]);

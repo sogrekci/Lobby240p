@@ -13,12 +13,23 @@
 //                  unreadable / missing
 // Hints point at common mistakes (loose files, wrong folder, double or wrong
 // extension, case, members under another name).
+//
+// Assembly (Phase 7.4a): EmulatorJS takes one BIOS file per game, so a
+// system needing several files needs its ZIP. What is missing from it (or
+// the whole ZIP) is looked for loose in games/bios/, one folder below
+// (games/bios/psx/), as a ZIP member with other capitals, and as any file
+// whose MD5 is a known member's. A BIOS completed that way is "assembled":
+// pack(file) builds it in memory (zipWriter.js) for /api/bios/pack/<file>;
+// nothing is ever written. A one-file BIOS found in a folder or under
+// another name is served the same way under its expected name.
 
 const fs = require('fs');
 const path = require('path');
-const { listZip, hashZipMember, hashFile, ZipError } = require('./zipReader');
+const { listZip, readZipMember, hashZipMember, hashFile, ZipError } = require('./zipReader');
+const { createStoredZip } = require('./zipWriter');
 
 const MAX_HASH_BYTES = 64 * 1024 * 1024;
+const MAX_PACK_BYTES = 256 * 1024 * 1024;
 const OTHER_ARCHIVES = ['.7z', '.rar', '.tar', '.gz'];
 
 function loadBiosManifest(manifestPath) {
@@ -44,6 +55,8 @@ function createBiosChecker({ gamesDir, manifest }) {
   const biosDir = path.join(gamesDir, 'bios');
   const romsDir = path.join(gamesDir, 'roms');
   const cache = new Map(); // key → { stamp, value }
+  const plans = new Map(); // BIOS file → how to build it, for assembled ones
+  const packs = new Map(); // BIOS file → { stamp, data } of the last pack
 
   // Results are cached per file until its size or mtime changes.
   function cached(filePath, key, compute) {
@@ -77,12 +90,16 @@ function createBiosChecker({ gamesDir, manifest }) {
     return member.md5.includes(md5Result.md5) ? 'ok' : 'unknown-version';
   }
 
-  function checkSingleFile(entry, filePath) {
-    const member = entry.members[0];
-    const md5Result = cached(filePath, 'md5', () => safeHash(() => {
+  function fileMd5(filePath) {
+    return cached(filePath, 'md5', () => safeHash(() => {
       if (fs.statSync(filePath).size > MAX_HASH_BYTES) throw new ZipError('too-large', 'File too large to check');
       return hashFile(filePath);
     }));
+  }
+
+  function checkSingleFile(entry, filePath) {
+    const member = entry.members[0];
+    const md5Result = fileMd5(filePath);
     return { members: [{ name: member.name, note: member.note, status: memberStatus(member, md5Result), foundAs: null }], hints: [] };
   }
 
@@ -96,6 +113,7 @@ function createBiosChecker({ gamesDir, manifest }) {
     }
     const files = listing.filter((member) => !member.directory);
     const byName = new Map(files.map((member) => [member.baseName, member]));
+    const found = new Map(); // member name → its ZIP member
     const hashOf = (zipMember) => cached(filePath, `md5:${zipMember.name}`,
       () => safeHash(() => hashZipMember(filePath, zipMember, { maxBytes: MAX_HASH_BYTES })));
 
@@ -105,6 +123,7 @@ function createBiosChecker({ gamesDir, manifest }) {
       const exact = names.map((name) => byName.get(name)).find(Boolean);
       if (exact) {
         used.add(exact);
+        found.set(member.name, exact);
         return { name: member.name, note: member.note, status: memberStatus(member, hashOf(exact)), foundAs: exact.baseName === member.name ? null : exact.baseName };
       }
       const lower = names.map((name) => name.toLowerCase());
@@ -113,26 +132,130 @@ function createBiosChecker({ gamesDir, manifest }) {
       return { name: member.name, note: member.note, status: 'missing', foundAs: null, caseVariant: caseVariant?.baseName || null };
     });
 
+    // The members found are the ZIP's; what is missing is looked for by
+    // assembleZip (other capitals, other names, loose files).
+    return { members, hints: [], zip: { filePath, displayName, files, used, found, hashOf } };
+  }
+
+  // Files a BIOS may come from besides its own name: loose in games/bios/
+  // and one folder below. In games/bios/ itself a manifest file name (a ZIP,
+  // a one-file BIOS) is that BIOS, not a source of another one.
+  function biosPool(biosEntries) {
+    const manifestNames = new Set(manifest.files.map((entry) => entry.file.toLowerCase()));
+    const pool = [];
+    for (const dirent of biosEntries) {
+      if (dirent.isFile()) {
+        if (!manifestNames.has(dirent.name.toLowerCase())) {
+          pool.push({ name: dirent.name, filePath: path.join(biosDir, dirent.name), where: 'games/bios/' });
+        }
+      } else if (dirent.isDirectory()) {
+        for (const inner of plainEntries(path.join(biosDir, dirent.name))) {
+          if (inner.isFile()) pool.push({ name: inner.name, filePath: path.join(biosDir, dirent.name, inner.name), where: `games/bios/${dirent.name}/` });
+        }
+      }
+    }
+    return pool;
+  }
+
+  // A source of a pack entry: a ZIP member or a file, read when the pack is
+  // built.
+  function zipSource(zip, zipMember) {
+    return { path: zip.filePath, read: () => readZipMember(zip.filePath, zipMember, { maxBytes: MAX_PACK_BYTES }) };
+  }
+
+  function fileSource(filePath) {
+    return { path: filePath, read: () => fs.readFileSync(filePath) };
+  }
+
+  // Completes a ZIP BIOS (inspected: checkZip's result, or every member
+  // missing when there is no ZIP) from the pool. Returns its hints and, when
+  // anything came from outside the ZIP under its own name, the pack's plan.
+  function assembleZip(entry, inspected, pool) {
+    const zip = inspected.zip || null;
     const hints = [];
-    for (const member of members) {
-      if (member.caseVariant) {
-        hints.push(`${displayName} contains "${member.caseVariant}"; the emulator looks for "${member.name}" (capitals matter) — rename it inside the archive.`);
+    const sources = new Map();
+    for (const [name, zipMember] of zip?.found || []) sources.set(name, zipSource(zip, zipMember));
+    const usedFiles = new Set();
+    let assembled = !zip;
+    const take = (member, result, source, hint, foundAs) => {
+      Object.assign(result, { status: memberStatus(member, source.md5), foundAs, caseVariant: null });
+      sources.set(member.name, source);
+      hints.push(hint);
+      assembled = true;
+    };
+    const missing = () => inspected.members.filter((result) => result.status === 'missing');
+    const manifestMember = (name) => entry.members.find((candidate) => candidate.name === name);
+
+    for (const result of missing()) {
+      const member = manifestMember(result.name);
+      const lower = memberNames(member).map((name) => name.toLowerCase());
+      // Other capitals inside the ZIP.
+      const variant = zip?.files.find((file) => file.baseName === result.caseVariant);
+      if (variant) {
+        take(member, result, { ...zipSource(zip, variant), md5: zip.hashOf(variant) },
+          `${zip.displayName} contains "${variant.baseName}"; the emulator looks for "${member.name}" (capitals matter) — Lobby240p renames it when a game starts.`,
+          variant.baseName);
+        continue;
+      }
+      // A loose file or one in a folder, by name.
+      const loose = pool.find((file) => !usedFiles.has(file) && lower.includes(file.name.toLowerCase()));
+      if (loose) {
+        usedFiles.add(loose);
+        take(member, result, { ...fileSource(loose.filePath), md5: fileMd5(loose.filePath) },
+          `${loose.name} is ${loose.where === 'games/bios/' ? 'loose in games/bios/' : `in ${loose.where}`} — Lobby240p adds it to ${entry.file} when a game starts.`,
+          loose.where === 'games/bios/' ? null : `${loose.where}${loose.name}`);
       }
     }
-    // Unexpected members whose MD5 matches a known file that is otherwise
-    // missing: right BIOS, wrong name. (A second copy of a file that is
-    // already present under its expected name needs no hint.)
-    const missingNames = new Set(members.filter((member) => member.status === 'missing').map((member) => member.name));
-    for (const zipMember of files) {
-      if (used.has(zipMember)) continue;
-      const result = hashOf(zipMember);
-      if (!result.md5) continue;
-      const match = entry.members.find((member) => missingNames.has(member.name) && member.md5.includes(result.md5));
-      if (match) {
-        hints.push(`${displayName} contains "${zipMember.baseName}", which is ${match.name} under another name — rename it to "${match.name}".`);
+    // Right BIOS, wrong name: an unused ZIP member or a file with a known MD5.
+    for (const result of missing()) {
+      const member = manifestMember(result.name);
+      if (member.md5.length === 0) continue;
+      const zipMatch = zip?.files.find((file) => !zip.used.has(file) && member.md5.includes(zip.hashOf(file).md5));
+      if (zipMatch) {
+        zip.used.add(zipMatch);
+        take(member, result, { ...zipSource(zip, zipMatch), md5: zip.hashOf(zipMatch) },
+          `${zip.displayName} contains "${zipMatch.baseName}", which is ${member.name} under another name — Lobby240p uses it as ${member.name}.`,
+          zipMatch.baseName);
+        continue;
+      }
+      const fileMatch = pool.find((file) => !usedFiles.has(file) && member.md5.includes(fileMd5(file.filePath).md5));
+      if (fileMatch) {
+        usedFiles.add(fileMatch);
+        take(member, result, { ...fileSource(fileMatch.filePath), md5: fileMd5(fileMatch.filePath) },
+          `${fileMatch.where}${fileMatch.name} is ${member.name} under another name — Lobby240p adds it to ${entry.file} as ${member.name}.`,
+          `${fileMatch.where}${fileMatch.name}`);
       }
     }
-    return { members, hints };
+    const anyFound = inspected.members.some((result) => result.status !== 'missing');
+    if (!assembled || !anyFound) return { hints, plan: null };
+    // The pack: every member found, under its expected name, and the ZIP's
+    // other files as they are.
+    const entries = [...sources].map(([name, source]) => ({ name, path: source.path, read: source.read }));
+    // (checkZip's `used` holds the members found under their names or other
+    // capitals; the MD5 matches were added above.)
+    for (const file of zip?.files || []) {
+      if (!zip.used.has(file)) entries.push({ name: file.baseName, ...zipSource(zip, file) });
+    }
+    return { hints, plan: { kind: 'zip', entries } };
+  }
+
+  // A one-file BIOS that is not in games/bios/ under its name: one folder
+  // below, or under another name with its MD5.
+  function assembleFile(entry, pool) {
+    const member = entry.members[0];
+    const lower = memberNames(member).map((name) => name.toLowerCase());
+    const byName = pool.find((file) => file.where !== 'games/bios/' && lower.includes(file.name.toLowerCase()));
+    const byMd5 = byName || member.md5.length === 0 ? null
+      : pool.find((file) => member.md5.includes(fileMd5(file.filePath).md5));
+    const file = byName || byMd5;
+    if (!file) return null;
+    return {
+      members: [{ name: member.name, note: member.note, status: memberStatus(member, fileMd5(file.filePath)), foundAs: `${file.where}${file.name}` }],
+      hint: byName
+        ? `${file.name} is in ${file.where} — Lobby240p uses it from there.`
+        : `${file.where}${file.name} is ${member.name} under another name — Lobby240p uses it as ${member.name}.`,
+      plan: { kind: 'file', entries: [{ name: entry.file, ...fileSource(file.filePath) }] },
+    };
   }
 
   function systemStatus(entry, fileResult, needs) {
@@ -199,11 +322,8 @@ function createBiosChecker({ gamesDir, manifest }) {
       const lower = dirent.name.toLowerCase();
       if (dirent.isFile()) {
         if (manifestNames.has(lower)) continue;
-        const owner = memberOwner.get(lower);
-        if (owner) {
-          hints.push({ file: owner.entry.file, message: `${dirent.name} is loose in games/bios/ — put it inside ${owner.entry.file}.` });
-          continue;
-        }
+        // A loose member is used by the assembly, which says so.
+        if (memberOwner.has(lower)) continue;
         const withoutLast = lower.replace(/\.[^.]+$/, '');
         const extension = lower.slice(withoutLast.length);
         if (manifestNames.has(withoutLast)) {
@@ -215,14 +335,8 @@ function createBiosChecker({ gamesDir, manifest }) {
           const entry = manifestNames.get(`${withoutLast}.zip`);
           hints.push({ file: entry.file, message: `${dirent.name} is not a ZIP — EmulatorJS needs ${entry.file}; repack it as a ZIP.` });
         }
-      } else if (dirent.isDirectory()) {
-        for (const inner of plainEntries(path.join(biosDir, dirent.name))) {
-          const entry = manifestNames.get(inner.name.toLowerCase());
-          if (inner.isFile() && entry && !results.get(entry.file)?.present) {
-            hints.push({ file: entry.file, message: `${inner.name} is in games/bios/${dirent.name}/ — move it to games/bios/.` });
-          }
-        }
       }
+      // Files in a folder of games/bios/ are used by the assembly.
     }
 
     for (const system of plainEntries(romsDir).filter((dirent) => dirent.isDirectory())) {
@@ -238,8 +352,10 @@ function createBiosChecker({ gamesDir, manifest }) {
 
   function check() {
     const biosEntries = plainEntries(biosDir);
+    const pool = biosPool(biosEntries);
     const results = new Map();
     const hints = [];
+    plans.clear();
     const files = manifest.files.map((entry) => {
       const exact = biosEntries.find((dirent) => dirent.isFile() && dirent.name === entry.file);
       const variant = exact ? null : biosEntries.find((dirent) => dirent.isFile() && dirent.name.toLowerCase() === entry.file.toLowerCase());
@@ -248,18 +364,46 @@ function createBiosChecker({ gamesDir, manifest }) {
       if (found) {
         const filePath = path.join(biosDir, found.name);
         const inspected = entry.kind === 'zip' ? checkZip(entry, filePath, found.name) : checkSingleFile(entry, filePath);
+        if (entry.kind === 'zip' && !inspected.unreadable) {
+          const assembly = assembleZip(entry, inspected, pool);
+          for (const message of assembly.hints) hints.push({ file: entry.file, message });
+          if (assembly.plan) plans.set(entry.file, assembly.plan);
+        }
         Object.assign(result, inspected);
         for (const message of inspected.hints) hints.push({ file: entry.file, message });
         delete result.hints;
+        delete result.zip;
         if (variant) {
           hints.push({ file: entry.file, message: `Found "${variant.name}"; EmulatorJS asks for "${entry.file}" — rename it (capitals matter on most systems).` });
         }
+      } else if (entry.kind === 'zip') {
+        const inspected = { members: entry.members.map((member) => ({ name: member.name, note: member.note, status: 'missing', foundAs: null })) };
+        const assembly = assembleZip(entry, inspected, pool);
+        result.members = inspected.members;
+        for (const message of assembly.hints) hints.push({ file: entry.file, message });
+        if (assembly.plan) {
+          plans.set(entry.file, assembly.plan);
+          result.present = true;
+        }
       } else {
-        result.members = entry.members.map((member) => ({ name: member.name, note: member.note, status: 'missing', foundAs: null }));
+        const assembly = assembleFile(entry, pool);
+        if (assembly) {
+          result.members = assembly.members;
+          result.present = true;
+          hints.push({ file: entry.file, message: assembly.hint });
+          plans.set(entry.file, assembly.plan);
+        } else {
+          result.members = entry.members.map((member) => ({ name: member.name, note: member.note, status: 'missing', foundAs: null }));
+        }
       }
-      result.systems = Object.fromEntries(Object.entries(entry.systems).map(([systemId, rule]) => [
-        systemId, { required: rule.required, ...systemStatus(entry, result, rule.needs || []) },
-      ]));
+      // An assembled BIOS is served from /api/bios/pack/<file>.
+      result.assembled = plans.has(entry.file);
+      result.packUrl = result.assembled ? `/api/bios/pack/${encodeURIComponent(entry.file)}` : null;
+      result.systems = Object.fromEntries(Object.entries(entry.systems).map(([systemId, rule]) => {
+        const status = systemStatus(entry, result, rule.needs || []);
+        if (result.assembled) status.notes.unshift('assembled by Lobby240p from the files in games/bios/');
+        return [systemId, { required: rule.required, ...status }];
+      }));
       results.set(entry.file, result);
       return result;
     });
@@ -274,7 +418,37 @@ function createBiosChecker({ gamesDir, manifest }) {
     return { verified: manifest.verified, files, systems, hints };
   }
 
-  return Object.freeze({ check });
+  // The bytes of an assembled BIOS (a ZIP built in memory, or the file found
+  // in a folder or under another name), or null when the file needs no
+  // assembly. A pack is kept until one of its sources changes.
+  function pack(fileName) {
+    check();
+    const plan = plans.get(fileName);
+    if (!plan) return null;
+    const stamp = plan.entries.map((source) => {
+      const stats = fs.statSync(source.path);
+      return `${source.name}:${source.path}:${stats.size}:${stats.mtimeMs}`;
+    }).join('\n');
+    const kept = packs.get(fileName);
+    if (kept?.stamp === stamp) return kept.data;
+    let data;
+    if (plan.kind === 'file') {
+      data = plan.entries[0].read();
+    } else {
+      let total = 0;
+      const entries = plan.entries.map((source) => {
+        const content = source.read();
+        total += content.length;
+        if (total > MAX_PACK_BYTES) throw new ZipError('too-large', 'BIOS pack too large');
+        return { name: source.name, data: content };
+      });
+      data = createStoredZip(entries);
+    }
+    packs.set(fileName, { stamp, data });
+    return data;
+  }
+
+  return Object.freeze({ check, pack });
 }
 
 module.exports = { MAX_HASH_BYTES, loadBiosManifest, createBiosChecker };

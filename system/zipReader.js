@@ -112,8 +112,8 @@ function listZip(filePath) {
   }
 }
 
-// MD5 (hex) of one member's uncompressed bytes.
-function hashZipMember(filePath, member, { maxBytes = Infinity } = {}) {
+// One member's uncompressed bytes (checked against its size and CRC).
+function readZipMember(filePath, member, { maxBytes = Infinity } = {}) {
   if (member.encrypted) throw new ZipError('unsupported', 'Encrypted member');
   if (member.method !== METHOD_STORED && member.method !== METHOD_DEFLATE) {
     throw new ZipError('unsupported', `Compression method ${member.method}`);
@@ -140,14 +140,19 @@ function hashZipMember(filePath, member, { maxBytes = Infinity } = {}) {
     if (zlib.crc32 && zlib.crc32(data) >>> 0 !== member.crc32 >>> 0) {
       throw new ZipError('corrupt', 'Member CRC mismatch');
     }
-    return crypto.createHash('md5').update(data).digest('hex');
+    return data;
   } finally {
     fs.closeSync(fd);
   }
+}
+
+// MD5 (hex) of one member's uncompressed bytes.
+function hashZipMember(filePath, member, options = {}) {
+  return crypto.createHash('md5').update(readZipMember(filePath, member, options)).digest('hex');
 }
 
 function hashFile(filePath) {
   return crypto.createHash('md5').update(fs.readFileSync(filePath)).digest('hex');
 }
 
-module.exports = { ZipError, listZip, hashZipMember, hashFile };
+module.exports = { ZipError, listZip, readZipMember, hashZipMember, hashFile };

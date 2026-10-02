@@ -140,7 +140,7 @@ merged when 7.4a–d are done and tested (with the user's OK).
 
 **Steps:**
 
-- [ ] **7.4a BIOS from loose files.** EmulatorJS takes one BIOS URL per
+- [x] **7.4a BIOS from loose files.** EmulatorJS takes one BIOS URL per
   game, so a system that needs several files needs a ZIP (`psx.zip`,
   `nds.zip` …). The server builds that ZIP **in memory** from what
   `games/bios/` holds and serves it (e.g. `/api/bios/pack/psx.zip`);
@@ -151,8 +151,11 @@ merged when 7.4a–d are done and tested (with the user's OK).
   from loose files. A one-file BIOS with the right MD5 and another name is
   served under the expected name. A small stored-ZIP writer (no
   dependency), cached until a source file's size or time changes. The
-  badge and LIBRARY HEALTH say what was assembled. To verify: EmulatorJS
-  opens the stored ZIP (a real PSX and NDS BIOS in the browser).
+  badge and LIBRARY HEALTH say what was assembled. Verified 2026-10-02:
+  EmulatorJS 4.2.3 opened an assembled `snes.zip` (a SNES game started
+  with its members in EmulatorJS's file system); NDS and PSX were not run
+  (no melonDS in the local runtime; no PSX game at hand) and go to the
+  maintainer's test.
 - [ ] **7.4b The demo library.** The 8 demo gamelists leave
   `games/roms/` (a tracked demo gamelist hides a user's own ROMs of that
   system today) and `games/` becomes wholly the user's.

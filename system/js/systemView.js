@@ -440,6 +440,7 @@ function startBiosCheck(systemId) {
   state.biosSystemId = systemId;
   state.biosStatus = info.bios ? 'checking' : 'not-needed';
   state.biosFileName = null;
+  state.biosUrl = null;
   hideStatus('bios');
   el.biosBadge.hidden = true;
   el.biosBadge.title = '';
@@ -460,6 +461,7 @@ function clearBiosCheck() {
   state.biosSystemId = null;
   state.biosStatus = 'unknown';
   state.biosFileName = null;
+  state.biosUrl = null;
   el.biosBadge.hidden = true;
 }
 
@@ -514,6 +516,10 @@ async function checkBiosAvailability(systemId, info, generation) {
 function applyBiosResult(systemId, info, { available, checkFailed, result }) {
   state.biosStatus = available ? 'present' : 'absent';
   state.biosFileName = available ? (result.file.caseVariant || result.file.file) : null;
+  // An assembled BIOS (loose files, a folder, other names) comes from the
+  // server's pack; any other from games/bios/ as it is.
+  state.biosUrl = !available ? null
+    : result.file.packUrl || `/games/bios/${state.biosFileName}`;
   const status = checkFailed ? 'failed' : result.system.status;
   const notes = checkFailed ? [] : [...(result.system.notes || []), ...(result.hints || []).map((hint) => hint.message)];
   let text = null;

@@ -54,7 +54,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── pathSafety.js            path containment and symlink checks
 │   ├── romPolicy.js             fallback scan: which files are games
 │   ├── saveStore.js             save states and save files
-│   ├── biosCheck.js, zipReader.js           BIOS verification
+│   ├── biosCheck.js, zipReader.js,          BIOS verification and assembly
+│   │   zipWriter.js
 │   ├── runtimeInventory.js, runtimeInstaller.js   EmulatorJS installs
 │   ├── frameInstaller.js        console frame picture pack
 │   ├── index.html               the launcher page

@@ -76,6 +76,7 @@ default browser once the server listens.
 |---|---|
 | `GET /api/systems` | Every folder in `games/roms/`: `[{ id, hasGamelist, hasGames }]`. `hasGames` is true with a `gamelist.xml` or when the fallback scan finds at least one game file. |
 | `GET /api/scan-folder?system=<id>` | The fallback game list of a folder without a usable gamelist. Scans up to 4 levels deep, skips folders named `media`, classifies files with `romPolicy.js` and matches media by base name in `media/images/` and `media/videos/`. Returns `{ games: [{ name, romPath, image, video, desc, rating, releaseDate, developer, publisher, genre, players }], diagnostics: { filesClassified, ignoredFiles, unsupportedFiles, ignoredByReason } }`, sorted by name. 400 for an invalid id, 403 for a symlinked folder, 404 when missing. |
+| `GET /api/bios/pack/<file>` (and `HEAD`) | An assembled BIOS ([bios.md](bios.md#assembly-from-loose-files)), built in memory from `games/bios/`: a ZIP or a one-file BIOS under its expected name. 404 when the file needs no assembly or is not a BIOS of the manifest. |
 | `POST /api/exists` | Body `{ paths: [raw path, …] }` (at most 2 000 paths, 1 MB). Returns `{ [path]: true/false }`. Only paths under `/games/` can be true; hidden segments and symlinks are false. Each folder's symlink and containment check runs once per request, then a file costs one `lstat` (40,000 ROMs of one folder: 0.8 s, was 2.6 s). Used to drop gamelist entries whose file is missing and to check media. |
 
 ### Settings and library state

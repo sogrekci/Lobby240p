@@ -1,7 +1,8 @@
 # BIOS
 
 **Covers:** `system/data/bios.json`, `system/biosCheck.js`,
-`system/zipReader.js`, `GET /api/bios`, the BIOS badge in
+`system/zipReader.js`, `system/zipWriter.js`, `GET /api/bios`,
+`GET /api/bios/pack/<file>`, the BIOS badge in
 `system/js/systemView.js`, the BIOS section of Library Health
 (`system/js/libraryHealth.js`, `system/js/libraryDiagnostics.js`).
 **Related:** [library.md](library.md), [server-and-api.md](server-and-api.md).
@@ -11,8 +12,10 @@
 Some systems need the original console's firmware to run (PlayStation,
 Sega CD, 3DO, Lynx, Famicom Disk System, Nintendo DS…); for others it is
 optional. Lobby240p cannot ship BIOS files (they are copyrighted). The user
-puts them, flat, in `games/bios/`, under the name EmulatorJS expects: one
-file per system, often a ZIP holding several files.
+puts them in `games/bios/`. EmulatorJS takes one file per system, often a
+ZIP holding several files; the user may provide that ZIP, or just the
+files: loose, in a folder (`games/bios/psx/`) or under other names, and
+Lobby240p assembles the ZIP (see [Assembly](#assembly-from-loose-files)).
 
 At PLAY, the launcher passes the system's BIOS to EmulatorJS
 (`EJS_biosUrl`) only when the file exists and is readable. It never sends a
@@ -94,11 +97,11 @@ members and hashes them; it never writes.
 - Hashing is capped at 64 MB per file. Results are cached per file until
   its size or modification time changes.
 
-**Hints** point at common mistakes: a member loose in `games/bios/` instead
-of inside its ZIP, a BIOS in a subfolder or in a ROM folder, a double
-extension (`psx.zip.zip`), another archive type where a ZIP is expected
-(`psx.7z`, `.rar`, `.tar`, `.gz`), a member under another name that has
-the right MD5, capitals.
+**Hints** explain what was used and point at common mistakes: a member
+loose, in a folder, under other capitals or another name (used by the
+assembly, below), a BIOS in a ROM folder, a double extension
+(`psx.zip.zip`), another archive type where a ZIP is expected (`psx.7z`,
+`.rar`, `.tar`, `.gz`), capitals in a whole file's name.
 
 ### The ZIP reader
 
@@ -106,6 +109,42 @@ the right MD5, capitals.
 the central directory, supports stored and deflate members, checks CRC and
 size, and refuses ZIP64, encryption and other compression methods
 (reported as unreadable).
+
+## Assembly from loose files
+
+Since Phase 7.4a a BIOS does not have to be in its expected form. For a
+ZIP BIOS, every member that its ZIP lacks (or all of them, without a ZIP)
+is looked for, in this order:
+
+1. inside the ZIP under other capitals (`SCPH5501.BIN`);
+2. loose in `games/bios/` or in a folder one level below
+   (`games/bios/psx/`, `games/bios/ds-files/`), by its name or an alias,
+   in any capitals;
+3. by MD5: an unused member of the ZIP, or any file in `games/bios/` or a
+   folder, whose MD5 is one of the member's known values
+   (`Japan BIOS v3.0.bin` → `scph5500.bin`).
+
+A one-file BIOS (`bios_MD.bin`, `lynxboot.img`) that is not in
+`games/bios/` under its name is found in a folder by name, or anywhere in
+`games/bios/` by MD5.
+
+- A BIOS completed this way is **assembled**: the report marks it
+  (`assembled`, `packUrl`), its systems carry the note "assembled by
+  Lobby240p", and each source has a hint ("bios7.bin is loose in
+  games/bios/ — Lobby240p adds it to nds.zip when a game starts").
+- The launcher then passes `packUrl` (`/api/bios/pack/nds.zip`) instead of
+  `/games/bios/…`. The server builds the file **in memory**
+  (`biosChecker.pack`): a stored ZIP (`zipWriter.js`, no dependency, its
+  own CRC32 for Node 18) with every member found under its expected name
+  plus the original ZIP's other files as they are; a one-file BIOS is its
+  source's bytes. A pack is kept until a source's size or time changes.
+  **Nothing is written**: `games/` stays read-only.
+- A complete ZIP is used as it is (no pack); so is a whole file whose name
+  differs only in capitals.
+- Verified 2026-10-02 in the browser with EmulatorJS 4.2.3: a SNES game
+  with `snes.zip` assembled from a folder started, and `BS-X.bin` and
+  `STBIOS.bin` were in EmulatorJS's file system. EmulatorJS asks for the
+  pack with `HEAD` before `GET`; both are answered.
 
 ## Where the results appear
 

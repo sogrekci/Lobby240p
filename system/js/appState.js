@@ -28,6 +28,7 @@ const state = {
   biosResults: {}, // systemId -> BIOS check result, for the current card visit
   biosStatus: 'unknown', // unknown/checking/present/absent/not-needed
   biosFileName: null, // the BIOS file's real name in games/bios/ when present
+  biosUrl: null, // what EmulatorJS gets: the file, or the pack assembled by the server
   initializationGeneration: 0,
   initializing: false,
   statusGeneration: 0,

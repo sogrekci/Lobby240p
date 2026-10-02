@@ -409,7 +409,7 @@ function renderGameInfo(menu) {
   const bios = !info.bios
     ? 'BIOS NOT NEEDED'
     : state.biosSystemId === systemId && state.biosStatus === 'present'
-      ? `BIOS ${state.biosFileName || info.bios.file}`
+      ? `BIOS ${state.biosFileName || info.bios.file}${state.biosUrl?.startsWith('/api/bios/pack/') ? ' (ASSEMBLED FROM games/bios/)' : ''}`
       : `BIOS ${info.bios.file}: ${state.biosStatus === 'checking' ? 'CHECKING' : 'MISSING'}`;
   appendDiagnosticSection(root, 'EMULATION', runtime ? [
     `CORE ${core || info.core} · EMULATORJS ${runtime.version} (${runtime.runtime === 'local' ? 'INSTALLED RUNTIME' : 'CDN'})`,

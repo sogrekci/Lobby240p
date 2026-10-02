@@ -250,7 +250,7 @@ test('a complete, partial, wrong-hash and incomplete library is classified per s
   }
 });
 
-test('hints explain loose files, wrong folders, extensions, case and renamed members', () => {
+test('hints explain loose files, folders, extensions, case and renamed members, which are used (7.4a)', () => {
   const lib = makeLibrary({
     'bios/scph5502.bin': DATA.eu,
     'bios/NDS.ZIP': createZip([{ name: 'bios7.bin', data: DATA.bios7 }, { name: 'bios9.bin', data: DATA.bios9 }, { name: 'firmware.bin', data: DATA.firmware }]),
@@ -268,16 +268,19 @@ test('hints explain loose files, wrong folders, extensions, case and renamed mem
     const report = createBiosChecker({ gamesDir: lib.games, manifest: MANIFEST }).check();
     const messages = report.hints.map((hint) => hint.message);
     const has = (pattern) => assert.ok(messages.some((message) => pattern.test(message)), `${pattern} in\n${messages.join('\n')}`);
-    has(/scph5502\.bin is loose in games\/bios\/ — put it inside psx\.zip/);
-    has(/psx\.zip contains "SCPH5501\.BIN"; the emulator looks for "scph5501\.bin"/);
-    has(/psx\.zip contains "japan\.bin", which is scph5500\.bin under another name/);
+    has(/scph5502\.bin is loose in games\/bios\/ — Lobby240p adds it to psx\.zip when a game starts/);
+    has(/psx\.zip contains "SCPH5501\.BIN"; the emulator looks for "scph5501\.bin" \(capitals matter\) — Lobby240p renames it/);
+    has(/psx\.zip contains "japan\.bin", which is scph5500\.bin under another name — Lobby240p uses it as scph5500\.bin/);
     has(/Found "NDS\.ZIP"; EmulatorJS asks for "nds\.zip"/);
     has(/amiga\.zip\.zip has a double extension — rename it to amiga\.zip/);
     has(/nes\.7z is not a ZIP/);
-    has(/lynxboot\.img is in games\/bios\/old\/ — move it to games\/bios\//);
+    has(/lynxboot\.img is in games\/bios\/old\/ — Lobby240p uses it from there/);
     // psx.zip exists in games/bios, so the copy under roms is not the problem.
     assert.ok(!messages.some((message) => message.includes('games/roms/psx/')));
-    assert.equal(report.systems.psx.status, 'incomplete', 'wrong names do not count');
+    // Other capitals, another name and a loose file complete psx.zip.
+    assert.equal(report.systems.psx.status, 'present');
+    assert.equal(report.files.find((file) => file.file === 'psx.zip').assembled, true);
+    assert.equal(report.systems.lynx.status, 'present', 'from the folder');
     assert.equal(report.systems.nds.status, 'present', 'a case variant of the file is still checked');
     assert.equal(report.files.find((file) => file.file === 'nds.zip').caseVariant, 'NDS.ZIP');
   } finally {
@@ -342,10 +345,12 @@ test('/api/bios reports the library read-only, per system on request', async () 
     const { full, psx, unknown, postStatus } = JSON.parse(result.stdout.trim().split('\n').pop());
     assert.equal(full.verified, '2026-09-22');
     assert.equal(full.systems.lynx.status, 'unknown-version');
-    assert.equal(full.systems.psx.status, 'missing');
+    // A loose scph5501.bin (of an unknown version) is packed into psx.zip.
+    assert.equal(full.systems.psx.status, 'partial');
     assert.equal(psx.system.file, 'psx.zip');
     assert.equal(psx.file.file, 'psx.zip');
-    assert.ok(psx.hints.some((hint) => /scph5501\.bin is loose/.test(hint.message)));
+    assert.equal(psx.file.packUrl, '/api/bios/pack/psx.zip');
+    assert.ok(psx.hints.some((hint) => /scph5501\.bin is loose in games\/bios\/ — Lobby240p adds it to psx\.zip/.test(hint.message)));
     assert.deepEqual([unknown.system, unknown.file, unknown.hints], [null, null, []]);
     assert.equal(postStatus, 405);
   } finally {
@@ -369,6 +374,139 @@ test('one Kickstart is enough, and an unknown extra file is a note, not a warnin
     assert.deepEqual(report.systems.amiga.notes, []);
     assert.equal(report.systems.psx.status, 'present', 'all region files are fine');
     assert.deepEqual(report.systems.psx.notes, ['unknown version: scph1001.bin (not needed)']);
+  } finally {
+    lib.cleanup();
+  }
+});
+
+// ---------- Phase 7.4a: BIOS assembled from loose files ----------
+
+const { createStoredZip, crc32 } = require('../system/zipWriter');
+const { readZipMember } = require('../system/zipReader');
+
+function zipContents(buffer) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lobby240p-pack-')), 'pack.zip');
+  fs.writeFileSync(file, buffer);
+  const members = listZip(file).filter((member) => !member.directory);
+  const contents = Object.fromEntries(members.map((member) => [member.name, readZipMember(file, member).toString()]));
+  fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  return contents;
+}
+
+test('the ZIP writer makes stored archives the reader (and its CRC) accepts', () => {
+  const data = Buffer.from('hello bios');
+  if (zlib.crc32) assert.equal(crc32(data), zlib.crc32(data) >>> 0);
+  assert.equal(crc32(Buffer.alloc(0)), 0);
+  const zip = createStoredZip([{ name: 'a.bin', data }, { name: 'ü.rom', data: Buffer.from('second') }]);
+  assert.deepEqual(zipContents(zip), { 'a.bin': 'hello bios', 'ü.rom': 'second' });
+});
+
+test('loose files, a folder and MD5-identified names make psx.zip and nds.zip without writing anything', () => {
+  const lib = makeLibrary({
+    'bios/SCPH5501.bin': DATA.us, // other capitals, loose
+    'bios/psx/scph5502.bin': DATA.eu, // in a folder
+    'bios/Japan BIOS v3.0.bin': DATA.jp, // another name, known MD5
+    'bios/nds/bios7.bin': DATA.bios7,
+    'bios/nds/bios9.bin': DATA.bios9,
+    'bios/nds/firmware.bin': DATA.firmware,
+    'bios/notes.txt': 'not a BIOS',
+  });
+  const before = snapshot(lib.root);
+  try {
+    const checker = createBiosChecker({ gamesDir: lib.games, manifest: MANIFEST });
+    const report = checker.check();
+    assert.equal(report.systems.psx.status, 'present');
+    assert.equal(report.systems.nds.status, 'present');
+    const psx = report.files.find((file) => file.file === 'psx.zip');
+    assert.equal(psx.present, true);
+    assert.equal(psx.assembled, true);
+    assert.equal(psx.packUrl, '/api/bios/pack/psx.zip');
+    assert.match(report.systems.psx.notes[0], /assembled by Lobby240p/);
+    assert.ok(report.hints.some((hint) => /games\/bios\/Japan BIOS v3\.0\.bin is scph5500\.bin under another name — Lobby240p adds it to psx\.zip as scph5500\.bin/.test(hint.message)));
+    assert.deepEqual(zipContents(checker.pack('psx.zip')), {
+      'scph5500.bin': 'japan bios', 'scph5501.bin': 'usa bios', 'scph5502.bin': 'europe bios',
+    });
+    assert.deepEqual(zipContents(checker.pack('nds.zip')), { 'bios7.bin': 'arm7', 'bios9.bin': 'arm9', 'firmware.bin': 'firmware' });
+    assert.equal(checker.pack('nes.zip'), null, 'nothing to assemble');
+    assert.deepEqual(snapshot(lib.root), before, 'games/ is never written');
+  } finally {
+    lib.cleanup();
+  }
+});
+
+test('a complete ZIP is used as it is; an incomplete one is completed and keeps its other files', () => {
+  const lib = makeLibrary({ 'bios/scph5502.bin': DATA.eu });
+  fs.writeFileSync(path.join(lib.games, 'bios', 'nds.zip'), createZip([
+    { name: 'bios7.bin', data: DATA.bios7 }, { name: 'bios9.bin', data: DATA.bios9 }, { name: 'firmware.bin', data: DATA.firmware },
+  ]));
+  fs.writeFileSync(path.join(lib.games, 'bios', 'psx.zip'), createZip([
+    { name: 'scph5500.bin', data: DATA.jp }, { name: 'scph5501.bin', data: DATA.us }, { name: 'readme.txt', data: Buffer.from('mine') },
+  ]));
+  try {
+    const checker = createBiosChecker({ gamesDir: lib.games, manifest: MANIFEST });
+    const report = checker.check();
+    assert.equal(report.files.find((file) => file.file === 'nds.zip').assembled, false);
+    assert.equal(report.files.find((file) => file.file === 'nds.zip').packUrl, null);
+    assert.equal(checker.pack('nds.zip'), null, 'served as it is from games/bios/');
+    assert.equal(report.systems.psx.status, 'present');
+    assert.deepEqual(zipContents(checker.pack('psx.zip')), {
+      'scph5500.bin': 'japan bios', 'scph5501.bin': 'usa bios', 'scph5502.bin': 'europe bios', 'readme.txt': 'mine',
+    });
+  } finally {
+    lib.cleanup();
+  }
+});
+
+test('a one-file BIOS in a folder or under another name is served under its own name; packs follow changes', () => {
+  const lib = makeLibrary({ 'bios/handheld/LYNX.IMG': DATA.lynx });
+  try {
+    const checker = createBiosChecker({ gamesDir: lib.games, manifest: MANIFEST });
+    let report = checker.check();
+    const lynx = report.files.find((file) => file.file === 'lynxboot.img');
+    assert.equal(report.systems.lynx.status, 'present');
+    assert.equal(lynx.packUrl, '/api/bios/pack/lynxboot.img');
+    assert.equal(lynx.members[0].foundAs, 'games/bios/handheld/LYNX.IMG');
+    assert.equal(checker.pack('lynxboot.img').toString(), 'lynx boot');
+
+    // A loose member that changes: the next pack has the new bytes.
+    fs.writeFileSync(path.join(lib.games, 'bios', 'bios7.bin'), DATA.bios7);
+    assert.deepEqual(zipContents(checker.pack('nds.zip')), { 'bios7.bin': 'arm7' });
+    fs.writeFileSync(path.join(lib.games, 'bios', 'bios7.bin'), 'arm7 v2');
+    const future = new Date(Date.now() + 5000);
+    fs.utimesSync(path.join(lib.games, 'bios', 'bios7.bin'), future, future);
+    assert.deepEqual(zipContents(checker.pack('nds.zip')), { 'bios7.bin': 'arm7 v2' });
+    report = checker.check();
+    assert.equal(report.systems.nds.status, 'incomplete', 'bios9 and firmware still missing');
+  } finally {
+    lib.cleanup();
+  }
+});
+
+test('/api/bios/pack serves an assembled BIOS and nothing else', async () => {
+  const lib = makeLibrary({ 'bios/scph5501.bin': 'x', 'bios/lynxboot.img': 'y' });
+  const { spawnSync } = require('node:child_process');
+  const script = `
+    const { server, HOST } = require(${JSON.stringify(path.resolve(__dirname, '..', 'system', 'server.js'))});
+    server.listen(0, HOST, async () => {
+      const base = 'http://' + HOST + ':' + server.address().port;
+      const pack = await fetch(base + '/api/bios/pack/psx.zip');
+      const bytes = Buffer.from(await pack.arrayBuffer());
+      const asIs = await fetch(base + '/api/bios/pack/lynxboot.img');
+      const unknown = await fetch(base + '/api/bios/pack/..%2Fsecret.zip');
+      const post = await fetch(base + '/api/bios/pack/psx.zip', { method: 'POST' });
+      const head = await fetch(base + '/api/bios/pack/psx.zip', { method: 'HEAD' });
+      console.log(JSON.stringify({ status: pack.status, type: pack.headers.get('content-type'), magic: bytes.subarray(0, 2).toString(), asIs: asIs.status, unknown: unknown.status, post: post.status,
+        head: [head.status, Number(head.headers.get('content-length')) === bytes.length] }));
+      server.close();
+    });`;
+  try {
+    const result = spawnSync(process.execPath, ['-e', script], {
+      env: { ...process.env, LOBBY240P_TEST_ARCHIVE_ROOT: lib.root }, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const out = JSON.parse(result.stdout.trim().split('\n').pop());
+    // EmulatorJS asks with HEAD before GET (seen in the browser, 2026-10-02).
+    assert.deepEqual(out, { status: 200, type: 'application/zip', magic: 'PK', asIs: 404, unknown: 404, post: 405, head: [200, true] });
   } finally {
     lib.cleanup();
   }

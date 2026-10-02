@@ -799,6 +799,10 @@ never confused with user content. Do **not** delete `games/roms/` itself.
   fallback.
 - **"Settings lines were ignored":** open LIBRARY HEALTH → SETTINGS for the
   line numbers, then fix or delete those lines in `settings/lobby240p.conf`.
+- **A BIOS as loose files:** put them in `games/bios/` (or a folder in it,
+  e.g. `games/bios/psx/`) under any name; Lobby240p recognises them by name
+  or checksum and builds the ZIP EmulatorJS needs when a game starts
+  (LIBRARY HEALTH lists what it used).
 - **"Library state file is damaged":** fix or remove
   `settings/library-state.json` (a backup from EXPORT LIBRARY DATA can be
   imported again); until then changes are kept in the browser.

@@ -940,6 +940,27 @@ function putCollections(req, res) {
 
 // ---------- BIOS verification (biosCheck.js, read-only) ----------
 
+// An assembled BIOS (Phase 7.4a): built in memory from the files in
+// games/bios/ (biosCheck.js pack); 404 when the file needs no assembly (it
+// is served as it is from /games/bios/) or is not a BIOS of the manifest.
+// EmulatorJS asks with HEAD first (for the size), then GET.
+function getBiosPack(req, res, fileName) {
+  let data;
+  try {
+    data = biosChecker.pack(fileName);
+  } catch (error) {
+    console.error('BIOS pack error:', error);
+    return sendJson(res, 500, { error: 'BIOS could not be assembled' });
+  }
+  if (!data) return sendJson(res, 404, { error: 'no assembled BIOS of that name' });
+  res.writeHead(200, {
+    'Content-Type': fileName.toLowerCase().endsWith('.zip') ? 'application/zip' : 'application/octet-stream',
+    'Content-Length': data.length,
+    'Cache-Control': 'no-store',
+  });
+  res.end(req.method === 'HEAD' ? undefined : data);
+}
+
 // Full report, or with ?system=<id> only that system, its BIOS file and the
 // hints about that file.
 function getBios(req, res) {
@@ -1161,6 +1182,17 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/bios') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getBios(req, res);
+    }
+
+    if (requestPath.startsWith('/api/bios/pack/')) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return methodNotAllowed(res, ['GET', 'HEAD']);
+      let fileName;
+      try {
+        fileName = decodeURIComponent(requestPath.slice('/api/bios/pack/'.length));
+      } catch (error) {
+        return sendJson(res, 400, { error: 'bad file name' });
+      }
+      return getBiosPack(req, res, fileName);
     }
 
     if (requestPath === '/api/saves' || requestPath.startsWith('/api/saves/')) {

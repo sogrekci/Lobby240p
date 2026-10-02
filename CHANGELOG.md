@@ -4,6 +4,9 @@
 
 ### Added
 
+- BIOS files may be loose in `games/bios/`, in a folder in it or under
+  other names: Lobby240p recognises them by name or MD5 and builds the ZIP
+  EmulatorJS needs in memory when a game starts (nothing is written).
 - Collection cards at the start of the system carousel: All Games,
   Favorites, Last Played (50 games), Most Played, Never Played and
   Forgotten. They are browsed like a console; each row names the game's

@@ -160,6 +160,9 @@ n/a.
 5g. Grid view: AUTO on a scraped and a scanned system, GRID and LIST,
    THIS SYSTEM, L1/R1 and PgUp/PgDn between systems, a long grid (a large
    library from `tools/large-library.js`, see maintenance.md).
+5h. BIOS from loose files: a system's ZIP replaced by its files loose, in
+   a folder and renamed; the game starts (an NDS and a PSX game), LIBRARY
+   HEALTH and the GAME MENU say "assembled"; nothing appears in games/.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
    frame and shader previews, LIBRARY HEALTH (H), export library data and

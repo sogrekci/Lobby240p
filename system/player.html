@@ -55,10 +55,43 @@
   .state-shot { width: 96px; height: 72px; flex: none; object-fit: contain; background: #000; border-radius: 3px; }
   .states-empty { margin: 18px 0; font-size: 9px; text-align: center; }
   .states-help { margin: 12px 0 0; font-size: 7px; line-height: 1.8; text-align: center; color: #cdb8e0; }
+  /* The demo library's games (Phase 7.4c): the preview video with the CRT
+     effect, or a test screen, instead of EmulatorJS (see player.js). */
+  #demo-screen { position: fixed; inset: 0; display: none; background: #000; overflow: hidden; }
+  #demo-screen.visible { display: block; }
+  #demo-media { position: absolute; inset: 0; }
+  #demo-media video, #demo-media canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #demo-test { position: absolute; inset: 0; display: none; flex-direction: column; }
+  #demo-screen.test #demo-test { display: flex; }
+  #demo-screen.test #demo-media { display: none; }
+  .demo-bars { flex: 2; display: flex; }
+  .demo-bars span { flex: 1; }
+  .demo-test-text {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vmin;
+    background: #101010; font-family: 'Press Start 2P', monospace; text-align: center; padding: 0 4vmin;
+  }
+  .demo-test-text strong { font-size: 6vmin; font-weight: normal; color: #fff; animation: blink 1s steps(1) infinite; }
+  .demo-test-text span { font-size: 2.6vmin; line-height: 1.6; color: #b9b9b9; }
+  #demo-label {
+    position: absolute; top: 4vmin; right: 4vmin; z-index: 2; padding: 1.2vmin 1.6vmin;
+    font: 2.4vmin 'Press Start 2P', monospace; color: #ffd166; letter-spacing: 1px;
+    background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 209, 102, 0.7); pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) { .demo-test-text strong { animation: none; } }
 </style>
 </head>
 <body>
   <div id="game"></div>
+  <div id="demo-screen" role="img" aria-label="Demo game">
+    <div id="demo-media" class="es-game-media-wrap"><video id="demo-video" loop playsinline preload="auto"></video></div>
+    <div id="demo-test" aria-hidden="true">
+      <div class="demo-bars">
+        <span style="background:#c0c0c0"></span><span style="background:#c0c000"></span><span style="background:#00c0c0"></span><span style="background:#00c000"></span><span style="background:#c000c0"></span><span style="background:#c00000"></span><span style="background:#0000c0"></span>
+      </div>
+      <div class="demo-test-text"><strong>INSERT CARTRIDGE</strong><span id="demo-test-name"></span></div>
+    </div>
+    <div id="demo-label">DEMO</div>
+  </div>
   <div id="press-start" role="button" tabindex="0" aria-label="Press start">
     <strong>PRESS START</strong>
     <span>CLICK OR PRESS ENTER TO BEGIN</span>

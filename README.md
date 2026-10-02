@@ -747,6 +747,10 @@ preview videos.
   random picture and video for each. A system with games of your own hides
   its demo, and LIBRARY HEALTH suggests removing the demo once you have
   games. Favorites, history, collections and STATISTICS work in the demo.
+- **PLAY** opens the player with its frame as for any game, but the TV
+  shows the game's preview video with the CRT effect and a DEMO label
+  (without a video, an INSERT CARTRIDGE test screen). The pause menu and
+  EXIT work as usual; there is nothing to save.
 - Nothing is downloaded and nothing is written to `games/`: the demo is
   written to `runtime/demo/` and served as `/games/demo/`.
 

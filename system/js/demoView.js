@@ -18,6 +18,12 @@ function isDemoRomPath(romPath) {
   return typeof romPath === 'string' && romPath.startsWith(DEMO_ROM_PREFIX);
 }
 
+// A system shown from the demo library (its id never also names a system
+// with games of its own).
+function isDemoSystem(systemId) {
+  return !!systemId && state.detectedSystems.some((system) => system.id === systemId && system.demo === true);
+}
+
 function demoSystemCount(status = state.demo.status) {
   return Object.keys(status?.systems || {}).length;
 }
@@ -210,7 +216,7 @@ function demoLibraryRows() {
   else if (status.installed) {
     help = `Installed in runtime/demo/: ${demoSystemCount(status)} systems of fictional games${hidden ? ` (${hidden} hidden by your own games)` : ''}. Removing it deletes runtime/demo/ and forgets the demo games' plays, Favorites, collection entries and settings; it asks whether your own settings go back to the defaults too.`;
   } else {
-    help = 'Install fictional games on ten systems, with pictures and preview videos, into runtime/demo/ to look around Lobby240p. Nothing is downloaded. The games cannot be played, and a system with games of your own hides its demo.';
+    help = 'Install fictional games on ten systems, with pictures and preview videos, into runtime/demo/ to look around Lobby240p. Nothing is downloaded. PLAY shows a game\'s preview video on the TV instead of a game, and a system with games of your own hides its demo.';
   }
   return [{
     type: 'action',

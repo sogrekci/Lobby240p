@@ -32,6 +32,8 @@ validated again:
 | `keep` | manual save states kept (`saves.keepStates`) |
 | `state` | start from this save state (CONTINUE, the SAVES list) |
 | `coreopt` | `key=value`, repeatable: core options a frame needs (e.g. the DS screen gap); merged into `EJS_defaultOptions` |
+| `demo` | `1`: a game of the demo library; no EmulatorJS (below) |
+| `video` | the demo game's preview video, a raw `/games/…` path |
 
 `EJS_defaultOptions` are defaults only: a value the user saves in
 EmulatorJS's own menu (kept in the browser per game) wins.
@@ -54,6 +56,30 @@ Other things `player.js` sets up:
 - Events for the host: `started` (from `EJS_onGameStart`), `press-start`,
   `audio-unlocked`, through a direct same-origin call
   (`parent.LobbyPlayerHost.onPlayerEvent`).
+
+## Demo games
+
+A game of the demo library ([library.md](library.md#the-demo-library),
+Phase 7.4c) opens the player like any game, with its layout and frame,
+but `launchGame` sends `demo=1` and `video` instead of the runtime, BIOS,
+save state and frame core options, and `player.js` loads no EmulatorJS:
+
+- the TV shows the preview video, looping, with the launcher's CRT effect
+  (`crtVideoEffect.js`, imported on demand) and a small DEMO label; the
+  volume follows `player.volume`. When the browser will not start it with
+  sound, it plays muted behind PRESS START, which turns the sound on;
+- without a video, or when it cannot play, a test screen (colour bars,
+  INSERT CARTRIDGE, "… is a demo game");
+- `started` is reported when the video plays (or the test screen shows),
+  so play time counts; the launch counts as a play;
+- the pause menu pauses and resumes the video through
+  `window.LobbyDemoPlayer` (`playerPauseTarget` in `playerHost.js`);
+  SAVE & EXIT never shows (there is no adapter), and a demo game has no
+  saves, so no CONTINUE;
+- the AUTO arcade monitor follows the video's aspect.
+
+A popup shows the same page. A demo system needs no BIOS (no check, no
+badge) and is never blocked by the EmulatorJS source.
 
 ## In-page player or popup
 

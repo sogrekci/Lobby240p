@@ -6,7 +6,9 @@
 
 - A demo library: fictional games on ten systems with pictures and preview
   videos, offered when the library is empty (TRY THE DEMO / NOT NOW /
-  NEVER ASK) and installed or removed in SETTINGS → LIBRARY DATA. Each
+  NEVER ASK) and installed or removed in SETTINGS → LIBRARY DATA. PLAY
+  opens the player with its frame and shows the game's preview video with
+  the CRT effect and a DEMO label instead of a game. Each
   install picks other games; a system with games of your own hides its
   demo, and removing it forgets the demo games' plays and Favorites and
   asks whether your own settings go back to the defaults too.

@@ -190,7 +190,7 @@ merged when 7.4a–d are done and tested (with the user's OK).
     (REMOVE · KEEP MY SETTINGS / REMOVE · RESET MY SETTINGS / CANCEL; the
     reset is RESET ALL SETTINGS with its backup). The demo games' own
     settings lines always go with the demo.
-- [ ] **7.4c PLAY in the demo.** PLAY looks and works as always; the
+- [x] **7.4c PLAY in the demo.** PLAY looks and works as always; the
   player opens with the chosen layout (GAME PANEL or FULL SCENE) and frame
   (console + TV or CRT TV), but EmulatorJS does not load: the TV shows the
   game's preview video with the CRT effect and a small DEMO label (a retro
@@ -198,6 +198,14 @@ merged when 7.4a–d are done and tested (with the user's OK).
   work; SAVE & EXIT and CONTINUE do not appear. A demo launch counts as a
   play (Last Played, Most Played, STATISTICS fill in the demo). Popup mode
   shows the same.
+  - Done: `demo=1` + `video` in the player URL; the player imports the
+    launcher's CRT module for the video; a demo system skips the BIOS check
+    and the runtime gate; demo games have no saves; play time counts from
+    the video's start; Safari's sound rule is met by the usual PRESS START
+    (the video plays muted until then). Verified in the browser: an arcade
+    game in the cabinet and a PlayStation game in the CRT TV (no BIOS
+    badge), the pause menu without SAVE & EXIT pausing the video, RESUME,
+    EXIT with play time recorded, the test screen.
 - [ ] **7.4d EmulatorJS per system and game.** The version is already
   settable globally, per system and per game (7.0b); `emulatorjs.md` still
   says "global or per system" and is corrected. New:

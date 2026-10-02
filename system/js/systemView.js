@@ -2,7 +2,7 @@
 // search, theme logo, BIOS status badge and PLAY availability.
 
 function isBiosReady(info, systemId) {
-  if (!info.bios) return true;
+  if (!info.bios || isDemoSystem(systemId)) return true;
   return state.biosSystemId === systemId &&
     (state.biosStatus === 'present' || state.biosStatus === 'absent');
 }
@@ -14,7 +14,8 @@ function updatePlayAvailability() {
     return;
   }
   const info = getSystemInfo(systemId);
-  const runtimeBlocked = info.core
+  // A demo game needs no EmulatorJS (Phase 7.4c).
+  const runtimeBlocked = info.core && !isDemoRomPath(state.activeGame.romPath)
     ? updateRuntimeBadge(systemId, info.core, state.activeGame.romPath)
     : updateRuntimeBadge(null, null);
   el.playBtn.disabled = !info.core || !isBiosReady(info, systemId) || !!runtimeBlocked;
@@ -463,13 +464,15 @@ function startBiosCheck(systemId) {
   const info = getSystemInfo(systemId);
   const generation = ++state.biosGeneration;
   state.biosSystemId = systemId;
-  state.biosStatus = info.bios ? 'checking' : 'not-needed';
+  // A demo system runs no emulator, so it needs no BIOS.
+  const needsBios = !!info.bios && !isDemoSystem(systemId);
+  state.biosStatus = needsBios ? 'checking' : 'not-needed';
   state.biosFileName = null;
   state.biosUrl = null;
   hideStatus('bios');
   el.biosBadge.hidden = true;
   el.biosBadge.title = '';
-  if (!info.bios) return;
+  if (!needsBios) return;
   if (state.biosResults[systemId]) {
     applyBiosResult(systemId, info, state.biosResults[systemId]);
     return;

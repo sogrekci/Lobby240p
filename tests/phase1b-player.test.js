@@ -17,9 +17,38 @@ const DEFAULT_SEARCH = '?rom=%2Fgames%2Froms%2Fnes%2FGame.zip&core=nes&name=Game
 const CDN_423 = 'https://cdn.emulatorjs.org/4.2.3/data/';
 const LOCAL_423 = '/runtime/emulatorjs/4.2.3/';
 
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null } = {}) {
+// A <video> whose play() answers from playResults ('ok' or 'blocked').
+function fakeVideo(playResults = []) {
+  const attributes = {};
+  return {
+    listeners: {}, paused: true, muted: false, volume: 1, videoWidth: 320, videoHeight: 240, plays: 0,
+    set src(value) { attributes.src = value; },
+    get src() { return attributes.src ?? ''; },
+    getAttribute(name) { return attributes[name] ?? null; },
+    removeAttribute(name) { delete attributes[name]; },
+    addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); },
+    emit(type) { for (const listener of this.listeners[type] || []) listener({ type }); },
+    play() {
+      this.plays++;
+      if ((playResults.shift() ?? 'ok') !== 'ok') return Promise.reject(new Error('blocked'));
+      this.paused = false;
+      return Promise.resolve();
+    },
+    pause() { this.paused = true; },
+  };
+}
+
+function fakeClassList() {
+  const values = new Set();
+  return { values, add: (name) => values.add(name), remove: (name) => values.delete(name), contains: (name) => values.has(name) };
+}
+
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null } = {}) {
   const classes = new Set();
   const elements = new Map([
+    ['demo-screen', { classList: fakeClassList() }],
+    ['demo-video', video || fakeVideo()],
+    ['demo-test-name', { textContent: '' }],
     ['game', { style: {} }],
     ['load-error', { style: { display: 'none' } }],
     ['load-error-title', { textContent: '' }],
@@ -54,7 +83,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     },
   };
   const window = {
-    location: { search: DEFAULT_SEARCH + extraQuery },
+    location: { search: search ?? DEFAULT_SEARCH + extraQuery },
     LobbyEmulatorJsRuntime: RuntimeApi,
     fetch: async (url) => {
       networkFetches.push(url);
@@ -105,7 +134,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
 
   vm.runInContext(`${PLAYER_SOURCE}\n;globalThis.__phase1bPlayer = { loader, loadEmulatorJS };`, context);
   return {
-    loader: context.__phase1bPlayer.loader, elements, scripts, timers, window, networkFetches,
+    loader: context.__phase1bPlayer.loader, elements, scripts, timers, window, networkFetches, document,
     pressStartVisible: () => classes.has('visible'), windowListeners, audio,
   };
 }
@@ -295,4 +324,73 @@ test('the player installs disk saves and continues from a chosen state', () => {
   const noSystem = [];
   createPlayerHarness('&state=autosave', { saves: noSystem });
   assert.equal(noSystem.length, 0);
+});
+
+// ---------- the demo library's games (Phase 7.4c) ----------
+
+const DEMO_SEARCH = '?demo=1&core=nes&system=nes&rom=%2Fgames%2Fdemo%2Froms%2Fnes%2FMoon+Quest.zip&name=Moon+Quest&gameId=77&host=inline&volume=40';
+
+async function settle() {
+  for (let index = 0; index < 4; index++) await new Promise((resolve) => setImmediate(resolve));
+}
+
+test('a demo game without a video shows the test screen and loads no EmulatorJS', () => {
+  const hostEvents = [];
+  const harness = createPlayerHarness('', { search: DEMO_SEARCH, hostEvents });
+  const screen = harness.elements.get('demo-screen').classList;
+  assert.equal(screen.contains('visible'), true);
+  assert.equal(screen.contains('test'), true);
+  assert.match(harness.elements.get('demo-test-name').textContent, /^MOON QUEST IS A DEMO GAME/);
+  assert.equal(harness.scripts.length, 0, 'no loader.js');
+  assert.equal(harness.loader.state, 'idle');
+  assert.equal(harness.window.EJS_gameUrl, undefined);
+  assert.deepEqual(hostEvents, ['started'], 'the session starts (play time counts)');
+  assert.equal(harness.document.title, 'Lobby240p — Moon Quest (demo)');
+});
+
+test('a demo game plays its preview video, which the pause menu pauses and resumes', async () => {
+  const hostEvents = [];
+  const video = fakeVideo();
+  const harness = createPlayerHarness('', {
+    search: `${DEMO_SEARCH}&video=${encodeURIComponent('/games/demo/roms/nes/../../media/2.mp4')}`, hostEvents, video,
+  });
+  assert.equal(video.src, '/games/demo/roms/nes/../../media/2.mp4');
+  assert.equal(video.volume, 0.4);
+  assert.equal(harness.elements.get('demo-screen').classList.contains('test'), false);
+  await settle();
+  assert.equal(video.paused, false);
+  assert.deepEqual(hostEvents, []);
+  video.emit('playing');
+  assert.deepEqual(hostEvents, ['started']);
+  assert.equal(harness.scripts.length, 0);
+
+  const demo = harness.window.LobbyDemoPlayer;
+  demo.pause();
+  assert.equal(video.paused, true);
+  demo.resume();
+  assert.equal(video.paused, false);
+  assert.equal(demo.videoAspect(), 320 / 240);
+});
+
+test('a demo video the browser will not play with sound plays muted behind PRESS START; a broken one shows the test screen', async () => {
+  const hostEvents = [];
+  const video = fakeVideo(['blocked', 'ok']);
+  const harness = createPlayerHarness('', { search: `${DEMO_SEARCH}&video=%2Fgames%2Fdemo%2Fmedia%2F1.mp4`, hostEvents, video });
+  await settle();
+  assert.equal(video.muted, true);
+  assert.equal(video.paused, false);
+  assert.equal(harness.pressStartVisible(), true);
+  assert.deepEqual(hostEvents, ['press-start']);
+  for (const listener of harness.windowListeners.keydown) listener({ type: 'keydown', key: 'Enter' });
+  assert.equal(video.muted, false);
+  assert.equal(harness.pressStartVisible(), false);
+
+  const broken = fakeVideo();
+  const other = createPlayerHarness('', { search: `${DEMO_SEARCH}&video=%2Fgames%2Fdemo%2Fmedia%2F9.mp4`, video: broken });
+  broken.emit('error');
+  assert.equal(other.elements.get('demo-screen').classList.contains('test'), true);
+  assert.equal(broken.getAttribute('src'), null);
+
+  const outside = createPlayerHarness('', { search: `${DEMO_SEARCH}&video=https%3A%2F%2Fexample.com%2Fv.mp4` });
+  assert.equal(outside.elements.get('demo-screen').classList.contains('test'), true, 'only library paths play');
 });

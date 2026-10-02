@@ -4936,3 +4936,45 @@ test('LIBRARY HEALTH names an installed demo and the demo systems your own games
   assert.match(text, /SNES: HIDDEN — YOUR OWN GAMES ARE SHOWN/);
   assert.match(text, /YOU HAVE GAMES OF YOUR OWN NOW: SETTINGS → LIBRARY DATA → DEMO LIBRARY REMOVES THE DEMO/);
 });
+
+test('PLAY on a demo game opens the player without EmulatorJS, BIOS or saves; the pause menu pauses its video', async () => {
+  const DEMO_ROM = '/games/demo/roms/nes/Moon Quest.zip';
+  const VIDEO = '/games/demo/roms/nes/../../media/2.mp4';
+  const selected = game('Moon Quest', { romPath: DEMO_ROM, video: VIDEO });
+  const harness = createHarness({
+    playerMode: 'inline',
+    // A system with a required BIOS, and offline mode without a runtime.
+    infoFor: (id) => ({ label: id, core: 'nes', bios: { file: 'nes.zip', required: true } }),
+    settingsText: 'global.emulatorjs.source=offline\n',
+  });
+  const { api } = harness;
+  await api.loadSettings();
+  const nes = { id: 'nes', hasGamelist: true, hasGames: true, demo: true };
+  api.state.detectedSystems = [nes];
+  api.state.systems = [nes];
+  api.state.cache.nes = { games: [selected], source: 'gamelist', error: null };
+  api.renderSystem(0);
+  await flushAsync();
+  assert.equal(api.state.activeGame, selected);
+  assert.equal(api.state.biosStatus, 'not-needed', 'a demo system needs no BIOS');
+  assert.equal(harness.elements.get('es-bios-badge').hidden, true);
+  assert.equal(harness.elements.get('es-runtime-badge').hidden, true);
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+  assert.deepEqual(harness.savesServer.requests, [], 'a demo game has no saves');
+
+  harness.elements.get('es-play-btn').click();
+  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.equal(query.get('demo'), '1');
+  assert.equal(query.get('video'), VIDEO);
+  assert.equal(query.get('rom'), DEMO_ROM);
+  for (const name of ['ejs', 'runtime', 'fallback', 'bios', 'state', 'coreopt']) assert.equal(query.get(name), null, name);
+  assert.deepEqual(harness.playHistoryCalls, [{ systemId: 'nes', romPath: DEMO_ROM }], 'a demo launch counts as a play');
+
+  const demo = { paused: false, pause() { this.paused = true; }, resume() { this.paused = false; }, videoAspect: () => 4 / 3 };
+  playerIframe(harness).contentWindow = { LobbyDemoPlayer: demo };
+  api.requestPlayerExit();
+  assert.equal(demo.paused, true, 'the pause menu pauses the video');
+  assert.equal(harness.elements.get('es-player-dialog-save').hidden, true, 'no SAVE & EXIT');
+  harness.elements.get('es-player-dialog-resume').click();
+  assert.equal(demo.paused, false);
+});

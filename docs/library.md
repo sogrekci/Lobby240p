@@ -116,6 +116,13 @@ empty folder does not). The launcher loads a demo system's gamelist from
 - LIBRARY HEALTH shows the installed demo, the demo systems hidden by
   real games, and suggests removing it once the library has games of its
   own.
+- **PLAY** (Phase 7.4c) opens the player with its layout and frame, but the
+  TV shows the game's preview video with the CRT effect and a DEMO label
+  instead of EmulatorJS (see
+  [player-and-frames.md](player-and-frames.md#demo-games)). A demo system
+  needs no BIOS and no runtime; demo games have no saves. A launch counts
+  as a play and the time counts, so Last Played, Most Played and
+  STATISTICS fill in the demo.
 
 ## Game lists
 

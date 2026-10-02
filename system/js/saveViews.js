@@ -9,7 +9,9 @@
 const savesClient = LobbySavesClient.create((...args) => fetch(...args));
 const SAVE_PICKER_COLUMNS = 3;
 
+// A demo game (Phase 7.4c) runs no emulator and has no saves.
 function currentSaveGame(game = state.activeGame) {
+  if (isDemoRomPath(game?.romPath)) return null;
   const systemId = activeGameSystemId(game);
   return systemId && game?.romPath ? { systemId, romPath: game.romPath } : null;
 }

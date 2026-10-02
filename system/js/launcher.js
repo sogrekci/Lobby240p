@@ -22,8 +22,11 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // in the UI so that awaiting does not lose user activation (popup
   // permission); this guard also blocks programmatic/stale handler calls.
   if (!isBiosReady(info, systemId)) return;
-  const runtime = resolveLaunchRuntime(systemId, info.core, game.romPath);
-  if (runtime.blocked) {
+  // A demo game (Phase 7.4c) opens the player without EmulatorJS: the TV
+  // shows its preview video, so no runtime, BIOS or save state.
+  const demo = isDemoRomPath(game.romPath);
+  const runtime = demo ? null : resolveLaunchRuntime(systemId, info.core, game.romPath);
+  if (runtime?.blocked) {
     showStatus(runtime.blocked.message, { scope: 'system' });
     return;
   }
@@ -38,17 +41,22 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     rom: game.romPath,
     name: game.name,
     gameId: String(gameId),
-    // Runtime selection (runtimeState.js); see player.js for the meaning.
-    ejs: runtime.version,
-    runtime: runtime.runtime,
   });
-  if (runtime.fallback) params.set('fallback', '1');
-  if (stateId) params.set('state', stateId);
+  if (demo) {
+    params.set('demo', '1');
+    if (game.video) params.set('video', game.video);
+  } else {
+    // Runtime selection (runtimeState.js); see player.js for the meaning.
+    params.set('ejs', runtime.version);
+    params.set('runtime', runtime.runtime);
+    if (runtime.fallback) params.set('fallback', '1');
+    if (stateId) params.set('state', stateId);
+  }
   // If the BIOS file does not exist (biosStatus === 'absent') the parameter is
   // not sent at all. EmulatorJS silently skips an empty/undefined biosUrl,
   // but an invalid/404 URL makes it report "Network Error" and hang forever
   // (verified in emulator.js).
-  if (info.bios && state.biosSystemId === systemId && state.biosStatus === 'present') {
+  if (!demo && info.bios && state.biosSystemId === systemId && state.biosStatus === 'present') {
     params.set('bios', state.biosUrl || `/games/bios/${state.biosFileName || info.bios.file}`);
   }
 
@@ -64,7 +72,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
 
   // A console frame may need the core to draw the game to match its picture
   // (the DS screens with the hinge gap between them).
-  const consoleFrame = inline && setting('player.frame') === 'console' ? installedConsoleFrame(systemId, game.romPath) : null;
+  const consoleFrame = inline && !demo && setting('player.frame') === 'console' ? installedConsoleFrame(systemId, game.romPath) : null;
   for (const [key, value] of Object.entries(consoleFrame?.frame.coreOptions || {})) {
     params.append('coreopt', `${key}=${value}`);
   }

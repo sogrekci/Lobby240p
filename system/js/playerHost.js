@@ -83,9 +83,25 @@ function playerEmulatorAdapter() {
   return adapter?.capabilities?.().state ? adapter : null;
 }
 
-// The core's output aspect ratio (emulatorAdapter.js), or null.
+// A demo game's player (player.js, Phase 7.4c): pause, resume, videoAspect.
+function playerDemo() {
+  try {
+    return playerSession.iframe?.contentWindow?.LobbyDemoPlayer || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// What the pause menu stops: the game, or a demo game's video.
+function playerPauseTarget() {
+  return playerEmulatorAdapter() || playerDemo();
+}
+
+// The core's output aspect ratio (emulatorAdapter.js), or the demo video's; null.
 function playerVideoAspect() {
   try {
+    const demo = playerDemo();
+    if (demo) return demo.videoAspect();
     return playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter?.videoAspect?.() ?? null;
   } catch (error) {
     return null;
@@ -369,7 +385,7 @@ function showPlayerDialog(mode) {
   if (!playerSession.dialogOpen) {
     playerSession.dialogOpen = true;
     // The game stands still beneath the menu (when EmulatorJS allows it).
-    if (mode === 'menu') playerEmulatorAdapter()?.pause();
+    if (mode === 'menu') playerPauseTarget()?.pause();
   }
   placePauseMenu();
   el.playerDialog.classList.add('open');
@@ -458,7 +474,7 @@ function closePlayerDialog() {
   playerSession.dialogOpen = false;
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
-  playerEmulatorAdapter()?.resume();
+  playerPauseTarget()?.resume();
   focusPlayerFrame();
 }
 

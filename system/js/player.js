@@ -45,6 +45,11 @@ for (const entry of params.getAll('coreopt')) {
   const match = /^([a-z0-9_]{1,64})=([A-Za-z0-9 /._-]{1,32})$/.exec(entry);
   if (match) coreOptions[match[1]] = match[2];
 }
+// demo=1: a game of the demo library (Phase 7.4c). EmulatorJS is not loaded;
+// the TV shows the game's preview video (video=<raw path>) with the CRT
+// effect, or a test screen without one.
+const demo = params.get('demo') === '1';
+const demoVideo = params.get('video');
 const LOAD_TIMEOUT_MS = 4000;
 const SOURCE_LABELS = { local: 'LOCAL RUNTIME', cdn: 'CDN' };
 const loader = {
@@ -77,7 +82,9 @@ function installNetworkGuard() {
   };
 }
 
-if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
+if (demo) {
+  startDemo();
+} else if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   showLoadError(
     'MISSING LAUNCH DATA',
     'CLOSE THIS WINDOW AND USE THE PLAY BUTTON IN LOBBY240P.'
@@ -133,6 +140,84 @@ if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
 
   loadEmulatorJS();
+}
+
+// ---------- the demo library's games ----------
+
+// The preview video loops with the CRT effect (crtVideoEffect.js, as in the
+// launcher) under a DEMO label; without a video, or when it cannot play, a
+// test screen asks for a cartridge. The host's pause menu pauses the video
+// through window.LobbyDemoPlayer. Saves do not exist here.
+function startDemo() {
+  document.title = `Lobby240p — ${name} (demo)`;
+  const screen = document.getElementById('demo-screen');
+  const video = document.getElementById('demo-video');
+  document.getElementById('demo-test-name').textContent = `${name.toUpperCase()} IS A DEMO GAME — ADD YOUR OWN GAMES TO PLAY`;
+  screen.classList.add('visible');
+  let started = false;
+  const markStarted = () => {
+    if (started) return;
+    started = true;
+    notifyHost('started');
+  };
+  const showTestScreen = () => {
+    window.CRTVideoEffect?.detach?.();
+    video.pause();
+    video.removeAttribute('src');
+    screen.classList.add('test');
+    markStarted();
+  };
+  const attachCrt = () => {
+    import('/system/js/crtVideoEffect.js')
+      .then(() => {
+        if (!video.paused) window.CRTVideoEffect?.attach(video);
+      })
+      .catch(() => {});
+  };
+  window.LobbyDemoPlayer = Object.freeze({
+    pause: () => video.pause(),
+    // The effect's drawing stops with the video; it restarts with it.
+    resume: () => {
+      if (!video.getAttribute('src')) return;
+      video.play().then(attachCrt).catch(() => {});
+    },
+    videoAspect: () => (video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : null),
+  });
+  if (!demoVideo || !demoVideo.startsWith('/games/')) {
+    showTestScreen();
+    return;
+  }
+  video.addEventListener('error', showTestScreen, { once: true });
+  video.addEventListener('playing', () => {
+    markStarted();
+    attachCrt();
+  }, { once: true });
+  if (Number.isFinite(volume) && volume >= 0 && volume <= 100 && params.has('volume')) video.volume = volume / 100;
+  video.src = encodeUrlPath(demoVideo);
+  // Sound needs a click or key of this page in some browsers: then the
+  // video plays muted and PRESS START turns the sound on.
+  video.play().catch(() => {
+    video.muted = true;
+    video.play().then(() => offerDemoSound(video)).catch(showTestScreen);
+  });
+}
+
+function offerDemoSound(video) {
+  const layer = document.getElementById('press-start');
+  if (!layer) return;
+  layer.classList.add('visible');
+  notifyHost('press-start');
+  const dismiss = (event) => {
+    if (event.type === 'keydown' && !['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+    video.muted = false;
+    layer.classList.remove('visible');
+    window.removeEventListener('pointerdown', dismiss, true);
+    window.removeEventListener('keydown', dismiss, true);
+    notifyHost('audio-unlocked');
+  };
+  window.addEventListener('pointerdown', dismiss, true);
+  window.addEventListener('keydown', dismiss, true);
+  layer.focus({ preventScroll: true });
 }
 
 // Tells the launcher (inline host) about player events. Same origin, so a

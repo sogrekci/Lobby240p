@@ -64,7 +64,7 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 planned (2026-10-01) | In progress, part of v1.0.0 |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02) | Done; v1.0.0 release gate next |
 | — | v1.0.0 release gate | After Phase 7 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
@@ -117,81 +117,19 @@ and [library.md](library.md#custom-collections).
 - [ ] Recently added: a sort by file mtime (document its limits: copying
   a file changes it).
 
-### 7.3 Personality & UX — next
+### 7.3 Personality & UX — done (2026-10-02, branch `phase-7.3`)
 
-Plan agreed with the user on 2026-10-01 (decisions below). One branch
-`phase-7.3`, one commit per step, merged when 7.3a–c are done and tested
-(with the user's OK).
+Interface sounds made in code, STATISTICS (T) with monthly totals in the
+library state (schema 4), the search grid, the grid view (`list.view`) and
+virtual lists that keep a 40,000-game card fast. The plan, its decisions
+and what was built are in
+[decisions.md](decisions.md#phase-73--personality-and-ux-2026-10-01--2026-10-02);
+how they work is in [launcher.md](launcher.md) and
+[library.md](library.md#statistics).
 
-**Steps:**
-
-- [x] **7.3a UI sounds.** Short chiptune-style sounds made in code with the
-  Web Audio API (`uiSounds.js`; no sound files, no downloads, no licences):
-  moving through the list and the cards, confirm, back / close, Favorite on
-  and off, PLAY's "coin", a refused action ("bonk"), a screen opening.
-  Settings (global, INTERFACE): `ui.sounds` (on) and `ui.soundVolume`
-  (0–100, 40). Silent while a game runs; a held direction does not
-  machine-gun the tick. `ui.language` is retired (a leftover line is
-  ignored silently, like `player.confirmExit`).
-- [x] **7.3b Statistics.** The library state gains monthly totals per game
-  (`"2026-10": [plays, seconds]`, at most 24 months): schema version 4,
-  version 3 files migrate. Months before the update are unknown; the screen
-  says "since". A STATISTICS section of SETTINGS (full width like LIBRARY
-  HEALTH; the key **T** opens it): totals (play time, plays, games played of
-  the library, Favorites), this month and last month, systems by play time,
-  the top 10 games by time and by plays, never played.
-- [x] **7.3c Search grid.** When a search narrows the sidebar list to as
-  many games as fit as tiles (3 columns, or 2 on a narrower sidebar; about
-  9 at 1440×900), the list turns into a grid of artwork tiles (thumbnail,
-  else image, else marquee; the name when there is none) with the name and
-  tags under each. ← → move within the grid (no system change there; Esc
-  clears the search first), ↑ ↓ by a row. Only for a search, not filters.
-  Global setting `ui.searchGrid` (on).
-
-- [x] **Fix:** in the search grid the arrows moved the search box's caret
-  (the box keeps the focus while typing). While a grid is shown, ← → and
-  ↑ ↓ move between its tiles even with the focus in the search box.
-- [x] **7.3d Grid view everywhere** (the user's idea, 2026-10-02). Setting
-  `list.view`: AUTO (default), LIST, GRID; global and per system (THIS
-  SYSTEM can force LIST or GRID; collection cards follow the global
-  value). AUTO shows a grid when at least 70 % of the card's games name
-  artwork (thumbnail, image or marquee in the gamelist), else a list; a
-  fixed threshold, not a setting. With LIST, a search that fits still
-  turns into the search grid. In a grid ← → move between tiles, so
-  **L1/R1 · PgUp/PgDn change the system** there (no paging in a grid; held
-  ↑ ↓ and A–Z cover long lists); ◀ ▶ still work with the mouse. The help
-  bar follows the mode.
-- [x] **7.3e Virtual lists** (decided 2026-10-02 after the measurement
-  below). The list and the grid draw only the rows in view plus a small
-  buffer once a card has more than a few hundred games, so drawing,
-  searching, sorting and filtering take a few ms whatever the library's
-  size; the highlight touches only the old and the new row. Small lists
-  keep drawing every row. Keyboard, gamepad, mouse, A–Z, paging and the
-  screen-reader attributes keep working on the rows in view. Built
-  2026-10-02 with a faster `/api/exists` (each folder checked once per
-  request): a 39,600-game card draws in 8 ms (grid) / 2 ms (list), a step
-  takes 0.5 ms, the start takes 1.5 s (was 14 s).
-- [x] **Large archive measurement:** a maintainer tool generates a large
-  fake library (thousands of games with gamelists, artwork and empty ROM
-  files) for a second server (`PORT`, `LOBBY240P_TEST_ARCHIVE_ROOT`);
-  render and scroll times of the list and the grid are measured, and the
-  grid draws only the visible tiles if the numbers call for it. Measured
-  2026-10-02 (Apple Silicon): 5,500 games list 38 ms, grid 127–189 ms;
-  13,750 (ALL GAMES) list 144 ms, grid 492 ms; 39,600 (a MAME set) list
-  393 ms, grid 1.3 s and about 14 s to the first list at start. Hence
-  7.3e.
-
-**Decisions (user, 2026-10-01):**
-
-- **A. Must-have for v1.0.0:** UI sounds and the statistics screen; the
-  search grid is added (the user's idea).
-- **B. English only, forever:** no other UI language, no i18n; the item is
-  dropped and `ui.language` retired.
-- **C. Not in v1.0.0:** background music (v1.x or never), attract mode
-  (v1.x), a general grid view (v1.x, after a mockup). The shortcut help
-  overlay is dropped: the clickable help bar does that job.
-- **D.** Sounds on by default at 40 %; schema 4 for the monthly totals; T
-  for STATISTICS; no mockup for the search grid.
+**Later (v1.x):** background music (or never), attract mode. The shortcut
+help overlay was dropped (the help bar does that job); a general grid view
+became 7.3d.
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player-and-frames.md](player-and-frames.md),

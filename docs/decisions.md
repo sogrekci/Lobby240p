@@ -1159,3 +1159,114 @@ Implementation notes beyond the plan above:
   (`preferVersion`). The maintainer's library has no multi-version games,
   so grouping was checked by the tests only.
 
+## Phase 7.3 — Personality and UX (2026-10-01 – 2026-10-02)
+
+Plan agreed with the user on 2026-10-01 (decisions below). One branch
+`phase-7.3`, one commit per step, merged when 7.3a–c are done and tested
+(with the user's OK).
+
+**Steps:**
+
+- [x] **7.3a UI sounds.** Short chiptune-style sounds made in code with the
+  Web Audio API (`uiSounds.js`; no sound files, no downloads, no licences):
+  moving through the list and the cards, confirm, back / close, Favorite on
+  and off, PLAY's "coin", a refused action ("bonk"), a screen opening.
+  Settings (global, INTERFACE): `ui.sounds` (on) and `ui.soundVolume`
+  (0–100, 40). Silent while a game runs; a held direction does not
+  machine-gun the tick. `ui.language` is retired (a leftover line is
+  ignored silently, like `player.confirmExit`).
+- [x] **7.3b Statistics.** The library state gains monthly totals per game
+  (`"2026-10": [plays, seconds]`, at most 24 months): schema version 4,
+  version 3 files migrate. Months before the update are unknown; the screen
+  says "since". A STATISTICS section of SETTINGS (full width like LIBRARY
+  HEALTH; the key **T** opens it): totals (play time, plays, games played of
+  the library, Favorites), this month and last month, systems by play time,
+  the top 10 games by time and by plays, never played.
+- [x] **7.3c Search grid.** When a search narrows the sidebar list to as
+  many games as fit as tiles (3 columns, or 2 on a narrower sidebar; about
+  9 at 1440×900), the list turns into a grid of artwork tiles (thumbnail,
+  else image, else marquee; the name when there is none) with the name and
+  tags under each. ← → move within the grid (no system change there; Esc
+  clears the search first), ↑ ↓ by a row. Only for a search, not filters.
+  Global setting `ui.searchGrid` (on).
+
+- [x] **Fix:** in the search grid the arrows moved the search box's caret
+  (the box keeps the focus while typing). While a grid is shown, ← → and
+  ↑ ↓ move between its tiles even with the focus in the search box.
+- [x] **7.3d Grid view everywhere** (the user's idea, 2026-10-02). Setting
+  `list.view`: AUTO (default), LIST, GRID; global and per system (THIS
+  SYSTEM can force LIST or GRID; collection cards follow the global
+  value). AUTO shows a grid when at least 70 % of the card's games name
+  artwork (thumbnail, image or marquee in the gamelist), else a list; a
+  fixed threshold, not a setting. With LIST, a search that fits still
+  turns into the search grid. In a grid ← → move between tiles, so
+  **L1/R1 · PgUp/PgDn change the system** there (no paging in a grid; held
+  ↑ ↓ and A–Z cover long lists); ◀ ▶ still work with the mouse. The help
+  bar follows the mode.
+- [x] **7.3e Virtual lists** (decided 2026-10-02 after the measurement
+  below). The list and the grid draw only the rows in view plus a small
+  buffer once a card has more than a few hundred games, so drawing,
+  searching, sorting and filtering take a few ms whatever the library's
+  size; the highlight touches only the old and the new row. Small lists
+  keep drawing every row. Keyboard, gamepad, mouse, A–Z, paging and the
+  screen-reader attributes keep working on the rows in view. Built
+  2026-10-02 with a faster `/api/exists` (each folder checked once per
+  request): a 39,600-game card draws in 8 ms (grid) / 2 ms (list), a step
+  takes 0.5 ms, the start takes 1.5 s (was 14 s).
+- [x] **Large archive measurement:** a maintainer tool generates a large
+  fake library (thousands of games with gamelists, artwork and empty ROM
+  files) for a second server (`PORT`, `LOBBY240P_TEST_ARCHIVE_ROOT`);
+  render and scroll times of the list and the grid are measured, and the
+  grid draws only the visible tiles if the numbers call for it. Measured
+  2026-10-02 (Apple Silicon): 5,500 games list 38 ms, grid 127–189 ms;
+  13,750 (ALL GAMES) list 144 ms, grid 492 ms; 39,600 (a MAME set) list
+  393 ms, grid 1.3 s and about 14 s to the first list at start. Hence
+  7.3e.
+
+**Decisions (user, 2026-10-01):**
+
+- **A. Must-have for v1.0.0:** UI sounds and the statistics screen; the
+  search grid is added (the user's idea).
+- **B. English only, forever:** no other UI language, no i18n; the item is
+  dropped and `ui.language` retired.
+- **C. Not in v1.0.0:** background music (v1.x or never), attract mode
+  (v1.x), a general grid view (v1.x, after a mockup). The shortcut help
+  overlay is dropped: the clickable help bar does that job.
+- **D.** Sounds on by default at 40 %; schema 4 for the monthly totals; T
+  for STATISTICS; no mockup for the search grid.
+
+**Built (2026-10-02)** on branch `phase-7.3`, eleven commits, 357 tests.
+Implementation notes beyond the plan above:
+
+- **7.3a**: one voice, like an old sound chip (a new sound cuts the one
+  playing); moves closer than 90 ms are skipped and a run of them is
+  quieter. Browsers allow sound only after a click or key press, so a
+  gamepad-only start is silent until then. The user listened and kept
+  the sounds as they are.
+- **7.3b**: the oldest month any record has tells since when months are
+  counted (no extra field). The library counts its entries as the lists
+  show them (a demo library shares ROMs between entries). Found by a test:
+  the 24-month limit was applied before invalid months were dropped.
+- **7.3c**: the search box keeps the focus while typing, and the arrows
+  first moved its caret (reported by the user); while a grid is shown they
+  move between tiles there too. Esc outside the search box and the
+  gamepad's B clear a search.
+- **7.3d** (the user's idea): `list.view` AUTO / LIST / GRID, global and
+  per system; AUTO by a fixed 70 % share of games naming artwork. In a grid
+  L1/R1 · PgUp/PgDn change the system. Found in the browser: a long grid's
+  rows shrank (tiles hide their overflow) and a list drawn in a hidden tab
+  stayed a list; rows now keep their height and a ResizeObserver redraws
+  when the columns that fit change.
+- **Measurement** (`tools/large-library.js`): with 39,600 games the grid
+  took 1.3 s to draw and 14 s to the first list at start; the ROM
+  existence check alone took 2.6 s (about six system calls per file).
+- **7.3e**: virtual lists above 300 games (six rows of buffer, rows kept
+  while scrolling) and `/api/exists` checking each folder once per request
+  (a test proves a symlinked folder next to a safe one stays false).
+  Result: 8 ms / 2 ms to draw, 0.5 ms a step, 1.5 s to start.
+- Browser test slips worth remembering: the test tool's `slash` key and
+  `type` action do not send what a person types (a stray M opened
+  SETTINGS and an arrow changed a setting, restored at once); a tab
+  opened in the background has no layout; a running server must be
+  restarted after a schema change.
+

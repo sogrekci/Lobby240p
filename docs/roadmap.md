@@ -161,11 +161,22 @@ Plan agreed with the user on 2026-10-01 (decisions below). One branch
   **L1/R1 · PgUp/PgDn change the system** there (no paging in a grid; held
   ↑ ↓ and A–Z cover long lists); ◀ ▶ still work with the mouse. The help
   bar follows the mode.
-- [ ] **Large archive measurement:** a maintainer tool generates a large
+- [ ] **7.3e Virtual lists** (decided 2026-10-02 after the measurement
+  below). The list and the grid draw only the rows in view plus a small
+  buffer once a card has more than a few hundred games, so drawing,
+  searching, sorting and filtering take a few ms whatever the library's
+  size; the highlight touches only the old and the new row. Small lists
+  keep drawing every row. Keyboard, gamepad, mouse, A–Z, paging and the
+  screen-reader attributes keep working on the rows in view.
+- [x] **Large archive measurement:** a maintainer tool generates a large
   fake library (thousands of games with gamelists, artwork and empty ROM
   files) for a second server (`PORT`, `LOBBY240P_TEST_ARCHIVE_ROOT`);
   render and scroll times of the list and the grid are measured, and the
-  grid draws only the visible tiles if the numbers call for it.
+  grid draws only the visible tiles if the numbers call for it. Measured
+  2026-10-02 (Apple Silicon): 5,500 games list 38 ms, grid 127–189 ms;
+  13,750 (ALL GAMES) list 144 ms, grid 492 ms; 39,600 (a MAME set) list
+  393 ms, grid 1.3 s and about 14 s to the first list at start. Hence
+  7.3e.
 
 **Decisions (user, 2026-10-01):**
 
@@ -253,7 +264,9 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
 
 - [ ] Comprehensive browser test with [testing.md](testing.md): launcher
   checklist, gamepad, and the browser matrix (current Chrome, Edge,
-  Firefox, Safari).
+  Firefox, Safari). The maintainer runs it (decided 2026-10-02): every
+  feature in every browser with the keyboard and with a gamepad, also with
+  a large ROM archive.
 - [ ] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
   runtime, including a threaded core (PSP) and BIOS-dependent systems.
 - [ ] Memory over repeated launches; Select+Start with a real pad; Safari

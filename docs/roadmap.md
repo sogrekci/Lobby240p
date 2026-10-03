@@ -64,8 +64,8 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 done (2026-10-02), 7.5 fixes from the first test round planned (2026-10-03) | In progress, part of v1.0.0 |
-| — | v1.0.0 release gate | First round 2026-10-03; again after 7.5 |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 done (2026-10-02), 7.5 fixes from the first test round done (2026-10-04) | Done, part of v1.0.0 |
+| — | v1.0.0 release gate | First round 2026-10-03; next round after 7.5 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
 ---
@@ -143,122 +143,16 @@ work is in [bios.md](bios.md#assembly-from-loose-files),
 [library.md](library.md#the-demo-library) and
 [emulatorjs.md](emulatorjs.md#choosing-a-core).
 
-### 7.5 Fixes from the first test round — planned (2026-10-03)
+### 7.5 Fixes from the first test round — done (2026-10-04, branch `phase-7.5`)
 
-The maintainer ran a first round of the release-gate checklist on
-2026-10-03 with a large archive (85 GB; Chrome and Safari, keyboard,
-mouse, an 8BitDo Arcade Stick over Bluetooth). Plan agreed with the user
-on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
-7.5a–c are done and tested (with the user's OK).
-
-**Findings behind it:**
-
-- In-game, a gamepad did nothing when the game was started with it.
-  Cause, confirmed with a simulated pad: EmulatorJS 4.2.3 registers its
-  "gamepad connected" listener only after its first poll, so a pad already
-  visible when the emulator starts is never assigned to a player, and every
-  input of it is ignored. Assigning it to player 1 makes it work.
-- The pause menu reads only the D-pad buttons; the arcade stick's switch
-  was probably on LS (left stick), which the launcher reads and the menu
-  does not.
-- Safari's PRESS START reacts to a click or key only (a gamepad press is
-  no user activation for sound).
-- 1G1R: a version with extra tags (`(Arcade)`) is preferred over the plain
-  one of the same region; the group key comes from the gamelist name, so a
-  scraped name without tags (`ActRaiser 2 : Chinmoku e no Seisen`) splits
-  from its group; after a region change the selection jumps to the first
-  row.
-- The A–Z jump puts the found game at the bottom of the view; a search
-  does not change the game count in the title.
-- The start screen says "A START", but the gamepad's Start does not enter;
-  the "Never Lecture Me Again!" box cannot be reached without a mouse.
-
-**Steps:**
-
-- [x] **7.5a Gamepad.** The player assigns a connected gamepad that
-  EmulatorJS left without a player to player 1 when the game starts and
-  when a pad connects (in `emulatorAdapter.js`, feature-detected). The
-  pause menu also takes the left and right stick. The launcher also takes
-  the right stick (the stick's RS position). The start screen: the
-  gamepad's Start enters too; "Never Lecture Me Again!" becomes a third
-  item that ↑ ↓ / the D-pad reach and Enter / A toggle. PRESS START: the
-  gamepad's A or Start dismisses it and the game runs without sound until
-  a click or key (Safari's rule), with a short note saying so; a core that
-  waits for sound (PSP) still needs the click or key.
-  - Done: verified in the browser with a simulated pad (a game started
-    with the pad gets it as player 1 and the D-pad, A and Start reach the
-    core; the start screen's three items by keyboard). A real arcade stick
-    and Safari are for the maintainer's next round.
-- [x] **7.5b The list.** L1/R1 (and PgUp/PgDn) always change the system;
-  ← → page a list and move between tiles in a grid (the keyboard as the
-  gamepad). `,` and `.` change the system too (a Mac keyboard has no
-  PgUp/PgDn without Fn). The A–Z jump shows the found game at the top of
-  the view. A search shows its count in the title (`12 / 2,744`). 1G1R: the
-  group key comes from the file name first (the gamelist name when the
-  file name has no title); the plain version of a region beats one with
-  extra tags (Arcade, Beta, Proto, Demo, Kiosk, Sample …); after a region
-  change the group's row stays selected.
-  - Done: verified in the browser with the maintainer's ActRaiser files
-    (the group shows ActRaiser (USA), not the Arcade version; `,` and `.`
-    change the system). Left as it was: a remembered version still comes
-    forward at start (7.2c); versions whose No-Intro titles differ stay
-    apart (a known limitation).
-- [x] **7.5c The player.** `player.fullscreenOnLaunch` becomes OFF / TV +
-  GAME / GAME ONLY (an old `true` reads as TV + GAME). With
-  `player.autosaveOnExit` on, the pause menu has no SAVE & EXIT (EXIT saves
-  already). Installing the console frames sets the global frame to
-  CONSOLE + TV when it is something else (a status says so; system and game
-  values stay).
-  - Done: an enum may list `aliases` (old spellings), so a leftover
-    `fullscreenOnLaunch=true` line reads as TV + GAME without an issue.
-    Covered by the tests; fullscreen itself needs a click in a real
-    browser and is for the maintainer's next round.
-
-- [ ] **7.5d The maintainer's retest (2026-10-03).** Asked for after a
-  short retest on the test server:
-  - [x] Retest 2 (2026-10-04): Chrome works in DP; a quick Select+Start
-    was still missed there, so the host now reads the pad through the
-    player page, which has the focus. Safari: a gamepad press on PRESS
-    START left a frozen game (the cores wait for the sound, which only a
-    click or key can start), so the layer now explains that instead of
-    hiding. Approved and done: on systems without an analog stick both
-    sticks press the D-pad too (N64, PlayStation, PSP, Saturn and 3DS keep
-    them analog); verified with a simulated pad (LS up and RS right reach
-    a NES game as the D-pad).
-  - [x] The gamepad opens the pause menu with Select+Start pressed
-    together, no hold (games rarely use the pair; it must be let go before
-    it opens the menu again). Escape keeps its 1.5 s hold.
-  - [x] NEVER PLAYED and FORGOTTEN are off by default, and the collection
-    cards come after the systems by default (a settings file that names
-    them keeps its values).
-  - [x] In Chrome the arcade stick still did nothing in a game (Start
-    included), and in Safari no gamepad worked at all, not even on the
-    start screen. A small gamepad test page on the test server collected
-    what each browser reports: both see the stick as a standard pad with
-    the usual buttons (DP = buttons 12–15, LS = axes 0/1, RS = axes 2/3);
-    Chrome gives it **index 1** with nothing at 0, Safari index 0 but only
-    noticed it after switching apps. Cause in Chrome: EmulatorJS 4.2.3
-    looks a pad up in its compact list by the browser index, so index 1
-    failed and every input was lost; the adapter now maps the index to the
-    place in the list (verified with a simulated pad at index 1). Safari's
-    late detection is the browser's (README, Browser notes). In a game
-    EmulatorJS takes directions from the D-pad only (the left stick is the
-    analog stick), so the stick's DP position is the one that moves.
-  - "Settings could not be saved" for the new fullscreen choices came
-    from the test server still running the code from before 7.5c; after
-    a restart they save.
-  - Kept as it is (maintainer, 2026-10-03): a remembered version still
-    comes forward at start, before the region setting.
-  - Kept as it is (maintainer, 2026-10-04): a quick Select+Start can fail
-    in Chrome on macOS, which reported the arcade stick's Select ~0.54 s
-    late (a console log of the host's polling); holding both works. A
-    0.65 s window was considered and declined (it would catch a game's own
-    Select-then-Start). Documented in the README (Browser notes) and
-    player-and-frames.md.
-
-**Set aside:** L1/R1 "the wrong way round" (a possible misunderstanding,
-to watch in the next round); Safari reloading once for memory (to observe
-if it happens again).
+The first release-gate round with a large archive and an arcade stick:
+gamepad fixes around EmulatorJS 4.2.3 (a pad seen before the game
+started, a pad at browser index 1), the sticks as the D-pad on digital
+systems, Select+Start without a hold, L1/R1 changing the system
+everywhere, 1G1R and A–Z fixes, three fullscreen-on-launch choices, new
+collection card defaults, and Safari's click-or-key rule recorded as a
+known limitation. The plan, the findings and what was built are in
+[decisions.md](decisions.md#phase-75--fixes-from-the-first-test-round-2026-10-03--2026-10-04).
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player-and-frames.md](player-and-frames.md),

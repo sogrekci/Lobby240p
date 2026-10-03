@@ -575,7 +575,8 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - In a game, the pad works whether the game was started with it or not; on
   systems without an analog stick (NES, SNES, Mega Drive …) both sticks
   steer like the D-pad, so an arcade stick works in its DP, LS and RS
-  positions. Pressing **Select + Start** together opens the pause menu, which the D-pad or either
+  positions. Pressing **Select + Start** together opens the pause menu (if
+  a quick press does not open it, hold both a moment; see Browser notes), which the D-pad or either
   stick walks.
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
@@ -738,6 +739,15 @@ you, and an installed runtime keeps its license files.
   so each game needs one click or key on its PRESS START screen. The rest,
   playing included, works with a gamepad alone. Chrome and Edge never show
   that screen.
+- **Select + Start in Chrome on macOS:** with an 8BitDo Arcade Stick, Chrome
+  reported Select about half a second after it was pressed (Safari did
+  not), so a quick Select + Start reached Lobby240p as two separate
+  presses and the pause menu did not open; holding both for a moment
+  works. The likely cause is macOS, which gives a controller's Select
+  (Share) and Home buttons system shortcuts (Home opened the App Store's
+  Arcade) and may hold Select back while it tells a short press from a
+  long one. Turning those shortcuts off in System Settings → Game
+  Controllers may help.
 - Browsers show a gamepad to a page only after one of its buttons is
   pressed while the page is in front. Safari may take a while to notice a
   Bluetooth gamepad (an arcade stick showed up only after switching to

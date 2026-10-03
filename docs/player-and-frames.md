@@ -61,6 +61,16 @@ Other things `player.js` sets up:
   key is needed (`window.LobbyPressStart.explainGamepad()`; Phase 7.5a let
   the pad skip the layer, which left a frozen game). Select+Start still
   opens the pause menu, so a gamepad alone can leave.
+- **Select + Start must be down at the same time.** A press of one after
+  the other is no combination: games press Select, then Start (choosing 1
+  or 2 players). Measured 2026-10-04 with the console (`pollPlayerPad`
+  wrapped): Chrome on macOS reported an 8BitDo Arcade Stick's Select
+  530–550 ms after Start every time, though both were pressed together,
+  so a quick press arrived as two presses; holding both works. Safari had
+  no such delay. Likely macOS, which gives Select (Share) and Home system
+  shortcuts. A time window was considered and declined (maintainer,
+  2026-10-04): it would have to be about 0.65 s and would open the menu
+  when a game's Select and Start follow each other quickly.
 - **The host reads the pad through the player page** while a game runs
   (`playerGamepads`): that page has the focus, and Chrome let the
   launcher's own view miss a quick Select+Start (Phase 7.5d).
@@ -140,7 +150,7 @@ container allows (`min(width, height × ratio)`, container query units).
 
 | Action | Keyboard | Gamepad | Mouse |
 |---|---|---|---|
-| Pause menu | hold Esc 1.5 s | Select + Start together (no hold since Phase 7.5d) | ✕ |
+| Pause menu | hold Esc 1.5 s | Select + Start together (no hold since Phase 7.5d; both must be down at the same time) | ✕ |
 | Fullscreen with the frame | pause menu | pause menu | ⛶ |
 | Fullscreen game only | pause menu | pause menu | GAME |
 | Pause menu: rows / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad or either stick / A / B | click |

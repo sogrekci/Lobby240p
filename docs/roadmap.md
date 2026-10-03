@@ -249,6 +249,12 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
     a restart they save.
   - Kept as it is (maintainer, 2026-10-03): a remembered version still
     comes forward at start, before the region setting.
+  - Kept as it is (maintainer, 2026-10-04): a quick Select+Start can fail
+    in Chrome on macOS, which reported the arcade stick's Select ~0.54 s
+    late (a console log of the host's polling); holding both works. A
+    0.65 s window was considered and declined (it would catch a game's own
+    Select-then-Start). Documented in the README (Browser notes) and
+    player-and-frames.md.
 
 **Set aside:** L1/R1 "the wrong way round" (a possible misunderstanding,
 to watch in the next round); Safari reloading once for memory (to observe

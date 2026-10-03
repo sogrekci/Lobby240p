@@ -222,13 +222,19 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
   - [x] NEVER PLAYED and FORGOTTEN are off by default, and the collection
     cards come after the systems by default (a settings file that names
     them keeps its values).
-  - [ ] In Chrome the arcade stick still did nothing in a game (Start
+  - [x] In Chrome the arcade stick still did nothing in a game (Start
     included), and in Safari no gamepad worked at all, not even on the
-    start screen. A small gamepad test page on the test server collects
-    what each browser reports (ids, mapping, buttons, axes per switch
-    position) before a fix. Known meanwhile: EmulatorJS maps the left
-    stick to the analog stick, which a NES game ignores, so in a game the
-    stick's DP position is the one that moves.
+    start screen. A small gamepad test page on the test server collected
+    what each browser reports: both see the stick as a standard pad with
+    the usual buttons (DP = buttons 12–15, LS = axes 0/1, RS = axes 2/3);
+    Chrome gives it **index 1** with nothing at 0, Safari index 0 but only
+    noticed it after switching apps. Cause in Chrome: EmulatorJS 4.2.3
+    looks a pad up in its compact list by the browser index, so index 1
+    failed and every input was lost; the adapter now maps the index to the
+    place in the list (verified with a simulated pad at index 1). Safari's
+    late detection is the browser's (README, Browser notes). In a game
+    EmulatorJS takes directions from the D-pad only (the left stick is the
+    analog stick), so the stick's DP position is the one that moves.
   - "Settings could not be saved" for the new fullscreen choices came
     from the test server still running the code from before 7.5c; after
     a restart they save.

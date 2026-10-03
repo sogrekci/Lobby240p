@@ -99,6 +99,9 @@
 
 - A gamepad did nothing in a game that was started with it (EmulatorJS 4.2.3
   never gave a pad it already saw a player); it now gets player 1.
+- A gamepad that the browser numbers 1 rather than 0 (Chrome did so with an
+  arcade stick) lost all its input in a game; EmulatorJS now gets the pad
+  it means.
 - The pause menu follows the left and right stick as well as the D-pad, and
   so does the launcher's right stick (an arcade stick on LS or RS).
 - The start screen: the gamepad's Start enters, and "Never Lecture Me

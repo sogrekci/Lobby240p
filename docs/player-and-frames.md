@@ -64,7 +64,16 @@ Other things `player.js` sets up:
   EmulatorJS ignores all of its input. When the game starts, and when a pad
   connects, `player.js` gives such pads the first free player through the
   adapter (`adoptGamepads`; verified 2026-10-03 with a simulated pad: before,
-  no input reached the core; after, the D-pad and buttons did).
+  no input reached the core; after, the D-pad and buttons did). EmulatorJS
+  also looks a pad up in its compact pad list by the browser's gamepad
+  index, so a pad whose index is not its place there lost every input:
+  Chrome gave the maintainer's 8BitDo Arcade Stick index 1 with nothing at
+  0 (Phase 7.5d). The adapter wraps those listeners
+  (`alignGamepadEvents`) so they get the place in the list.
+- In a game, EmulatorJS's default mapping takes the directions from the
+  D-pad buttons; the left stick is the analog stick, which digital consoles
+  (NES, SNES …) ignore. An arcade stick therefore moves in its DP
+  position.
 - Events for the host: `started` (from `EJS_onGameStart`), `press-start`,
   `press-start-skipped`, `audio-unlocked`, through a direct same-origin call
   (`parent.LobbyPlayerHost.onPlayerEvent`).

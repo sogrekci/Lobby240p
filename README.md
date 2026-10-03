@@ -731,6 +731,10 @@ you, and an installed runtime keeps its license files.
   WebGL/video behavior, SharedArrayBuffer support and individual EmulatorJS
   cores may differ. Treat them as best-effort until the desired cores are smoke
   tested there.
+- Browsers show a gamepad to a page only after one of its buttons is
+  pressed while the page is in front. Safari may take a while to notice a
+  Bluetooth gamepad (an arcade stick showed up only after switching to
+  another app and back); once it does, it works as in Chrome.
 - Popup permission is required only for `player.mode=popup`.
 - Fullscreen requests can be declined; the launcher continues normally.
 - Lobby240p sends matching COOP/COEP headers on the launcher and player pages so

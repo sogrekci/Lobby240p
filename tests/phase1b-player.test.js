@@ -332,7 +332,7 @@ test('a gamepad skips PRESS START: the game goes on, the sound waits for a click
 
 test('a gamepad connected before the game starts gets player 1', () => {
   const emulator = {
-    gamepad: { gamepads: [{ id: 'Arcade Stick', index: 0 }] },
+    gamepad: { gamepads: [{ id: 'Arcade Stick', index: 0 }], listeners: {} },
     gamepadSelection: ['', '', '', ''],
   };
   const harness = createPlayerHarness('&runtime=cdn', { emulator });

@@ -119,7 +119,7 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   let labels = 0;
   const pad = { id: 'Arcade Stick', index: 0 };
   const emulator = {
-    gamepad: { gamepads: [pad, null, { id: 'Second', index: 2 }] },
+    gamepad: { gamepads: [pad, null, { id: 'Second', index: 2 }], listeners: {} },
     gamepadSelection: ['', '', '', ''],
     updateGamepadLabels: () => { labels++; },
   };
@@ -136,6 +136,30 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   emulator.gamepadSelection = ['A_1', 'B_2', 'C_3', 'D_4'];
   assert.equal(adapter.adoptGamepads(), 0, 'no free player');
   assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
+});
+
+test('the adapter hands EmulatorJS\'s gamepad listeners the pad\'s place in its list, not the browser index', () => {
+  const seen = [];
+  const pad = { id: '8BitDo Arcade Stick', index: 1 };
+  const listeners = {
+    buttondown: (event) => seen.push(['down', event.gamepadIndex, event.label]),
+    buttonup: (event) => seen.push(['up', event.gamepadIndex]),
+    axischanged: (event) => seen.push(['axis', event.gamepadIndex, event.axis]),
+    connected: (event) => seen.push(['connected', event.gamepadIndex]),
+    disconnected: (event) => seen.push(['disconnected', event.gamepadIndex]),
+  };
+  const emulator = { gamepad: { gamepads: [pad], listeners }, gamepadSelection: ['', '', '', ''] };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.alignGamepadEvents(), true);
+  assert.equal(adapter.alignGamepadEvents(), true, 'wrapping twice is harmless');
+  // EmulatorJS dispatches with the browser index (1); the pad is at place 0.
+  listeners.buttondown({ type: 'buttondown', index: 9, label: 'START', gamepadIndex: 1 });
+  listeners.buttonup({ type: 'buttonup', index: 9, gamepadIndex: 1 });
+  listeners.axischanged({ type: 'axischanged', axis: 'LEFT_STICK_X', value: 1, gamepadIndex: 1 });
+  listeners.connected({ type: 'connected', gamepadIndex: 1 });
+  listeners.disconnected({ type: 'disconnected', gamepadIndex: 1 });
+  assert.deepEqual(seen, [['down', 0, 'START'], ['up', 0], ['axis', 0, 'LEFT_STICK_X'], ['connected', 0], ['disconnected', 1]]);
+  assert.equal(EmulatorAdapter.create(() => ({})).alignGamepadEvents(), false);
 });
 
 test('the adapter names the core that runs, or null', () => {

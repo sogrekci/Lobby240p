@@ -223,10 +223,12 @@ function notifyHost(event, detail = null) {
   }
 }
 
-// A gamepad the emulator did not give a player (EmulatorJS 4.2.3 misses a
-// pad that was already connected when it started) gets player 1.
+// Two EmulatorJS 4.2.3 gamepad faults (emulatorAdapter.js): its events
+// look a pad up by the browser's index (broken when that is not 0 for the
+// first pad), and a pad already connected when it started gets no player.
 const gamepadAdapter = window.LobbyEmulatorAdapter?.create(() => window.EJS_emulator) || null;
 function adoptGamepads() {
+  gamepadAdapter?.alignGamepadEvents?.();
   gamepadAdapter?.adoptGamepads?.();
 }
 

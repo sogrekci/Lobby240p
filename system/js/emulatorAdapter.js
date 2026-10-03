@@ -13,7 +13,9 @@
 //   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
 //   core       getCore()                                   the core that runs, recorded with states
 //   gamepads   gamepad.gamepads, gamepadSelection,         a pad connected before the game
-//              updateGamepadLabels()                       starts gets a player (Phase 7.5a)
+//              updateGamepadLabels(), gamepad.listeners    starts gets a player (Phase 7.5a);
+//                                                          events of a pad whose browser index
+//                                                          is not its place in the list (7.5d)
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
 
@@ -51,7 +53,8 @@
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
         core: isFunction(ejs?.getCore),
-        gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection),
+        gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection) &&
+          !!ejs.gamepad.listeners && typeof ejs.gamepad.listeners === 'object',
       };
     }
 
@@ -132,6 +135,30 @@
       }
     }
 
+    // EmulatorJS 4.2.3 keeps its pads in a compact list (gamepad.gamepads)
+    // but looks a pad up there by the browser's gamepad index in its
+    // connected, buttondown, buttonup and axischanged listeners. A pad whose
+    // index is not its place in the list (Chrome gave an arcade stick index
+    // 1 with nothing at 0) then fails the lookup with an error and all its
+    // input is lost. The listeners are wrapped once, so they get the pad's
+    // place in the list; "disconnected" searches by index and stays as it is.
+    const aligned = new WeakSet();
+    function alignGamepadEvents() {
+      if (!capabilities().gamepads) return false;
+      const handler = emulator().gamepad;
+      if (aligned.has(handler)) return true;
+      for (const name of ['connected', 'buttondown', 'buttonup', 'axischanged']) {
+        const original = handler.listeners[name];
+        if (!isFunction(original)) continue;
+        handler.listeners[name] = (event) => {
+          const place = handler.gamepads.findIndex((pad) => pad && pad.index === event?.gamepadIndex);
+          return original(place >= 0 ? { ...event, gamepadIndex: place } : event);
+        };
+      }
+      aligned.add(handler);
+      return true;
+    }
+
     // EmulatorJS 4.2.3 registers its "gamepad connected" listener after the
     // first poll of its GamepadHandler, so a pad the page already sees when
     // the emulator starts (a game started with the pad) is never given a
@@ -186,7 +213,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, adoptGamepads, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, alignGamepadEvents, adoptGamepads, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

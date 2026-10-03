@@ -52,7 +52,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ```
 <project root, any name>/
 ├── README.md, LICENSE, CHANGELOG.md
-├── start.sh, start.bat         start the server (and open the browser)
+├── start.command, start.sh,    start the server (and open the browser):
+│   start.bat                   macOS (double-click), Linux, Windows
 ├── docs/                        this documentation
 ├── system/                      the application (served at /system/)
 │   ├── server.js                HTTP server and API routes
@@ -135,8 +136,9 @@ flowchart LR
 
 ### Start-up
 
-1. `start.sh` / `start.bat` runs `node system/server.js`
-   (`LOBBY240P_OPEN_BROWSER=1` opens the browser). `GET /` redirects to
+1. `start.command` (macOS, double-clicked; it runs `start.sh`), `start.sh`
+   or `start.bat` checks for Node.js and runs `node system/server.js`
+   (`LOBBY240P_OPEN_BROWSER=1` opens the browser; `=0` keeps it closed). `GET /` redirects to
    `/system/`.
 2. The splash screen shows; the launcher loads settings, library state,
    runtime and frame information and `/api/systems` in parallel.

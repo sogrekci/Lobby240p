@@ -102,9 +102,17 @@ test('occupied port produces a clear nonzero startup failure', { timeout: 10000 
 test('launch scripts delegate browser opening until the server listen callback', () => {
   const shell = fs.readFileSync(path.join(ROOT, 'start.sh'), 'utf8');
   const batch = fs.readFileSync(path.join(ROOT, 'start.bat'), 'utf8');
+  const command = fs.readFileSync(path.join(ROOT, 'start.command'), 'utf8');
   const server = fs.readFileSync(path.join(ROOT, 'system', 'server.js'), 'utf8');
 
-  assert.match(shell, /LOBBY240P_OPEN_BROWSER=1 node server\.js/);
+  assert.match(shell, /LOBBY240P_OPEN_BROWSER="\$\{LOBBY240P_OPEN_BROWSER:-1\}" exec node server\.js/);
+  assert.match(shell, /command -v node/, 'a missing Node.js is explained');
+  // macOS runs a double-clicked .command in Terminal (a .sh only opens in an editor).
+  assert.match(command, /exec \.\/start\.sh/);
+  for (const script of ['start.sh', 'start.command']) {
+    assert.ok(fs.statSync(path.join(ROOT, script)).mode & 0o111, `${script} is executable`);
+  }
+  assert.match(batch, /where node/);
   assert.match(batch, /set "LOBBY240P_OPEN_BROWSER=1"[\s\S]*node server\.js/);
   assert.doesNotMatch(shell, /xdg-open|\bopen "\$URL"/);
   assert.doesNotMatch(batch, /start "" http/);

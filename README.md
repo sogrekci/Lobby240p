@@ -204,7 +204,16 @@ resets Lobby240p to its defaults.
 
 ## Start Lobby240p
 
-### macOS or Linux
+### macOS
+
+Double-click **`start.command`**. A Terminal window opens and runs
+Lobby240p; close it (or press Ctrl+C in it) to stop Lobby240p. (A
+double-clicked `start.sh` only opens in a text editor: macOS runs
+`.command` files, not `.sh` files.) The first time, macOS may refuse to
+open a file it downloaded: right-click `start.command`, choose **Open**,
+and confirm, or allow it in System Settings → Privacy & Security.
+
+### Linux
 
 From the project folder:
 
@@ -217,7 +226,8 @@ chmod +x start.sh   # needed only if the executable bit was not preserved
 
 Double-click `start.bat`, or run it from Command Prompt.
 
-Both scripts start the server first and then ask the operating system to open:
+The scripts check for Node.js 18 or newer (and say so when it is missing),
+start the server first and then ask the operating system to open:
 
 ```text
 http://127.0.0.1:8080/

@@ -183,7 +183,7 @@ lifecycle contracts. The fixtures are dummy text, never real games.
 
 ### A user package
 
-A convenience ZIP for users may contain: `start.sh`, `start.bat`,
+A convenience ZIP for users may contain: `start.command`, `start.sh`, `start.bat`,
 `system/` (the demo pack included), `games/` (only its readme files),
 `settings/`, `saves/` and `runtime/` (each with only its README), `README.md`, `CHANGELOG.md`, `LICENSE` and
 `docs/legal/`. It may omit `tests/`, `tools/` and the technical docs;

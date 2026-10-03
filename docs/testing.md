@@ -221,6 +221,22 @@ n/a.
     answers), PLAY on a demo game in the in-page player and in a popup
     (video with sound, the pause menu, EXIT), STATISTICS fill in.
 
+### Fresh install
+
+1. A clean copy (a fresh clone or the user package, unzipped somewhere new):
+   `settings/`, `saves/` and `runtime/` hold only their README.
+2. macOS: double-click `start.command` (Gatekeeper's first-run question is
+   answered as the README says); Linux: `./start.sh`; Windows:
+   `start.bat`. The browser opens on `http://127.0.0.1:8080/`.
+3. Without Node.js on the PATH, the script says so and stops.
+4. With port 8080 already taken, the server says so and exits nonzero.
+5. The first start with your games: no settings file yet (defaults apply,
+   LIBRARY HEALTH says so), the first setting change creates
+   `settings/lobby240p.conf`; the first play creates
+   `settings/library-state.json`; nothing appears under `games/`.
+6. Stopping (closing the window or Ctrl+C) and starting again keeps
+   settings, Favorites, history and saves.
+
 ### Gamepad (standard mapping)
 
 1. D-pad, left stick and right stick navigate (an arcade stick on DP, LS

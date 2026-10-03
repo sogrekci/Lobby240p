@@ -1,6 +1,15 @@
 @echo off
+rem Starts Lobby240p: double-click this file (close the window to stop it).
 cd /d "%~dp0system"
-set "LOBBY240P_OPEN_BROWSER=1"
+where node >nul 2>nul
+if errorlevel 1 (
+  echo Lobby240p needs Node.js 18 or newer, and this computer has none.
+  echo Install it from https://nodejs.org/ and start Lobby240p again.
+  pause
+  exit /b 1
+)
+rem The server opens the browser once it listens (set LOBBY240P_OPEN_BROWSER=0: not).
+if not defined LOBBY240P_OPEN_BROWSER set "LOBBY240P_OPEN_BROWSER=1"
 node server.js
 set "LOBBY240P_EXIT_CODE=%ERRORLEVEL%"
 pause

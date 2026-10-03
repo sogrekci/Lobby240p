@@ -97,6 +97,9 @@
 
 ### Fixed
 
+- macOS: `start.command` starts Lobby240p with a double-click (a
+  double-clicked `start.sh` only opened in an editor); the start scripts
+  explain a missing Node.js.
 - A gamepad did nothing in a game that was started with it (EmulatorJS 4.2.3
   never gave a pad it already saw a player); it now gets player 1.
 - A gamepad that the browser numbers 1 rather than 0 (Chrome did so with an

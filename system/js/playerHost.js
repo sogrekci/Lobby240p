@@ -165,7 +165,7 @@ function clearConsoleFrame() {
   Object.assign(el.playerScreen.style, { left: '', top: '', width: '', height: '' });
 }
 
-function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'console', arcadeScreen = 'auto', fullscreen = false }) {
+function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'console', arcadeScreen = 'auto', fullscreen = 'off' }) {
   if (playerSession.active) closeInlinePlayer();
 
   clearConsoleFrame();
@@ -216,8 +216,10 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
   });
 
   // The Fullscreen API works when PLAY was a click or key press; a
-  // gamepad-triggered launch falls back to filling the window.
-  if (fullscreen) enterPlayerFullscreen();
+  // gamepad-triggered launch falls back to filling the window. TV + GAME
+  // takes the frame along, GAME ONLY the game alone.
+  if (fullscreen === 'game') enterGameFullscreen();
+  else if (fullscreen === 'tv' || fullscreen === true) enterPlayerFullscreen();
 
   // The help bar lists the exit keys already; the in-frame hint is for users
   // who turned it off.
@@ -409,7 +411,8 @@ function showPlayerDialog(mode) {
   el.playerDialogText.textContent = mode === 'saving' ? 'PLEASE WAIT.' : mode === 'failed' ? 'EXIT WITHOUT SAVING?' : '';
   el.playerDialogText.hidden = mode === 'menu';
   el.playerDialogResume.hidden = mode === 'saving';
-  el.playerDialogSave.hidden = mode !== 'menu' || !playerSaves();
+  // With autosave on exit, EXIT saves already: no second save item.
+  el.playerDialogSave.hidden = mode !== 'menu' || !playerSaves() || autosaveOnExit();
   el.playerDialogExit.hidden = mode === 'saving';
   el.playerDialogFullscreen.hidden = mode !== 'menu';
   if (!playerSession.dialogOpen) {

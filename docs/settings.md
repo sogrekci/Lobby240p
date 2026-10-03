@@ -106,7 +106,7 @@ not reach the handhelds), and the user can see, change or delete them.
 | `player.arcadeScreen` | `auto`, `horizontal`, `vertical` (auto) | global, system, game | the arcade cabinet's monitor orientation |
 | `player.consoleTv` | `nes`, `mastersystem`, `own` (nes) | global, system, game | the TV of the CONSOLE + TV frame |
 | `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-geom.glslp`) | global, system, game | the in-game shader |
-| `player.fullscreenOnLaunch` | on/off (off) | global, system, game | start games in fullscreen |
+| `player.fullscreenOnLaunch` | `off`, `tv`, `game` (off) | global, system, game | start games in fullscreen: TV + GAME (with the frame) or GAME ONLY; an old `true` / `false` line reads as `tv` / `off` (an enum's `aliases`, Phase 7.5c) |
 | `player.volume` | 0–100, step 10 (50) | global, game | starting game volume |
 | `player.autosaveOnExit` | on/off (off) | global, system, game | save to the autosave slot on exit |
 | `saves.keepStates` | 1–50 (10) | global, game | manual save states kept per game |

@@ -433,7 +433,7 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.arcadeScreen` | `auto` (default) · `horizontal` · `vertical`: the arcade cabinet's monitor | global, system, game |
 | `player.consoleTv` | `nes` (the NES television for every system, default) · `mastersystem` · `own` (each system's own) | global, system |
 | `player.shader` | `crt-geom.glslp` (default; the handhelds get `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
-| `player.fullscreenOnLaunch` | `false` (default) · `true` | global, system |
+| `player.fullscreenOnLaunch` | `off` (default) · `tv` (TV + GAME, with the frame) · `game` (GAME ONLY) | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
 | `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
 | `saves.keepStates` | 1–50 manual save states kept per game (default 10) | global |
@@ -446,10 +446,12 @@ the game paused: **RESUME**, **SAVE & EXIT** (stores a save state first),
 without the frame. Arrow keys or the D-pad choose, Enter/A confirms,
 Escape/B resumes; a line under the menu explains each item. With
 `player.autosaveOnExit` EXIT updates the game's autosave slot instead of
-losing progress. Exiting stops the emulator and returns to the launcher.
+losing progress, so the menu has no separate SAVE & EXIT then. Exiting stops the emulator and returns to the launcher.
 The **⛶** and **GAME** buttons in the corner switch fullscreen too.
-Fullscreen on launch works when PLAY is pressed with a mouse or keyboard;
-browsers refuse it for a gamepad press.
+**Fullscreen on launch** starts a game as TV + GAME (with the frame) or
+GAME ONLY; it works when PLAY is pressed with a mouse or keyboard
+(browsers refuse fullscreen for a gamepad press, so the player then fills
+the window instead).
 
 In Safari the game may wait on a **PRESS START** screen: the browser only
 starts sound after a click or key press inside the game, so click it or press
@@ -467,7 +469,8 @@ system's own picture. `own` gives each system the television it was
 photographed with.
 
 The pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
-downloads them (about 55 MB, checked against pinned SHA-256 checksums) into
+downloads them, and makes CONSOLE + TV the frame when another one was set
+globally (a system's or game's own choice stays). It downloads them (about 55 MB, checked against pinned SHA-256 checksums) into
 `runtime/frames/`. They are Ckau's ckau-book theme art under
 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) —
 non-commercial use only (see [`docs/legal/third-party-notices.md`](docs/legal/third-party-notices.md)). Systems with a

@@ -148,12 +148,16 @@
     },
     {
       key: 'player.fullscreenOnLaunch',
-      type: 'boolean',
-      default: false,
+      type: 'enum',
+      values: ['off', 'tv', 'game'],
+      labels: { off: 'OFF', tv: 'TV + GAME', game: 'GAME ONLY' },
+      // Until Phase 7.5c an on/off setting: true was TV + GAME.
+      aliases: { true: 'tv', false: 'off' },
+      default: 'off',
       levels: ['global', 'system', 'game'],
       category: 'player',
       label: 'Fullscreen on launch',
-      help: 'Start games in fullscreen (with their frame).',
+      help: 'Start games in fullscreen: TV + GAME with their frame, or GAME ONLY without it.',
     },
     {
       key: 'player.volume',
@@ -434,10 +438,13 @@
         if (definition.max !== undefined && number > definition.max) return { ok: false, error: `maximum is ${definition.max}` };
         return { ok: true, value: number };
       }
-      case 'enum':
-        return definition.values.includes(value)
-          ? { ok: true, value }
+      case 'enum': {
+        // An old spelling of a value (aliases) reads as its new one.
+        const resolved = Object.hasOwn(definition.aliases || {}, value) ? definition.aliases[value] : value;
+        return definition.values.includes(resolved)
+          ? { ok: true, value: resolved }
           : { ok: false, error: `expected one of: ${definition.values.join(', ')}` };
+      }
       // A core name; whether the version has it is checked at launch.
       case 'core':
         return /^[a-z0-9_]{1,40}$/.test(value)

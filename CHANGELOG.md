@@ -72,6 +72,11 @@
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.
+- Fullscreen on launch has three choices: OFF, TV + GAME (with the frame)
+  and GAME ONLY; an old on value reads as TV + GAME.
+- With autosave on exit, the pause menu has no separate SAVE & EXIT.
+- Installing the console frames makes CONSOLE + TV the frame when another
+  one was set globally.
 - L1/R1 and PageUp/PageDown change the system everywhere, in a list and in
   a grid; Left/Right page a list. `,` and `.` change the system too (for a
   Mac keyboard without PageUp/PageDown).

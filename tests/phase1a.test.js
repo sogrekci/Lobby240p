@@ -3343,12 +3343,12 @@ test('without the adapter the pause menu has no SAVE & EXIT', async () => {
   harness.elements.get('es-player-dialog-resume').click();
 });
 
-test('player.autosaveOnExit saves the autosave slot on EXIT', async () => {
+test('player.autosaveOnExit saves the autosave slot on EXIT, and the menu has no SAVE & EXIT', async () => {
   let harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\n' });
   harness.elements.get('es-play-btn').click();
   let saves = attachFakeSaves(harness);
   harness.api.requestPlayerExit();
-  harness.api.movePlayerDialogSelection(1);
+  assert.equal(harness.elements.get('es-player-dialog-save').hidden, true, 'EXIT saves already');
   harness.api.movePlayerDialogSelection(1);
   assert.equal(harness.elements.get('es-player-dialog-help').textContent, 'Return to the library. The autosave is updated first.');
   harness.elements.get('es-player-dialog-exit').click();
@@ -3359,7 +3359,7 @@ test('player.autosaveOnExit saves the autosave slot on EXIT', async () => {
 });
 
 test('a failed save keeps the game and offers EXIT without saving', async () => {
-  const harness = await inlinePlayerHarness({ settingsText: 'global.player.autosaveOnExit=true\n' });
+  const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   const saves = attachFakeSaves(harness, { fail: true });
   harness.api.requestPlayerExit();
@@ -5171,4 +5171,35 @@ test('a search shows its count in the title; the A–Z jump puts the found game 
   pressKey(harness, 'Z', { shiftKey: true });
   assert.equal(api.state.activeGame.name, 'Z 400');
   assert.equal(list.scrollTop, 400 * rowStep, 'the found game heads the view');
+});
+
+// ---------- Phase 7.5c: the player ----------
+
+test('installing the console frames makes CONSOLE + TV the global frame', async () => {
+  const { harness } = await settingsHarness({ settingsText: 'global.player.frame=crt-tv\nnes.player.frame=arcade\n' });
+  await openSettings(harness, 'frames');
+  selectScreenRow(harness, /^INSTALL CONSOLE FRAMES \d+\.\d MB$/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  harness.framesServer.job.status = 'done';
+  await harness.api.pollFramesInstall();
+  await harness.api.state.settingsSaveChain;
+  assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE \+ TV IS NOW THE FRAME/);
+  assert.match(harness.settingsServer.text, /^global\.player\.frame=console$/m);
+  assert.match(harness.settingsServer.text, /^nes\.player\.frame=arcade$/m, 'a system value stays');
+});
+
+test('fullscreen on launch: TV + GAME fills with the frame, GAME ONLY without it; an old true reads as TV + GAME', async () => {
+  for (const [value, filled, gameFilled] of [['tv', true, false], ['game', false, true], ['true', true, false], ['off', false, false]]) {
+    const harness = await inlinePlayerHarness({ settingsText: `global.player.fullscreenOnLaunch=${value}\n` });
+    assert.deepEqual(harness.api.state.settings.issues, [], `${value} is no issue`);
+    harness.elements.get('es-play-btn').click();
+    const player = harness.elements.get('es-player');
+    assert.equal(player.classList.contains('is-filled'), filled, `${value}: the frame fills`);
+    assert.equal(player.classList.contains('is-game-filled'), gameFilled, `${value}: the game alone fills`);
+    harness.api.closeInlinePlayer();
+  }
+  const popup = await inlinePlayerHarness({ settingsText: 'global.player.mode=popup\nglobal.player.fullscreenOnLaunch=game\n' });
+  popup.elements.get('es-play-btn').click();
+  assert.equal(new URLSearchParams(popup.openCalls[0].url.split('?')[1]).get('fullscreen'), '1');
 });

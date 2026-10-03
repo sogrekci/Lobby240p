@@ -235,7 +235,14 @@ async function pollFramesInstall() {
   }
   const job = state.frames.job || previous;
   if (job?.status === 'done') {
-    showStatus('CONSOLE FRAMES INSTALLED AND VERIFIED.', { scope: 'frames', transient: true });
+    // Installing the pictures is asking for them (Phase 7.5c): the global
+    // frame becomes CONSOLE + TV; system and game values stay.
+    if (effectiveSetting('player.frame') !== 'console') {
+      saveSettingChange({ level: 'global' }, 'player.frame', 'console');
+      showStatus('CONSOLE FRAMES INSTALLED AND VERIFIED — CONSOLE + TV IS NOW THE FRAME.', { scope: 'frames', transient: true });
+    } else {
+      showStatus('CONSOLE FRAMES INSTALLED AND VERIFIED.', { scope: 'frames', transient: true });
+    }
   } else if (job?.status === 'failed') {
     showStatus(`THE CONSOLE FRAMES INSTALLATION FAILED — ${String(job.error || 'unknown error').toUpperCase()}.`, { scope: 'frames' });
   } else if (job?.status === 'cancelled') {

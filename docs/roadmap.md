@@ -203,12 +203,16 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
     change the system). Left as it was: a remembered version still comes
     forward at start (7.2c); versions whose No-Intro titles differ stay
     apart (a known limitation).
-- [ ] **7.5c The player.** `player.fullscreenOnLaunch` becomes OFF / TV +
+- [x] **7.5c The player.** `player.fullscreenOnLaunch` becomes OFF / TV +
   GAME / GAME ONLY (an old `true` reads as TV + GAME). With
   `player.autosaveOnExit` on, the pause menu has no SAVE & EXIT (EXIT saves
   already). Installing the console frames sets the global frame to
   CONSOLE + TV when it is something else (a status says so; system and game
   values stay).
+  - Done: an enum may list `aliases` (old spellings), so a leftover
+    `fullscreenOnLaunch=true` line reads as TV + GAME without an issue.
+    Covered by the tests; fullscreen itself needs a click in a real
+    browser and is for the maintainer's next round.
 
 **Set aside:** L1/R1 "the wrong way round" (a possible misunderstanding,
 to watch in the next round); Safari reloading once for memory (to observe

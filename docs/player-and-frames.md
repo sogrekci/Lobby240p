@@ -145,7 +145,8 @@ when that screen is under 300 px). The game is paused beneath it when the
 adapter allows it.
 
 - **menu:** PAUSED and the game's name, then RESUME · SAVE & EXIT (only
-  when save states work for this core, see [saves.md](saves.md)) · EXIT,
+  when save states work for this core and `player.autosaveOnExit` is off,
+  see [saves.md](saves.md)) · EXIT,
   then the FULLSCREEN pair TV + GAME · GAME ONLY (the ⛶ and GAME corner
   buttons, reachable without a mouse). RESUME is selected first; ↑ ↓ walk
   the rows, ← → switch within the pair, and a line under the menu explains
@@ -170,7 +171,8 @@ resumes.
 ## Fullscreen
 
 - **⛶** puts the whole player (frame and game) in fullscreen;
-  `player.fullscreenOnLaunch` does it at PLAY.
+  `player.fullscreenOnLaunch` = `tv` does it at PLAY (`game` does GAME ONLY
+  below; `off` neither).
 - **GAME** puts only the iframe in fullscreen: the game without the frame,
   scaled by EmulatorJS.
 - The Fullscreen API is used only when nothing else is fullscreen. When the
@@ -367,7 +369,9 @@ GAME INFO explain it (`consoleFrameCoreNote` in `frameState.js`).
   `raw.githubusercontent.com/<repo>/<pinned commit>/<path><file>`, checks
   size and SHA-256 against the manifest, retries 3 times, and writes each
   file atomically into `runtime/frames/<pack>/`. One job at a time; Enter
-  on the INSTALLING row cancels. When the pack is installed, the row reads
+  on the INSTALLING row cancels. When it is done and the global
+  `player.frame` is not `console`, it becomes `console` (installing the
+  pictures is asking for them; system and game values stay; Phase 7.5c). When the pack is installed, the row reads
   INSTALLED and Enter re-checks every picture, downloading damaged ones
   again.
 - **Installed** means present with the manifest's size (each file was

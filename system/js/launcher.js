@@ -64,12 +64,14 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // Presentation settings (settingsSchema.js, player.*).
   const setting = (key) => effectiveSetting(key, systemId, game.romPath);
   const inline = setting('player.mode') !== 'popup';
-  const fullscreen = setting('player.fullscreenOnLaunch') === true;
+  // OFF, TV + GAME (the frame too) or GAME ONLY.
+  const fullscreenSetting = setting('player.fullscreenOnLaunch');
+  const fullscreen = fullscreenSetting === true ? 'tv' : ['tv', 'game'].includes(fullscreenSetting) ? fullscreenSetting : 'off';
   params.set('host', inline ? 'inline' : 'popup');
   params.set('shader', String(setting('player.shader') || 'none'));
   params.set('volume', String(setting('player.volume') ?? 50));
   params.set('keep', String(setting('saves.keepStates') ?? 10));
-  if (fullscreen && !inline) params.set('fullscreen', '1');
+  if (fullscreen !== 'off' && !inline) params.set('fullscreen', '1');
 
   // A console frame may need the core to draw the game to match its picture
   // (the DS screens with the hinge gap between them).

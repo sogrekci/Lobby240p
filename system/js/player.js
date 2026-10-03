@@ -226,19 +226,24 @@ function notifyHost(event, detail = null) {
 // Two EmulatorJS 4.2.3 gamepad faults (emulatorAdapter.js): its events
 // look a pad up by the browser's index (broken when that is not 0 for the
 // first pad), and a pad already connected when it started gets no player.
+// stick=dpad (from the launcher): this system has no analog stick, so the
+// sticks press the D-pad too (an arcade stick's LS and RS positions).
 const gamepadAdapter = window.LobbyEmulatorAdapter?.create(() => window.EJS_emulator) || null;
+const stickAsDpad = params.get('stick') === 'dpad';
 function adoptGamepads() {
-  gamepadAdapter?.alignGamepadEvents?.();
+  gamepadAdapter?.alignGamepadEvents?.({ stickAsDpad });
   gamepadAdapter?.adoptGamepads?.();
 }
 
 // ---------- PRESS START ----------
 // Safari keeps sound off in this page until it receives a click or key of
-// its own. The layer asks for one; `unlock` turns the sound on. A gamepad
-// press is no user activation, so the host's pad polling (playerHost.js)
-// can only skip the layer: the game goes on without sound, and a later
-// click or key still turns it on.
-const pressStart = { visible: false, noteTimer: null };
+// its own, and the cores wait for the sound (a NES game as much as a PSP
+// one, 2026-10-04): the game does not run until then. The layer asks for a
+// click or key; `unlock` turns the sound on. A gamepad press is no user
+// activation, so when the host's pad polling (playerHost.js) sees A or
+// Start, the layer only says that a click or key is needed (Phase 7.5d;
+// 7.5a let the pad skip the layer, which left a frozen game).
+const pressStart = { visible: false };
 
 function showPressStart(unlock) {
   const layer = document.getElementById('press-start');
@@ -264,22 +269,14 @@ function hidePressStart() {
   document.getElementById('press-start')?.classList.remove('visible');
 }
 
-function showPlayerNote(text) {
-  const toast = document.getElementById('player-toast');
-  if (!toast) return;
-  toast.textContent = text;
-  toast.classList.add('visible');
-  clearTimeout(pressStart.noteTimer);
-  pressStart.noteTimer = setTimeout(() => toast.classList.remove('visible'), 4000);
-}
-
 window.LobbyPressStart = Object.freeze({
   visible: () => pressStart.visible,
-  skip() {
+  // A gamepad button cannot start the game here: the layer says so.
+  explainGamepad() {
     if (!pressStart.visible) return false;
-    hidePressStart();
-    showPlayerNote('NO SOUND YET — A CLICK OR A KEY TURNS IT ON.');
-    notifyHost('press-start-skipped');
+    const hint = document.getElementById('press-start-hint');
+    if (hint) hint.textContent = 'THIS BROWSER STARTS THE GAME ONLY AFTER A CLICK OR A KEY — A GAMEPAD BUTTON CANNOT DO IT';
+    notifyHost('press-start-gamepad');
     return true;
   },
 });

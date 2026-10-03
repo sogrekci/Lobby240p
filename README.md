@@ -456,9 +456,9 @@ the window instead).
 
 In Safari the game may wait on a **PRESS START** screen: the browser only
 starts sound after a click or key press inside the game, so click it or press
-Enter once. The gamepad's A or Start skips the screen, but the game then runs
-without sound until the next click or key (browsers do not count a gamepad
-press for sound); a PSP game stays black until then.
+Enter once. A gamepad cannot do this (browsers do not count a gamepad press
+for sound, and the game waits for its sound): pressing A or Start there
+shows a reminder, and Select+Start still opens the pause menu.
 
 ### Console frames
 
@@ -572,8 +572,10 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   Me Again!"), **A** confirms or ticks the box; **A** or **Start** enters.
   Browsers do not let a gamepad switch to fullscreen; press Enter, click,
   or use the browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).
-- In a game, the pad works whether the game was started with it or not;
-  pressing **Select + Start** together opens the pause menu, which the D-pad or either
+- In a game, the pad works whether the game was started with it or not; on
+  systems without an analog stick (NES, SNES, Mega Drive …) both sticks
+  steer like the D-pad, so an arcade stick works in its DP, LS and RS
+  positions. Pressing **Select + Start** together opens the pause menu, which the D-pad or either
   stick walks.
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and

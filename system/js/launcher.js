@@ -2,6 +2,11 @@
 // play recording, popup-close polling, and launcher suspend/resume around the
 // player, visibility changes and page unload.
 
+// EmulatorJS systems whose pads have an analog stick: there the sticks stay
+// analog; on every other system they press the D-pad too (player.js).
+// PlayStation counts (the DualShock), though the first pad had none.
+const ANALOG_STICK_SYSTEMS = new Set(['n64', 'psx', 'psp', 'segaSaturn', '3ds']);
+
 function clearPlayerPoll() {
   if (state.playerPollId !== null) clearInterval(state.playerPollId);
   state.playerPollId = null;
@@ -43,6 +48,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     name: game.name,
     gameId: String(gameId),
   });
+  if (!ANALOG_STICK_SYSTEMS.has(info.core)) params.set('stick', 'dpad');
   if (demo) {
     params.set('demo', '1');
     if (game.video) params.set('video', game.video);

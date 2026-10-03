@@ -295,8 +295,21 @@ function padDirections(pad, pressed) {
   return { up: pressed[12], down: pressed[13], left: pressed[14], right: pressed[15] };
 }
 
+// The pads as the player page sees them: that page has the focus while a
+// game runs, and Chrome let the launcher's own view miss a quick
+// Select+Start then (Phase 7.5d); the launcher's view is the fallback.
+function playerGamepads() {
+  try {
+    const own = playerSession.iframe?.contentWindow?.navigator?.getGamepads?.();
+    if (own && [...own].some(Boolean)) return [...own];
+  } catch (error) {
+    // The page is gone or not ready: use the launcher's view.
+  }
+  return [...(navigator.getGamepads() || [])];
+}
+
 function pollPlayerPad(now) {
-  const pad = [...(navigator.getGamepads() || [])].find((candidate) => candidate && candidate.mapping === 'standard');
+  const pad = playerGamepads().find((candidate) => candidate && candidate.mapping === 'standard');
   if (!pad) return;
   const pressed = pad.buttons.map((button) => button.pressed === true || Number(button.value) >= 0.5);
   if (pressed.some(Boolean)) window.LobbyHelpBar?.noteInputDevice('gamepad');
@@ -308,10 +321,11 @@ function pollPlayerPad(now) {
   const turned = (name) => directions[name] && !previousDirections[name];
   playerSession.padPreviousDirections = directions;
 
-  // PRESS START: A or Start skips it (the sound waits for a click or key).
+  // PRESS START: A or Start cannot start the game (no user activation);
+  // the layer says a click or key is needed.
   const layer = playerPressStart();
   if (layer?.visible() && (edge(0) || edge(GAMEPAD_START))) {
-    layer.skip();
+    layer.explainGamepad();
     return;
   }
 

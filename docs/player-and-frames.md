@@ -33,6 +33,7 @@ validated again:
 | `state` | start from this save state (CONTINUE, the SAVES list) |
 | `coreopt` | `key=value`, repeatable: core options a frame needs (e.g. the DS screen gap); merged into `EJS_defaultOptions` |
 | `demo` | `1`: a game of the demo library; no EmulatorJS (below) |
+| `stick` | `dpad`: the system has no analog stick, so the sticks press the D-pad too |
 | `video` | the demo game's preview video, a raw `/games/…` path |
 
 `EJS_defaultOptions` are defaults only: a value the user saves in
@@ -53,11 +54,16 @@ Other things `player.js` sets up:
   and some cores (PSP) wait on a black screen until then. When the game
   starts, a test `AudioContext` tells whether this browser needs it; if so a
   PRESS START layer asks for Enter, Space or a click. Chrome never shows it.
-  A gamepad press is no user activation for sound, so the gamepad's **A** or
-  **Start** (read by the host, which polls the pad) only skips the layer
-  (`window.LobbyPressStart.skip()`): the game goes on without sound, a note
-  says a click or key turns it on, and the next click or key does. A core
-  that waits for sound (PSP) stays black until then.
+  The cores wait for the sound (a NES game as much as a PSP one, tested in
+  Safari 26 on 2026-10-04), so the game does not run until then. A gamepad
+  press is no user activation, so the gamepad's **A** or **Start** (read by
+  the host, which polls the pad) only makes the layer say that a click or
+  key is needed (`window.LobbyPressStart.explainGamepad()`; Phase 7.5a let
+  the pad skip the layer, which left a frozen game). Select+Start still
+  opens the pause menu, so a gamepad alone can leave.
+- **The host reads the pad through the player page** while a game runs
+  (`playerGamepads`): that page has the focus, and Chrome let the
+  launcher's own view miss a quick Select+Start (Phase 7.5d).
 - **Gamepads:** EmulatorJS 4.2.3 registers its "gamepad connected" listener
   only after its first poll, so a pad the page already sees when the
   emulator starts (a game started with the pad) never gets a player and
@@ -72,8 +78,11 @@ Other things `player.js` sets up:
   (`alignGamepadEvents`) so they get the place in the list.
 - In a game, EmulatorJS's default mapping takes the directions from the
   D-pad buttons; the left stick is the analog stick, which digital consoles
-  (NES, SNES …) ignore. An arcade stick therefore moves in its DP
-  position.
+  (NES, SNES …) ignore. On a system without an analog stick the launcher
+  sends `stick=dpad` and the adapter makes both sticks press the D-pad as
+  well (`stickAsDpad`, Phase 7.5d), so an arcade stick moves in its DP, LS
+  and RS positions; N64, PlayStation, PSP, Saturn and 3DS keep their
+  sticks analog (`ANALOG_STICK_SYSTEMS` in `launcher.js`).
 - Events for the host: `started` (from `EJS_onGameStart`), `press-start`,
   `press-start-skipped`, `audio-unlocked`, through a direct same-origin call
   (`parent.LobbyPlayerHost.onPlayerEvent`).

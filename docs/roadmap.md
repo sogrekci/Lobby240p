@@ -216,6 +216,15 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
 
 - [ ] **7.5d The maintainer's retest (2026-10-03).** Asked for after a
   short retest on the test server:
+  - [x] Retest 2 (2026-10-04): Chrome works in DP; a quick Select+Start
+    was still missed there, so the host now reads the pad through the
+    player page, which has the focus. Safari: a gamepad press on PRESS
+    START left a frozen game (the cores wait for the sound, which only a
+    click or key can start), so the layer now explains that instead of
+    hiding. Approved and done: on systems without an analog stick both
+    sticks press the D-pad too (N64, PlayStation, PSP, Saturn and 3DS keep
+    them analog); verified with a simulated pad (LS up and RS right reach
+    a NES game as the D-pad).
   - [x] The gamepad opens the pause menu with Select+Start pressed
     together, no hold (games rarely use the pair; it must be let go before
     it opens the menu again). Escape keeps its 1.5 s hold.

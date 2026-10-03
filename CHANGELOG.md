@@ -106,8 +106,13 @@
   so does the launcher's right stick (an arcade stick on LS or RS).
 - The start screen: the gamepad's Start enters, and "Never Lecture Me
   Again!" can be reached with the keyboard or a gamepad.
-- Safari's PRESS START can be skipped with the gamepad's A or Start (the
-  sound then waits for a click or key).
+- Safari's PRESS START explains that a click or key is needed when the
+  gamepad's A or Start is pressed (a gamepad cannot start the sound, and the
+  game waits for it); Select+Start still opens the pause menu.
+- On systems without an analog stick both sticks steer like the D-pad in a
+  game, so an arcade stick works in its DP, LS and RS positions.
+- A quick Select+Start in a game could be missed in Chrome; the pause menu
+  now reads the pad through the game's page.
 - 1G1R: the plain version of a region comes before one with extra tags
   (`(Arcade)`, `(Beta)` …), a scraped name without tags joins its group
   through the file name, and a region change keeps the group's row

@@ -142,21 +142,58 @@
     // 1 with nothing at 0) then fails the lookup with an error and all its
     // input is lost. The listeners are wrapped once, so they get the pad's
     // place in the list; "disconnected" searches by index and stays as it is.
+    //
+    // stickAsDpad (Phase 7.5d): on a system without an analog stick the
+    // sticks also press the D-pad, so an arcade stick moves in its LS and RS
+    // positions too (EmulatorJS maps the left stick to the analog stick,
+    // which those cores ignore). The analog events still go through.
     const aligned = new WeakSet();
-    function alignGamepadEvents() {
+    function alignGamepadEvents({ stickAsDpad = false } = {}) {
       if (!capabilities().gamepads) return false;
       const handler = emulator().gamepad;
       if (aligned.has(handler)) return true;
+      const originals = {};
       for (const name of ['connected', 'buttondown', 'buttonup', 'axischanged']) {
         const original = handler.listeners[name];
         if (!isFunction(original)) continue;
+        originals[name] = original;
         handler.listeners[name] = (event) => {
           const place = handler.gamepads.findIndex((pad) => pad && pad.index === event?.gamepadIndex);
-          return original(place >= 0 ? { ...event, gamepadIndex: place } : event);
+          const translated = place >= 0 ? { ...event, gamepadIndex: place } : event;
+          const result = original(translated);
+          if (name === 'axischanged' && stickAsDpad) stickToDpad(translated, originals);
+          return result;
         };
       }
       aligned.add(handler);
       return true;
+    }
+
+    const STICK_AXES = Object.freeze({
+      LEFT_STICK_X: ['left', 'right'], LEFT_STICK_Y: ['up', 'down'],
+      RIGHT_STICK_X: ['left', 'right'], RIGHT_STICK_Y: ['up', 'down'],
+    });
+    const DPAD = Object.freeze({
+      up: [12, 'DPAD_UP'], down: [13, 'DPAD_DOWN'], left: [14, 'DPAD_LEFT'], right: [15, 'DPAD_RIGHT'],
+    });
+    const STICK_THRESHOLD = 0.5;
+    const stickHeld = new Map(); // "place:axis" -> the D-pad direction it holds, or null
+
+    // Presses or releases the D-pad direction an axis now points at.
+    function stickToDpad(event, originals) {
+      const directions = STICK_AXES[event?.axis];
+      if (!directions) return;
+      const value = Number(event.value) || 0;
+      const next = value <= -STICK_THRESHOLD ? directions[0] : value >= STICK_THRESHOLD ? directions[1] : null;
+      const key = `${event.gamepadIndex}:${event.axis}`;
+      const previous = stickHeld.get(key) || null;
+      if (next === previous) return;
+      stickHeld.set(key, next);
+      const send = (type, direction) => originals[type]?.({
+        type, index: DPAD[direction][0], label: DPAD[direction][1], gamepadIndex: event.gamepadIndex,
+      });
+      if (previous) send('buttonup', previous);
+      if (next) send('buttondown', next);
     }
 
     // EmulatorJS 4.2.3 registers its "gamepad connected" listener after the

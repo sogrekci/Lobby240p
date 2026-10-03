@@ -2992,26 +2992,46 @@ test('the pause menu follows either stick too (an arcade stick on LS or RS)', as
   harness.api.closeInlinePlayer();
 });
 
-test('A or Start on the gamepad skips the player\'s PRESS START', async () => {
+test('A or Start on the gamepad makes the player\'s PRESS START explain that a click or key is needed', async () => {
   let pad = standardPad([]);
   const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [pad] } });
   harness.elements.get('es-play-btn').click();
-  let visible = true;
-  let skipped = 0;
+  let explained = 0;
   playerIframe(harness).contentWindow = {
     focus() {},
-    LobbyPressStart: { visible: () => visible, skip: () => { skipped++; visible = false; return true; } },
+    LobbyPressStart: { visible: () => true, explainGamepad: () => { explained++; return true; } },
   };
   harness.api.pollPlayerPad(100);
   pad = standardPad([9]);
   harness.api.pollPlayerPad(150);
-  assert.equal(skipped, 1);
-  pad = standardPad([]);
+  assert.equal(explained, 1);
+  pad = standardPad([8, 9]);
   harness.api.pollPlayerPad(200);
-  pad = standardPad([0]);
-  harness.api.pollPlayerPad(250);
-  assert.equal(skipped, 1, 'gone after the first press');
+  assert.ok(harness.elements.get('es-player-dialog').classList.contains('open'), 'Select+Start still opens the pause menu: a pad alone can leave');
   harness.api.closeInlinePlayer();
+});
+
+test('during a game the host reads the pad as the player page sees it', async () => {
+  const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [null, null] } });
+  harness.elements.get('es-play-btn').click();
+  let pad = standardPad([]);
+  playerIframe(harness).contentWindow = { focus() {}, navigator: { getGamepads: () => [null, pad] } };
+  harness.api.pollPlayerPad(100);
+  pad = standardPad([8, 9]);
+  harness.api.pollPlayerPad(150);
+  assert.ok(harness.elements.get('es-player-dialog').classList.contains('open'), 'Select+Start seen through the player page');
+  harness.api.closeInlinePlayer();
+});
+
+test('a system without an analog stick asks the player to let the sticks press the D-pad', async () => {
+  const nes = await inlinePlayerHarness();
+  nes.elements.get('es-play-btn').click();
+  assert.equal(new URLSearchParams(playerIframe(nes).src.split('?')[1]).get('stick'), 'dpad');
+  nes.api.closeInlinePlayer();
+  const psx = await inlinePlayerHarness({ infoFor: (id) => ({ label: id, core: 'psx', bios: null }) });
+  psx.elements.get('es-play-btn').click();
+  assert.equal(new URLSearchParams(playerIframe(psx).src.split('?')[1]).get('stick'), null, 'the PlayStation keeps its analog sticks');
+  psx.api.closeInlinePlayer();
 });
 
 test('play time is added only after the game started and ran long enough', async () => {

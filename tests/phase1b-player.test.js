@@ -50,6 +50,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     ['demo-video', video || fakeVideo()],
     ['demo-test-name', { textContent: '' }],
     ['player-toast', { textContent: '', classList: fakeClassList() }],
+    ['press-start-hint', { textContent: 'CLICK OR PRESS ENTER TO BEGIN' }],
     ['game', { style: {} }],
     ['load-error', { style: { display: 'none' } }],
     ['load-error-title', { textContent: '' }],
@@ -314,20 +315,21 @@ test('PRESS START appears only when audio starts suspended and a click or Enter 
   assert.deepEqual(harness.windowListeners.pointerdown, []);
 });
 
-test('a gamepad skips PRESS START: the game goes on, the sound waits for a click or key', () => {
+test('a gamepad press on PRESS START only explains that a click or key starts the game', () => {
   const events = [];
   const harness = createPlayerHarness('&runtime=cdn&host=inline', { audioState: 'suspended', hostEvents: events });
   harness.window.EJS_onGameStart();
   const layer = harness.window.LobbyPressStart;
   assert.equal(layer.visible(), true);
-  assert.equal(layer.skip(), true);
-  assert.equal(harness.pressStartVisible(), false);
-  assert.match(harness.elements.get('player-toast').textContent, /A CLICK OR A KEY TURNS IT ON/);
+  assert.equal(layer.explainGamepad(), true);
+  assert.equal(harness.pressStartVisible(), true, 'the layer stays: the game waits for the sound');
+  assert.match(harness.elements.get('press-start-hint').textContent, /ONLY AFTER A CLICK OR A KEY/);
   assert.equal(harness.audio.resumed, false, 'a gamepad press cannot turn the sound on');
-  assert.equal(layer.skip(), false);
   harness.windowListeners.pointerdown[0]({ type: 'pointerdown' });
-  assert.equal(harness.audio.resumed, true, 'a later click does');
-  assert.deepEqual(events, ['started', 'press-start', 'press-start-skipped', 'audio-unlocked']);
+  assert.equal(harness.audio.resumed, true, 'a click does');
+  assert.equal(harness.pressStartVisible(), false);
+  assert.equal(layer.explainGamepad(), false);
+  assert.deepEqual(events, ['started', 'press-start', 'press-start-gamepad', 'audio-unlocked']);
 });
 
 test('a gamepad connected before the game starts gets player 1', () => {

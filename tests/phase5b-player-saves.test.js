@@ -162,6 +162,35 @@ test('the adapter hands EmulatorJS\'s gamepad listeners the pad\'s place in its 
   assert.equal(EmulatorAdapter.create(() => ({})).alignGamepadEvents(), false);
 });
 
+test('on a system without an analog stick the sticks press the D-pad too', () => {
+  const seen = [];
+  const listeners = {
+    buttondown: (event) => seen.push(['down', event.label, event.gamepadIndex]),
+    buttonup: (event) => seen.push(['up', event.label]),
+    axischanged: (event) => seen.push(['axis', event.axis, event.value]),
+  };
+  const emulator = { gamepad: { gamepads: [{ id: 'Stick', index: 1 }], listeners }, gamepadSelection: ['', '', '', ''] };
+  EmulatorAdapter.create(() => emulator).alignGamepadEvents({ stickAsDpad: true });
+  listeners.axischanged({ axis: 'LEFT_STICK_Y', value: -1, gamepadIndex: 1 });
+  listeners.axischanged({ axis: 'LEFT_STICK_Y', value: -0.98, gamepadIndex: 1 });
+  listeners.axischanged({ axis: 'LEFT_STICK_Y', value: 0.99, gamepadIndex: 1 });
+  listeners.axischanged({ axis: 'LEFT_STICK_Y', value: 0, gamepadIndex: 1 });
+  listeners.axischanged({ axis: 'RIGHT_STICK_X', value: 1, gamepadIndex: 1 });
+  assert.deepEqual(seen, [
+    ['axis', 'LEFT_STICK_Y', -1], ['down', 'DPAD_UP', 0],
+    ['axis', 'LEFT_STICK_Y', -0.98],
+    ['axis', 'LEFT_STICK_Y', 0.99], ['up', 'DPAD_UP'], ['down', 'DPAD_DOWN', 0],
+    ['axis', 'LEFT_STICK_Y', 0], ['up', 'DPAD_DOWN'],
+    ['axis', 'RIGHT_STICK_X', 1], ['down', 'DPAD_RIGHT', 0],
+  ], 'the analog event first, then the D-pad press or release, at the pad\'s place in the list');
+
+  const analog = [];
+  const plain = { gamepad: { gamepads: [{ id: 'Pad', index: 0 }], listeners: { axischanged: (event) => analog.push(event.axis), buttondown: () => analog.push('down') } }, gamepadSelection: [''] };
+  EmulatorAdapter.create(() => plain).alignGamepadEvents();
+  plain.gamepad.listeners.axischanged({ axis: 'LEFT_STICK_X', value: 1, gamepadIndex: 0 });
+  assert.deepEqual(analog, ['LEFT_STICK_X'], 'without stickAsDpad the stick stays analog');
+});
+
 test('the adapter names the core that runs, or null', () => {
   assert.equal(EmulatorAdapter.create(() => ({ getCore: () => 'snes9x' })).coreName(), 'snes9x');
   assert.equal(EmulatorAdapter.create(() => ({ getCore: () => 'not a core!' })).coreName(), null);

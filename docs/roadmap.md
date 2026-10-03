@@ -189,7 +189,7 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
     with the pad gets it as player 1 and the D-pad, A and Start reach the
     core; the start screen's three items by keyboard). A real arcade stick
     and Safari are for the maintainer's next round.
-- [ ] **7.5b The list.** L1/R1 (and PgUp/PgDn) always change the system;
+- [x] **7.5b The list.** L1/R1 (and PgUp/PgDn) always change the system;
   ← → page a list and move between tiles in a grid (the keyboard as the
   gamepad). `,` and `.` change the system too (a Mac keyboard has no
   PgUp/PgDn without Fn). The A–Z jump shows the found game at the top of
@@ -198,6 +198,11 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
   file name has no title); the plain version of a region beats one with
   extra tags (Arcade, Beta, Proto, Demo, Kiosk, Sample …); after a region
   change the group's row stays selected.
+  - Done: verified in the browser with the maintainer's ActRaiser files
+    (the group shows ActRaiser (USA), not the Arcade version; `,` and `.`
+    change the system). Left as it was: a remembered version still comes
+    forward at start (7.2c); versions whose No-Intro titles differ stay
+    apart (a known limitation).
 - [ ] **7.5c The player.** `player.fullscreenOnLaunch` becomes OFF / TV +
   GAME / GAME ONLY (an old `true` reads as TV + GAME). With
   `player.autosaveOnExit` on, the pause menu has no SAVE & EXIT (EXIT saves

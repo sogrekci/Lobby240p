@@ -76,8 +76,8 @@ state—never ROM data or absolute filesystem paths.
   the GAME MENU's VERSIONS picks another.
 - Shows a system's games as a **grid of pictures** when most of them have
   artwork (SETTINGS → LIST → View: AUTO, LIST or GRID, also per system); in
-  a grid the arrows move between games and L1/R1 · PgUp/PgDn change the
-  system. A search with only a few results becomes a grid too (Esc or B
+  a grid the arrows move between games. L1/R1 · PgUp/PgDn change the
+  system in a grid and in a list alike. A search with only a few results becomes a grid too (Esc or B
   clears it); SETTINGS → INTERFACE → Search grid turns that off.
 - Shows your **statistics** (T, or SETTINGS → STATISTICS): total play time
   and plays, this month and last month, play time per system, and your
@@ -506,11 +506,15 @@ generator. Their edges fade into the background.
 
 ### Mouse and keyboard
 
-- Click a system arrow or press **Left/Right** to change systems (and
-  collection cards).
+- Click a system arrow or press **PageUp/PageDown** to change systems (and
+  collection cards); **,** and **.** do the same (a Mac keyboard has no
+  PageUp/PageDown without Fn).
 - Click a game or press **Up/Down** to change the selected game;
-  **PageUp/PageDown** move one page of the list; **Shift+letter** jumps to
-  the next game starting with that letter.
+  **Left/Right** move one page of the list (in a grid of pictures: the
+  previous/next game); **Shift+letter** jumps to the next game starting
+  with that letter and shows it at the top of the list.
+- While you search, the list's title shows how many games match
+  (`12 / 2744 GAMES`).
 - **O** opens LIST in the GAME MENU: the sort and this card's filters.
 - **T** opens STATISTICS (or closes it).
   Enter on an empty search result searches ALL GAMES.
@@ -545,8 +549,9 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 
 - D-pad, left or right stick **Up/Down**: game selection (an arcade
   stick's DP/LS/RS switch works in every position)
-- D-pad, left or right stick **Left/Right**: previous/next system (in SETTINGS:
-  change the selected value)
+- D-pad, left or right stick **Left/Right**: one page of the game list (in a
+  grid of pictures: the previous/next game; in SETTINGS: change the selected
+  value)
 - In SETTINGS: **L1/R1** change the section, **Select** the level, **B** or
   **Start** close
 - **A / Cross** (button 0): primary action / PLAY
@@ -554,8 +559,7 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 - **B / Circle** (button 1): back from SETTINGS and the other screens
 - **X / Square** (button 2): Surprise
 - **Y / Triangle** (button 3): toggle Favorite
-- **L1 / R1** (buttons 4, 5): one page up/down the game list (in a grid of
-  pictures: the previous/next system)
+- **L1 / R1** (buttons 4, 5): previous/next system, in a list and in a grid
 - **R2** (button 7): search with an on-screen keyboard (A types, X deletes,
   Y adds a space, JUMP jumps to a letter instead, B or R2 closes it)
 - **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):

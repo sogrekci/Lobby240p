@@ -20,19 +20,20 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['A / START', 'BEGIN']],
   },
   launcher: {
-    keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY', { action: 'play' }],
+    keyboard: [['↑↓', 'GAME'], ['←→', 'PAGE'], ['PGUP/PGDN , .', 'SYSTEM', { action: 'nextSystem' }], ['ENTER', 'PLAY', { action: 'play' }],
       ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
-      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }], ['PGUP/PGDN', 'PAGE'],
+      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }],
       ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],
       ['T', 'STATISTICS', { action: 'statistics' }], ['M', 'SETTINGS', { action: 'settings' }]],
-    gamepad: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['A', 'PLAY', { action: 'play' }],
+    gamepad: [['↑↓', 'GAME'], ['←→', 'PAGE'], ['L1/R1', 'SYSTEM', { action: 'nextSystem' }], ['A', 'PLAY', { action: 'play' }],
       ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
-      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }], ['L1/R1', 'PAGE'],
+      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }],
       ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
   },
-  // A grid view: the arrows move in it, L1/R1 · PgUp/PgDn change the system.
+  // A grid view: the arrows move in it; L1/R1 · PgUp/PgDn · , . change the
+  // system, as in a list.
   grid: {
-    keyboard: [['↑↓←→', 'GAME'], ['PGUP/PGDN', 'SYSTEM', { action: 'nextSystem' }], ['ENTER', 'PLAY', { action: 'play' }],
+    keyboard: [['↑↓←→', 'GAME'], ['PGUP/PGDN , .', 'SYSTEM', { action: 'nextSystem' }], ['ENTER', 'PLAY', { action: 'play' }],
       ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
       ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }],
       ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],

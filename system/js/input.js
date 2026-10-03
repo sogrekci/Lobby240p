@@ -32,21 +32,21 @@ function activateCurrentAction(source = 'keyboard') {
   }
 }
 
-// ← → change the system, or move within a grid (listView.js); ↑ ↓ move a
-// row of it. At the grid's edges nothing moves.
+// ← → page a list, or move within a grid (listView.js); ↑ ↓ move a row of
+// it. At the grid's edges nothing moves. The system changes with L1/R1 ·
+// PgUp/PgDn · , . everywhere (Phase 7.5b).
 function horizontalAction(delta) {
   if (state.gridColumns) {
     moveGameSelection(delta);
     return;
   }
-  stepSystem(delta);
+  pageGameList(delta);
 }
 
-// L1/R1 · PgUp/PgDn: a page of the list, or in a grid (where ← → move
-// between tiles) the previous / next system.
-function pageAction(delta) {
-  if (state.gridColumns) stepSystem(delta);
-  else pageGameList(delta);
+// L1/R1 · PgUp/PgDn · , .: the previous / next system, in a list and in a
+// grid alike.
+function systemAction(delta) {
+  stepSystem(delta);
 }
 
 function verticalAction(delta) {
@@ -90,8 +90,11 @@ function surpriseShortcut() {
 // Enter). They are ignored while typing in search and with Ctrl/Cmd/Alt, so
 // browser shortcuts such as Cmd+R keep working.
 const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
-  PageUp: () => pageAction(-1),
-  PageDown: () => pageAction(1),
+  PageUp: () => systemAction(-1),
+  PageDown: () => systemAction(1),
+  // A Mac keyboard has no PgUp/PgDn without Fn.
+  ',': () => systemAction(-1),
+  '.': () => systemAction(1),
   f: toggleFavoriteShortcut,
   r: surpriseShortcut,
   h: () => toggleSettingsShortcut('library-health'),
@@ -212,8 +215,8 @@ function initializeGamepadNavigation() {
       onContinueHoldStart: () => { if (!isScreenOpen() && state.saves.states.length > 0) showContinueHold(true); },
       onContinueHoldEnd: () => showContinueHold(false),
       onSearch: () => screenCommand('search') || (focusLauncherList(), openSearchKeyboard()),
-      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), pageAction(-1)),
-      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), pageAction(1)),
+      onPreviousView: () => screenCommand('previousSection') || (focusLauncherList(), systemAction(-1)),
+      onNextView: () => screenCommand('nextSection') || (focusLauncherList(), systemAction(1)),
       onGameMenu: () => screenCommand('select') || (focusLauncherList(), toggleGameMenu()),
       onSettings: () => screenCommand('start') || (focusLauncherList(), toggleSettingsShortcut()),
     }).map(([name, action]) => [name, () => { window.LobbyHelpBar?.noteInputDevice('gamepad'); action(); }])),

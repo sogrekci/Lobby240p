@@ -159,12 +159,23 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   countries), the highest revision, a verified `[!]` dump. Filters apply
   to the versions first; the sort and the search to the rows. Favorites,
   history and saves stay per version. A remembered version that another
-  stands for comes forward (`preferVersion`).
+  stands for comes forward at start (`preferVersion`); when the region
+  changes during a session, the selection stays on its group's row.
+  Phase 7.5b: the group's title comes from a tagged (No-Intro style) file
+  name first, so a scraped name without tags still joins its group (an
+  untagged file name, such as an arcade set `sf2ce`, leaves it to the
+  name); within a region the plain release comes before one with extra
+  tags (`(Arcade)`, `(Beta)`, `(Proto)` …; `extras` in `romNames.js`).
+  Versions whose No-Intro titles differ (a Japanese subtitle:
+  `ActRaiser 2 - Chinmoku e no Seisen (Japan)`) stay apart.
 - **A–Z**: Shift+letter (plain letters stay shortcuts) and the on-screen
   keyboard's JUMP select the next listed game, after the selected one and
   wrapping, whose name starts with that letter (leading non-alphanumeric
   characters are skipped); a digit finds any game starting with a digit.
-  Pressing it again walks through that letter's games.
+  Pressing it again walks through that letter's games. The found game
+  goes to the top of the view, so the games after it show.
+- **The title** counts the card's games; a search shows its matches
+  (`12 / 2744 GAMES`), filters `FILTERED · 12 / 166`.
 - **Grid view** (`list.view`: AUTO, LIST, GRID; global and per system,
   Phase 7.3d): the card's list as tiles (the same tiles as the search grid
   below), all of them, in as many rows as needed. GRID always, LIST never;
@@ -172,9 +183,11 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   (`cardWantsGrid`; a fixed threshold, so a system with a scraped gamelist
   is a grid and a scanned folder a list). A system card may have its own
   value (THIS SYSTEM); a collection card follows the global one. In a grid
-  ← → move between tiles, so **L1/R1 · PgUp/PgDn change the system** there
-  (`pageAction`; no paging in a grid: held ↑ ↓ and A–Z cover long lists);
-  ◀ ▶ still work with the mouse. The help bar has a grid context.
+  ← → move between tiles; **L1/R1 · PgUp/PgDn · , . change the system** in
+  a grid and in a list alike (`systemAction`, Phase 7.5b: in a list ← →
+  page instead), so moving from system to system works the same whatever
+  each one shows; ◀ ▶ still work with the mouse. The help bar has a grid
+  context.
 - **Search grid** (`ui.searchGrid`, on): when a search leaves as many
   games as fit as tiles, the list becomes a grid (`searchGridLayout`:
   3 columns when the list is at least 444 px wide, 2 from 264 px, none
@@ -322,9 +335,9 @@ All three input methods call the same semantic operations (`input.js`).
 
 | Operation | Keyboard | Gamepad (standard mapping) | Mouse |
 |---|---|---|---|
-| Previous / next game or row | ↑ ↓ | D-pad / left stick ↑ ↓ | click a row |
-| Previous / next system (in the search grid: the next tile) | ← → | D-pad / stick ← → | ◀ ▶ |
-| Page up / down the list (in a grid: previous / next system) | PageUp / PageDown | L1 / R1 (4 / 5) | scroll the list |
+| Previous / next game or row | ↑ ↓ | D-pad / either stick ↑ ↓ | click a row |
+| Page up / down the list (in a grid: the previous / next tile) | ← → | D-pad / either stick ← → | scroll the list |
+| Previous / next system (a list and a grid alike; Phase 7.5b) | PageUp / PageDown, `,` / `.` | L1 / R1 (4 / 5) | ◀ ▶ |
 | Play | Enter | A (0) | PLAY |
 | Back (close a screen; clear a search) | Esc | B (1) | help bar |
 | Favorite | F | Y (3) | ☆ after the title |

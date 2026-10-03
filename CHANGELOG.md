@@ -72,6 +72,9 @@
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.
+- L1/R1 and PageUp/PageDown change the system everywhere, in a list and in
+  a grid; Left/Right page a list. `,` and `.` change the system too (for a
+  Mac keyboard without PageUp/PageDown).
 - Long lists draw only the rows in view: a card of 40,000 games draws,
   searches, sorts and scrolls as quickly as a small one, and the start
   with such a library takes about 1.5 s (the ROM existence check is about
@@ -95,6 +98,12 @@
   Again!" can be reached with the keyboard or a gamepad.
 - Safari's PRESS START can be skipped with the gamepad's A or Start (the
   sound then waits for a click or key).
+- 1G1R: the plain version of a region comes before one with extra tags
+  (`(Arcade)`, `(Beta)` …), a scraped name without tags joins its group
+  through the file name, and a region change keeps the group's row
+  selected.
+- The A–Z jump shows the found game at the top of the list, and a search
+  shows its count in the title.
 
 ### Removed
 

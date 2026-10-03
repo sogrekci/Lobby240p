@@ -10,7 +10,7 @@
 //   drawGameList(count, columns, render)  render(index) makes row `index`
 //   showListMessage(html)                 a hint instead of rows
 //   setActiveListRow(index)               the highlighted row (-1: none)
-//   scrollListToIndex(index)              brings a row into view
+//   scrollListToIndex(index, top)         brings a row into view (at the top)
 //   renderListWindow(force)               the rows in view (scroll, resize)
 
 const VIRTUAL_LIST_MIN = 300;
@@ -160,16 +160,18 @@ function setActiveListRow(index) {
   else el.sidebarList.removeAttribute('aria-activedescendant');
 }
 
-function scrollListToIndex(index) {
+// `atTop`: the row goes to the top of the view (the A–Z jump), else it
+// moves only as far as needed.
+function scrollListToIndex(index, atTop = false) {
   if (index < 0) return;
   if (!listView.virtual) {
-    listElement(index)?.scrollIntoView?.({ block: 'nearest' });
+    listElement(index)?.scrollIntoView?.({ block: atTop ? 'start' : 'nearest' });
     return;
   }
   const list = el.sidebarList;
   const top = LIST_PADDING_TOP + Math.floor(index / listView.columns) * listView.rowStep;
   const bottom = top + listView.rowStep - listRowGap();
-  if (top < list.scrollTop) list.scrollTop = top - LIST_PADDING_TOP;
+  if (atTop || top < list.scrollTop) list.scrollTop = top - LIST_PADDING_TOP;
   else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + LIST_PADDING_TOP;
   renderListWindow();
 }

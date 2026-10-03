@@ -134,18 +134,24 @@ const versionInfoCache = new WeakMap();
 
 // A game's group (its system and its title without tags) and what tells its
 // versions apart. Tags come from the name and the file name: a scraped
-// gamelist often has a clean name and keeps the tags in the file name.
+// gamelist often has a clean name and keeps the tags in the file name. The
+// group's title comes from a tagged (No-Intro style) file name first, since
+// a scraped name may differ between versions ("ActRaiser 2 : Chinmoku e no
+// Seisen"); an untagged file name (an arcade set such as sf2ce) leaves it to
+// the gamelist name.
 function versionInfo(game) {
   let info = versionInfoCache.get(game);
   if (info) return info;
   const fromName = LobbyRomNames.parseRomName(game.name);
   const fileName = String(game.romPath || '').split('/').pop().replace(/\.[^.]+$/, '');
   const fromFile = LobbyRomNames.parseRomName(fileName);
+  const primary = fromFile.tagged && fromFile.key ? fromFile : (fromName.key ? fromName : fromFile);
   info = {
-    key: `${game.systemId}\0${fromName.key || fromFile.key}`,
+    key: `${game.systemId}\0${primary.key}`,
     regions: [...new Set([...fromName.regions, ...fromFile.regions])],
     revision: Math.max(fromName.revision, fromFile.revision),
     verified: fromName.verified || fromFile.verified,
+    extras: primary.extras,
     fileName,
   };
   versionInfoCache.set(game, info);
@@ -153,8 +159,10 @@ function versionInfo(game) {
 }
 
 // The version a group's row shows: the one chosen in VERSIONS this session,
-// else the last played, else the best region (library.region), then the
-// highest revision, then a verified dump [!], then the list's order.
+// else the last played, else the best region (library.region), then the one
+// with the fewest extra tags (the plain release before an (Arcade) or
+// (Beta)), then the highest revision, then a verified dump [!], then the
+// list's order.
 function pickVersion(versions, records) {
   const chosen = state.groupChoice[versionInfo(versions[0]).key];
   const choice = chosen && versions.find((game) => game.romPath === chosen);
@@ -174,7 +182,7 @@ function pickVersion(versions, records) {
     const va = versionInfo(a);
     const vb = versionInfo(b);
     return LobbyRomNames.regionRank(va.regions, preferred) - LobbyRomNames.regionRank(vb.regions, preferred) ||
-      vb.revision - va.revision || (vb.verified - va.verified);
+      va.extras - vb.extras || vb.revision - va.revision || (vb.verified - va.verified);
   })[0];
 }
 
@@ -234,11 +242,12 @@ function preferVersion(romPath, systemId = null) {
   return false;
 }
 
-function listTitle(listedCount) {
+// shownCount: the rows a search leaves (null without a search).
+function listTitle(listedCount, shownCount = null) {
   const total = state.activeGames.length;
-  return activeFilterCount()
-    ? `FILTERED · ${listedCount} / ${total}`
-    : `${total} ${total === 1 ? 'GAME' : 'GAMES'}`;
+  if (activeFilterCount()) return `FILTERED · ${shownCount ?? listedCount} / ${total}`;
+  if (shownCount !== null) return `${shownCount} / ${total} ${total === 1 ? 'GAME' : 'GAMES'}`;
+  return `${total} ${total === 1 ? 'GAME' : 'GAMES'}`;
 }
 
 // ---------- changing the list ----------
@@ -291,7 +300,8 @@ function jumpToLetter(letter) {
     if (!matches(games[index])) continue;
     if (games[index] !== state.activeGame) {
       selectGame(games[index], state.systemGeneration);
-      scrollListToIndex(index);
+      // The found game heads the view, so the games after it show.
+      scrollListToIndex(index, true);
     }
     return true;
   }

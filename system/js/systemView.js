@@ -381,7 +381,7 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
     clearGamePanel();
     return;
   }
-  el.sidebarTitle.textContent = listTitle(listed.length);
+  el.sidebarTitle.textContent = listTitle(listed.length, q ? state.filteredGames.length : null);
   if (state.filteredGames.length === 0) {
     el.sidebarList.innerHTML = `<p class="es-sidebar-hint">${listed.length === 0
       ? 'No games match the filters. Change them in LIST (O, or the GAME MENU).'
@@ -415,13 +415,17 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
   });
 
   // Keep the selection if the selected game is still listed after searching;
-  // otherwise (or on first load) select the first result.
+  // a selected version another version now stands for (the region changed)
+  // keeps its group's row; otherwise (or on first load) the first result.
   const stillVisible = state.activeGame && state.filteredGames.includes(state.activeGame);
   const preferredGame = preferredRomPath
     ? state.filteredGames.find((game) => game.romPath === preferredRomPath &&
       (!preferredSystemId || game.systemId === preferredSystemId))
     : null;
-  selectGame(stillVisible ? state.activeGame : (preferredGame || state.filteredGames[0]), generation);
+  const sameGroup = !stillVisible && !preferredGame && state.activeGame
+    ? state.filteredGames.find((game) => versionsOf(game).includes(state.activeGame))
+    : null;
+  selectGame(stillVisible ? state.activeGame : (preferredGame || sameGroup || state.filteredGames[0]), generation);
   // A restored selection far down a long list comes into view.
   scrollListToIndex(state.filteredGames.indexOf(state.activeGame));
 }

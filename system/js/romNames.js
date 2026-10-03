@@ -24,9 +24,16 @@
     'korea', 'netherlands', 'russia', 'spain', 'sweden', 'taiwan', 'uk',
   ]);
 
-  // { title, key, regions, revision, verified }: `key` compares titles
-  // (lower case, single spaces); `revision` is 0 without a Rev / version tag
-  // (Rev 1 = 1, Rev A = 1, v1.1 = 1.1).
+  // A language list such as (En,Fr,De) or (En-US).
+  const LANGUAGE = /^[a-z]{2}(?:-[a-z]{2})?$/;
+
+  // { title, key, regions, revision, verified, extras, tagged }: `key`
+  // compares titles (lower case, single spaces); `revision` is 0 without a
+  // Rev / version tag (Rev 1 = 1, Rev A = 1, v1.1 = 1.1); `extras` counts the
+  // round tags that are not a region, language, revision or version, such
+  // as (Arcade), (Beta), (Proto), (Demo), (Kiosk), (Sample) (Phase 7.5b: the
+  // plain version of a region comes first); `tagged` says whether the name
+  // has any tag at all.
   function parseRomName(text) {
     const source = String(text || '');
     const tags = [...source.matchAll(/\(([^()]*)\)|\[([^[\]]*)\]/g)].map((match) => ({
@@ -37,6 +44,7 @@
     const regions = [];
     let revision = 0;
     let verified = false;
+    let extras = 0;
     for (const tag of tags) {
       const lower = tag.text.toLowerCase();
       if (!tag.round) {
@@ -53,12 +61,15 @@
         revision = Math.max(revision, Number(version[1]));
         continue;
       }
+      let known = true;
       for (const part of lower.split(',').map((entry) => entry.trim())) {
         const region = REGION_ALIASES[part] || (COUNTRY_REGIONS.includes(part) ? part : null);
         if (region && !regions.includes(region)) regions.push(region);
+        if (!region && !LANGUAGE.test(part)) known = false;
       }
+      if (!known) extras++;
     }
-    return { title, key: title.toLowerCase(), regions, revision, verified };
+    return { title, key: title.toLowerCase(), regions, revision, verified, extras, tagged: tags.length > 0 };
   }
 
   // Lower is better: the preferred region, World, the other main regions,

@@ -1749,7 +1749,7 @@ test('gamepad semantic callbacks reuse normal navigation, Favorite, PLAY, and hi
   harness.gamepadActions.onFavorite();
   assert.equal(harness.favoriteCalls.at(-1).romPath, a2.romPath);
 
-  harness.gamepadActions.onRight();
+  harness.gamepadActions.onNextView(); // R1: the next system
   await flushAsync(10);
   assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'B');
   assert.equal(harness.api.state.activeGame, b);
@@ -3150,8 +3150,10 @@ test('keyboard shortcuts reach paging, SETTINGS, HEALTH, Favorite and Surprise w
   };
 
   const selected = harness.api.state.activeGame;
-  assert.equal(key('PageDown'), true);
+  assert.equal(key('ArrowRight'), false);
   assert.equal(harness.api.state.activeGame, selected, 'one game: paging stays on it');
+  assert.equal(key('PageDown'), true, 'PgDn changes the system (one system: it stays)');
+  assert.equal(key('.'), true, '. too');
 
   key('M');
   assert.equal(harness.api.isScreenOpen('settings'), true);
@@ -3943,23 +3945,23 @@ test('stepping the carousel shows a card that filled and skips one that emptied'
   assert.deepEqual([...api.state.systems.map((system) => system.id)], ['auto-allgames', 'auto-neverplayed', 'A', 'B']);
 });
 
-test('L1/R1 and PgUp/PgDn move one visible page of rows and stop at the ends', async () => {
+test('← → move one visible page of rows in a list and stop at the ends', async () => {
   const many = Array.from({ length: 25 }, (_, index) => game(`Game ${String(index).padStart(2, '0')}`, { romPath: `/games/roms/A/${index}.zip` }));
   const harness = await collectionHarness({ games: { A: many, B: [] }, gamepad: true });
   const { api } = harness;
   const index = () => api.state.filteredGames.indexOf(api.state.activeGame);
   assert.equal(index(), 0);
-  pressKey(harness, 'PageDown');
+  pressKey(harness, 'ArrowRight');
   assert.equal(index(), 10, 'without layout a page is 10 rows');
-  pressKey(harness, 'PageDown');
-  pressKey(harness, 'PageDown');
+  pressKey(harness, 'ArrowRight');
+  pressKey(harness, 'ArrowRight');
   assert.equal(index(), 24, 'stops at the last row');
-  pressKey(harness, 'PageUp');
+  pressKey(harness, 'ArrowLeft');
   assert.equal(index(), 14);
-  harness.gamepadActions.onPreviousView();
-  assert.equal(index(), 4, 'L1 pages up like PgUp');
-  harness.gamepadActions.onNextView();
-  assert.equal(index(), 14, 'R1 pages down like PgDn');
+  harness.gamepadActions.onLeft();
+  assert.equal(index(), 4, 'the D-pad pages like the arrows');
+  harness.gamepadActions.onRight();
+  assert.equal(index(), 14);
 
   // With layout: the list shows 6 rows of 40 px.
   const list = harness.elements.get('es-sidebar-list');
@@ -4355,6 +4357,37 @@ test('the last played version stands for its group, and VERSIONS picks another',
   assert.equal(screenSectionIds(harness).includes('versions'), false);
 });
 
+test('the plain version of a region comes before one with extra tags; a tagged file name keeps a scraped name in its group', async () => {
+  const harness = await collectionHarness({
+    games: {
+      A: [
+        game('ActRaiser (USA) (Arcade)', { romPath: '/games/roms/A/ActRaiser (USA) (Arcade).zip' }),
+        game('ActRaiser (USA)', { romPath: '/games/roms/A/ActRaiser (USA).zip' }),
+        game('Actraiser (Japan)', { romPath: '/games/roms/A/Actraiser (Japan).zip' }),
+        // A scraped name without tags, the No-Intro name in the file.
+        game('Hero Story : Special Title', { romPath: '/games/roms/A/Hero Story (Japan).zip' }),
+        game('Hero Story (USA)', { romPath: '/games/roms/A/Hero Story (USA).zip' }),
+        // An arcade set: the file name has no title worth grouping by.
+        game('Fighter II (World)', { romPath: '/games/roms/A/fighter2.zip' }),
+        game('Fighter II (Japan)', { romPath: '/games/roms/A/fighter2j.zip' }),
+      ],
+    },
+    settingsText: 'global.library.group=true\n',
+  });
+  assert.deepEqual(rowTitles(harness), ['ActRaiser (USA) · 3 VERSIONS', 'Hero Story (USA) · 2 VERSIONS', 'Fighter II (World) · 2 VERSIONS']);
+
+  // A region change keeps the group's row selected.
+  harness.api.selectGame(harness.api.state.filteredGames[0], harness.api.state.systemGeneration);
+  pressKey(harness, 'o');
+  selectScreenRow(harness, /^PREFERRED REGION/);
+  pressKey(harness, 'ArrowRight'); // EUROPE
+  pressKey(harness, 'ArrowRight'); // JAPAN
+  await harness.api.state.settingsSaveChain;
+  pressKey(harness, 'Escape');
+  assert.equal(rowTitles(harness)[0], 'Actraiser (Japan) · 3 VERSIONS');
+  assert.equal(harness.api.state.activeGame.name, 'Actraiser (Japan)', 'the selection follows its group');
+});
+
 test('a remembered version that another stands for is shown at start', async () => {
   const harness = await collectionHarness({
     games: versionGames(),
@@ -4547,8 +4580,8 @@ test('in the grid the arrows move between tiles and Esc or B clear the search', 
   pressKey(harness, 'Escape');
   assert.equal(harness.elements.get('es-search-input').value, '');
   assert.equal(api.state.gridColumns, 0);
-  pressKey(harness, 'ArrowRight');
-  assert.equal(card(), 'B', 'back in the list ← → change the system');
+  pressKey(harness, 'PageDown');
+  assert.equal(card(), 'B', 'back in the list PgDn changes the system');
 
   await openCard(harness, 'A');
   search(harness, 'hero 1');
@@ -4637,7 +4670,7 @@ test('list.view AUTO shows a grid where 70 % of the games have pictures; LIST, G
   assert.equal(harness.api.helpBarContext(), 'search-grid');
 });
 
-test('in a grid view the arrows move between games and L1/R1 · PgUp/PgDn change the system', async () => {
+test('L1/R1 · PgUp/PgDn · , . change the system in a grid and in a list alike', async () => {
   const harness = await collectionHarness({ games: { A: artGames('A', 10, 10), B: artGames('B', 3, 0) }, gamepad: true });
   const { api } = harness;
   const card = () => api.state.systems[api.state.currentIndex].id;
@@ -4651,14 +4684,17 @@ test('in a grid view the arrows move between games and L1/R1 · PgUp/PgDn change
   await flushAsync(12);
   assert.equal(card(), 'B', 'PgDn: the next system');
   assert.equal(api.state.gridColumns, 0, 'B has no pictures: a list');
-  pressKey(harness, 'PageDown');
-  assert.equal(card(), 'B', 'in a list PgDn pages again');
   pressKey(harness, 'ArrowLeft');
+  assert.equal(card(), 'B', 'in a list ← pages, the system stays');
+  pressKey(harness, ',');
   await flushAsync(12);
-  assert.equal(card(), 'A');
+  assert.equal(card(), 'A', ', is the previous system (a Mac keyboard has no PgUp)');
   harness.gamepadActions.onNextView();
   await flushAsync(12);
-  assert.equal(card(), 'B', 'R1 too');
+  assert.equal(card(), 'B', 'R1 in the grid');
+  harness.gamepadActions.onPreviousView();
+  await flushAsync(12);
+  assert.equal(card(), 'A', 'L1 in the list');
 });
 
 // ---------- Phase 7.3e: virtual lists ----------
@@ -5113,4 +5149,26 @@ test('the DS picture is used only with melonDS: another core gets the CRT TV and
   assert.deepEqual(query.getAll('coreopt'), []);
   assert.equal(harness.elements.get('es-player').dataset.frame, 'crt-tv');
   harness.api.closeInlinePlayer();
+});
+
+// ---------- Phase 7.5b: the list ----------
+
+test('a search shows its count in the title; the A–Z jump puts the found game at the top of the view', async () => {
+  const { harness, list } = await virtualHarness({ A: artGames('A', 600, 0), B: [] });
+  const { api } = harness;
+  const title = () => harness.elements.get('es-sidebar-title').textContent;
+  assert.equal(title(), '600 GAMES');
+  harness.elements.get('es-search-input').value = 'a 59';
+  api.applySearch('a 59');
+  assert.equal(title(), '11 / 600 GAMES', 'A 59 and A 590–599');
+  harness.elements.get('es-search-input').value = '';
+  api.applySearch('');
+  assert.equal(title(), '600 GAMES');
+
+  // Games 400 and on start with Z: Shift+Z jumps far down the list.
+  const rowStep = 54; // 52 px rows + 2 px gap without a layout
+  api.state.filteredGames.forEach((entry, index) => { entry.name = index < 400 ? `A ${index}` : `Z ${index}`; });
+  pressKey(harness, 'Z', { shiftKey: true });
+  assert.equal(api.state.activeGame.name, 'Z 400');
+  assert.equal(list.scrollTop, 400 * rowStep, 'the found game heads the view');
 });

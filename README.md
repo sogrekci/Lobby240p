@@ -733,6 +733,11 @@ you, and an installed runtime keeps its license files.
   WebGL/video behavior, SharedArrayBuffer support and individual EmulatorJS
   cores may differ. Treat them as best-effort until the desired cores are smoke
   tested there.
+- **Safari and a gamepad alone:** Safari starts a game's sound only after a
+  click or a key press inside the game, and the game waits for its sound,
+  so each game needs one click or key on its PRESS START screen. The rest,
+  playing included, works with a gamepad alone. Chrome and Edge never show
+  that screen.
 - Browsers show a gamepad to a page only after one of its buttons is
   pressed while the page is in front. Safari may take a while to notice a
   Bluetooth gamepad (an arcade stick showed up only after switching to

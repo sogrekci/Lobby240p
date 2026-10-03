@@ -351,6 +351,16 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
 
 ## Unscheduled future work
 
+- **Safari and a gamepad alone (research, v1.x).** Safari starts sound in
+  the player page only after a click or key there, and the cores wait for
+  it, so a game needs one click or key on PRESS START (a known limitation
+  of v1.0.0, decided 2026-10-04). If the cores could run before the sound
+  starts (RetroArch's `audio_sync = false` is the candidate; EmulatorJS
+  4.2.3 does not expose RetroArch settings except a core's own
+  `retroarchOpts`, so this would touch its internals), a gamepad could
+  start a game silently and the first click or key would add the sound.
+  Needs a test per core in Safari.
+
 - **EmulatorJS CDN.** In AUTO mode a runtime that is not installed loads
   from `cdn.emulatorjs.org` (versioned paths), and the runtime installer
   downloads from there. If the CDN disappears, only installed runtimes keep

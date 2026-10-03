@@ -25,7 +25,9 @@ agreed decisions); what was decided before and why is
   dependencies and no build step; local-first on 127.0.0.1; the library in
   `games/` is read-only; Lobby240p writes only to `settings/`, `saves/` and
   `runtime/` through `system/dataStore.js`; every function works with the
-  mouse alone, the keyboard alone and a gamepad alone.
+  mouse alone, the keyboard alone and a gamepad alone (one known
+  exception: Safari starts a game's sound, and with it the game, only
+  after a click or key; see docs/architecture.md).
 - **Downloads and anything outward-facing** (pushing, installing, network
   services) need the maintainer's approval first.
 - The launcher scripts are ordered classic scripts sharing one global

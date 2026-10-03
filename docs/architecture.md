@@ -37,7 +37,13 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
    plus one isolated, feature-detected adapter for the few internals needed
    (`system/js/emulatorAdapter.js`).
 7. **Input parity.** Every function works with the mouse alone, the keyboard
-   alone and a gamepad alone.
+   alone and a gamepad alone. Known exception (decided 2026-10-04): Safari
+   starts sound in the player page only after a click or key there, and
+   the cores wait for the sound, so starting a game in Safari needs one
+   click or key on PRESS START; everything else, the game itself included,
+   works with a gamepad alone. A browser rule no page can lift; whether
+   the cores can run without waiting for sound is a research item in
+   [roadmap.md](roadmap.md#unscheduled-future-work).
 8. **Identity.** Pixel type, CRT feel, the carousel layout and the playful
    copy stay; new UI matches them.
 

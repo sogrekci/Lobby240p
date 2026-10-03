@@ -120,8 +120,12 @@ if (demo) {
   window.EJS_Buttons = { exitEmulation: false };
   window.EJS_onGameStart = () => {
     notifyHost('started');
+    adoptGamepads();
     setupPressStart();
   };
+  // A pad that connects later gets a player from EmulatorJS itself; this
+  // covers the cases its own listener misses (see emulatorAdapter.js).
+  window.addEventListener('gamepadconnected', () => setTimeout(adoptGamepads, 50));
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
   if (systemId && window.LobbyPlayerSaves) {
@@ -203,21 +207,9 @@ function startDemo() {
 }
 
 function offerDemoSound(video) {
-  const layer = document.getElementById('press-start');
-  if (!layer) return;
-  layer.classList.add('visible');
-  notifyHost('press-start');
-  const dismiss = (event) => {
-    if (event.type === 'keydown' && !['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+  showPressStart(() => {
     video.muted = false;
-    layer.classList.remove('visible');
-    window.removeEventListener('pointerdown', dismiss, true);
-    window.removeEventListener('keydown', dismiss, true);
-    notifyHost('audio-unlocked');
-  };
-  window.addEventListener('pointerdown', dismiss, true);
-  window.addEventListener('keydown', dismiss, true);
-  layer.focus({ preventScroll: true });
+  });
 }
 
 // Tells the launcher (inline host) about player events. Same origin, so a
@@ -230,6 +222,65 @@ function notifyHost(event, detail = null) {
     // The launcher may already have removed this player.
   }
 }
+
+// A gamepad the emulator did not give a player (EmulatorJS 4.2.3 misses a
+// pad that was already connected when it started) gets player 1.
+const gamepadAdapter = window.LobbyEmulatorAdapter?.create(() => window.EJS_emulator) || null;
+function adoptGamepads() {
+  gamepadAdapter?.adoptGamepads?.();
+}
+
+// ---------- PRESS START ----------
+// Safari keeps sound off in this page until it receives a click or key of
+// its own. The layer asks for one; `unlock` turns the sound on. A gamepad
+// press is no user activation, so the host's pad polling (playerHost.js)
+// can only skip the layer: the game goes on without sound, and a later
+// click or key still turns it on.
+const pressStart = { visible: false, noteTimer: null };
+
+function showPressStart(unlock) {
+  const layer = document.getElementById('press-start');
+  if (!layer) return;
+  pressStart.visible = true;
+  layer.classList.add('visible');
+  notifyHost('press-start');
+  const onInput = (event) => {
+    if (event.type === 'keydown' && !['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+    window.removeEventListener('pointerdown', onInput, true);
+    window.removeEventListener('keydown', onInput, true);
+    hidePressStart();
+    unlock();
+    notifyHost('audio-unlocked');
+  };
+  window.addEventListener('pointerdown', onInput, true);
+  window.addEventListener('keydown', onInput, true);
+  layer.focus?.({ preventScroll: true });
+}
+
+function hidePressStart() {
+  pressStart.visible = false;
+  document.getElementById('press-start')?.classList.remove('visible');
+}
+
+function showPlayerNote(text) {
+  const toast = document.getElementById('player-toast');
+  if (!toast) return;
+  toast.textContent = text;
+  toast.classList.add('visible');
+  clearTimeout(pressStart.noteTimer);
+  pressStart.noteTimer = setTimeout(() => toast.classList.remove('visible'), 4000);
+}
+
+window.LobbyPressStart = Object.freeze({
+  visible: () => pressStart.visible,
+  skip() {
+    if (!pressStart.visible) return false;
+    hidePressStart();
+    showPlayerNote('NO SOUND YET — A CLICK OR A KEY TURNS IT ON.');
+    notifyHost('press-start-skipped');
+    return true;
+  },
+});
 
 // Checked when the game starts, not at page load: a click given before
 // EmulatorJS has created its own audio does not unlock it (Safari then waited
@@ -252,19 +303,9 @@ function setupPressStart() {
     probe.close?.();
     return;
   }
-  layer.classList.add('visible');
-  notifyHost('press-start');
-  const dismiss = (event) => {
-    if (event.type === 'keydown' && !['Enter', ' ', 'Spacebar'].includes(event.key)) return;
+  showPressStart(() => {
     probe.resume?.().finally(() => probe.close?.());
-    layer.classList.remove('visible');
-    window.removeEventListener('pointerdown', dismiss, true);
-    window.removeEventListener('keydown', dismiss, true);
-    notifyHost('audio-unlocked');
-  };
-  window.addEventListener('pointerdown', dismiss, true);
-  window.addEventListener('keydown', dismiss, true);
-  layer.focus({ preventScroll: true });
+  });
 }
 
 function sourceBase(source) {

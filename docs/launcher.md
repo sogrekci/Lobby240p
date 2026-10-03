@@ -249,7 +249,9 @@ series of races where a late response rendered another system's data.
 1. `splash.js` shows the splash screen and, unless
    `ui.fullscreenPrompt=false`, the fullscreen prompt above it (hidden until
    the setting is known; a `localStorage` copy is used when the server does
-   not answer). "Never Lecture Me Again!" saves the setting.
+   not answer). "Never Lecture Me Again!" saves the setting. ↑ ↓ (keyboard,
+   D-pad or either stick) walk the two buttons and the checkbox; Enter or A
+   runs a button or ticks the box. On the splash, Enter, A or Start enters.
 2. Meanwhile `init()` (`systemView.js`, called by `input.js`) loads settings,
    library state, runtime and frame information and `/api/systems` in
    parallel, then system labels and the BIOS manifest.
@@ -359,8 +361,9 @@ only turns controller state into callbacks; the launcher keeps all state.
 
 - It polls with `requestAnimationFrame` only while a gamepad with
   `mapping === 'standard'` is connected (the first one by index).
-- Directions come from the D-pad buttons or the left stick (threshold
-  0.55) and repeat: first after 360 ms, then every 115 ms. Other buttons act
+- Directions come from the D-pad buttons, the left stick or the right
+  stick (threshold 0.55; an arcade stick's DP/LS/RS switch may send any of
+  them) and repeat: first after 360 ms, then every 115 ms. Other buttons act
   once per press (edge-triggered). L2 and R2 count when pressed past half.
 - **Holds:** L2 is a tap-or-hold button (`HOLD_BUTTONS`). The adapter
   reports the hold's start and end (the launcher fills a line under

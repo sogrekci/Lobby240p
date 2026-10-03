@@ -14,11 +14,13 @@
   const REPEAT_INTERVAL_MS = 115;
   const HOLD_MS = 600;
 
+  // The D-pad, the left stick and the right stick all steer (an arcade
+  // stick's switch may send any of the three: DP, LS, RS).
   const DIRECTIONS = {
-    up: { button: 12, axis: 1, sign: -1, action: 'onUp' },
-    down: { button: 13, axis: 1, sign: 1, action: 'onDown' },
-    left: { button: 14, axis: 0, sign: -1, action: 'onLeft' },
-    right: { button: 15, axis: 0, sign: 1, action: 'onRight' },
+    up: { button: 12, axes: [1, 3], sign: -1, action: 'onUp' },
+    down: { button: 13, axes: [1, 3], sign: 1, action: 'onDown' },
+    left: { button: 14, axes: [0, 2], sign: -1, action: 'onLeft' },
+    right: { button: 15, axes: [0, 2], sign: 1, action: 'onRight' },
   };
 
   const EDGE_BUTTONS = {
@@ -49,9 +51,21 @@
 
   function readDirection(gamepad, definition, axisThreshold) {
     if (isPressed(gamepad?.buttons?.[definition.button])) return true;
-    const axis = Number(gamepad?.axes?.[definition.axis]);
-    if (!Number.isFinite(axis)) return false;
-    return definition.sign < 0 ? axis <= -axisThreshold : axis >= axisThreshold;
+    return definition.axes.some((index) => {
+      const axis = Number(gamepad?.axes?.[index]);
+      if (!Number.isFinite(axis)) return false;
+      return definition.sign < 0 ? axis <= -axisThreshold : axis >= axisThreshold;
+    });
+  }
+
+  // { up, down, left, right } of a gamepad: D-pad or either stick. The
+  // player's pause menu reads it too (playerHost.js).
+  function readDirections(gamepad, axisThreshold = AXIS_THRESHOLD) {
+    const directions = {};
+    for (const [name, definition] of Object.entries(DIRECTIONS)) {
+      directions[name] = readDirection(gamepad, definition, axisThreshold);
+    }
+    return directions;
   }
 
   function readSnapshot(gamepad, axisThreshold) {
@@ -247,6 +261,7 @@
     REPEAT_DELAY_MS,
     REPEAT_INTERVAL_MS,
     HOLD_MS,
+    readDirections,
     createInputProcessor,
     create,
   };

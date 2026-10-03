@@ -43,12 +43,13 @@ function fakeClassList() {
   return { values, add: (name) => values.add(name), remove: (name) => values.delete(name), contains: (name) => values.has(name) };
 }
 
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null } = {}) {
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null } = {}) {
   const classes = new Set();
   const elements = new Map([
     ['demo-screen', { classList: fakeClassList() }],
     ['demo-video', video || fakeVideo()],
     ['demo-test-name', { textContent: '' }],
+    ['player-toast', { textContent: '', classList: fakeClassList() }],
     ['game', { style: {} }],
     ['load-error', { style: { display: 'none' } }],
     ['load-error-title', { textContent: '' }],
@@ -108,6 +109,10 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
       install: (options) => saves.push(options),
       continueFrom: (stateId) => saves.push({ continueFrom: stateId }),
     };
+  }
+  if (emulator) {
+    window.LobbyEmulatorAdapter = require('../system/js/emulatorAdapter');
+    window.EJS_emulator = emulator;
   }
   if (hostEvents) {
     window.parent = { LobbyPlayerHost: { onPlayerEvent: (event) => hostEvents.push(event) } };
@@ -307,6 +312,36 @@ test('PRESS START appears only when audio starts suspended and a click or Enter 
   assert.deepEqual(events, ['started', 'press-start', 'audio-unlocked']);
   assert.deepEqual(harness.windowListeners.keydown, []);
   assert.deepEqual(harness.windowListeners.pointerdown, []);
+});
+
+test('a gamepad skips PRESS START: the game goes on, the sound waits for a click or key', () => {
+  const events = [];
+  const harness = createPlayerHarness('&runtime=cdn&host=inline', { audioState: 'suspended', hostEvents: events });
+  harness.window.EJS_onGameStart();
+  const layer = harness.window.LobbyPressStart;
+  assert.equal(layer.visible(), true);
+  assert.equal(layer.skip(), true);
+  assert.equal(harness.pressStartVisible(), false);
+  assert.match(harness.elements.get('player-toast').textContent, /A CLICK OR A KEY TURNS IT ON/);
+  assert.equal(harness.audio.resumed, false, 'a gamepad press cannot turn the sound on');
+  assert.equal(layer.skip(), false);
+  harness.windowListeners.pointerdown[0]({ type: 'pointerdown' });
+  assert.equal(harness.audio.resumed, true, 'a later click does');
+  assert.deepEqual(events, ['started', 'press-start', 'press-start-skipped', 'audio-unlocked']);
+});
+
+test('a gamepad connected before the game starts gets player 1', () => {
+  const emulator = {
+    gamepad: { gamepads: [{ id: 'Arcade Stick', index: 0 }] },
+    gamepadSelection: ['', '', '', ''],
+  };
+  const harness = createPlayerHarness('&runtime=cdn', { emulator });
+  harness.window.EJS_onGameStart();
+  assert.deepEqual(emulator.gamepadSelection, ['Arcade Stick_0', '', '', '']);
+  emulator.gamepad.gamepads.push({ id: 'Second', index: 1 });
+  harness.windowListeners.gamepadconnected[0]({});
+  harness.timers.at(-1).callback();
+  assert.deepEqual(emulator.gamepadSelection, ['Arcade Stick_0', 'Second_1', '', '']);
 });
 
 test('the player installs disk saves and continues from a chosen state', () => {

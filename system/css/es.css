@@ -76,6 +76,7 @@
   color: white; font-size: 13px; cursor: pointer; user-select: none;
 }
 .fs-dont-ask input{ width: 16px; height: 16px; cursor: pointer; }
+.fs-dont-ask.selected{ outline: 3px solid white; outline-offset: 6px; border-radius: 4px; box-shadow: 0 0 25px var(--accent-glow); }
 
 /* Controls help bar (js/helpBar.js); the launcher leaves room for it. */
 .es-body{ --help-bar-height: 0px; }

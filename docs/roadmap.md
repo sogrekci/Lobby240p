@@ -175,7 +175,7 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
 
 **Steps:**
 
-- [ ] **7.5a Gamepad.** The player assigns a connected gamepad that
+- [x] **7.5a Gamepad.** The player assigns a connected gamepad that
   EmulatorJS left without a player to player 1 when the game starts and
   when a pad connects (in `emulatorAdapter.js`, feature-detected). The
   pause menu also takes the left and right stick. The launcher also takes
@@ -185,6 +185,10 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
   gamepad's A or Start dismisses it and the game runs without sound until
   a click or key (Safari's rule), with a short note saying so; a core that
   waits for sound (PSP) still needs the click or key.
+  - Done: verified in the browser with a simulated pad (a game started
+    with the pad gets it as player 1 and the D-pad, A and Start reach the
+    core; the start screen's three items by keyboard). A real arcade stick
+    and Safari are for the maintainer's next round.
 - [ ] **7.5b The list.** L1/R1 (and PgUp/PgDn) always change the system;
   ← → page a list and move between tiles in a grid (the keyboard as the
   gamepad). `,` and `.` change the system too (a Mac keyboard has no

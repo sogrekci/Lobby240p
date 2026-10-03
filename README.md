@@ -453,7 +453,9 @@ browsers refuse it for a gamepad press.
 
 In Safari the game may wait on a **PRESS START** screen: the browser only
 starts sound after a click or key press inside the game, so click it or press
-Enter once.
+Enter once. The gamepad's A or Start skips the screen, but the game then runs
+without sound until the next click or key (browsers do not count a gamepad
+press for sound); a PSP game stays black until then.
 
 ### Console frames
 
@@ -541,8 +543,9 @@ SETTINGS → Controls help bar (`ui.helpBar=false`).
 Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
 `standard` mapping:
 
-- D-pad or left stick **Up/Down**: game selection
-- D-pad or left stick **Left/Right**: previous/next system (in SETTINGS:
+- D-pad, left or right stick **Up/Down**: game selection (an arcade
+  stick's DP/LS/RS switch works in every position)
+- D-pad, left or right stick **Left/Right**: previous/next system (in SETTINGS:
   change the selected value)
 - In SETTINGS: **L1/R1** change the section, **Select** the level, **B** or
   **Start** close
@@ -557,9 +560,13 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   Y adds a space, JUMP jumps to a letter instead, B or R2 closes it)
 - **Select** (button 8): the selected game's GAME MENU; **Start** (button 9):
   SETTINGS (LIBRARY HEALTH is one of its sections)
-- On the start screen: Up/Down choose, **A** confirms or enters. Browsers do
-  not let a gamepad switch to fullscreen; press Enter, click, or use the
-  browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).
+- On the start screen: Up/Down choose (the two buttons and "Never Lecture
+  Me Again!"), **A** confirms or ticks the box; **A** or **Start** enters.
+  Browsers do not let a gamepad switch to fullscreen; press Enter, click,
+  or use the browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).
+- In a game, the pad works whether the game was started with it or not;
+  holding **Select + Start** opens the pause menu, which the D-pad or either
+  stick walks.
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
 frame-rate-speed navigation. Controller state resets around overlays, hidden

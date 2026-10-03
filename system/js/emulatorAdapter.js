@@ -12,6 +12,8 @@
 //   frames     gameManager.getFrameNum()                     CONTINUE waits for running frames
 //   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
 //   core       getCore()                                   the core that runs, recorded with states
+//   gamepads   gamepad.gamepads, gamepadSelection,         a pad connected before the game
+//              updateGamepadLabels()                       starts gets a player (Phase 7.5a)
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
 
@@ -49,6 +51,7 @@
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
         core: isFunction(ejs?.getCore),
+        gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection),
       };
     }
 
@@ -129,6 +132,34 @@
       }
     }
 
+    // EmulatorJS 4.2.3 registers its "gamepad connected" listener after the
+    // first poll of its GamepadHandler, so a pad the page already sees when
+    // the emulator starts (a game started with the pad) is never given a
+    // player, and EmulatorJS ignores every input of it. Gives each such pad
+    // the first free player, as EmulatorJS would for a pad connected later.
+    // Returns how many pads got a player.
+    function adoptGamepads() {
+      if (!capabilities().gamepads) return 0;
+      try {
+        const ejs = emulator();
+        const selection = ejs.gamepadSelection;
+        let adopted = 0;
+        for (const pad of ejs.gamepad.gamepads) {
+          if (!pad || pad.id === undefined || pad.index === undefined) continue;
+          const key = `${pad.id}_${pad.index}`;
+          if (selection.includes(key)) continue;
+          const free = selection.indexOf('');
+          if (free < 0) break;
+          selection[free] = key;
+          adopted++;
+        }
+        if (adopted && isFunction(ejs.updateGamepadLabels)) ejs.updateGamepadLabels();
+        return adopted;
+      } catch (error) {
+        return 0;
+      }
+    }
+
     function saveFileName() {
       if (!capabilities().saveFile) return '';
       try {
@@ -155,7 +186,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, adoptGamepads, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

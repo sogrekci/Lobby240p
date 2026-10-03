@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, video: false, saveFile: false, core: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, video: false, saveFile: false, core: false, gamepads: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, video: false, saveFile: true, core: false });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, video: false, saveFile: true, core: false, gamepads: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -113,6 +113,29 @@ test('the adapter detects each capability separately and never throws on a missi
   assert.equal(files.get('/data'), 'dir');
   assert.ok(calls.includes('loadSaveFiles'));
   assert.deepEqual(calls.filter((call) => typeof call === 'string'), ['pause', 'play', 'loadSaveFiles']);
+});
+
+test('the adapter gives a pad EmulatorJS left without a player the first free player', () => {
+  let labels = 0;
+  const pad = { id: 'Arcade Stick', index: 0 };
+  const emulator = {
+    gamepad: { gamepads: [pad, null, { id: 'Second', index: 2 }] },
+    gamepadSelection: ['', '', '', ''],
+    updateGamepadLabels: () => { labels++; },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.capabilities().gamepads, true);
+  assert.equal(adapter.adoptGamepads(), 2);
+  assert.deepEqual(emulator.gamepadSelection, ['Arcade Stick_0', 'Second_2', '', '']);
+  assert.equal(labels, 1);
+  assert.equal(adapter.adoptGamepads(), 0, 'a pad with a player keeps it');
+  emulator.gamepadSelection = ['Other_5', '', '', ''];
+  emulator.gamepad.gamepads = [pad];
+  assert.equal(adapter.adoptGamepads(), 1);
+  assert.deepEqual(emulator.gamepadSelection, ['Other_5', 'Arcade Stick_0', '', ''], 'the first free player, not player 1 taken by another pad');
+  emulator.gamepadSelection = ['A_1', 'B_2', 'C_3', 'D_4'];
+  assert.equal(adapter.adoptGamepads(), 0, 'no free player');
+  assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
 });
 
 test('the adapter names the core that runs, or null', () => {

@@ -223,7 +223,11 @@ n/a.
 
 ### Gamepad (standard mapping)
 
-1. D-pad and left stick navigate; the stick does not drift.
+1. D-pad, left stick and right stick navigate (an arcade stick on DP, LS
+   and RS); the stick does not drift.
+1a. A game started with the gamepad takes the gamepad's input (D-pad,
+   buttons); Safari's PRESS START is skipped with A or Start and a click
+   turns the sound on.
 2. A = PLAY, B = BACK, X = SURPRISE, Y = FAVORITE; in SETTINGS, Left/Right
    and A change values.
 3. A gamepad PLAY opens the in-page player; holding Select+Start opens the

@@ -53,8 +53,20 @@ Other things `player.js` sets up:
   and some cores (PSP) wait on a black screen until then. When the game
   starts, a test `AudioContext` tells whether this browser needs it; if so a
   PRESS START layer asks for Enter, Space or a click. Chrome never shows it.
+  A gamepad press is no user activation for sound, so the gamepad's **A** or
+  **Start** (read by the host, which polls the pad) only skips the layer
+  (`window.LobbyPressStart.skip()`): the game goes on without sound, a note
+  says a click or key turns it on, and the next click or key does. A core
+  that waits for sound (PSP) stays black until then.
+- **Gamepads:** EmulatorJS 4.2.3 registers its "gamepad connected" listener
+  only after its first poll, so a pad the page already sees when the
+  emulator starts (a game started with the pad) never gets a player and
+  EmulatorJS ignores all of its input. When the game starts, and when a pad
+  connects, `player.js` gives such pads the first free player through the
+  adapter (`adoptGamepads`; verified 2026-10-03 with a simulated pad: before,
+  no input reached the core; after, the D-pad and buttons did).
 - Events for the host: `started` (from `EJS_onGameStart`), `press-start`,
-  `audio-unlocked`, through a direct same-origin call
+  `press-start-skipped`, `audio-unlocked`, through a direct same-origin call
   (`parent.LobbyPlayerHost.onPlayerEvent`).
 
 ## Demo games
@@ -113,7 +125,7 @@ container allows (`min(width, height × ratio)`, container query units).
 | Pause menu | hold Esc 1.5 s | hold Select + Start 1.5 s | ✕ |
 | Fullscreen with the frame | pause menu | pause menu | ⛶ |
 | Fullscreen game only | pause menu | pause menu | GAME |
-| Pause menu: rows / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad / A / B | click |
+| Pause menu: rows / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad or either stick / A / B | click |
 
 - The ✕ ⛶ GAME buttons appear in the frame's corner when the mouse moves
   (2.5 s).

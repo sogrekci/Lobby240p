@@ -15,10 +15,9 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
 // ui.fullscreenPrompt setting (settings/lobby240p.conf). Checking "Never
 // Lecture Me Again!" saves that setting as false. The overlay stays hidden
 // ("pending") until the setting is known; if the server cannot be asked, a
-// localStorage cache of the last known value is used. Keyboard-usable: Up/Down
-// switch between the buttons and Enter activates the selected one (the
-// checkbox is deliberately unreachable by keyboard: tabindex="-1" and this
-// custom navigation skips it).
+// localStorage cache of the last known value is used. Keyboard and gamepad:
+// Up/Down walk the two buttons and the checkbox, Enter / A activates the
+// selected one (on the checkbox: ticks or clears it).
 (function initFullscreenPrompt() {
   const CACHE_KEY = 'lobby240p_skip_fullscreen_prompt';
   const overlay = document.getElementById('fullscreen-prompt');
@@ -58,12 +57,27 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
   const checkbox = document.getElementById('fs-dont-ask-checkbox');
   const goBtn = document.getElementById('fs-go-fullscreen');
   const skipBtn = document.getElementById('fs-skip');
-  const buttons = [goBtn, skipBtn];
+  const dontAsk = checkbox.closest('.fs-dont-ask') || checkbox;
+  const items = [goBtn, skipBtn, dontAsk];
   let selectedIndex = 0;
 
   function updateSelection() {
-    buttons.forEach((btn, i) => btn.classList.toggle('selected', i === selectedIndex));
-    buttons[selectedIndex].focus({ preventScroll: true });
+    items.forEach((item, i) => item.classList.toggle('selected', i === selectedIndex));
+    (selectedIndex === 2 ? checkbox : items[selectedIndex]).focus({ preventScroll: true });
+  }
+
+  function moveSelection(delta) {
+    selectedIndex = (selectedIndex + delta + items.length) % items.length;
+    updateSelection();
+  }
+
+  // Enter / A on an item: a button runs, the checkbox toggles.
+  function activateSelection() {
+    if (selectedIndex === 2) {
+      checkbox.checked = !checkbox.checked;
+      return;
+    }
+    items[selectedIndex].click();
   }
 
   // Fullscreen through the API, or the browser's own fullscreen (F11,
@@ -125,16 +139,13 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
       skipBtn.click();
       return;
     }
-    buttons[selectedIndex].click();
+    activateSelection();
   }
 
   window.LobbyStartScreen = Object.freeze({
     promptActive: () => document.body.contains(overlay) && !overlay.classList.contains('pending') &&
       !overlay.classList.contains('hidden'),
-    move() {
-      selectedIndex = selectedIndex === 0 ? 1 : 0;
-      updateSelection();
-    },
+    move: (delta = 1) => moveSelection(delta),
     activate: activateFromGamepad,
   });
 
@@ -154,11 +165,10 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
     if (!document.body.contains(overlay) || overlay.classList.contains('pending')) return;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
-      selectedIndex = selectedIndex === 0 ? 1 : 0; // only two options, so toggling is enough
-      updateSelection();
+      moveSelection(e.key === 'ArrowUp' ? -1 : 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      buttons[selectedIndex].click();
+      activateSelection();
     }
   });
 })();
@@ -178,8 +188,8 @@ document.addEventListener('keydown', (e) => {
 
 // Gamepad on the start screen (the launcher's own gamepad navigation is
 // blocked until the splash is gone): D-pad/stick Up/Down choose in the
-// fullscreen prompt, A confirms or enters. Polling stops once the splash is
-// removed.
+// fullscreen prompt, A confirms; A or Start enters. Polling stops once the
+// splash is removed.
 (function startScreenGamepad() {
   if (typeof navigator.getGamepads !== 'function') return;
   let previous = null; // null until the pad was seen once: a held button does not count
@@ -188,20 +198,24 @@ document.addEventListener('keydown', (e) => {
     if (!splash) return;
     const pad = [...(navigator.getGamepads() || [])].find((candidate) => candidate && candidate.mapping === 'standard');
     if (pad) {
+      // The D-pad or either stick (an arcade stick on DP, LS or RS).
       const axis = Number(pad.axes?.[1]) || 0;
+      const rightAxis = Number(pad.axes?.[3]) || 0;
       const current = {
         a: pad.buttons[0]?.pressed === true,
-        up: pad.buttons[12]?.pressed === true || axis <= -0.55,
-        down: pad.buttons[13]?.pressed === true || axis >= 0.55,
+        start: pad.buttons[9]?.pressed === true,
+        up: pad.buttons[12]?.pressed === true || axis <= -0.55 || rightAxis <= -0.55,
+        down: pad.buttons[13]?.pressed === true || axis >= 0.55 || rightAxis >= 0.55,
       };
       if (previous) {
         const edge = (name) => current[name] && !previous[name];
-        if (edge('a') || edge('up') || edge('down')) window.LobbyHelpBar?.noteInputDevice('gamepad');
+        if (edge('a') || edge('start') || edge('up') || edge('down')) window.LobbyHelpBar?.noteInputDevice('gamepad');
         const prompt = window.LobbyStartScreen;
         if (prompt?.promptActive()) {
-          if (edge('up') || edge('down')) prompt.move();
+          if (edge('up')) prompt.move(-1);
+          if (edge('down')) prompt.move(1);
           if (edge('a')) prompt.activate();
-        } else if (edge('a') && !document.getElementById('fullscreen-prompt')) {
+        } else if ((edge('a') || edge('start')) && !document.getElementById('fullscreen-prompt')) {
           splash.click();
         }
       }

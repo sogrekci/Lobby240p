@@ -16,6 +16,7 @@ const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 const EmulatorAdapter = require('../system/js/emulatorAdapter');
 const SavesClient = require('../system/js/savesClient');
 const ConsoleFrames = require('../system/js/consoleFrames');
+const GamepadNavigation = require('../system/js/gamepadNavigation');
 const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'frames.json'), 'utf8'));
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
@@ -305,8 +306,12 @@ function createHarness(options = {}) {
     destroy() { this.destroyCount++; },
   } : null;
   let gamepadActions = null;
+  // The real direction reader (the player's pause menu uses it); create()
+  // only when a test drives the launcher's pad.
+  window.LobbyGamepadNavigation = { readDirections: GamepadNavigation.readDirections };
   if (gamepadController) {
     window.LobbyGamepadNavigation = {
+      readDirections: GamepadNavigation.readDirections,
       create(config) {
         gamepadActions = config.actions;
         options.onGamepadConfig?.(config);
@@ -2946,6 +2951,48 @@ test('holding Select+Start opens the pause menu and the pad drives it', async ()
   pad = standardPad([0]);
   harness.api.pollPlayerPad(4700);
   assert.equal(harness.api.isInlinePlayerActive(), false, 'A on EXIT closes the player');
+});
+
+test('the pause menu follows either stick too (an arcade stick on LS or RS)', async () => {
+  let pad = standardPad([]);
+  const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [pad] } });
+  harness.elements.get('es-play-btn').click();
+  harness.api.requestPlayerExit();
+  const withAxes = (axes) => ({ ...standardPad([]), axes });
+  pad = withAxes([0, 0.9, 0, 0]); // left stick down
+  harness.api.pollPlayerPad(100);
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'LS down');
+  pad = withAxes([0, 0.9, 0, 0]);
+  harness.api.pollPlayerPad(150);
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'), 'a held stick moves once');
+  pad = withAxes([0, 0, 0, 0]);
+  harness.api.pollPlayerPad(200);
+  pad = withAxes([0, 0, 0, -0.9]); // right stick up
+  harness.api.pollPlayerPad(250);
+  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), 'RS up');
+  harness.api.closeInlinePlayer();
+});
+
+test('A or Start on the gamepad skips the player\'s PRESS START', async () => {
+  let pad = standardPad([]);
+  const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [pad] } });
+  harness.elements.get('es-play-btn').click();
+  let visible = true;
+  let skipped = 0;
+  playerIframe(harness).contentWindow = {
+    focus() {},
+    LobbyPressStart: { visible: () => visible, skip: () => { skipped++; visible = false; return true; } },
+  };
+  harness.api.pollPlayerPad(100);
+  pad = standardPad([9]);
+  harness.api.pollPlayerPad(150);
+  assert.equal(skipped, 1);
+  pad = standardPad([]);
+  harness.api.pollPlayerPad(200);
+  pad = standardPad([0]);
+  harness.api.pollPlayerPad(250);
+  assert.equal(skipped, 1, 'gone after the first press');
+  harness.api.closeInlinePlayer();
 });
 
 test('play time is added only after the game started and ran long enough', async () => {

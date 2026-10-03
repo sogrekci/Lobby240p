@@ -16,8 +16,8 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['↑↓', 'CHOOSE'], ['A', 'CONFIRM']],
   },
   splash: {
-    keyboard: [['ENTER', 'START']],
-    gamepad: [['A', 'START']],
+    keyboard: [['ENTER', 'BEGIN']],
+    gamepad: [['A / START', 'BEGIN']],
   },
   launcher: {
     keyboard: [['↑↓', 'GAME'], ['←→', 'SYSTEM'], ['ENTER', 'PLAY', { action: 'play' }],

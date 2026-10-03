@@ -85,6 +85,17 @@
   in `docs/README.md`; the root keeps the user README, `LICENSE` and this
   file.
 
+### Fixed
+
+- A gamepad did nothing in a game that was started with it (EmulatorJS 4.2.3
+  never gave a pad it already saw a player); it now gets player 1.
+- The pause menu follows the left and right stick as well as the D-pad, and
+  so does the launcher's right stick (an arcade stick on LS or RS).
+- The start screen: the gamepad's Start enters, and "Never Lecture Me
+  Again!" can be reached with the keyboard or a gamepad.
+- Safari's PRESS START can be skipped with the gamepad's A or Start (the
+  sound then waits for a click or key).
+
 ### Removed
 
 - `ui.language`: Lobby240p is English only; a leftover line is ignored.

@@ -217,6 +217,7 @@ or reports that it is unavailable, instead of breaking.
 | `video` | `gameManager.getVideoDimensions('aspect')` (or width/height) | the AUTO arcade monitor |
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
 | `core` | `getCore()` | the core that runs, recorded with each save state |
+| `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player-and-frames.md](player-and-frames.md#the-player-page)) |
 
 ## Adopting a new EmulatorJS version
 

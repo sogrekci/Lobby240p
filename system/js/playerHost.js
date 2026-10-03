@@ -34,6 +34,7 @@ const playerSession = {
   escapeTimer: null,
   padHoldSince: null,
   padPrevious: [],
+  padPreviousDirections: {},
   padFrame: null,
   dialogOpen: false,
   dialogMode: null,
@@ -209,6 +210,7 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
     startedAt: 0,
     padHoldSince: null,
     padPrevious: [],
+    padPreviousDirections: {},
     dialogOpen: false,
     dialogMode: null,
   });
@@ -273,6 +275,23 @@ function startPlayerPadPolling() {
   playerSession.padFrame = requestAnimationFrame(tick);
 }
 
+// The player page's PRESS START layer (player.js), or null.
+function playerPressStart() {
+  try {
+    return playerSession.iframe?.contentWindow?.LobbyPressStart || null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// The menu's directions: the D-pad or either stick (gamepadNavigation.js),
+// so an arcade stick on DP, LS or RS steers it.
+function padDirections(pad, pressed) {
+  const read = window.LobbyGamepadNavigation?.readDirections;
+  if (typeof read === 'function') return read(pad);
+  return { up: pressed[12], down: pressed[13], left: pressed[14], right: pressed[15] };
+}
+
 function pollPlayerPad(now) {
   const pad = [...(navigator.getGamepads() || [])].find((candidate) => candidate && candidate.mapping === 'standard');
   if (!pad) return;
@@ -281,14 +300,25 @@ function pollPlayerPad(now) {
   const previous = playerSession.padPrevious;
   const edge = (index) => pressed[index] && !previous[index];
   playerSession.padPrevious = pressed;
+  const directions = padDirections(pad, pressed);
+  const previousDirections = playerSession.padPreviousDirections || {};
+  const turned = (name) => directions[name] && !previousDirections[name];
+  playerSession.padPreviousDirections = directions;
+
+  // PRESS START: A or Start skips it (the sound waits for a click or key).
+  const layer = playerPressStart();
+  if (layer?.visible() && (edge(0) || edge(GAMEPAD_START))) {
+    layer.skip();
+    return;
+  }
 
   if (playerSession.dialogOpen) {
     // A combo still held when the dialog closes must not reopen it.
     playerSession.padHoldSince = pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START] ? Infinity : null;
-    if (edge(12)) movePlayerDialogSelection(-1, 'vertical');
-    if (edge(13)) movePlayerDialogSelection(1, 'vertical');
-    if (edge(14)) movePlayerDialogSelection(-1, 'horizontal');
-    if (edge(15)) movePlayerDialogSelection(1, 'horizontal');
+    if (turned('up')) movePlayerDialogSelection(-1, 'vertical');
+    if (turned('down')) movePlayerDialogSelection(1, 'vertical');
+    if (turned('left')) movePlayerDialogSelection(-1, 'horizontal');
+    if (turned('right')) movePlayerDialogSelection(1, 'horizontal');
     if (edge(0)) activatePlayerDialogSelection();
     if (edge(1)) closePlayerDialog();
     return;

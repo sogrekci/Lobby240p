@@ -64,8 +64,8 @@ still change without migration guarantees.
 | 6 | Full BIOS verification | Done |
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
-| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 done (2026-10-02) | Done, part of v1.0.0 |
-| — | v1.0.0 release gate | Next (Phase 7 is done) |
+| 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 done (2026-10-02), 7.5 fixes from the first test round planned (2026-10-03) | In progress, part of v1.0.0 |
+| — | v1.0.0 release gate | First round 2026-10-03; again after 7.5 |
 | 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
 
 ---
@@ -142,6 +142,68 @@ versions. The plan, its decisions and what was built are in
 work is in [bios.md](bios.md#assembly-from-loose-files),
 [library.md](library.md#the-demo-library) and
 [emulatorjs.md](emulatorjs.md#choosing-a-core).
+
+### 7.5 Fixes from the first test round — planned (2026-10-03)
+
+The maintainer ran a first round of the release-gate checklist on
+2026-10-03 with a large archive (85 GB; Chrome and Safari, keyboard,
+mouse, an 8BitDo Arcade Stick over Bluetooth). Plan agreed with the user
+on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
+7.5a–c are done and tested (with the user's OK).
+
+**Findings behind it:**
+
+- In-game, a gamepad did nothing when the game was started with it.
+  Cause, confirmed with a simulated pad: EmulatorJS 4.2.3 registers its
+  "gamepad connected" listener only after its first poll, so a pad already
+  visible when the emulator starts is never assigned to a player, and every
+  input of it is ignored. Assigning it to player 1 makes it work.
+- The pause menu reads only the D-pad buttons; the arcade stick's switch
+  was probably on LS (left stick), which the launcher reads and the menu
+  does not.
+- Safari's PRESS START reacts to a click or key only (a gamepad press is
+  no user activation for sound).
+- 1G1R: a version with extra tags (`(Arcade)`) is preferred over the plain
+  one of the same region; the group key comes from the gamelist name, so a
+  scraped name without tags (`ActRaiser 2 : Chinmoku e no Seisen`) splits
+  from its group; after a region change the selection jumps to the first
+  row.
+- The A–Z jump puts the found game at the bottom of the view; a search
+  does not change the game count in the title.
+- The start screen says "A START", but the gamepad's Start does not enter;
+  the "Never Lecture Me Again!" box cannot be reached without a mouse.
+
+**Steps:**
+
+- [ ] **7.5a Gamepad.** The player assigns a connected gamepad that
+  EmulatorJS left without a player to player 1 when the game starts and
+  when a pad connects (in `emulatorAdapter.js`, feature-detected). The
+  pause menu also takes the left and right stick. The launcher also takes
+  the right stick (the stick's RS position). The start screen: the
+  gamepad's Start enters too; "Never Lecture Me Again!" becomes a third
+  item that ↑ ↓ / the D-pad reach and Enter / A toggle. PRESS START: the
+  gamepad's A or Start dismisses it and the game runs without sound until
+  a click or key (Safari's rule), with a short note saying so; a core that
+  waits for sound (PSP) still needs the click or key.
+- [ ] **7.5b The list.** L1/R1 (and PgUp/PgDn) always change the system;
+  ← → page a list and move between tiles in a grid (the keyboard as the
+  gamepad). `,` and `.` change the system too (a Mac keyboard has no
+  PgUp/PgDn without Fn). The A–Z jump shows the found game at the top of
+  the view. A search shows its count in the title (`12 / 2,744`). 1G1R: the
+  group key comes from the file name first (the gamelist name when the
+  file name has no title); the plain version of a region beats one with
+  extra tags (Arcade, Beta, Proto, Demo, Kiosk, Sample …); after a region
+  change the group's row stays selected.
+- [ ] **7.5c The player.** `player.fullscreenOnLaunch` becomes OFF / TV +
+  GAME / GAME ONLY (an old `true` reads as TV + GAME). With
+  `player.autosaveOnExit` on, the pause menu has no SAVE & EXIT (EXIT saves
+  already). Installing the console frames sets the global frame to
+  CONSOLE + TV when it is something else (a status says so; system and game
+  values stay).
+
+**Set aside:** L1/R1 "the wrong way round" (a possible misunderstanding,
+to watch in the next round); Safari reloading once for memory (to observe
+if it happens again).
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player-and-frames.md](player-and-frames.md),

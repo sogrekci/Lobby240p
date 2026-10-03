@@ -115,7 +115,7 @@ if (demo) {
   }
   if (host === 'popup' && fullscreen) window.EJS_fullscreenOnLoaded = true;
   // EmulatorJS's own Exit button ends in an "EmulatorJS has exited" page;
-  // Lobby240p provides its own exit (frame button, held Escape/Select+Start).
+  // Lobby240p provides its own exit (frame button, held Escape, Select+Start).
   // (4.2.3 rejects custom toolbar buttons, so no "back" button is added.)
   window.EJS_Buttons = { exitEmulation: false };
   window.EJS_onGameStart = () => {

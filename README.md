@@ -59,11 +59,12 @@ state—never ROM data or absolute filesystem paths.
 - Tracks last-played time, aggregate play count and total play time (in-page
   player only; sessions under 3 seconds are ignored).
 - Supports persistent Favorites.
-- Shows **collection cards** at the start of the system carousel, browsed
+- Shows **collection cards** after the systems in the carousel, browsed
   like any console, with each game's system named on its row: All Games,
-  Favorites, Last Played (the 50 newest), Most Played, Never Played and
-  Forgotten (played, but not for 90 days). SETTINGS → COLLECTIONS switches
-  cards off, moves them after the systems, and shows or hides empty ones
+  Favorites, Last Played (the 50 newest) and Most Played, plus Never Played
+  and Forgotten (played, but not for 90 days), which are off until you turn
+  them on. SETTINGS → COLLECTIONS switches cards on and off, moves them
+  before the systems, and shows or hides empty ones
   (hidden by default until you have a Favorite or a play).
 - Sorts every list (SETTINGS → LIST, or **O**): the list's own order, name,
   year, rating, last played, play count or play time; filters a card by
@@ -438,8 +439,8 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
 | `saves.keepStates` | 1–50 manual save states kept per game (default 10) | global |
 
-To pause or leave a game: hold **Escape** for 1.5 seconds, hold
-**Select+Start** on a standard gamepad for 1.5 seconds, or move the mouse
+To pause or leave a game: hold **Escape** for 1.5 seconds, press
+**Select+Start** together on a standard gamepad, or move the mouse
 and click **✕** in the corner. The pause menu appears on the TV screen, with
 the game paused: **RESUME**, **SAVE & EXIT** (stores a save state first),
 **EXIT**, and **TV + GAME** or **GAME ONLY** to switch to fullscreen with or
@@ -572,7 +573,7 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   Browsers do not let a gamepad switch to fullscreen; press Enter, click,
   or use the browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).
 - In a game, the pad works whether the game was started with it or not;
-  holding **Select + Start** opens the pause menu, which the D-pad or either
+  pressing **Select + Start** together opens the pause menu, which the D-pad or either
   stick walks.
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and

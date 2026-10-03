@@ -122,7 +122,7 @@ container allows (`min(width, height × ratio)`, container query units).
 
 | Action | Keyboard | Gamepad | Mouse |
 |---|---|---|---|
-| Pause menu | hold Esc 1.5 s | hold Select + Start 1.5 s | ✕ |
+| Pause menu | hold Esc 1.5 s | Select + Start together (no hold since Phase 7.5d) | ✕ |
 | Fullscreen with the frame | pause menu | pause menu | ⛶ |
 | Fullscreen game only | pause menu | pause menu | GAME |
 | Pause menu: rows / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad or either stick / A / B | click |
@@ -139,7 +139,7 @@ container allows (`min(width, height × ratio)`, container query units).
 
 ## The pause menu
 
-Holding Esc or Select + Start, or ✕, opens the pause menu over the frame's
+Holding Esc, pressing Select + Start together, or ✕ opens the pause menu over the frame's
 screen (centred on the TV glass by `placePauseMenu`; on the whole player
 when that screen is under 300 px). The game is paused beneath it when the
 adapter allows it.

@@ -19,12 +19,12 @@
 - BIOS files may be loose in `games/bios/`, in a folder in it or under
   other names: Lobby240p recognises them by name or MD5 and builds the ZIP
   EmulatorJS needs in memory when a game starts (nothing is written).
-- Collection cards at the start of the system carousel: All Games,
-  Favorites, Last Played (50 games), Most Played, Never Played and
-  Forgotten. They are browsed like a console; each row names the game's
-  system, and PLAY, BIOS, settings and saves follow that system.
-  SETTINGS → COLLECTIONS switches cards off, moves them after the systems
-  and shows or hides empty ones.
+- Collection cards in the system carousel, after the systems: All Games,
+  Favorites, Last Played (50 games), Most Played, and Never Played and
+  Forgotten (off by default). They are browsed like a console; each row
+  names the game's system, and PLAY, BIOS, settings and saves follow that
+  system. SETTINGS → COLLECTIONS switches cards on and off, moves them
+  before the systems and shows or hides empty ones.
 - Sorting (one global `list.sort`: the list's own order, name, year,
   rating, last played, play count, play time) and filters per card for the
   session (genre, players, developer, publisher, years, Favorites) in the
@@ -72,6 +72,8 @@
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.
+- The gamepad opens the pause menu with Select+Start pressed together (no
+  hold).
 - Fullscreen on launch has three choices: OFF, TV + GAME (with the frame)
   and GAME ONLY; an old on value reads as TV + GAME.
 - With autosave on exit, the pause menu has no separate SAVE & EXIT.

@@ -27,11 +27,12 @@
 └─────────────────────────────────────────────────────────────┘
 ```
 
-- The **carousel** (◀ ▶) steps through the collection cards (ALL GAMES,
-  FAVORITES, LAST PLAYED, MOST PLAYED, NEVER PLAYED, FORGOTTEN; see
-  [library.md](library.md#collection-cards)) and then the systems that have
-  games, with wrap-around (`collections.position` puts the cards after the
-  systems; see [settings.md](settings.md)). On a card each row names the
+- The **carousel** (◀ ▶) steps through the systems that have games and
+  then the collection cards (ALL GAMES, FAVORITES, LAST PLAYED, MOST
+  PLAYED, and NEVER PLAYED and FORGOTTEN when turned on; see
+  [library.md](library.md#collection-cards)), with wrap-around
+  (`collections.position` puts the cards before the systems; see
+  [settings.md](settings.md)). On a card each row names the
   game's system, and the BIOS and runtime badges name it too
   (`PSX · REQUIRED BIOS MISSING`). Each step rebuilds the carousel first,
   so a card that filled or emptied since (`collections.hideEmpty`) appears

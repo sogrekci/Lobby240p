@@ -362,7 +362,8 @@
     {
       key: 'collections.show.neverplayed',
       type: 'boolean',
-      default: true,
+      // Off by default since Phase 7.5d (the maintainer's choice).
+      default: false,
       levels: ['global'],
       category: 'collections',
       label: 'Never Played card',
@@ -371,7 +372,8 @@
     {
       key: 'collections.show.forgotten',
       type: 'boolean',
-      default: true,
+      // Off by default since Phase 7.5d (the maintainer's choice).
+      default: false,
       levels: ['global'],
       category: 'collections',
       label: 'Forgotten card',
@@ -382,7 +384,8 @@
       type: 'enum',
       values: ['start', 'end'],
       labels: { start: 'BEFORE THE SYSTEMS', end: 'AFTER THE SYSTEMS' },
-      default: 'start',
+      // After the systems by default since Phase 7.5d.
+      default: 'end',
       levels: ['global'],
       category: 'collections',
       label: 'Card position',

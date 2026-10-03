@@ -2921,18 +2921,37 @@ test('pause menu keys navigate and confirm while the game keeps every other key'
   assert.equal(harness.api.isInlinePlayerActive(), false, 'Enter on EXIT closes the player');
 });
 
-test('holding Select+Start opens the pause menu and the pad drives it', async () => {
+test('a Select+Start still held when the pause menu closes does not reopen it', async () => {
+  let pad = standardPad([]);
+  const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [pad] } });
+  harness.elements.get('es-play-btn').click();
+  const dialog = harness.elements.get('es-player-dialog');
+  pad = standardPad([8, 9]);
+  harness.api.pollPlayerPad(100);
+  assert.ok(dialog.classList.contains('open'));
+  harness.elements.get('es-player-dialog-resume').click();
+  harness.api.pollPlayerPad(150);
+  assert.equal(dialog.classList.contains('open'), false, 'still held: no reopening');
+  pad = standardPad([]);
+  harness.api.pollPlayerPad(200);
+  pad = standardPad([8, 9]);
+  harness.api.pollPlayerPad(250);
+  assert.ok(dialog.classList.contains('open'), 'a fresh press opens it');
+  harness.api.closeInlinePlayer();
+});
+
+test('Select+Start together opens the pause menu and the pad drives it', async () => {
   let pad = standardPad([]);
   const harness = await inlinePlayerHarness({ navigator: { getGamepads: () => [null, pad] } });
   harness.elements.get('es-play-btn').click();
   const dialog = harness.elements.get('es-player-dialog');
 
-  pad = standardPad([8, 9]);
+  pad = standardPad([8]);
   harness.api.pollPlayerPad(1000);
-  harness.api.pollPlayerPad(2000);
-  assert.equal(dialog.classList.contains('open'), false, 'a short hold does nothing');
-  harness.api.pollPlayerPad(2600);
-  assert.ok(dialog.classList.contains('open'), 'a 1.5 s hold opens the pause menu');
+  assert.equal(dialog.classList.contains('open'), false, 'Select alone does nothing');
+  pad = standardPad([8, 9]);
+  harness.api.pollPlayerPad(1050);
+  assert.ok(dialog.classList.contains('open'), 'the pair opens the pause menu at once');
 
   pad = standardPad([]);
   harness.api.pollPlayerPad(2700);
@@ -2945,7 +2964,7 @@ test('holding Select+Start opens the pause menu and the pad drives it', async ()
 
   pad = standardPad([8, 9]);
   harness.api.pollPlayerPad(3000);
-  harness.api.pollPlayerPad(4600);
+  assert.ok(dialog.classList.contains('open'), 'the pair opens it again');
   pad = standardPad([13]);
   harness.api.pollPlayerPad(4650);
   pad = standardPad([0]);
@@ -3717,7 +3736,13 @@ function collectionInfo(id) {
 
 // /api/systems lists A and B (plus `extraSystems`); their folders scan to
 // `games.A` / `games.B`. BIOS answers wait for `bios` (default: present).
-async function collectionHarness({ games, extraSystems = [], bios = null, ...options } = {}) {
+// The collection tests were written for the first card defaults (every
+// card on, before the systems); Phase 7.5d changed them, so these lines
+// keep that layout unless a test asks for the current defaults.
+const FIRST_CARD_DEFAULTS = 'global.collections.position=start\nglobal.collections.show.neverplayed=true\nglobal.collections.show.forgotten=true\n';
+
+async function collectionHarness({ games, extraSystems = [], bios = null, currentCardDefaults = false, ...options } = {}) {
+  if (!currentCardDefaults) options = { ...options, settingsText: FIRST_CARD_DEFAULTS + (options.settingsText || '') };
   const harness = createHarness({
     infoFor: collectionInfo,
     fetch: async (url) => {
@@ -5202,4 +5227,13 @@ test('fullscreen on launch: TV + GAME fills with the frame, GAME ONLY without it
   const popup = await inlinePlayerHarness({ settingsText: 'global.player.mode=popup\nglobal.player.fullscreenOnLaunch=game\n' });
   popup.elements.get('es-play-btn').click();
   assert.equal(new URLSearchParams(popup.openCalls[0].url.split('?')[1]).get('fullscreen'), '1');
+});
+
+test('the collection cards come after the systems by default; Never Played and Forgotten are off', async () => {
+  const harness = await collectionHarness({ games: collectionGames(), currentCardDefaults: true });
+  const ids = harness.api.state.systems.map((system) => system.id);
+  assert.equal(ids[0], 'A', 'a system first');
+  assert.equal(ids.includes('auto-neverplayed'), false);
+  assert.equal(ids.includes('auto-forgotten'), false);
+  assert.ok(ids.indexOf('auto-allgames') > ids.indexOf('B'), 'the cards after the systems');
 });

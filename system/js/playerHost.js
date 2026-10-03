@@ -5,8 +5,9 @@
 // cabinet has a horizontal and a vertical monitor (player.arcadeScreen); AUTO
 // picks one from the aspect ratio of the picture the core outputs.
 //
-// The pause menu: the ✕ button (shown on mouse movement), holding Escape, or
-// holding Select+Start on a standard gamepad for EXIT_HOLD_MS opens it
+// The pause menu: the ✕ button (shown on mouse movement), holding Escape for
+// EXIT_HOLD_MS, or pressing Select+Start together on a standard gamepad (no
+// hold since Phase 7.5d: games rarely use the pair) opens it
 // (RESUME · SAVE & EXIT · EXIT · fullscreen with or without the frame);
 // exiting removes the iframe, which tears EmulatorJS down, and resumes the
 // launcher. Because the iframe is same-origin, the host listens to keys
@@ -265,7 +266,7 @@ function onPlayerKeyup(event) {
   }
 }
 
-// ---------- gamepad: hold Select+Start to exit, navigate the dialog ----------
+// ---------- gamepad: Select+Start to exit, navigate the dialog ----------
 
 function startPlayerPadPolling() {
   if (typeof navigator.getGamepads !== 'function') return;
@@ -325,10 +326,11 @@ function pollPlayerPad(now) {
     if (edge(1)) closePlayerDialog();
     return;
   }
+  // Select+Start together opens the menu at once; the pair must be let go
+  // before it can open it again.
   if (pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START]) {
-    if (playerSession.padHoldSince === null) playerSession.padHoldSince = now;
-    else if (now - playerSession.padHoldSince >= EXIT_HOLD_MS) {
-      playerSession.padHoldSince = Infinity; // released before it can fire again
+    if (playerSession.padHoldSince === null) {
+      playerSession.padHoldSince = Infinity;
       requestPlayerExit();
     }
   } else {
@@ -338,7 +340,7 @@ function pollPlayerPad(now) {
 
 // ---------- pause menu ----------
 
-// Opened by holding Esc or Select+Start, or with ✕. The game is paused
+// Opened by holding Esc, pressing Select+Start, or with ✕. The game is paused
 // beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT, then the
 // fullscreen pair TV + GAME · GAME ONLY), 'saving' (no items) and 'failed'
 // (EXIT without saving · RESUME). ↑↓ walk the rows, ←→ switch within the

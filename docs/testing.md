@@ -230,7 +230,7 @@ n/a.
    turns the sound on.
 2. A = PLAY, B = BACK, X = SURPRISE, Y = FAVORITE; in SETTINGS, Left/Right
    and A change values.
-3. A gamepad PLAY opens the in-page player; holding Select+Start opens the
+3. A gamepad PLAY opens the in-page player; pressing Select+Start opens the
    pause menu, D-pad chooses, A confirms, B resumes.
 4. Start screen with a gamepad only: Up/Down and A in the fullscreen
    question, A enters; in the launcher L1/R1 (page the list), Start (SETTINGS;

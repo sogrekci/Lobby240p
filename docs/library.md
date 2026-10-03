@@ -285,7 +285,9 @@ cards from the library state; nothing extra is stored:
   so the start never has to load the whole library.
 - **Settings** (global, SETTINGS → COLLECTIONS; see
   [settings.md](settings.md)): `collections.show.<name>` switches a card
-  off, `collections.position` puts the cards before or after the systems,
+  on or off (NEVER PLAYED and FORGOTTEN are off by default),
+  `collections.position` puts the cards before or after the systems (after
+  by default; both defaults since Phase 7.5d),
   and `collections.hideEmpty` leaves out a card known to be empty. That is
   known without loading any game list: FAVORITES and the history cards are
   empty when the library state has no such record of a playable system;

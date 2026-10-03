@@ -214,6 +214,27 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
     Covered by the tests; fullscreen itself needs a click in a real
     browser and is for the maintainer's next round.
 
+- [ ] **7.5d The maintainer's retest (2026-10-03).** Asked for after a
+  short retest on the test server:
+  - [x] The gamepad opens the pause menu with Select+Start pressed
+    together, no hold (games rarely use the pair; it must be let go before
+    it opens the menu again). Escape keeps its 1.5 s hold.
+  - [x] NEVER PLAYED and FORGOTTEN are off by default, and the collection
+    cards come after the systems by default (a settings file that names
+    them keeps its values).
+  - [ ] In Chrome the arcade stick still did nothing in a game (Start
+    included), and in Safari no gamepad worked at all, not even on the
+    start screen. A small gamepad test page on the test server collects
+    what each browser reports (ids, mapping, buttons, axes per switch
+    position) before a fix. Known meanwhile: EmulatorJS maps the left
+    stick to the analog stick, which a NES game ignores, so in a game the
+    stick's DP position is the one that moves.
+  - "Settings could not be saved" for the new fullscreen choices came
+    from the test server still running the code from before 7.5c; after
+    a restart they save.
+  - Kept as it is (maintainer, 2026-10-03): a remembered version still
+    comes forward at start, before the region setting.
+
 **Set aside:** L1/R1 "the wrong way round" (a possible misunderstanding,
 to watch in the next round); Safari reloading once for memory (to observe
 if it happens again).

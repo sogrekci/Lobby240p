@@ -236,7 +236,8 @@ function coreHint(context, level) {
   if (launch.cores === undefined) return `EmulatorJS ${launch.version}: its cores are not known to Lobby240p.`;
   if (launch.cores.length === 0) return `EmulatorJS ${launch.version} has no core for this system.`;
   const runs = launch.core ? `Runs ${launch.core.toUpperCase()}` : `${launch.chosen.toUpperCase()} is not in EmulatorJS ${launch.version}: PLAY is blocked`;
-  return `${runs}. EmulatorJS ${launch.version} offers ${launch.cores.map((core) => core.toUpperCase()).join(', ')} (the first is its default).`;
+  const rule = consoleFrameCoreRule(context.systemId);
+  return `${runs}. EmulatorJS ${launch.version} offers ${launch.cores.map((core) => core.toUpperCase()).join(', ')} (the first is its default).${rule ? ` ${rule}` : ''}`;
 }
 
 function formatSettingDisplay(definition, value) {

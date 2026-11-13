@@ -93,7 +93,8 @@ and LIBRARY HEALTH.
   for its form in the settings file (`[a-z0-9_]`, 40 characters).
 - Console frames measured for one core name it (`core` in `frames.json`):
   the DS picture lines up with melonDS's screen gap, so with DeSmuME the
-  DS uses the CRT TV and SETTINGS and GAME INFO say why (see
+  DS uses the CRT TV and SETTINGS and GAME INFO say why; FRAMES and the
+  EMULATORJS CORE row state the rule at every level (see
   [player-and-frames.md](player-and-frames.md#nintendo-ds)).
 
 ## Runtime manifests

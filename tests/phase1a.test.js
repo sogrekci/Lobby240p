@@ -5201,6 +5201,55 @@ test('the DS picture is used only with melonDS: another core gets the CRT TV and
   harness.api.closeInlinePlayer();
 });
 
+test('the DS core rule shows in FRAMES and EMULATOR at every level, whichever core a level runs', async () => {
+  const selected = game('Billiards', { romPath: '/games/roms/nds/Billiards.nds' });
+  const harness = createHarness({
+    playerMode: 'inline', framesInstalled: ['nds.png'],
+    runtimeInfo: runtimeInfo({ tables: NDS_TABLES }),
+    settingsText: 'nds["Billiards.nds"].emulatorjs.core=desmume\n',
+  });
+  await harness.api.loadSettings();
+  await harness.api.loadRuntimeInfo();
+  await harness.api.loadFrameInfo();
+  harness.api.state.systems = [{ id: 'nds', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nds = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  const rule = /needs the MELONDS core; other cores use the CRT TV/;
+
+  await openSettings(harness, 'frames');
+  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
+  assert.match(screenDetailText(harness), rule, 'ALL');
+  pressKey(harness, 'Tab'); // THIS SYSTEM: melonDS runs, the picture is used
+  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
+  assert.match(screenDetailText(harness), /The console picture of/);
+  assert.match(screenDetailText(harness), rule, 'THIS SYSTEM');
+  pressKey(harness, 'Tab'); // THIS GAME: DeSmuME, the CRT TV
+  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
+  assert.match(screenDetailText(harness), /with DESMUME it uses the CRT TV/);
+  pressKey(harness, 'Escape');
+
+  await openSettings(harness, 'emulatorjs');
+  pressKey(harness, 'Tab'); // THIS SYSTEM
+  selectScreenRow(harness, /^EMULATORJS CORE/);
+  assert.match(screenDetailText(harness), /Runs MELONDS\./);
+  assert.match(screenDetailText(harness), rule);
+  pressKey(harness, 'Tab'); // THIS GAME
+  selectScreenRow(harness, /^EMULATORJS CORE/);
+  assert.match(screenDetailText(harness), /Runs DESMUME\./);
+  assert.match(screenDetailText(harness), rule);
+});
+
+test('a system whose picture fits every core has no core rule', async () => {
+  const harness = await runtimeHarness({ info: runtimeInfo({ tables: NDS_TABLES }) });
+  await harness.api.loadFrameInfo();
+  await openSettings(harness, 'emulatorjs');
+  pressKey(harness, 'Tab'); // THIS SYSTEM (nes)
+  selectScreenRow(harness, /^EMULATORJS CORE/);
+  assert.match(screenDetailText(harness), /Runs FCEUMM\./);
+  assert.doesNotMatch(screenDetailText(harness), /console picture needs/);
+});
+
 // ---------- Phase 7.5b: the list ----------
 
 test('a search shows its count in the title; the A–Z jump puts the found game at the top of the view', async () => {

@@ -97,6 +97,9 @@
 
 ### Fixed
 
+- The note that the DS console frame needs melonDS now shows in FRAMES at
+  every level and with the EMULATORJS CORE row, not only where another
+  core was chosen.
 - A long grid (e.g. SNES with artwork) could go blank while moving down it,
   above all on Windows; it now keeps its rows after a resize.
 - Games in a playlist (`.m3u`, e.g. PlayStation discs) did not start:

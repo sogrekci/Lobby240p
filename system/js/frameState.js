@@ -74,6 +74,16 @@ function consoleFrameCoreNote(systemId, romPath = null) {
   return runs ? `The ${getSystemInfo(systemId).label} picture lines up with the ${frame.core.toUpperCase()} core; with ${runs.toUpperCase()} it uses the ${consoleFallbackFrame(systemId) === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.` : null;
 }
 
+// The core a console picture is measured for, as a sentence, or null. FRAMES
+// and the EMULATOR core row show it at every level, whatever core that level
+// runs (Phase 7.6c): a core chosen for one game hid it everywhere else.
+function consoleFrameCoreRule(systemId) {
+  if (!state.frames.loaded) return null;
+  const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);
+  if (!frame?.core) return null;
+  return `The ${getSystemInfo(systemId).label} console picture needs the ${frame.core.toUpperCase()} core; other cores use the ${consoleFallbackFrame(systemId) === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`;
+}
+
 function installedConsoleFrame(systemId, romPath = null) {
   if (!state.frames.loaded) return null;
   const frame = LobbyConsoleFrames.frameFor(state.frames.manifest, systemId);

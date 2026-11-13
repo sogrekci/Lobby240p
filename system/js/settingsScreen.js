@@ -484,13 +484,15 @@ function settingPreview(definition, value, context, level) {
     const label = context.systemLabel || 'this system';
     if (frame === 'console') {
       const installed = context.systemId ? installedConsoleFrame(context.systemId, level === 'game' ? context.romPath : null) : null;
-      if (installed) return { src: installed.url, note: `The console picture of ${label}. The TV is enlarged behind the console when a game runs.` };
+      const rule = context.systemId ? consoleFrameCoreRule(context.systemId) : null;
+      const withRule = (note) => (rule ? `${note} ${rule}` : note);
+      if (installed) return { src: installed.url, note: withRule(`The console picture of ${label}. The TV is enlarged behind the console when a game runs.`) };
       const fallback = context.systemId ? consoleFallbackFrame(context.systemId) : 'crt-tv';
       const coreNote = context.systemId ? consoleFrameCoreNote(context.systemId, level === 'game' ? context.romPath : null) : null;
       if (coreNote) return { src: FRAME_PICTURES[fallback], note: coreNote };
       return {
         src: FRAME_PICTURES[fallback],
-        note: `No console picture for ${label}${state.frames.installed.length ? '' : ' (INSTALL CONSOLE FRAMES below)'}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`,
+        note: withRule(`No console picture for ${label}${state.frames.installed.length ? '' : ' (INSTALL CONSOLE FRAMES below)'}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`),
       };
     }
     if (FRAME_PICTURES[frame]) return { src: FRAME_PICTURES[frame] };

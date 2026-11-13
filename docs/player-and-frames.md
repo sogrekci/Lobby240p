@@ -398,7 +398,11 @@ the photo (98 DS pixels), and draws the hinge over the gap as an overlay.
 This depends on the DS core being melonDS: the frame says so (`"core":
 "melonds"`), and with DeSmuME or DeSmuME 2015 (`emulatorjs.core`) the DS
 uses the CRT TV without the options; SETTINGS (the frame's picture) and
-GAME INFO explain it (`consoleFrameCoreNote` in `frameState.js`).
+GAME INFO explain it (`consoleFrameCoreNote` in `frameState.js`). The rule
+itself ("needs the MELONDS core; other cores use the CRT TV",
+`consoleFrameCoreRule`) shows at every level in FRAMES and with the
+EMULATORJS CORE row, whatever core that level runs (Phase 7.6c: a core
+chosen for one game had hidden it at the other levels).
 
 ### Installing, verifying, removing
 

@@ -1499,3 +1499,56 @@ on 2026-10-03. One branch `phase-7.5`, one commit per step, merged when
 **Set aside:** L1/R1 "the wrong way round" (a possible misunderstanding,
 to watch in the next round); Safari reloading once for memory (to observe
 if it happens again).
+
+## Phase 7.6 — Fixes from the second test round (2026-11-14)
+
+The maintainer ran the second round of the release-gate checklist
+(2026-10-21; Mac and Windows, Chrome, Edge and Safari) and added general
+observations. Read-only assessment first; the maintainer approved the
+order of discussion on 2026-11-14: faults first (7.6), then small
+usability fixes, measuring latency and performance, the frame strategy and
+faster moves in large grids, and documenting the macOS Share button
+(listed in [roadmap.md](roadmap.md)). One branch `phase-7.6`, one commit
+per step; merged on 2026-11-14 before the maintainer's tests, which they
+will run together with the next steps.
+
+**Findings and steps:**
+
+- [x] **7.6a PSX playlists.** No PSX game started with either core. The
+  maintainer's PSX folder has no gamelist: each game is a `.chd` and an
+  `.m3u` naming it, and the scan shows the playlist. A `.chd` opened
+  directly ran; the `.m3u` did not, for two EmulatorJS 4.2.3 faults found
+  in its source and in the browser: it downloads only `EJS_gameUrl`, and
+  its `EJS_externalFiles` writes a file it downloads from a URL as 0 bytes
+  (an `ArrayBuffer` handed to `FS.writeFile`). The player reads the
+  playlist, downloads the discs itself (its folder or below only) and
+  hands them over as `Blob`s, which arrive whole. A game of several discs
+  then failed with "Failed to start game": the disk menu is built before
+  the settings menu and writes to `allSettings`, which only the settings
+  menu creates; the adapter's `prepareDisksMenu` makes it on `EJS_ready`.
+  Disc changes stay in EmulatorJS's own menu (maintainer): no CHANGE DISC
+  in the pause menu.
+  - Done: Tekken 3 from its `.m3u` reaches the Namco logo; Metal Gear
+    Solid's two discs (about 780 MB) load whole and the game starts with
+    the Disks menu. Its picture was not seen in the background browser pane
+    (about 11 frames a second, black as long as disc 1 opened directly):
+    for the maintainer's round, with Safari's memory.
+- [x] **7.6b The grid going blank** (reported on Windows, Chrome and Edge,
+  NES and SNES; scaling 100 %, the list view fine; leaving and re-entering
+  the grid view fixed it). Reproduced on a Mac with the Arcade card: a
+  virtual list's spacers had no CSS in a grid and took one cell each, so
+  re-measuring the rows while scrolled down (a resize; on Windows the
+  list's scrollbar appearing) stretched the sample tile beside the bottom
+  spacer: a row step of 663,762 px. The spacers span the grid's columns;
+  the same steps keep 161 px.
+- [x] **7.6c The DS core note.** Not a fault: the note showed only at the
+  level whose core differs, and the maintainer had chosen DeSmuME for one
+  game. The rule now shows in FRAMES at every level and with the
+  EMULATORJS CORE row (maintainer: both places). Nestopia has no note: the
+  NES frame does not depend on the core.
+
+**Explained, no change:** the Select delay and the screen recordings on
+macOS come from the system's Share-button shortcut (to document later);
+`preview.audio` (Preview video sound) already exists; KEEP/RESET on demo
+removal appear only with settings of one's own; the eight fails left from
+round 1 were fixed in 7.5.

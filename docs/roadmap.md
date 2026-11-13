@@ -154,28 +154,14 @@ collection card defaults, and Safari's click-or-key rule recorded as a
 known limitation. The plan, the findings and what was built are in
 [decisions.md](decisions.md#phase-75--fixes-from-the-first-test-round-2026-10-03--2026-10-04).
 
-### 7.6 Fixes from the second test round — in progress (branch `phase-7.6`)
+### 7.6 Fixes from the second test round — done (2026-11-14, branch `phase-7.6`)
 
-The second round (2026-10-21) found three faults; its other observations
-are grouped below and discussed in this order after 7.6.
-
-- **7.6a PSX playlists.** EmulatorJS 4.2.3 downloads only the URL it is
-  given, so an `.m3u` reached the core without its discs and no PSX game
-  started (a `.chd` opened directly runs). The player reads the playlist
-  and hands its discs to EmulatorJS as `EJS_externalFiles`, written beside
-  the playlist in the emulator's file system; this also covers playlists
-  named by a gamelist. Disc changes stay in EmulatorJS's own menu
-  (maintainer, 2026-11-14): no CHANGE DISC in the pause menu.
-- **7.6b The grid going blank.** A virtual list's two spacers had no CSS
-  in a grid, so each took one cell instead of a whole row: when the rows
-  were measured again (a resize; on Windows the list's scrollbar appearing
-  is one), the sample tile shared a row with the bottom spacer, stretched
-  to its height, and every row position after it was wrong (seen on a Mac
-  too: a row step of 663,762 px). The spacers span the grid's columns.
-- **7.6c The DS core note.** The console frame of the DS needs melonDS;
-  the note says so in FRAMES at every level and in EMULATOR wherever the
-  DS core is chosen (maintainer, 2026-11-14), not only at the level that
-  chose the core.
+Three faults from the second round (2026-10-21): PSX playlists load their
+discs (and a game of several discs starts), a long grid no longer goes
+blank, and the DS core rule shows at every level. Merged before the
+maintainer's tests, which run with the next steps. The plan, the findings
+and what was built are in
+[decisions.md](decisions.md#phase-76--fixes-from-the-second-test-round-2026-11-14).
 
 **Next, in this order (maintainer, 2026-11-14):** small usability fixes
 (the Escape hold, vertical moves in the pause menu, GAME ONLY kept after

@@ -200,6 +200,12 @@ Other EmulatorJS internals worth knowing (4.2.3):
 - The canvas backing size is the CSS size × `devicePixelRatio`.
 - Custom toolbar buttons (`EJS_Buttons` with new entries) are rejected;
   only built-in buttons can be hidden.
+- Only `EJS_gameUrl` is downloaded, so a playlist (`.m3u`) arrives without
+  its discs. `EJS_externalFiles` adds files to the emulator's file system,
+  but one it downloads from a URL is written as 0 bytes (an `ArrayBuffer`
+  handed to `FS.writeFile`); data it is given (a `Blob`) is written whole.
+  The player therefore downloads the discs itself
+  ([player-and-frames.md](player-and-frames.md#the-player-page)).
 
 ## The adapter
 
@@ -218,6 +224,7 @@ or reports that it is unavailable, instead of breaking.
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
 | `core` | `getCore()` | the core that runs, recorded with each save state |
 | `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player-and-frames.md](player-and-frames.md#the-player-page)) |
+| `disks` | `allSettings` | a game of several discs starts: 4.2.3 builds its disk menu before its settings menu and the first disc choice writes to `allSettings`, which only the settings menu creates ("Failed to start game"); `prepareDisksMenu` makes it on `EJS_ready`, before the game loads |
 
 ## Adopting a new EmulatorJS version
 

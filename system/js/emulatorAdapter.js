@@ -16,6 +16,7 @@
 //              updateGamepadLabels(), gamepad.listeners    starts gets a player (Phase 7.5a);
 //                                                          events of a pad whose browser index
 //                                                          is not its place in the list (7.5d)
+//   disks      allSettings                                 a game of several discs starts (7.6a)
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
 
@@ -224,6 +225,19 @@
       }
     }
 
+    // EmulatorJS 4.2.3 builds the disk menu of a game with several discs (a
+    // playlist) before its settings menu, and choosing the first disc there
+    // writes to allSettings, which only the settings menu creates: the game
+    // fails to start. Made on "ready", before the game loads, it lets the game
+    // start; the settings menu then makes its own. Returns whether it was
+    // needed.
+    function prepareDisksMenu() {
+      const ejs = emulator();
+      if (!ejs || ejs.allSettings) return false;
+      ejs.allSettings = {};
+      return true;
+    }
+
     function saveFileName() {
       if (!capabilities().saveFile) return '';
       try {
@@ -250,7 +264,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, alignGamepadEvents, adoptGamepads, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, alignGamepadEvents, adoptGamepads, prepareDisksMenu, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

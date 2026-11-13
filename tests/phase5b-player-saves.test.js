@@ -138,6 +138,17 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
 });
 
+test('the adapter makes the settings a game of several discs writes to before EmulatorJS 4.2.3 has them', () => {
+  const emulator = {};
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.prepareDisksMenu(), true);
+  assert.deepEqual(emulator.allSettings, {});
+  emulator.allSettings.disk = '0';
+  assert.equal(adapter.prepareDisksMenu(), false, 'settings that exist are kept');
+  assert.deepEqual(emulator.allSettings, { disk: '0' });
+  assert.equal(EmulatorAdapter.create(() => null).prepareDisksMenu(), false);
+});
+
 test('the adapter hands EmulatorJS\'s gamepad listeners the pad\'s place in its list, not the browser index', () => {
   const seen = [];
   const pad = { id: '8BitDo Arcade Stick', index: 1 };

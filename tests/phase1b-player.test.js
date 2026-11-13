@@ -43,7 +43,8 @@ function fakeClassList() {
   return { values, add: (name) => values.add(name), remove: (name) => values.delete(name), contains: (name) => values.has(name) };
 }
 
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null } = {}) {
+// files: { url: body } served by fetch (anything else is a 404).
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null, files = null } = {}) {
   const classes = new Set();
   const elements = new Map([
     ['demo-screen', { classList: fakeClassList() }],
@@ -89,6 +90,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     LobbyEmulatorJsRuntime: RuntimeApi,
     fetch: async (url) => {
       networkFetches.push(url);
+      if (files) return url in files ? new Response(files[url], { status: 200 }) : new Response(null, { status: 404 });
       return new Response('{}', { status: 200 });
     },
     addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
@@ -344,6 +346,49 @@ test('a gamepad connected before the game starts gets player 1', () => {
   harness.windowListeners.gamepadconnected[0]({});
   harness.timers.at(-1).callback();
   assert.deepEqual(emulator.gamepadSelection, ['Arcade Stick_0', 'Second_1', '', '']);
+});
+
+test('a playlist hands EmulatorJS its discs from its own folder, read before EmulatorJS loads', async () => {
+  const emulator = {};
+  const harness = createPlayerHarness('', {
+    search: '?rom=%2Fgames%2Froms%2Fpsx%2FMGS%20(USA).m3u&core=psx&name=MGS&gameId=7&runtime=local',
+    emulator,
+    files: {
+      '/games/roms/psx/MGS%20(USA).m3u': '\uFEFF#EXTM3U\nMGS (Disc 1).chd\r\nCD/MGS (Disc 2).chd|Disc 2\n../Outside.chd\n/Absolute.chd\nhttp://example.com/Remote.chd\n\nMissing.chd\n',
+      '/games/roms/psx/MGS%20(Disc%201).chd': 'disc one',
+      '/games/roms/psx/CD/MGS%20(Disc%202).chd': 'disc two',
+    },
+  });
+  assert.equal(harness.scripts.length, 0, 'EmulatorJS waits for the discs');
+  for (let tick = 0; tick < 50 && !harness.scripts.length; tick++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.scripts.length, 1);
+  const discs = harness.window.EJS_externalFiles;
+  assert.deepEqual(Object.keys(discs), ['/MGS (Disc 1).chd', '/CD/MGS (Disc 2).chd']);
+  assert.equal(await discs['/MGS (Disc 1).chd'].text(), 'disc one');
+  assert.equal(await discs['/CD/MGS (Disc 2).chd'].text(), 'disc two');
+  assert.deepEqual(harness.networkFetches, [
+    '/games/roms/psx/MGS%20(USA).m3u',
+    '/games/roms/psx/MGS%20(Disc%201).chd',
+    '/games/roms/psx/CD/MGS%20(Disc%202).chd',
+    '/games/roms/psx/Missing.chd',
+  ], 'nothing outside the playlist\'s folder');
+
+  // A game of several discs starts despite EmulatorJS 4.2.3's disk menu.
+  harness.window.EJS_ready();
+  assert.deepEqual(emulator.allSettings, {});
+});
+
+test('a playlist that cannot be read still starts EmulatorJS; other games load at once without one', async () => {
+  const harness = createPlayerHarness('', {
+    search: '?rom=%2Fgames%2Froms%2Fpsx%2FGone.m3u&core=psx&name=Gone&gameId=7&runtime=local',
+    files: {},
+  });
+  for (let tick = 0; tick < 50 && !harness.scripts.length; tick++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.scripts.length, 1);
+  assert.equal(harness.window.EJS_externalFiles, undefined);
+  const plain = createPlayerHarness('&runtime=local');
+  assert.equal(plain.scripts.length, 1);
+  assert.equal(plain.window.EJS_externalFiles, undefined);
 });
 
 test('the player installs disk saves and continues from a chosen state', () => {

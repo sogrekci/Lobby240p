@@ -173,7 +173,8 @@ no gamelist:
 - disc systems accept descriptors and single-file images (`.cue`, `.ccd`,
   `.chd`, `.m3u`, `.iso`, and per system `.pbp`, `.cso` …) but not track
   files such as `.bin` / `.img`; an `.m3u` hides the discs it lists (a
-  broken playlist hides nothing);
+  broken playlist hides nothing), and the player loads them with it
+  ([player-and-frames.md](player-and-frames.md#the-player-page));
 - media is matched by base name, case-insensitively, in `media/images/` and
   `media/videos/`;
 - the game name is the file name without its extension; the list is sorted

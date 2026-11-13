@@ -86,6 +86,19 @@ Other things `player.js` sets up:
   Chrome gave the maintainer's 8BitDo Arcade Stick index 1 with nothing at
   0 (Phase 7.5d). The adapter wraps those listeners
   (`alignGamepadEvents`) so they get the place in the list.
+- **Playlists (Phase 7.6a):** EmulatorJS downloads only the game's own
+  file, so an `.m3u` reached the core without its discs and no PSX game
+  of the maintainer's started. For an `.m3u` the player first reads the
+  playlist and downloads each disc it lists (one per line, `file|label`
+  allowed; only files in the playlist's folder or below it), then hands
+  them to EmulatorJS as `EJS_externalFiles`, which writes them beside the
+  playlist in the emulator's file system. This also covers a playlist a
+  gamelist names. The discs live in memory while the game runs (Metal Gear
+  Solid's two: about 780 MB). A game of several discs changes discs in
+  EmulatorJS's own menu (Disks); the adapter's `prepareDisksMenu` lets
+  such a game start at all (see [emulatorjs.md](emulatorjs.md#the-adapter)).
+  A playlist of `.cue` files does not bring their `.bin` tracks: use
+  single-file discs (`.chd`, `.pbp`, `.iso`) in a playlist.
 - In a game, EmulatorJS's default mapping takes the directions from the
   D-pad buttons; the left stick is the analog stick, which digital consoles
   (NES, SNES …) ignore. On a system without an analog stick the launcher

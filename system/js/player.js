@@ -126,6 +126,8 @@ if (demo) {
   // A pad that connects later gets a player from EmulatorJS itself; this
   // covers the cases its own listener misses (see emulatorAdapter.js).
   window.addEventListener('gamepadconnected', () => setTimeout(adoptGamepads, 50));
+  // "ready" comes before the game loads.
+  window.EJS_ready = () => emulatorAdapter?.prepareDisksMenu?.();
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
   if (systemId && window.LobbyPlayerSaves) {
@@ -143,7 +145,45 @@ if (demo) {
   // headers, so this works for both CDN and local loading.
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
 
-  loadEmulatorJS();
+  if (/\.m3u$/i.test(rom)) loadPlaylistDiscs().then(loadEmulatorJS);
+  else loadEmulatorJS();
+}
+
+// EmulatorJS 4.2.3 downloads only EJS_gameUrl, so a playlist (.m3u: a disc
+// file per line, "file|label" allowed) reached the core without its discs.
+// They go to EJS_externalFiles, which writes each one beside the playlist in
+// the emulator's file system before the game starts. Only files in the
+// playlist's folder or below it are taken. The player downloads them itself:
+// 4.2.3 writes a file it downloads from a URL there as 0 bytes (an
+// ArrayBuffer handed to FS.writeFile), but data it is given arrives whole.
+function playlistDiscFiles(playlistPath, source) {
+  const folder = playlistPath.slice(0, playlistPath.lastIndexOf('/') + 1);
+  const files = {};
+  for (const rawLine of String(source).replace(/^﻿/, '').split(/\r?\n/)) {
+    const line = rawLine.split('|')[0].trim();
+    if (!line || line.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(line)) continue;
+    const parts = line.split('/');
+    if (parts.some((part) => part === '' || part === '.' || part === '..')) continue;
+    files[`/${line}`] = encodeUrlPath(folder + line);
+  }
+  return files;
+}
+
+// A playlist or disc that cannot be read starts anyway: the core then
+// reports the missing disc.
+async function loadPlaylistDiscs() {
+  try {
+    const response = await window.fetch(encodeUrlPath(rom));
+    if (!response.ok) return;
+    const discs = {};
+    for (const [path, url] of Object.entries(playlistDiscFiles(rom, await response.text()))) {
+      const disc = await window.fetch(url);
+      if (disc.ok) discs[path] = await disc.blob();
+    }
+    window.EJS_externalFiles = discs;
+  } catch (error) {
+    console.warn('Lobby240p: the playlist could not be read', error);
+  }
 }
 
 // ---------- the demo library's games ----------
@@ -223,16 +263,17 @@ function notifyHost(event, detail = null) {
   }
 }
 
-// Two EmulatorJS 4.2.3 gamepad faults (emulatorAdapter.js): its events
-// look a pad up by the browser's index (broken when that is not 0 for the
-// first pad), and a pad already connected when it started gets no player.
-// stick=dpad (from the launcher): this system has no analog stick, so the
-// sticks press the D-pad too (an arcade stick's LS and RS positions).
-const gamepadAdapter = window.LobbyEmulatorAdapter?.create(() => window.EJS_emulator) || null;
+// EmulatorJS 4.2.3 faults worked around in emulatorAdapter.js. Gamepads:
+// its events look a pad up by the browser's index (broken when that is not 0
+// for the first pad), and a pad already connected when it started gets no
+// player. stick=dpad (from the launcher): this system has no analog stick,
+// so the sticks press the D-pad too (an arcade stick's LS and RS positions).
+// A game of several discs fails to start without prepareDisksMenu.
+const emulatorAdapter = window.LobbyEmulatorAdapter?.create(() => window.EJS_emulator) || null;
 const stickAsDpad = params.get('stick') === 'dpad';
 function adoptGamepads() {
-  gamepadAdapter?.alignGamepadEvents?.({ stickAsDpad });
-  gamepadAdapter?.adoptGamepads?.();
+  emulatorAdapter?.alignGamepadEvents?.({ stickAsDpad });
+  emulatorAdapter?.adoptGamepads?.();
 }
 
 // ---------- PRESS START ----------

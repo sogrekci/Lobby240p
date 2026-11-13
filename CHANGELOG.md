@@ -97,6 +97,10 @@
 
 ### Fixed
 
+- Games in a playlist (`.m3u`, e.g. PlayStation discs) did not start:
+  EmulatorJS received the playlist without its discs. The player now loads
+  the discs with it, and a game of several discs starts and changes discs
+  in EmulatorJS's own menu.
 - macOS: `start.command` starts Lobby240p with a double-click (a
   double-clicked `start.sh` only opened in an editor); the start scripts
   explain a missing Node.js.

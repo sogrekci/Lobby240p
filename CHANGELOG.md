@@ -97,6 +97,8 @@
 
 ### Fixed
 
+- A long grid (e.g. SNES with artwork) could go blank while moving down it,
+  above all on Windows; it now keeps its rows after a resize.
 - Games in a playlist (`.m3u`, e.g. PlayStation discs) did not start:
   EmulatorJS received the playlist without its discs. The player now loads
   the discs with it, and a game of several discs starts and changes discs

@@ -4832,6 +4832,11 @@ test('a long grid is virtual too: rows of tiles, the window follows the selectio
   assert.ok(drawnRows(list).some((tile) => tile.title === 'A 903' && tile.getAttribute('aria-selected') === 'true'));
 });
 
+test('a long grid\'s spacers span its columns, so a tile measured beside one keeps its own height', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-sidebar-list\.is-grid \.es-list-spacer\s*\{[^}]*grid-column:\s*1 \/ -1/);
+});
+
 // ---------- the demo library (Phase 7.4b) ----------
 
 // /api/systems lists `own` and, while the demo is installed, a demo nes; the

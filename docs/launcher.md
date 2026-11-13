@@ -212,7 +212,10 @@ order the card loads them); `applySearch` (`systemView.js`) lists
 `virtualList.js` draws the rows of the sidebar (Phase 7.3e). A list of more
 than 300 games is **virtual**: only the rows in view and six rows either
 side exist, between two spacers that keep the scroll height (a grid's
-spacer spans its columns and allows for the row gap). A row's height is
+spacer spans its columns, `grid-column: 1 / -1` in `es.css`, and allows
+for the row gap; until Phase 7.6b it took one cell, and a resize while
+scrolled down, such as Windows showing the list's scrollbar, measured a
+tile stretched beside it and left the grid blank). A row's height is
 measured on the first one drawn (the CSS sizes without a layout); the rows
 of a grid hold its columns of tiles.
 

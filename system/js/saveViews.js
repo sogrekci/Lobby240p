@@ -69,9 +69,26 @@ function newestCompatibleSave(states = state.saves.states) {
   return runtime ? states.find((entry) => saveCompatibility(entry, runtime).compatible) || null : null;
 }
 
+// CONTINUE's save: the newest one the game loads as it is set up now, else
+// the newest of all, made with another EmulatorJS version or core (Phase
+// 7.7b), which CONTINUE then names in a badge.
+function continueSave(states = state.saves.states) {
+  if (!selectedSaveRuntime()) return null;
+  return newestCompatibleSave(states) || states[0] || null;
+}
+
 // PLAY alone, or PLAY and the CONTINUE ▼ split button side by side.
 function renderSaveButtons() {
-  el.continue.hidden = !newestCompatibleSave();
+  const save = continueSave();
+  const runtime = selectedSaveRuntime();
+  const made = save && runtime ? saveCompatibility(save, runtime) : null;
+  const other = made && !made.compatible ? made : null;
+  el.continue.hidden = !save;
+  el.continueBadge.hidden = !other;
+  el.continueBadge.textContent = other ? (other.version !== runtime.version ? other.version : String(other.core).toUpperCase()) : '';
+  el.continueBtn.title = other
+    ? `Continue from the newest save, made with ${other.text}: it may not load with ${runtime.version}${runtime.core ? ` / ${runtime.core}` : ''}`
+    : 'Continue from the newest save';
   el.continueBtn.disabled = el.playBtn.disabled;
   el.continueMore.disabled = el.playBtn.disabled || state.saves.states.length === 0;
 }
@@ -90,9 +107,9 @@ function launchFromSave(stateId) {
 }
 
 // CONTINUE: the newest state that loads with the game's current EmulatorJS
-// version and core.
+// version and core, else the newest one with a warning (launchFromSave).
 function continueActiveGame() {
-  launchFromSave(newestCompatibleSave()?.id);
+  launchFromSave(continueSave()?.id);
 }
 
 // ---------- the save picker (a screen over the game panel) ----------

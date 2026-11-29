@@ -187,7 +187,7 @@ function createHarness(options = {}) {
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
     'es-player-dialog-tv', 'es-player-dialog-game-only', 'es-player-dialog-help', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
-    'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold',
+    'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -526,7 +526,9 @@ function createHarness(options = {}) {
     console: options.console || console,
     document,
     window,
-    setTimeout: options.setTimeout || setTimeout,
+    // The preview's 0.4 s wait (PREVIEW_DELAY_MS) passes at once unless a
+    // test times it itself.
+    setTimeout: options.setTimeout || ((callback, ms) => (ms === 400 ? (callback(), 0) : setTimeout(callback, ms))),
     clearTimeout,
     navigator: options.navigator || {},
     performance,
@@ -737,6 +739,8 @@ test('stale video success, rejection, ended, and error callbacks cannot alter th
   const staleEnded = harness.video.onended;
   const staleError = harness.video.onerror;
   harness.api.selectGame(b, 1);
+  // Each selection shows its picture while its video waits (Phase 7.7b).
+  const pictures = harness.images.length;
   aPlay.resolve();
   await flushAsync();
   staleEnded();
@@ -744,7 +748,7 @@ test('stale video success, rejection, ended, and error callbacks cannot alter th
   assert.equal(harness.video.getAttribute('src'), '/video/B.mp4');
   assert.equal(harness.video.classList.contains('visible'), true);
   assert.equal(harness.crt.attached.length, 0);
-  assert.equal(harness.images.length, 0);
+  assert.equal(harness.images.length, pictures, 'no fallback to a picture');
 
   bPlay.resolve();
   await flushAsync();
@@ -758,11 +762,30 @@ test('stale video success, rejection, ended, and error callbacks cannot alter th
   rejectionHarness.video.queuePlay(pendingB.promise);
   rejectionHarness.api.selectGame(a, 1);
   rejectionHarness.api.selectGame(b, 1);
+  const shown = rejectionHarness.images.length;
   rejectedA.reject(new Error('A failed late'));
   await flushAsync();
   assert.equal(rejectionHarness.video.getAttribute('src'), '/video/B.mp4');
   assert.equal(rejectionHarness.video.classList.contains('visible'), true);
-  assert.equal(rejectionHarness.images.length, 0);
+  assert.equal(rejectionHarness.images.length, shown, 'no fallback to a picture');
+});
+
+test('a selection\'s video starts once it has stayed 0.4 s; moving on before that plays nothing', () => {
+  const timers = [];
+  const harness = createHarness({ setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } });
+  const a = game('A', { video: '/video/A.mp4', image: '/image/A.png' });
+  const b = game('B', { video: '/video/B.mp4', image: '/image/B.png' });
+  installSystemState(harness, [a, b]);
+  harness.api.selectGame(a, 1);
+  assert.equal(harness.video.getAttribute('src'), null, 'no video yet');
+  assert.equal(harness.images.at(-1).src, '/image/A.png', 'the picture meanwhile');
+  const waitA = timers.findLast((timer) => timer.ms === 400);
+  harness.api.selectGame(b, 1);
+  const waitB = timers.findLast((timer) => timer.ms === 400);
+  waitA.callback();
+  assert.equal(harness.video.getAttribute('src'), null, 'the game moved past plays nothing');
+  waitB.callback();
+  assert.equal(harness.video.getAttribute('src'), '/video/B.mp4');
 });
 
 test('stale image callbacks cannot replace current artwork', () => {
@@ -3455,7 +3478,7 @@ test('CONTINUE appears for a game with saves and starts from the newest one', as
   assert.deepEqual(harness.playHistoryCalls.length, 1, 'CONTINUE counts as a play');
 });
 
-test('CONTINUE skips states made by another EmulatorJS version or core', async () => {
+test('CONTINUE prefers states of the EmulatorJS version and core that run, else offers the newest with a badge', async () => {
   const states = [
     { id: '0000000003000-cccc', kind: 'manual', savedAt: 3000, bytes: 1, screenshot: null, ejsVersion: '4.2.2', core: 'fceumm' },
     { id: '0000000002000-bbbb', kind: 'manual', savedAt: 2000, bytes: 1, screenshot: null, ejsVersion: '4.2.3', core: 'nestopia' },
@@ -3471,12 +3494,27 @@ test('CONTINUE skips states made by another EmulatorJS version or core', async (
   harness.elements.get('es-continue-btn').click();
   const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
   assert.equal(query.get('state'), '0000000001000-aaaa', 'older states count as the reference version, any core');
+  assert.equal(harness.elements.get('es-continue-badge').hidden, true);
 
   harness.api.closeInlinePlayer();
   await flushAsync();
   harness.savesServer.states[`nes|${SAVED_ROM}`] = states.slice(0, 2);
   await harness.api.refreshSaveButtons();
-  assert.equal(harness.elements.get('es-continue').hidden, true, 'no state loads with 4.2.3 / fceumm');
+  assert.equal(harness.elements.get('es-continue').hidden, false, 'no state loads with 4.2.3 / fceumm: the newest is offered');
+  const badge = harness.elements.get('es-continue-badge');
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '4.2.2');
+  assert.match(harness.elements.get('es-continue-btn').title, /made with 4\.2\.2 \/ fceumm/);
+  harness.elements.get('es-continue-btn').click();
+  const other = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  assert.equal(other.get('state'), '0000000003000-cccc');
+  assert.match(harness.elements.get('es-status-text').textContent, /MADE WITH 4\.2\.2 \/ FCEUMM — IT MAY NOT LOAD/);
+
+  harness.api.closeInlinePlayer();
+  await flushAsync();
+  harness.savesServer.states[`nes|${SAVED_ROM}`] = states.slice(1, 2);
+  await harness.api.refreshSaveButtons();
+  assert.equal(badge.textContent, 'NESTOPIA', 'the same version: the core is named');
 });
 
 test('the GAME MENU shows the game\'s saves, its settings and its info', async () => {
@@ -5085,6 +5123,7 @@ test('REMOVE · RESET MY SETTINGS resets them; without settings of your own ther
   await flushAsync(12);
   fresh.harness.api.requestDemoRemoval();
   assert.deepEqual(demoChoiceTexts(fresh.harness), ['REMOVE *', 'CANCEL']);
+  assert.match(collectElementText(fresh.harness.elements.get('es-screen')), /all at their defaults, so there are none to keep or reset/);
   // The mouse: CANCEL.
   const [, cancel] = findNodes(fresh.harness.elements.get('es-screen'), hasClass('es-demo-choice'));
   cancel.listeners.click[0]({});

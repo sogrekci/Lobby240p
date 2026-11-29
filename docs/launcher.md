@@ -284,7 +284,10 @@ series of races where a late response rendered another system's data.
 and the buttons, and starts the preview:
 
 - With a video and `preview.autoplay` on, the video plays once (no loop);
-  when it ends or fails the artwork is shown and stays. Without a video the
+  when it ends or fails the artwork is shown and stays. It starts once the
+  selection has stayed 0.4 s (`PREVIEW_DELAY_MS`, Phase 7.7b), with the
+  artwork meanwhile, so moving fast through a list or grid plays no video
+  and no sound; a newer selection cancels the wait. Without a video the
   artwork candidates are tried in order (`image`, `thumbnail`, `marquee`),
   then a placeholder.
 - `preview.audio` wants sound; browsers refuse unmuted autoplay without a

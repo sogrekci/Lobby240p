@@ -103,8 +103,10 @@ If saving fails the menu offers EXIT without saving or RESUME.
 ## In the launcher: CONTINUE, the save picker and the GAME MENU
 
 - **▶ CONTINUE** (next to PLAY; the two share the picture column's width)
-  appears when the selected game has a compatible state and starts from the
-  newest one (manual or autosave).
+  appears when the selected game has a state and starts from the newest
+  compatible one (manual or autosave); without a compatible one, from the
+  newest of all, with a badge on CONTINUE naming what made it (see
+  below).
 - **▼** next to it, L or the gamepad's R2 open the **save picker**: a screen
   over the game panel only (the system panel stays), with the game's states
   as cards in three columns. The GAME MENU's SAVES section shows the same
@@ -146,8 +148,11 @@ now (`launchRuntimeFor`: the game's `emulatorjs.version` and the core it
 runs, the one chosen with `emulatorjs.core` or that version's default for
 the system; `saveCompatibility` in `saveViews.js`):
 
-- **CONTINUE** starts from the newest *compatible* state, and is hidden
-  when none is;
+- **CONTINUE** starts from the newest *compatible* state; when there is
+  none it offers the newest state of all (Phase 7.7b; until then it was
+  hidden), with a yellow badge naming the version (`4.2.2`), or the core
+  when only that differs (`NESTOPIA`), and the warning below when it
+  starts;
 - the save lists show `4.2.3 / snes9x` on every state and mark the others
   with ⚠;
 - starting from an incompatible state is allowed (it may still work) but a

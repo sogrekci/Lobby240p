@@ -169,6 +169,9 @@ function requestDemoRemoval() {
   ];
   if (changed) {
     paragraphs.push(`You have ${countOf(changed, 'SETTING').toLowerCase()} of your own. Reset ${changed === 1 ? 'it' : 'them'} to the default${changed === 1 ? '' : 's'} as well? The old settings file is kept as settings/lobby240p.conf.bak.`);
+  } else {
+    // Why there is no KEEP / RESET choice (Phase 7.7b).
+    paragraphs.push('Your settings are all at their defaults, so there are none to keep or reset.');
   }
   openChoiceScreen({
     id: 'demo-remove',

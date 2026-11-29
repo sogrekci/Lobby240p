@@ -548,6 +548,12 @@ span.es-screen-level{ cursor: default; }
 .es-continue-hold{ position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: #ffd166; pointer-events: none; }
 .es-continue-hold.running{ width: 100%; transition: width 0.6s linear; }
 .es-continue[hidden]{ display: none; }
+/* CONTINUE from a save of another EmulatorJS version or core (Phase 7.7b). */
+.es-continue-badge{
+  position: absolute; top: -7px; left: 6px; padding: 1px 4px; border-radius: 3px; pointer-events: none;
+  background: #ffd166; color: #1a1026; font-family: 'Press Start 2P', var(--body-font); font-size: 6px; line-height: 1.4;
+}
+.es-continue-badge[hidden]{ display: none; }
 .es-continue-btn{
   flex: 1 1 auto; min-width: 0; border: 2px solid #e879f9; border-right-width: 1px; border-radius: 6px 0 0 6px;
   cursor: pointer; color: #fff; background: rgba(232, 121, 249, 0.14); padding: 12px 4px; white-space: nowrap;

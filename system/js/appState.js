@@ -120,6 +120,7 @@ const el = {
   continue: document.getElementById('es-continue'),
   continueMore: document.getElementById('es-continue-more'),
   continueHold: document.getElementById('es-continue-hold'),
+  continueBadge: document.getElementById('es-continue-badge'),
 
   status: document.getElementById('es-status'),
   statusText: document.getElementById('es-status-text'),

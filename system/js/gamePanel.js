@@ -160,13 +160,29 @@ function playPreviewVideo(game, mediaGeneration, { crt, audio }) {
 // CRT work wait until the user enters the launcher (the lobby:entered
 // handler selects again), and a screen (e.g. SETTINGS) covering the panel
 // holds it until it closes (restartGamePreview).
-function startGamePreview(game, mediaGeneration, systemId) {
+// A selection's video waits until it has stayed PREVIEW_DELAY_MS (Phase
+// 7.7b), showing the image meanwhile, so moving fast through a list plays
+// no video and no sound; a newer selection (mediaGeneration) cancels it.
+const PREVIEW_DELAY_MS = 400;
+let previewDelayTimer = null;
+
+function startGamePreview(game, mediaGeneration, systemId, { delay = 0 } = {}) {
+  clearTimeout(previewDelayTimer);
   if (isLauncherInputBlocked() || isScreenOpen()) return;
   if (game.video && effectiveSetting('preview.autoplay', systemId)) {
-    playPreviewVideo(game, mediaGeneration, {
-      crt: effectiveSetting('preview.crt', systemId),
-      audio: effectiveSetting('preview.audio'),
-    });
+    const play = () => {
+      if (!ownsMediaGeneration(mediaGeneration, game) || isLauncherInputBlocked() || isScreenOpen()) return;
+      playPreviewVideo(game, mediaGeneration, {
+        crt: effectiveSetting('preview.crt', systemId),
+        audio: effectiveSetting('preview.audio'),
+      });
+    };
+    if (delay > 0) {
+      showGameImage(game, mediaGeneration);
+      previewDelayTimer = setTimeout(play, delay);
+    } else {
+      play();
+    }
   } else {
     showGameImage(game, mediaGeneration);
   }
@@ -213,7 +229,7 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   setActiveListRow(state.filteredGames.indexOf(game));
 
   followGameBios(systemId);
-  startGamePreview(game, mediaGeneration, systemId);
+  startGamePreview(game, mediaGeneration, systemId, { delay: PREVIEW_DELAY_MS });
 
   el.gameTitle.textContent = game.name;
   el.gameTitle.setAttribute('title', game.name);

@@ -103,7 +103,8 @@ empty folder does not). The launcher loads a demo system's gamelist from
 - SETTINGS → LIBRARY DATA → DEMO LIBRARY: INSTALL, or REMOVE, which asks
   first (a question screen like the one above): with settings of the
   user's own, REMOVE · KEEP MY SETTINGS / REMOVE · RESET MY SETTINGS /
-  CANCEL, else REMOVE / CANCEL. CANCEL (or Esc / B) returns to the row.
+  CANCEL, else REMOVE / CANCEL with a line saying the settings are all at
+  their defaults (Phase 7.7b). CANCEL (or Esc / B) returns to the row.
   "Settings of the user's own" are the settings file's lines except the
   default file's system lines and the demo games' lines
   (`userSettingsEntries`). Both reload the library (`init()`).

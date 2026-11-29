@@ -72,6 +72,11 @@
 - Holding Escape opens the pause menu after 0.8 s (was 1.5 s). ↑ ↓ reach
   every item of the pause menu, GAME ONLY included, and a game paused in
   GAME ONLY goes back to it on RESUME.
+- A game's preview video (and its sound) starts once the selection has
+  stayed 0.4 s, so moving fast through a list plays nothing.
+- CONTINUE also appears when the only saves were made with another
+  EmulatorJS version or core: a badge names it and a message warns that it
+  may not load.
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.

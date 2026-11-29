@@ -6,15 +6,16 @@
 // picks one from the aspect ratio of the picture the core outputs.
 //
 // The pause menu: the ✕ button (shown on mouse movement), holding Escape for
-// EXIT_HOLD_MS, or pressing Select+Start together on a standard gamepad (no
+// EXIT_HOLD_MS (0.8 s since Phase 7.7a), or pressing Select+Start together on a standard gamepad (no
 // hold since Phase 7.5d: games rarely use the pair) opens it
-// (RESUME · SAVE & EXIT · EXIT · fullscreen with or without the frame);
+// (RESUME · SAVE & EXIT · EXIT · fullscreen with or without the frame; a game
+// paused in GAME ONLY goes back to it on RESUME);
 // exiting removes the iframe, which tears EmulatorJS down, and resumes the
 // launcher. Because the iframe is same-origin, the host listens to keys
 // inside it; the game still receives every key except while the menu is
 // open.
 
-const EXIT_HOLD_MS = 1500;
+const EXIT_HOLD_MS = 800;
 const PLAYER_CONTROLS_MS = 2500;
 const PLAYER_HINT_MS = 4000;
 const MIN_COUNTED_PLAY_MS = 3000;
@@ -214,6 +215,7 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
     padPreviousDirections: {},
     dialogOpen: false,
     dialogMode: null,
+    resumeGameOnly: false,
   });
 
   // The Fullscreen API works when PLAY was a click or key press; a
@@ -445,7 +447,8 @@ function showPlayerDialog(mode) {
 
 function requestPlayerExit() {
   if (!playerSession.active || playerSession.dialogOpen) return;
-  // A fullscreen game would hide the menu.
+  // A fullscreen game would hide the menu; RESUME brings it back.
+  playerSession.resumeGameOnly = isGameFullscreen();
   exitGameFullscreen();
   showPlayerDialog('menu');
 }
@@ -483,6 +486,7 @@ function saveAndExit() {
 // TV + GAME / GAME ONLY: closes the menu, then switches that fullscreen.
 function pauseMenuFullscreen(toggle) {
   if (playerSession.dialogMode !== 'menu') return;
+  playerSession.resumeGameOnly = false;
   closePlayerDialog();
   toggle();
 }
@@ -499,7 +503,8 @@ function updatePlayerDialogSelection() {
   el.playerDialogHelp.textContent = selected ? pauseMenuHelp(selected) : '';
 }
 
-// ↑↓ (axis 'vertical') walk the rows; ←→ switch within the fullscreen pair.
+// ↑↓ (axis 'vertical') walk every item in order, the fullscreen pair's two
+// included (Phase 7.7a); ←→ switch within the pair.
 function movePlayerDialogSelection(delta, axis = 'vertical') {
   const rows = pauseMenuRows();
   if (rows.length === 0) return;
@@ -508,7 +513,9 @@ function movePlayerDialogSelection(delta, axis = 'vertical') {
     if (row.length < 2) return;
     playerSession.dialogColumn = (playerSession.dialogColumn + delta + row.length) % row.length;
   } else {
-    playerSession.dialogRow = (playerSession.dialogRow + delta + rows.length) % rows.length;
+    const items = rows.flatMap((row, rowIndex) => row.map((button, column) => [rowIndex, column]));
+    const current = items.findIndex(([row, column]) => row === playerSession.dialogRow && column === playerSession.dialogColumn);
+    [playerSession.dialogRow, playerSession.dialogColumn] = items[(Math.max(0, current) + delta + items.length) % items.length];
   }
   updatePlayerDialogSelection();
 }
@@ -524,6 +531,8 @@ function closePlayerDialog() {
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
   playerPauseTarget()?.resume();
+  if (playerSession.resumeGameOnly) enterGameFullscreen();
+  playerSession.resumeGameOnly = false;
   focusPlayerFrame();
 }
 

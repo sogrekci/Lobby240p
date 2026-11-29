@@ -163,10 +163,10 @@ container allows (`min(width, height × ratio)`, container query units).
 
 | Action | Keyboard | Gamepad | Mouse |
 |---|---|---|---|
-| Pause menu | hold Esc 1.5 s | Select + Start together (no hold since Phase 7.5d; both must be down at the same time) | ✕ |
+| Pause menu | hold Esc 0.8 s (1.5 s until Phase 7.7a) | Select + Start together (no hold since Phase 7.5d; both must be down at the same time) | ✕ |
 | Fullscreen with the frame | pause menu | pause menu | ⛶ |
 | Fullscreen game only | pause menu | pause menu | GAME |
-| Pause menu: rows / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad or either stick / A / B | click |
+| Pause menu: items / the pair / confirm / resume | ↑ ↓ / ← → / Enter / Esc | D-pad or either stick / A / B | click |
 
 - The ✕ ⛶ GAME buttons appear in the frame's corner when the mouse moves
   (2.5 s).
@@ -190,7 +190,8 @@ adapter allows it.
   see [saves.md](saves.md)) · EXIT,
   then the FULLSCREEN pair TV + GAME · GAME ONLY (the ⛶ and GAME corner
   buttons, reachable without a mouse). RESUME is selected first; ↑ ↓ walk
-  the rows, ← → switch within the pair, and a line under the menu explains
+  every item in order, the pair's two included (Phase 7.7a), ← → switch
+  within the pair, and a line under the menu explains
   the selected item. The pair closes the menu and switches that fullscreen.
 - **saving:** no items; the emulator is resumed first, because some cores
   (PSP) write states only between frames.
@@ -198,7 +199,10 @@ adapter allows it.
 
 With `player.autosaveOnExit` on, EXIT saves the autosave slot first (its
 explanation says so). Opening the menu from GAME fullscreen leaves that
-fullscreen first, so the menu is visible.
+fullscreen first, so the menu is visible, and RESUME goes back to it
+(Phase 7.7a): real fullscreen after a click or key, the game filling the
+window after a gamepad press or Escape, which give a page no permission
+for fullscreen. Choosing TV + GAME or GAME ONLY in the menu replaces it.
 
 The menu replaced the exit dialog in Phase 7.0d; `player.confirmExit` and
 its DON'T ASK AGAIN toggle went with it (the menu is not a question). A

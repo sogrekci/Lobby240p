@@ -69,6 +69,9 @@
 
 ### Changed
 
+- Holding Escape opens the pause menu after 0.8 s (was 1.5 s). ↑ ↓ reach
+  every item of the pause menu, GAME ONLY included, and a game paused in
+  GAME ONLY goes back to it on RESUME.
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.

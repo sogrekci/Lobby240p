@@ -449,7 +449,7 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
 | `saves.keepStates` | 1–50 manual save states kept per game (default 10) | global |
 
-To pause or leave a game: hold **Escape** for 1.5 seconds, press
+To pause or leave a game: hold **Escape** for 0.8 seconds, press
 **Select+Start** together on a standard gamepad, or move the mouse
 and click **✕** in the corner. The pause menu appears on the TV screen, with
 the game paused: **RESUME**, **SAVE & EXIT** (stores a save state first),

@@ -2877,7 +2877,7 @@ test('the pause menu\'s fullscreen pair closes the menu and switches that fullsc
   assert.ok(player.classList.contains('is-filled'), 'TV + GAME: the player with its frame fills the screen');
   harness.api.requestPlayerExit();
   assert.match(harness.elements.get('es-player-dialog-help').textContent, /Back to the game/);
-  harness.api.movePlayerDialogSelection(-1); // up from RESUME wraps to the pair
+  harness.api.movePlayerDialogSelection(-2); // up from RESUME wraps to GAME ONLY, then TV + GAME
   assert.equal(harness.elements.get('es-player-dialog-help').textContent, 'Leave fullscreen.');
   harness.elements.get('es-player-dialog-game-only').click();
   assert.ok(player.classList.contains('is-game-filled'), 'GAME ONLY: the game alone');
@@ -2916,9 +2916,29 @@ test('pause menu keys navigate and confirm while the game keeps every other key'
   keydown('ArrowRight');
   assert.ok(harness.elements.get('es-player-dialog-game-only').classList.contains('selected'));
   assert.match(harness.elements.get('es-player-dialog-help').textContent, /game alone/);
+  keydown('ArrowLeft');
+  keydown('ArrowDown');
+  assert.ok(harness.elements.get('es-player-dialog-game-only').classList.contains('selected'), '↓ reaches GAME ONLY too');
+  keydown('ArrowDown');
+  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), 'and wraps to the top');
   keydown('ArrowUp');
+  keydown('ArrowUp');
+  keydown('ArrowUp');
+  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'));
   keydown('Enter');
   assert.equal(harness.api.isInlinePlayerActive(), false, 'Enter on EXIT closes the player');
+});
+
+test('holding Escape for 0.8 s opens the pause menu', async () => {
+  const timers = [];
+  const harness = await inlinePlayerHarness({ setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } });
+  harness.elements.get('es-play-btn').click();
+  for (const listener of harness.documentListeners.keydown) listener({ key: 'Escape', repeat: false });
+  const hold = timers.find((timer) => timer.ms === 800);
+  assert.ok(hold, timers.map((timer) => timer.ms).join(', '));
+  hold.callback();
+  assert.ok(harness.elements.get('es-player-dialog').classList.contains('open'));
+  harness.api.closeInlinePlayer();
 });
 
 test('a Select+Start still held when the pause menu closes does not reopen it', async () => {
@@ -3715,6 +3735,7 @@ test('GAME makes the game alone fullscreen, falls back to filling the window and
   harness.elements.get('es-play-btn').click();
   const player = harness.elements.get('es-player');
   const iframe = playerIframe(harness);
+  const isGameOnly = () => player.classList.contains('is-game-filled') || harness.document.fullscreenElement === playerIframe(harness);
   let requests = 0;
   iframe.requestFullscreen = () => { requests++; harness.document.fullscreenElement = iframe; return Promise.resolve(); };
   harness.document.exitFullscreen = () => { harness.document.fullscreenElement = null; return Promise.resolve(); };
@@ -3735,7 +3756,22 @@ test('GAME makes the game alone fullscreen, falls back to filling the window and
   harness.api.requestPlayerExit();
   assert.equal(player.classList.contains('is-game-filled'), false, 'the pause menu is never hidden behind the game');
   harness.elements.get('es-player-dialog-resume').click();
+  assert.ok(player.classList.contains('is-game-filled'), 'RESUME goes back to GAME ONLY');
 
+  harness.document.fullscreenElement = null;
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-game-only').click();
+  assert.equal(requests, 2, 'GAME ONLY chosen in the menu asks for fullscreen once');
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-tv').click();
+  assert.equal(isGameOnly(), false, 'TV + GAME chosen in the menu does not bring GAME ONLY back');
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-resume').click();
+  assert.equal(isGameOnly(), false, 'a game paused without GAME ONLY resumes without it');
+  harness.api.closeInlinePlayer();
+
+  harness.elements.get('es-play-btn').click();
+  harness.document.fullscreenElement = { id: 'html' };
   gameButton.click();
   harness.elements.get('es-player-fullscreen').click();
   assert.equal(player.classList.contains('is-game-filled'), false, 'switching to the framed fullscreen replaces it');

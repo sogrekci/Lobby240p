@@ -189,7 +189,9 @@ n/a.
     preview. Popup blocked: the status message appears and no play is
     recorded.
 11. Repeated launch/exit (10×) of a heavy core does not grow memory.
-12. Hold Escape 1.5 s in a windowed game: the pause menu opens and stays.
+12. Hold Escape 0.8 s in a windowed game: the pause menu opens and stays.
+    In GAME ONLY, pause and RESUME with a click: the game is fullscreen
+    again; ↑ ↓ reach every item, GAME ONLY included.
     Safari after GO FULLSCREEN: ⛶ fills the window.
 13. Preview sound on in Safari: CLICK FOR SOUND appears; a click or key turns
     the sound on.

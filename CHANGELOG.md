@@ -80,6 +80,8 @@
 - SETTINGS and LIBRARY HEALTH colour their notes and lines by status:
   fine, worth a look, broken, a hint; EmulatorJS and console frame installs
   show a progress bar.
+- The shader previews in SETTINGS show a bright, colourful test scene
+  instead of a dark crop of the start picture.
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.

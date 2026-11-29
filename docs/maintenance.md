@@ -91,9 +91,12 @@ node tools/shader-previews.js [--version 4.2.3] [--scale 3] [--format webp|png] 
   a shader missing from EmulatorJS, or one with more than one pass, stops
   it.
 - It then serves a page at `http://127.0.0.1:8123/`; open it in a browser
-  with WebGL2. The page crops the splash picture (the shelf, clock, mug and
-  arcade stick: no third-party look-alikes), scales it down to a 320×224
-  "game frame", and draws it through each shader the way RetroArch does
+  with WebGL2. The page draws a bright 320×224 "game frame" in whole
+  pixels (`drawScene`: sky bands with dithered edges, sun, clouds, hills, a
+  robot sprite, a score line in a 5×7 bitmap font and eight colour bars;
+  nothing from a real game, and not the demo media, which is third-party;
+  until Phase 7.7c it was a crop of the darker splash picture), and draws
+  it through each shader the way RetroArch does
   (unit quad with an orthographic `MVPMatrix`, top texture row v = 0,
   `TextureSize` = `InputSize`, `PARAMETER_UNIFORM` with the
   `#pragma parameter` defaults, the preset's filter, `FrameCount` 1). A

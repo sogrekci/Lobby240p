@@ -180,8 +180,9 @@ From the second test round's notes (plan approved 2026-11-29):
   reset.
 - **7.7c The look.** One set of status colours (fine, warning, error,
   hint) in SETTINGS and LIBRARY HEALTH; progress bars for the EmulatorJS
-  and frame installs; brighter shader preview pictures, made from a demo
-  game's picture.
+  and frame installs; brighter shader preview pictures, from a test scene
+  the tool draws itself (the demo media is third-party artwork; maintainer,
+  2026-11-29).
 
 **Next, in this order (maintainer, 2026-11-14):** measuring latency and
 performance (shader, frame, iframe; DS and PSP; the clone Pro

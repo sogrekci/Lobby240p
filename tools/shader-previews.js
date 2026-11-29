@@ -4,8 +4,9 @@
 // Maintainer tool: renders the preview pictures of the in-game shaders
 // (player.shader) that the settings screen shows. The shaders are
 // RetroArch GLSL shaders that only run inside EmulatorJS while a game runs,
-// so their look is rendered once, here, from a crop of the project's own
-// splash picture, and the results are committed as plain PNG files.
+// so their look is rendered once, here, from a bright test scene the page
+// draws itself (Phase 7.7c; before, a crop of the darker splash picture),
+// and the results are committed as picture files.
 //
 //   node tools/shader-previews.js [--version 4.2.3] [--scale 3]
 //       [--view x,y,w,h] [--format webp|png] [--quality 0.92]
@@ -15,8 +16,10 @@
 //    version's emulator.min.js (runtime/emulatorjs/<version>/ when
 //    installed, else the versioned CDN). Every 4.2.3 shader is one pass.
 // 2. Serves a page at http://127.0.0.1:<port>/ to open in a browser with
-//    WebGL2. The page crops the splash (SOURCE_CROP), scales it down to a
-//    320x224 "game frame" and draws it through each shader at --scale, the
+//    WebGL2. The page draws a 320x224 "game frame" with sharp pixels (sky,
+//    sun, clouds, hills, a sprite, a score line in a small bitmap font and
+//    eight colour bars; nothing taken from a real game) and draws it
+//    through each shader at --scale, the
 //    way RetroArch does: VertexCoord 0..1 with an orthographic MVPMatrix,
 //    TexCoord top row v = 0, TextureSize = InputSize, PARAMETER_UNIFORM with
 //    the #pragma parameter defaults, the preset's filter_linear0, one frame
@@ -45,10 +48,6 @@ const runtime = require('../system/js/emulatorjsRuntime');
 const schema = require('../system/js/settingsSchema');
 
 const ROOT = path.resolve(__dirname, '..');
-const SPLASH = path.join(ROOT, 'system', 'img', 'splash.PNG');
-// The crop of the splash used as the game frame (shelf, clock, mug and
-// arcade stick; no third-party look-alikes), in splash pixels.
-const SOURCE_CROP = [1350, 350, 480, 336];
 const FRAME = [320, 224];
 const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
 
@@ -118,22 +117,92 @@ const PAGE = String.raw`<!doctype html><meta charset="utf-8"><title>Shader previ
 <p id="log">Rendering…</p><div id="out"></div>
 <script>
 const log = (text) => { document.getElementById('log').textContent = text; };
+
+// A 5x7 bitmap font for the score line.
+const FONT = {
+  L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+  O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+  B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
+  Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+  P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+  S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+  C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+  R: ['11110', '10001', '10001', '11110', '10100', '10010', '10001'],
+  E: ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+  0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+};
+
+// The test scene: whole pixels only (fillRect on integers), as a console
+// draws them, so every shader shows its scanlines, mask and colour on
+// sharp edges, soft gradients and pure colours.
+function drawScene(ctx, w, h) {
+  const box = (x, y, bw, bh, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, bw, bh); };
+  const text = (string, x, y, color) => {
+    for (const char of string) {
+      const rows = FONT[char];
+      if (rows) rows.forEach((row, ry) => [...row].forEach((bit, rx) => {
+        if (bit === '1') { box(x + rx + 1, y + ry + 1, 1, 1, '#000028'); box(x + rx, y + ry, 1, 1, color); }
+      }));
+      x += 7;
+    }
+  };
+  // Sky in eight bands, each edge dithered.
+  const sky = ['#2f6fd6', '#3b80e0', '#4a92ea', '#5ba4f2', '#6fb6f7', '#86c7fb', '#a0d6fd', '#bde4ff'];
+  const top = 16, band = 17;
+  sky.forEach((color, i) => {
+    box(0, top + i * band, w, band, color);
+    if (i > 0) for (let x = 0; x < w; x += 2) box(x + (i % 2), top + i * band, 1, 1, sky[i - 1]);
+  });
+  // Sun and clouds.
+  for (let y = -18; y <= 18; y++) for (let x = -18; x <= 18; x++) {
+    const d = x * x + y * y;
+    if (d <= 324) box(252 + x, 58 + y, 1, 1, d > 260 ? '#ff9a2e' : d > 120 ? '#ffd93b' : '#fff3a0');
+  }
+  for (const [cx, cy] of [[34, 44], [128, 30], [196, 82]]) {
+    box(cx + 6, cy, 28, 6, '#ffffff'); box(cx, cy + 6, 44, 8, '#ffffff'); box(cx + 2, cy + 14, 40, 3, '#d8e8f8');
+  }
+  // Two rows of hills.
+  for (let x = 0; x < w; x++) {
+    const far = Math.round(118 + 10 * Math.sin(x / 21) + 5 * Math.sin(x / 7.3));
+    box(x, far, 1, 160 - far, '#6cc46c');
+    const near = Math.round(136 + 7 * Math.sin(x / 15 + 2) + 3 * Math.sin(x / 5.1));
+    box(x, near, 1, 160 - near, '#2f9a50');
+  }
+  // Grass and checkered ground.
+  box(0, 158, w, 2, '#b8f060'); box(0, 160, w, 5, '#4cd137');
+  for (let y = 165; y < 200; y += 7) for (let x = 0; x < w; x += 16) {
+    const odd = ((x / 16) + Math.floor((y - 165) / 7)) % 2;
+    box(x, y, 16, 7, odd ? '#c96a2c' : '#e58a3a'); box(x, y, 16, 1, odd ? '#e08d4f' : '#f6a964');
+  }
+  // A little robot and a flower (an original sprite).
+  const robot = [
+    '.......rr.......', '........r.......', '...wwwwwwwwww...', '..wggggggggggw..', '..wgccccccccgw..', '..wgcbccccbcgw..',
+    '..wgccccccccgw..', '..wggggggggggw..', '...wwwwwwwwww...', '....ggg..ggg....', '...wgggw.wgggw..', '...wwwww.wwwww..',
+  ];
+  const colors = { r: '#ff3b5c', w: '#f4f4f8', g: '#8a8fa8', c: '#38e0f0', b: '#102040' };
+  robot.forEach((row, y) => [...row].forEach((key, x) => { if (colors[key]) box(92 + x * 2, 134 + y * 2, 2, 2, colors[key]); }));
+  for (const [dx, dy] of [[0, -3], [-3, 0], [3, 0], [0, 3]]) box(200 + dx, 147 + dy, 3, 3, '#ff6fd8');
+  box(200, 147, 3, 3, '#ffe23b'); box(201, 150, 1, 8, '#2f9a50');
+  // The score line and eight colour bars.
+  box(0, 0, w, 16, '#101040');
+  text('SCORE 002400', 8, 4, '#ffffff');
+  text('LOBBY240P', w - 8 - 9 * 7, 4, '#ffd93b');
+  ['#ff3b3b', '#ff9f1a', '#ffe23b', '#3bd16f', '#2ee6e6', '#3b6bff', '#c13bff', '#ffffff'].forEach((color, i) => {
+    box(i * 40, 200, 40, h - 200, color); box(i * 40, 200, 1, h - 200, '#000000');
+  });
+}
 (async () => {
   const job = await (await fetch('job.json')).json();
   const [fw, fh] = job.frame;
   const [ow, oh] = [fw * job.scale, fh * job.scale];
   const view = job.view || [0, 0, ow, oh];
 
-  // The game frame: the splash crop scaled down smoothly to 320x224.
-  const splash = new Image();
-  splash.src = 'splash.png';
-  await splash.decode();
+  // The game frame: a bright test scene drawn in whole pixels.
   const frame = document.createElement('canvas');
   frame.width = fw; frame.height = fh;
-  const fctx = frame.getContext('2d');
-  fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
-  const [cx, cy, cw, ch] = job.crop;
-  fctx.drawImage(splash, cx, cy, cw, ch, 0, 0, fw, fh);
+  drawScene(frame.getContext('2d'), fw, fh);
 
   const canvas = document.createElement('canvas');
   canvas.width = ow; canvas.height = oh;
@@ -258,7 +327,7 @@ async function main() {
   const outDir = path.resolve(ROOT, options.out);
   fs.mkdirSync(outDir, { recursive: true });
   const job = {
-    frame: FRAME, crop: SOURCE_CROP, scale: options.scale, view: options.view,
+    frame: FRAME, scale: options.scale, view: options.view,
     format: options.format, quality: options.quality, shaders, files,
   };
 
@@ -268,8 +337,6 @@ async function main() {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(PAGE);
     } else if (req.method === 'GET' && url.pathname === '/job.json') {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(job));
-    } else if (req.method === 'GET' && url.pathname === '/splash.png') {
-      res.writeHead(200, { 'Content-Type': 'image/png' }).end(fs.readFileSync(SPLASH));
     } else if (req.method === 'POST' && (url.pathname.startsWith('/result/') || url.pathname === '/done')) {
       const chunks = [];
       let size = 0;
@@ -318,4 +385,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { extractShaders, previewName, SOURCE_CROP, FRAME };
+module.exports = { extractShaders, previewName, FRAME };

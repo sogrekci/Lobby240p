@@ -171,9 +171,28 @@ version or core, status colours, install progress bars and brighter shader
 previews. The plan and what was built are in
 [decisions.md](decisions.md#phase-77--small-usability-fixes-2026-11-29).
 
-**Next, in this order (maintainer, 2026-11-14):** measuring latency and
-performance (shader, frame, iframe; DS and PSP; the clone Pro
-Controller); the frame strategy (bezels, the arcade cabinet, handhelds) and
+### 7.8 Latency and performance — in progress (branch `phase-7.8`)
+
+Measure first, then decide (plan approved 2026-11-29). EmulatorJS 4.2.3
+has a threaded build (`-thread`) of every core, melonDS and DeSmuME
+included (gam.onl's `melonds_threaded` is the same idea); Lobby240p turns
+threads on only for PSP. Shader, frame and popup can already be switched
+off to compare; what is missing is a number.
+
+- **7.8a A performance readout.** `player.showPerformance` (SETTINGS →
+  PLAYER, off by default): the game's own frame rate (the core's frames a
+  second), the screen's, the core, threads, shader and canvas size in a
+  corner of the game.
+- **7.8b Threads.** `emulatorjs.threads` AUTO (only where the core needs
+  it, as today) · ON · OFF, per system and game. A choice in EmulatorJS's
+  own menu still wins.
+- **7.8c The measuring round (maintainer).** A few games (DS, PSP, SNES,
+  arcade) as they are, without shader, without frame, in the popup and
+  with threads; a table in the checklist page.
+- **7.8d Decisions** on defaults from the numbers, approved separately.
+
+**Next, in this order (maintainer, 2026-11-14):** the clone Pro Controller
+(a pad test log first); the frame strategy (bezels, the arcade cabinet, handhelds) and
 faster moves in large grids; documenting the macOS Share button.
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),

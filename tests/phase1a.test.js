@@ -2593,6 +2593,12 @@ test('SETTINGS offers installs with remaining sizes, starts one and reports comp
   assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.3', scope: 'mine', systems: ['fceumm'] }]);
   rows = screenRowTexts(harness);
   assert.ok(rows.includes('INSTALLING 4.2.3 0%'), rows.join(' | '));
+  harness.runtimeServer.job = { ...harness.runtimeServer.job, status: 'running', totalBytes: 1000, doneBytes: 500 };
+  await harness.api.pollRuntimeInstall();
+  assert.ok(screenRowTexts(harness).includes('INSTALLING 4.2.3 50%'));
+  const fills = findNodes(harness.elements.get('es-screen'), hasClass('es-screen-progress-fill'));
+  assert.equal(fills.length, 1, 'a progress bar on the install row');
+  assert.equal(fills[0].style.width, '50%');
 
   harness.runtimeServer.job = { ...harness.runtimeServer.job, status: 'done', doneFiles: 10, doneBytes: 1000 };
   harness.runtimeServer.info = runtimeInfo({ installed: [INSTALLED_423_NES] });
@@ -3907,6 +3913,39 @@ test('the carousel starts with the collection cards; auto- and custom- folders a
   const text = collectElementText(harness.api.renderLibraryHealth(report));
   assert.match(text, /games\/roms\/auto-mine: NOT SHOWN — THE NAME IS RESERVED FOR COLLECTIONS/);
   assert.match(text, /games\/roms\/custom-old: NOT SHOWN/);
+});
+
+test('LIBRARY HEALTH colours its lines: fine, worth a look, broken, what to do', async () => {
+  const harness = createHarness();
+  const report = {
+    ...LibraryDiagnostics.deriveReport([], null, { biosKeyFor: (id) => id, labelFor: (id) => id }),
+    reservedFolders: ['auto-mine'],
+    bios: {
+      library: [
+        { label: 'PS', file: 'scph.bin', status: 'missing', required: true, notes: [] },
+        { label: 'NES', file: 'disksys.rom', status: 'missing', required: false, notes: [] },
+        { label: 'GBA', file: 'gba_bios.bin', status: 'unknown-version', required: false, notes: [] },
+        { label: 'MD', file: 'bios_MD.bin', status: 'present', required: false, notes: [] },
+      ],
+      needsAttention: 1, files: [], filesPresent: 0, hints: ['PUT THE FILE IN games/bios/'],
+    },
+  };
+  const lines = [];
+  const walk = (node) => {
+    if (/es-diagnostic-(line|detail)/.test(node.className || '')) lines.push([node.textContent, (/is-(ok|warn|error|hint)/.exec(node.className) || [])[1] || null]);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(harness.api.renderLibraryHealth(report));
+  const tone = (pattern) => lines.find(([text]) => pattern.test(text))?.[1];
+  assert.equal(tone(/^PS · scph\.bin: REQUIRED BIOS MISSING/), 'error');
+  assert.equal(tone(/^NES · disksys\.rom: OPTIONAL BIOS MISSING/), 'hint');
+  assert.equal(tone(/^GBA · gba_bios\.bin: UNKNOWN VERSION/), 'warn');
+  assert.equal(tone(/^MD · bios_MD\.bin: OK/), 'ok');
+  assert.equal(tone(/1 SYSTEM NEEDS BIOS FILES/), 'warn');
+  assert.equal(tone(/PUT THE FILE IN/), 'hint');
+  assert.equal(tone(/auto-mine: NOT SHOWN/), 'warn');
+  assert.equal(tone(/NO BROKEN GAMELIST ROM REFERENCES/), 'ok');
+  assert.equal(tone(/DETECTED$/), null, 'a plain count stays neutral');
 });
 
 test('each collection card lists games of every system in its own order, with the source system on each row', async () => {
@@ -5313,6 +5352,13 @@ test('the DS core rule shows in FRAMES and EMULATOR at every level, whichever co
   selectScreenRow(harness, /^EMULATORJS CORE/);
   assert.match(screenDetailText(harness), /Runs DESMUME\./);
   assert.match(screenDetailText(harness), rule);
+  const notes = [];
+  const walk = (node) => {
+    if ((node.className || '').includes('es-screen-note')) notes.push(node);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(harness.elements.get('es-screen'));
+  assert.ok(notes.some((node) => rule.test(node.textContent) && node.className.includes('is-hint')), 'the rule is a hint');
 });
 
 test('a system whose picture fits every core has no core rule', async () => {

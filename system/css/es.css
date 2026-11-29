@@ -9,6 +9,11 @@
    rules. */
 
 :root{
+  /* Status colours (Phase 7.7c): SETTINGS notes and LIBRARY HEALTH lines. */
+  --status-ok: #7ee2a8;
+  --status-warn: #ffd166;
+  --status-error: #ff8fa3;
+  --status-hint: #8fd3ff;
   --card-red: #c0266f;
   --card-red-dark: #1a0f2e;
   --card-ink: #f8e4ff;
@@ -312,6 +317,12 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 }
 .es-screen-step:hover{ color: var(--screen-gold); }
 .es-screen-run{ color: var(--screen-gold); white-space: nowrap; }
+.es-screen-row.has-progress{ position: relative; }
+.es-screen-progress{
+  position: absolute; left: 12px; right: 12px; bottom: 5px; height: 4px; border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1); overflow: hidden; pointer-events: none;
+}
+.es-screen-progress-fill{ display: block; height: 100%; background: var(--screen-gold); transition: width 0.3s linear; }
 .es-screen-run:hover{ color: #fff; }
 .es-screen-detail{ padding: 18px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .es-screen-detail-title{ margin: 0; font-size: 11px; font-weight: normal; line-height: 1.6; color: #fff; }
@@ -322,7 +333,16 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-screen-help{ font-size: 14px; color: var(--card-ink-muted); }
 .es-screen-source{ font-size: 14px; color: var(--screen-gold); }
 .es-screen-note{ font-size: 13px; color: var(--screen-muted); }
-.es-screen-warning{ font-size: 13px; color: #ff8fa3; }
+.es-screen-warning{ font-size: 13px; color: var(--status-error); }
+.es-screen-note.is-ok, .es-diagnostic-line.is-ok, .es-diagnostic-detail.is-ok{ color: var(--status-ok); }
+.es-screen-note.is-warn, .es-screen-warning.is-warn, .es-diagnostic-line.is-warn, .es-diagnostic-detail.is-warn{ color: var(--status-warn); }
+.es-screen-note.is-error, .es-screen-warning.is-error, .es-diagnostic-line.is-error, .es-diagnostic-detail.is-error{ color: var(--status-error); }
+.es-screen-note.is-hint, .es-diagnostic-line.is-hint, .es-diagnostic-detail.is-hint{ color: var(--status-hint); }
+/* Problems and hints are marked by more than colour. */
+.es-diagnostic-line.is-error::before, .es-diagnostic-detail.is-error::before{ content: '✕ '; }
+.es-diagnostic-line.is-warn::before, .es-diagnostic-detail.is-warn::before{ content: '! '; }
+.es-diagnostic-line.is-hint::before, .es-diagnostic-detail.is-hint::before,
+.es-screen-note.is-hint::before{ content: '→ '; }
 .es-screen-keys{ font-size: 12px; color: #8d76a6; margin-top: auto; }
 .es-screen-preview{ margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .es-screen-preview img{

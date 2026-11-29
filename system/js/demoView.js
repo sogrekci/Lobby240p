@@ -250,8 +250,8 @@ function appendDemoDiagnostics(root) {
   ], [
     ...hidden.map((id) => `${getSystemInfo(id).label.toUpperCase()}: HIDDEN — YOUR OWN GAMES ARE SHOWN`),
     state.detectedSystems.some((system) => system.hasGames && !system.demo)
-      ? 'YOU HAVE GAMES OF YOUR OWN NOW: SETTINGS → LIBRARY DATA → DEMO LIBRARY REMOVES THE DEMO.'
-      : 'SETTINGS → LIBRARY DATA → DEMO LIBRARY REMOVES IT.',
+      ? toned('YOU HAVE GAMES OF YOUR OWN NOW: SETTINGS → LIBRARY DATA → DEMO LIBRARY REMOVES THE DEMO.', 'hint')
+      : toned('SETTINGS → LIBRARY DATA → DEMO LIBRARY REMOVES IT.', 'hint'),
   ]);
 }
 

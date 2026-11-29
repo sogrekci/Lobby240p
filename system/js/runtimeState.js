@@ -245,6 +245,7 @@ function runtimeInstallRows(level, context) {
       type: 'action',
       label: `INSTALLING ${job.version}`,
       value: job.status === 'finishing' ? 'FINISHING' : `${percent}%`,
+      progress: job.status === 'finishing' ? 1 : percent / 100,
       help: `Downloading and verifying ${job.doneFiles} of ${job.totalFiles} files (${formatMegabytes(job.doneBytes)} of ${formatMegabytes(job.totalBytes)}). ENTER cancels.`,
       run: cancelRuntimeInstall,
     }];
@@ -380,14 +381,14 @@ function appendRuntimeDiagnostics(root) {
   const lines = [`SOURCE ${source} · VERSION ${version} (${versionTag(version)})`];
   const details = [];
   if (!state.runtime.loaded) {
-    lines.push('RUNTIME INFORMATION UNAVAILABLE');
+    lines.push(toned('RUNTIME INFORMATION UNAVAILABLE', 'error'));
   } else if (state.runtime.installed.length === 0) {
-    lines.push('NO RUNTIME INSTALLED — GAMES LOAD FROM THE CDN');
+    lines.push(toned('NO RUNTIME INSTALLED — GAMES LOAD FROM THE CDN', 'hint'));
   } else {
     for (const entry of state.runtime.installed) {
       lines.push(`${entry.version} · ${entry.label.toUpperCase()} · ${formatMegabytes(entry.bytes)} · ${entry.cores.length} CORES`);
-      for (const issue of entry.issues.slice(0, 5)) details.push(`${entry.version}: ${issue}`);
-      if (entry.issues.length > 5) details.push(`${entry.version}: ${entry.issues.length - 5} MORE PROBLEMS`);
+      for (const issue of entry.issues.slice(0, 5)) details.push(toned(`${entry.version}: ${issue}`, 'error'));
+      if (entry.issues.length > 5) details.push(toned(`${entry.version}: ${entry.issues.length - 5} MORE PROBLEMS`, 'error'));
     }
   }
 
@@ -402,12 +403,12 @@ function appendRuntimeDiagnostics(root) {
       const systemVersion = launch.version;
       const { core } = launch;
       const installed = installedRuntime(systemVersion);
-      if (core === null && launch.chosen) details.push(`${info.label}: NO ${launch.chosen.toUpperCase()} CORE IN EMULATORJS ${systemVersion}`);
-      else if (core === null) details.push(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`);
+      if (core === null && launch.chosen) details.push(toned(`${info.label}: NO ${launch.chosen.toUpperCase()} CORE IN EMULATORJS ${systemVersion}`, 'error'));
+      else if (core === null) details.push(toned(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`, 'error'));
       else if (installed?.sharedComplete && (core === undefined || installed.cores.includes(core))) ready++;
-      else details.push(`${info.label}: ${core || 'CORE'} NOT INSTALLED (EMULATORJS ${systemVersion})`);
+      else details.push(toned(`${info.label}: ${core || 'CORE'} NOT INSTALLED (EMULATORJS ${systemVersion})`, 'hint'));
     }
-    lines.push(`OFFLINE READY: ${ready} OF ${counted} SYSTEMS`);
+    lines.push(toned(`OFFLINE READY: ${ready} OF ${counted} SYSTEMS`, ready === counted ? 'ok' : 'hint'));
   }
   appendDiagnosticSection(root, 'EMULATORJS', lines, details);
 }

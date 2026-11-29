@@ -236,8 +236,14 @@ function coreHint(context, level) {
   if (launch.cores === undefined) return `EmulatorJS ${launch.version}: its cores are not known to Lobby240p.`;
   if (launch.cores.length === 0) return `EmulatorJS ${launch.version} has no core for this system.`;
   const runs = launch.core ? `Runs ${launch.core.toUpperCase()}` : `${launch.chosen.toUpperCase()} is not in EmulatorJS ${launch.version}: PLAY is blocked`;
-  const rule = consoleFrameCoreRule(context.systemId);
-  return `${runs}. EmulatorJS ${launch.version} offers ${launch.cores.map((core) => core.toUpperCase()).join(', ')} (the first is its default).${rule ? ` ${rule}` : ''}`;
+  return `${runs}. EmulatorJS ${launch.version} offers ${launch.cores.map((core) => core.toUpperCase()).join(', ')} (the first is its default).`;
+}
+
+// The core row's note is an error when PLAY is blocked.
+function coreHintTone(context, level) {
+  if (!context?.systemId) return null;
+  const launch = launchCoreFor(context.systemId, level === 'game' ? context.romPath : null);
+  return launch.ejsSystem && launch.cores?.length && !launch.core ? 'error' : null;
 }
 
 function formatSettingDisplay(definition, value) {
@@ -332,21 +338,21 @@ function afterSettingsChanged(key) {
 function appendSettingsDiagnostics(root) {
   const { readError, issues, exists } = state.settings;
   const lines = [];
-  if (readError) lines.push(readError.toUpperCase(), 'DEFAULTS ARE ACTIVE');
+  if (readError) lines.push(toned(readError.toUpperCase(), 'error'), 'DEFAULTS ARE ACTIVE');
   else if (!exists) lines.push('NO SETTINGS FILE YET — DEFAULTS ARE ACTIVE');
-  else lines.push(issues.length === 0 ? 'settings/lobby240p.conf IS VALID' : `${issues.length} IGNORED ${issues.length === 1 ? 'LINE' : 'LINES'} IN settings/lobby240p.conf`);
+  else lines.push(issues.length === 0 ? toned('settings/lobby240p.conf IS VALID', 'ok') : toned(`${issues.length} IGNORED ${issues.length === 1 ? 'LINE' : 'LINES'} IN settings/lobby240p.conf`, 'warn'));
   if (libraryStateSync.readError) {
-    lines.push(`LIBRARY DATA: ${libraryStateSync.readError.toUpperCase()} — CHANGES ARE KEPT IN THIS BROWSER`);
+    lines.push(toned(`LIBRARY DATA: ${libraryStateSync.readError.toUpperCase()} — CHANGES ARE KEPT IN THIS BROWSER`, 'error'));
   } else if (libraryStateSync.mode === 'local') {
-    lines.push('LIBRARY DATA: SERVER UNAVAILABLE — CHANGES ARE KEPT IN THIS BROWSER');
+    lines.push(toned('LIBRARY DATA: SERVER UNAVAILABLE — CHANGES ARE KEPT IN THIS BROWSER', 'warn'));
   } else if (libraryStateSync.mode === 'server') {
     lines.push('LIBRARY DATA: SAVED IN settings/library-state.json');
   }
   const collections = state.customCollections;
-  if (collections.readError) lines.push(`COLLECTIONS: ${collections.readError.toUpperCase()} — NOTHING IS CHANGED UNTIL IT IS FIXED`);
+  if (collections.readError) lines.push(toned(`COLLECTIONS: ${collections.readError.toUpperCase()} — NOTHING IS CHANGED UNTIL IT IS FIXED`, 'error'));
   else if (collections.loaded) lines.push(`COLLECTIONS: ${countOf(collections.doc.collections.length, 'COLLECTION')} IN settings/collections.json`);
   appendDiagnosticSection(root, 'SETTINGS', lines,
-    readError ? [] : issues.map((issue) => `LINE ${issue.line}: ${issue.reason}`));
+    readError ? [] : issues.map((issue) => toned(`LINE ${issue.line}: ${issue.reason}`, 'warn')));
 }
 
 // ---------- library data export / import ----------

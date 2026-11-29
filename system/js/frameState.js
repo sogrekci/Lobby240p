@@ -124,6 +124,7 @@ function frameInstallRows(level) {
       type: 'action',
       label: 'INSTALLING CONSOLE FRAMES',
       value: `${percent}%`,
+      progress: percent / 100,
       help: `Downloading and verifying ${job.doneFiles} of ${job.totalFiles} pictures (${formatMegabytes(job.doneBytes)} of ${formatMegabytes(job.totalBytes)}). ENTER cancels.`,
       run: cancelFramesInstall,
     }];
@@ -269,20 +270,20 @@ function refreshFramesViews() {
 
 function appendFrameDiagnostics(root) {
   if (!state.frames.loaded) {
-    appendDiagnosticSection(root, 'CONSOLE FRAMES', ['CONSOLE FRAME INFORMATION UNAVAILABLE']);
+    appendDiagnosticSection(root, 'CONSOLE FRAMES', [toned('CONSOLE FRAME INFORMATION UNAVAILABLE', 'error')]);
     return;
   }
   const lines = [];
   const details = [];
   const total = Object.keys(state.frames.manifest?.files || {}).length;
   if (state.frames.installed.length === 0) {
-    lines.push('NOT INSTALLED — ARCADE SYSTEMS USE THE ARCADE CABINET, OTHERS THE CRT TV (INSTALL CONSOLE FRAMES IN SETTINGS)');
+    lines.push(toned('NOT INSTALLED — ARCADE SYSTEMS USE THE ARCADE CABINET, OTHERS THE CRT TV (INSTALL CONSOLE FRAMES IN SETTINGS)', 'hint'));
   } else {
     lines.push(`${state.frames.installed.length} OF ${countOf(total, 'PICTURE')} INSTALLED`);
     const verification = state.frames.verification;
     if (verification) {
-      if (verification.damaged.length === 0) lines.push(`${countOf(verification.verified.length, 'PICTURE')} VERIFIED (SHA-256)`);
-      for (const name of verification.damaged) details.push(`${name}: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN`);
+      if (verification.damaged.length === 0) lines.push(toned(`${countOf(verification.verified.length, 'PICTURE')} VERIFIED (SHA-256)`, 'ok'));
+      for (const name of verification.damaged) details.push(toned(`${name}: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN`, 'error'));
     }
     let framed = 0;
     const systems = librarySystems();

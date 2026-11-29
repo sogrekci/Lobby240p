@@ -202,11 +202,21 @@ picked up.
   for `player.shader` (`system/img/shaders/`, made with
   `tools/shader-previews.js`; see [maintenance.md](maintenance.md)).
   Explanatory text uses the body font; labels stay in the pixel font.
+  Notes carry a status colour (Phase 7.7c, `--status-*` in `es.css`):
+  green when fine (the reference version), yellow worth a look (another
+  version, a frame the running core cannot use, ignored settings lines),
+  red when something does not work (PLAY blocked by a missing core, an
+  unreadable settings file), blue a hint marked → (the DS core rule,
+  INSTALL CONSOLE FRAMES).
+- An install under way (EmulatorJS, console frames) shows its percentage
+  and a bar along the INSTALLING row's foot.
 - **LIBRARY HEALTH** is a section (global level): the report is built when
   the section first opens (once per opening of the screen) and drawn across
   the rows and detail columns. ↑ ↓ scroll it, Enter / A opens the "all
   systems" BIOS list. H opens SETTINGS on it, or closes it when it is
-  already shown. See [library.md](library.md#library-health).
+  already shown. Its lines use the same status colours, and problems and
+  hints are also marked (✕ broken, ! worth a look, → what to do), so the
+  colour is not the only sign. See [library.md](library.md#library-health).
 - Changes are applied locally first (so quick presses build on each other)
   and saved in order (`PUT /api/settings`); the server's answer replaces
   the local copy. A failed save shows a message and reloads the file.

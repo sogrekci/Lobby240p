@@ -77,6 +77,9 @@
 - CONTINUE also appears when the only saves were made with another
   EmulatorJS version or core: a badge names it and a message warns that it
   may not load.
+- SETTINGS and LIBRARY HEALTH colour their notes and lines by status:
+  fine, worth a look, broken, a hint; EmulatorJS and console frame installs
+  show a progress bar.
 - The demo is no longer part of `games/`: the eight sample gamelists left
   `games/roms/` (a sample gamelist hid your own games of that system), the
   demo media moved to `system/demo/`, and `games/` is wholly yours.

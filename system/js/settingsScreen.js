@@ -403,6 +403,17 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
       row.run();
     });
     item.appendChild(run);
+    // An install under way (`progress` 0–1) fills a bar along the row's
+    // foot (Phase 7.7c).
+    if (typeof row.progress === 'number') {
+      item.classList.add('has-progress');
+      const bar = screenNode('span', 'es-screen-progress');
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = screenNode('span', 'es-screen-progress-fill');
+      fill.style.width = `${Math.round(Math.max(0, Math.min(1, row.progress)) * 100)}%`;
+      bar.appendChild(fill);
+      item.appendChild(bar);
+    }
     item.setAttribute('aria-label', `${row.label}: ${row.value || 'ENTER'}`);
     item.addEventListener('click', () => {
       if (screen.row === index) row.run();
@@ -485,14 +496,14 @@ function settingPreview(definition, value, context, level) {
     if (frame === 'console') {
       const installed = context.systemId ? installedConsoleFrame(context.systemId, level === 'game' ? context.romPath : null) : null;
       const rule = context.systemId ? consoleFrameCoreRule(context.systemId) : null;
-      const withRule = (note) => (rule ? `${note} ${rule}` : note);
-      if (installed) return { src: installed.url, note: withRule(`The console picture of ${label}. The TV is enlarged behind the console when a game runs.`) };
+      if (installed) return { src: installed.url, note: `The console picture of ${label}. The TV is enlarged behind the console when a game runs.`, hint: rule };
       const fallback = context.systemId ? consoleFallbackFrame(context.systemId) : 'crt-tv';
       const coreNote = context.systemId ? consoleFrameCoreNote(context.systemId, level === 'game' ? context.romPath : null) : null;
-      if (coreNote) return { src: FRAME_PICTURES[fallback], note: coreNote };
+      if (coreNote) return { src: FRAME_PICTURES[fallback], note: coreNote, tone: 'warn' };
       return {
         src: FRAME_PICTURES[fallback],
-        note: withRule(`No console picture for ${label}${state.frames.installed.length ? '' : ' (INSTALL CONSOLE FRAMES below)'}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`),
+        note: `No console picture for ${label}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`,
+        hint: [state.frames.installed.length ? null : 'INSTALL CONSOLE FRAMES below adds the pictures.', rule].filter(Boolean).join(' ') || null,
       };
     }
     if (FRAME_PICTURES[frame]) return { src: FRAME_PICTURES[frame] };
@@ -517,11 +528,17 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     detail.appendChild(screenNode('h3', 'es-screen-detail-title', definition.label.toUpperCase()));
     detail.appendChild(screenNode('p', 'es-screen-help', definition.help));
     detail.appendChild(screenNode('p', 'es-screen-source', settingSourceText(rowState)));
+    // Status colours (Phase 7.7c): is-ok, is-warn, is-error, is-hint.
+    const note = (text, tone = null) => screenNode('p', tone ? `es-screen-note is-${tone}` : 'es-screen-note', text);
     if (definition.type === 'version') {
-      detail.appendChild(screenNode('p', 'es-screen-note', versionHint(rowState.value || state.runtime.reference)));
+      const version = rowState.value || state.runtime.reference;
+      detail.appendChild(note(versionHint(version), version === state.runtime.reference ? 'ok' : 'warn'));
     }
     if (definition.type === 'core') {
-      detail.appendChild(screenNode('p', 'es-screen-note', coreHint(screen.context, row.level || screen.level)));
+      const level = row.level || screen.level;
+      detail.appendChild(note(coreHint(screen.context, level), coreHintTone(screen.context, level)));
+      const rule = screen.context?.systemId ? consoleFrameCoreRule(screen.context.systemId) : null;
+      if (rule) detail.appendChild(note(rule, 'hint'));
     }
     const preview = settingPreview(definition, rowState.value, screen.context, row.level || screen.level);
     if (preview) {
@@ -532,13 +549,14 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
         image.src = preview.src;
         figure.appendChild(image);
       }
-      if (preview.note) figure.appendChild(screenNode('figcaption', 'es-screen-note', preview.note));
+      if (preview.note) figure.appendChild(screenNode('figcaption', preview.tone ? `es-screen-note is-${preview.tone}` : 'es-screen-note', preview.note));
+      if (preview.hint) figure.appendChild(screenNode('figcaption', 'es-screen-note is-hint', preview.hint));
       detail.appendChild(figure);
     }
   }
-  if (state.settings.readError) detail.appendChild(screenNode('p', 'es-screen-warning', `⚠ ${state.settings.readError}`));
+  if (state.settings.readError) detail.appendChild(screenNode('p', 'es-screen-warning is-error', `⚠ ${state.settings.readError}`));
   else if (state.settings.issues.length > 0) {
-    detail.appendChild(screenNode('p', 'es-screen-warning', '⚠ Some lines in settings/lobby240p.conf are ignored — see LIBRARY HEALTH.'));
+    detail.appendChild(screenNode('p', 'es-screen-warning is-warn', '⚠ Some lines in settings/lobby240p.conf are ignored — see LIBRARY HEALTH.'));
   }
   detail.appendChild(screenNode('p', 'es-screen-keys', settingsKeysText(row, { levels })));
   return detail;

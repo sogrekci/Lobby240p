@@ -123,11 +123,19 @@ function biosLibraryLine(entry) {
   return `${entry.label} · ${entry.file}: ${status}${entry.notes.length ? ` — ${entry.notes.join('; ')}` : ''}`;
 }
 
+// A required BIOS that is missing stops the game; anything else short of OK
+// is worth a look.
+function biosTone(entry) {
+  if (entry.status === 'present') return 'ok';
+  if (entry.status === 'missing') return entry.required ? 'error' : 'hint';
+  return 'warn';
+}
+
 // "Your library" is always shown; "all systems" is one line that expands
 // (click, Enter or A while the LIBRARY HEALTH section is open).
 function appendBiosDiagnostics(root, bios) {
   if (bios.error) {
-    appendDiagnosticSection(root, 'BIOS', ['THE BIOS CHECK FAILED — CHECK THE SERVER.']);
+    appendDiagnosticSection(root, 'BIOS', [toned('THE BIOS CHECK FAILED — CHECK THE SERVER.', 'error')]);
     return;
   }
   const headline = bios.library.length === 0
@@ -135,7 +143,8 @@ function appendBiosDiagnostics(root, bios) {
     : bios.needsAttention > 0
       ? `⚠ ${bios.needsAttention} ${bios.needsAttention === 1 ? 'SYSTEM NEEDS' : 'SYSTEMS NEED'} BIOS FILES`
       : 'BIOS FOR YOUR GAMES: NOTHING REQUIRED IS MISSING';
-  appendDiagnosticSection(root, 'BIOS · YOUR LIBRARY', [headline], bios.library.map(biosLibraryLine));
+  appendDiagnosticSection(root, 'BIOS · YOUR LIBRARY', [toned(headline, bios.needsAttention > 0 ? 'warn' : 'ok')],
+    bios.library.map((entry) => toned(biosLibraryLine(entry), biosTone(entry))));
 
   const section = document.createElement('section');
   section.className = 'es-diagnostic-section';
@@ -170,7 +179,7 @@ function appendBiosDiagnostics(root, bios) {
   }
   root.appendChild(section);
 
-  if (bios.hints.length) appendDiagnosticSection(root, 'BIOS HINTS', [], bios.hints);
+  if (bios.hints.length) appendDiagnosticSection(root, 'BIOS HINTS', [], bios.hints.map((hint) => toned(hint, 'hint')));
 }
 
 // The expander of the "all systems" BIOS list.
@@ -185,6 +194,13 @@ function countOf(count, singular, plural = `${singular}S`) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+// A report line with a status colour (Phase 7.7c): 'ok', 'warn' (worth a
+// look), 'error' (something does not work) or 'hint' (what to do). A plain
+// string keeps the neutral colour.
+function toned(text, tone) {
+  return { text, tone };
+}
+
 function appendDiagnosticSection(root, heading, lines, details = []) {
   const section = document.createElement('section');
   section.className = 'es-diagnostic-section';
@@ -192,18 +208,14 @@ function appendDiagnosticSection(root, heading, lines, details = []) {
   title.className = 'es-diagnostic-heading';
   title.textContent = heading;
   section.appendChild(title);
-  for (const line of lines) {
+  const append = (entry, className) => {
     const paragraph = document.createElement('p');
-    paragraph.className = 'es-diagnostic-line';
-    paragraph.textContent = line;
+    paragraph.className = typeof entry === 'object' && entry?.tone ? `${className} is-${entry.tone}` : className;
+    paragraph.textContent = typeof entry === 'object' && entry ? entry.text : entry;
     section.appendChild(paragraph);
-  }
-  for (const detailText of details) {
-    const detail = document.createElement('p');
-    detail.className = 'es-diagnostic-detail';
-    detail.textContent = detailText;
-    section.appendChild(detail);
-  }
+  };
+  for (const line of lines) append(line, 'es-diagnostic-line');
+  for (const detail of details) append(detail, 'es-diagnostic-detail');
   root.appendChild(section);
 }
 
@@ -237,32 +249,36 @@ function renderLibraryHealth(report) {
   root.className = 'es-diagnostics';
   appendDiagnosticSection(root, 'SYSTEMS', [
     `${report.systems.detected} DETECTED`,
-    `${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE`,
+    toned(`${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE`, report.systems.errors ? 'warn' : 'ok'),
   ], [
-    ...report.systems.errorSystems.map((system) => `${system.label}: ${system.message}`),
+    ...report.systems.errorSystems.map((system) => toned(`${system.label}: ${system.message}`, 'error')),
     // auto-… and custom-… belong to the collection cards.
-    ...(report.reservedFolders || []).map((id) => `games/roms/${id}: NOT SHOWN — THE NAME IS RESERVED FOR COLLECTIONS, RENAME THE FOLDER`),
+    ...(report.reservedFolders || []).map((id) => toned(`games/roms/${id}: NOT SHOWN — THE NAME IS RESERVED FOR COLLECTIONS, RENAME THE FOLDER`, 'warn')),
   ]);
   appendDiagnosticSection(root, 'ROM CHECK', [
     countOf(report.roms.playableGames, 'PLAYABLE GAME'),
     `${countOf(report.roms.ignoredFiles, 'IGNORED FILE')} · ${countOf(report.roms.unsupportedFiles, 'UNSUPPORTED FILE')}`,
   ]);
   appendDiagnosticSection(root, 'MISSING ROMS', [
-    report.missingRoms.total === 0 ? 'NO BROKEN GAMELIST ROM REFERENCES' : countOf(report.missingRoms.total, 'MISSING GAMELIST ENTRY', 'MISSING GAMELIST ENTRIES'),
-  ], report.missingRoms.systems.map((system) => `${system.label}: ${system.count} MISSING`));
+    report.missingRoms.total === 0
+      ? toned('NO BROKEN GAMELIST ROM REFERENCES', 'ok')
+      : toned(countOf(report.missingRoms.total, 'MISSING GAMELIST ENTRY', 'MISSING GAMELIST ENTRIES'), 'warn'),
+  ], report.missingRoms.systems.map((system) => toned(`${system.label}: ${system.count} MISSING`, 'warn')));
   const brokenMediaRefs = Object.values(report.media.missingReferences).reduce((sum, value) => sum + value, 0);
   appendDiagnosticSection(root, 'MEDIA', [
     `${countOf(report.media.gamesWithoutArtwork, 'GAME')} WITHOUT PREVIEW ART`,
-    `${countOf(report.media.gamesWithoutVideo, 'GAME')} WITHOUT VIDEO · ${countOf(brokenMediaRefs, 'BROKEN MEDIA REFERENCE')}`,
+    toned(`${countOf(report.media.gamesWithoutVideo, 'GAME')} WITHOUT VIDEO · ${countOf(brokenMediaRefs, 'BROKEN MEDIA REFERENCE')}`, brokenMediaRefs ? 'warn' : null),
   ], brokenMediaRefs === 0 ? [] : [
-    `IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`,
-    `MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`,
+    toned(`IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`, 'warn'),
+    toned(`MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`, 'warn'),
   ]);
   appendDemoDiagnostics(root);
   appendBiosDiagnostics(root, report.bios);
   appendDiagnosticSection(root, 'UNSUPPORTED', [
-    report.unsupported.length === 0 ? 'ALL DETECTED SYSTEMS HAVE A CORE MAPPING' : `${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`,
-  ], report.unsupported.map((system) => `${system.label}: ${system.reason}`));
+    report.unsupported.length === 0
+      ? toned('ALL DETECTED SYSTEMS HAVE A CORE MAPPING', 'ok')
+      : toned(`${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`, 'warn'),
+  ], report.unsupported.map((system) => toned(`${system.label}: ${system.reason}`, 'warn')));
   appendRuntimeDiagnostics(root);
   appendFrameDiagnostics(root);
   appendSettingsDiagnostics(root);

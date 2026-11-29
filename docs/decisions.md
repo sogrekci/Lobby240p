@@ -1552,3 +1552,33 @@ macOS come from the system's Share-button shortcut (to document later);
 `preview.audio` (Preview video sound) already exists; KEEP/RESET on demo
 removal appear only with settings of one's own; the eight fails left from
 round 1 were fixed in 7.5.
+
+## Phase 7.7 — Small usability fixes (2026-11-29)
+
+From the second test round's notes. Plan approved on 2026-11-29 (Escape
+0.8 s; the preview waits 0.4 s, video and sound both); one branch
+`phase-7.7`, one commit per step; the maintainer tested it live and it was
+merged on 2026-11-29.
+
+- [x] **7.7a The player.** Holding Escape opens the pause menu after
+  0.8 s (was 1.5 s). ↑ ↓ walk every item in order, the fullscreen pair's
+  two included. A game paused in GAME ONLY goes back to it on RESUME: real
+  fullscreen after a click or key, filling the window after a gamepad
+  press or Escape (no user activation for fullscreen); choosing TV + GAME
+  or GAME ONLY in the menu replaces it.
+- [x] **7.7b The launcher.** The preview video (and its sound) starts once
+  the selection has stayed 0.4 s, with the artwork meanwhile. CONTINUE
+  offers the newest save of another EmulatorJS version or core when none
+  loads with what runs now, with a yellow badge (the version, or the core
+  when only that differs) and the existing warning. The demo removal says
+  when there are no settings of one's own to keep or reset.
+- [x] **7.7c The look.** Status colours (`--status-ok/-warn/-error/-hint`)
+  in SETTINGS notes and LIBRARY HEALTH lines, health lines also marked
+  ✕ ! →; a progress bar on the INSTALLING rows. The shader previews come
+  from a test scene the tool draws itself: the plan said a demo game's
+  picture, but the demo media is third-party artwork (ScreenScraper, kept
+  "with qualification"), so the maintainer chose a drawn scene
+  (2026-11-29).
+
+**Still to test (maintainer, later):** 7.6a Metal Gear Solid's picture and
+disc change in Chrome and Safari; 7.6b the grid on Windows (Chrome, Edge).

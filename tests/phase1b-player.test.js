@@ -51,6 +51,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     ['demo-video', video || fakeVideo()],
     ['demo-test-name', { textContent: '' }],
     ['player-toast', { textContent: '', classList: fakeClassList() }],
+    ['perf-readout', { hidden: true, textContent: '' }],
     ['press-start-hint', { textContent: 'CLICK OR PRESS ENTER TO BEGIN' }],
     ['game', { style: {} }],
     ['load-error', { style: { display: 'none' } }],
@@ -65,11 +66,14 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
   const audio = { resumed: false, closed: false };
   const scripts = [];
   const timers = [];
+  const intervals = [];
+  const clock = { now: 0 };
   const networkFetches = [];
 
   const document = {
     title: '',
     getElementById(id) { return elements.get(id) || null; },
+    querySelector(selector) { return selector === '#game canvas' ? { width: 1280, height: 960 } : null; },
     createElement(tag) {
       assert.equal(tag, 'script');
       return {
@@ -138,11 +142,14 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
       return timer;
     },
     clearTimeout(timer) { if (timer) timer.cleared = true; },
+    setInterval(callback) { intervals.push(callback); return intervals.length; },
+    requestAnimationFrame() { return 0; },
+    performance: { now: () => clock.now },
   });
 
   vm.runInContext(`${PLAYER_SOURCE}\n;globalThis.__phase1bPlayer = { loader, loadEmulatorJS };`, context);
   return {
-    loader: context.__phase1bPlayer.loader, elements, scripts, timers, window, networkFetches, document,
+    loader: context.__phase1bPlayer.loader, elements, scripts, timers, intervals, clock, window, networkFetches, document,
     pressStartVisible: () => classes.has('visible'), windowListeners, audio,
   };
 }
@@ -389,6 +396,36 @@ test('a playlist that cannot be read still starts EmulatorJS; other games load a
   const plain = createPlayerHarness('&runtime=local');
   assert.equal(plain.scripts.length, 1);
   assert.equal(plain.window.EJS_externalFiles, undefined);
+});
+
+test('threads=1|0 sets EmulatorJS\'s threads; PSP keeps them whatever the setting', () => {
+  const run = (query) => createPlayerHarness('', { search: `?rom=%2Fgames%2Froms%2Fnds%2FGame.nds&name=Game&gameId=12345${query}` }).window.EJS_threads;
+  assert.equal(run('&core=nds&threads=1'), true);
+  assert.equal(run('&core=nds&threads=0'), false);
+  assert.equal(run('&core=nds'), undefined, 'AUTO: EmulatorJS\'s own default');
+  assert.equal(run('&core=psp&threads=0'), true, 'the PSP core needs threads');
+});
+
+test('perf=1 shows the game\'s and the screen\'s frame rate, the core, threads, shader and canvas', () => {
+  let frames = 100;
+  const emulator = {
+    gameManager: { getFrameNum: () => frames },
+    getCore: () => 'melonds',
+    config: { threads: true, defaultOptions: { shader: 'crt-geom.glslp' } },
+    preGetSetting: () => undefined,
+  };
+  const harness = createPlayerHarness('', { search: '?rom=%2Fgames%2Froms%2Fnds%2FGame.nds&core=nds&name=Game&gameId=12345&threads=1&perf=1', emulator });
+  const box = harness.elements.get('perf-readout');
+  harness.window.EJS_onGameStart();
+  assert.equal(box.hidden, false);
+  frames = 130;
+  harness.clock.now = 1000;
+  harness.intervals[0]();
+  assert.match(box.textContent, /^GAME 30\.0 FPS · SCREEN 0\.0 FPS\nMELONDS · THREADS (ON|OFF) · LEGACY \(WEBGL 1\)\nSHADER CRT-GEOM · CANVAS 1280×960$/);
+
+  const plain = createPlayerHarness('', { emulator });
+  plain.window.EJS_onGameStart();
+  assert.equal(plain.elements.get('perf-readout').hidden, true, 'off by default');
 });
 
 test('the player installs disk saves and continues from a chosen state', () => {

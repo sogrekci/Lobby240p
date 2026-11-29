@@ -17,6 +17,7 @@
 //                                                          events of a pad whose browser index
 //                                                          is not its place in the list (7.5d)
 //   disks      allSettings                                 a game of several discs starts (7.6a)
+//   running    preGetSetting(), config, webgl2Enabled      what the performance readout shows (7.8a)
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
 
@@ -238,6 +239,28 @@
       return true;
     }
 
+    // The threads, renderer and shader the game runs with, as EmulatorJS
+    // decides them: a choice saved in its own menu, else the page's options
+    // (4.2.3 reads "ejs_threads" this way before it loads the core, and needs
+    // SharedArrayBuffer for threads); webgl2 is false when it loaded the
+    // core's legacy (WebGL 1) build. Null when EmulatorJS is not there.
+    function runningOptions() {
+      const ejs = emulator();
+      if (!ejs) return null;
+      const saved = (name) => {
+        try {
+          return isFunction(ejs.preGetSetting) ? ejs.preGetSetting(name) : undefined;
+        } catch (error) {
+          return undefined;
+        }
+      };
+      const threadsChoice = saved('ejs_threads');
+      const threads = typeof globalThis.SharedArrayBuffer === 'function' &&
+        (threadsChoice ? threadsChoice === 'enabled' : !!ejs.config?.threads);
+      const shader = saved('shader') || ejs.config?.defaultOptions?.shader || 'disabled';
+      return { threads, webgl2: !!(ejs.supportsWebgl2 && ejs.webgl2Enabled), shader: shader === 'disabled' ? 'none' : String(shader) };
+    }
+
     function saveFileName() {
       if (!capabilities().saveFile) return '';
       try {
@@ -264,7 +287,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, alignGamepadEvents, adoptGamepads, prepareDisksMenu, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, alignGamepadEvents, adoptGamepads, prepareDisksMenu, runningOptions, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

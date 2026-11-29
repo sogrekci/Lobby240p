@@ -172,6 +172,15 @@
       help: 'Starting volume of games, 0-100.',
     },
     {
+      key: 'player.showPerformance',
+      type: 'boolean',
+      default: false,
+      levels: ['global'],
+      category: 'player',
+      label: 'Performance readout',
+      help: 'Show the game\'s frame rate, the screen\'s, the core, threads, shader and canvas size in a corner of the game.',
+    },
+    {
       key: 'player.autosaveOnExit',
       type: 'boolean',
       default: false,
@@ -220,6 +229,17 @@
       category: 'emulatorjs',
       label: 'EmulatorJS core',
       help: 'The emulator core of a system or game: DEFAULT is the EmulatorJS version\'s own choice. A core chosen in EmulatorJS\'s own menu for a game still wins.',
+    },
+    {
+      key: 'emulatorjs.threads',
+      type: 'enum',
+      values: ['auto', 'on', 'off'],
+      labels: { auto: 'AUTO', on: 'ON', off: 'OFF' },
+      default: 'auto',
+      levels: ['global', 'system', 'game'],
+      category: 'emulatorjs',
+      label: 'Threads',
+      help: 'ON runs the threaded build of the core, which can use more than one processor core. AUTO uses it only where the core needs it (PSP). OFF never, except there. A choice in EmulatorJS\'s own menu still wins.',
     },
     {
       key: 'ui.fullscreenPrompt',

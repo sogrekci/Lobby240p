@@ -36,6 +36,9 @@ const allowFallback = params.get('fallback') === '1';
 //   volume=0..100       starting volume
 //   fullscreen=1        popup only; inline fullscreen is done by the launcher
 //   coreopt=<key>=<v>   EmulatorJS core option a console frame needs (repeatable)
+//   threads=1|0         EmulatorJS's threaded core build (emulatorjs.threads);
+//                       without it only PSP gets threads, which it needs
+//   perf=1              the performance readout (player.showPerformance)
 const host = params.get('host') === 'inline' ? 'inline' : 'popup';
 const shader = params.get('shader');
 const volume = Number(params.get('volume'));
@@ -48,6 +51,8 @@ for (const entry of params.getAll('coreopt')) {
 // demo=1: a game of the demo library (Phase 7.4c). EmulatorJS is not loaded;
 // the TV shows the game's preview video (video=<raw path>) with the CRT
 // effect, or a test screen without one.
+const threadsParam = params.get('threads');
+const showPerformance = params.get('perf') === '1';
 const demo = params.get('demo') === '1';
 const demoVideo = params.get('video');
 const LOAD_TIMEOUT_MS = 4000;
@@ -122,6 +127,7 @@ if (demo) {
     notifyHost('started');
     adoptGamepads();
     setupPressStart();
+    startPerformanceReadout();
   };
   // A pad that connects later gets a player from EmulatorJS itself; this
   // covers the cases its own listener misses (see emulatorAdapter.js).
@@ -142,8 +148,11 @@ if (demo) {
 
   // The PSP (ppsspp) core requires EJS_threads = true, which needs
   // SharedArrayBuffer. server.js always serves player.html with COOP/COEP
-  // headers, so this works for both CDN and local loading.
+  // headers, so this works for both CDN and local loading. threads=1|0 is
+  // emulatorjs.threads (Phase 7.8b); a choice in EmulatorJS's own menu
+  // (Threads) still wins.
   if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
+  else if (threadsParam === '1' || threadsParam === '0') window.EJS_threads = threadsParam === '1';
 
   if (/\.m3u$/i.test(rom)) loadPlaylistDiscs().then(loadEmulatorJS);
   else loadEmulatorJS();
@@ -274,6 +283,46 @@ const stickAsDpad = params.get('stick') === 'dpad';
 function adoptGamepads() {
   emulatorAdapter?.alignGamepadEvents?.({ stickAsDpad });
   emulatorAdapter?.adoptGamepads?.();
+}
+
+// ---------- the performance readout (Phase 7.8a) ----------
+// perf=1: once a second, the game's frame rate (frames the core ran), the
+// screen's (this page's animation frames), the core, threads, the core's
+// build (WebGL 2 or legacy), shader and the canvas's backing size, in the
+// top left corner.
+function startPerformanceReadout() {
+  const box = document.getElementById('perf-readout');
+  if (!showPerformance || !box || !emulatorAdapter || typeof requestAnimationFrame !== 'function') return;
+  box.hidden = false;
+  let screenFrames = 0;
+  const countScreenFrame = () => {
+    screenFrames++;
+    requestAnimationFrame(countScreenFrame);
+  };
+  requestAnimationFrame(countScreenFrame);
+  let last = { at: performance.now(), frames: emulatorAdapter.frameCount(), screen: 0 };
+  const update = () => {
+    const now = performance.now();
+    const frames = emulatorAdapter.frameCount();
+    const seconds = Math.max(0.001, (now - last.at) / 1000);
+    const gameFps = frames !== null && last.frames !== null ? (frames - last.frames) / seconds : null;
+    const screenFps = (screenFrames - last.screen) / seconds;
+    last = { at: now, frames, screen: screenFrames };
+    box.textContent = performanceText(gameFps, screenFps);
+  };
+  box.textContent = performanceText(null, null);
+  setInterval(update, 1000);
+}
+
+function performanceText(gameFps, screenFps) {
+  const running = emulatorAdapter?.runningOptions?.() || {};
+  const canvas = document.querySelector?.('#game canvas');
+  const rate = (value) => (value === null ? '—' : value.toFixed(1));
+  return [
+    `GAME ${rate(gameFps)} FPS · SCREEN ${rate(screenFps)} FPS`,
+    `${String(emulatorAdapter?.coreName?.() || core).toUpperCase()} · THREADS ${running.threads ? 'ON' : 'OFF'} · ${running.webgl2 ? 'WEBGL2' : 'LEGACY (WEBGL 1)'}`,
+    `SHADER ${String(running.shader || 'none').replace(/\.glslp$/, '').toUpperCase()} · CANVAS ${canvas ? `${canvas.width}×${canvas.height}` : '—'}`,
+  ].join('\n');
 }
 
 // ---------- PRESS START ----------

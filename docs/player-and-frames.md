@@ -34,10 +34,22 @@ validated again:
 | `coreopt` | `key=value`, repeatable: core options a frame needs (e.g. the DS screen gap); merged into `EJS_defaultOptions` |
 | `demo` | `1`: a game of the demo library; no EmulatorJS (below) |
 | `stick` | `dpad`: the system has no analog stick, so the sticks press the D-pad too |
+| `threads` | `1` / `0`: `EJS_threads` (`emulatorjs.threads` ON / OFF; absent for AUTO); PSP gets threads either way |
+| `perf` | `1`: the performance readout (`player.showPerformance`) |
 | `video` | the demo game's preview video, a raw `/games/…` path |
 
 `EJS_defaultOptions` are defaults only: a value the user saves in
 EmulatorJS's own menu (kept in the browser per game) wins.
+
+**The performance readout** (`perf=1`, Phase 7.8a) sits in the game's top
+left corner, above the game and under the pause menu, and is updated once
+a second: the game's frame rate (frames the core ran, from
+`gameManager.getFrameNum()`), the screen's (this page's animation frames),
+the core, threads, the core's build (WebGL 2 or legacy WebGL 1), the shader
+and the canvas's backing size (the CSS size × `devicePixelRatio`). Threads,
+build and shader are what EmulatorJS decided, its own menu included
+(`runningOptions` in the adapter). A game below its system's rate (60, or
+50 for PAL) is running slow: the sound then breaks up as well.
 
 Other things `player.js` sets up:
 

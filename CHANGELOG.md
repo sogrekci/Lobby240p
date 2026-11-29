@@ -4,6 +4,11 @@
 
 ### Added
 
+- A performance readout (SETTINGS → PLAYER): the game's and the screen's
+  frame rate, the core, threads, the core's build and the shader in a
+  corner of the game.
+- `emulatorjs.threads` (AUTO · ON · OFF, per system and game): the
+  threaded build of a core, which can use more than one processor core.
 - A demo library: fictional games on ten systems with pictures and preview
   videos, offered when the library is empty (TRY THE DEMO / NOT NOW /
   NEVER ASK) and installed or removed in SETTINGS → LIBRARY DATA. PLAY

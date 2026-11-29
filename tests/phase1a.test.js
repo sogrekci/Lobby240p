@@ -2958,6 +2958,21 @@ test('pause menu keys navigate and confirm while the game keeps every other key'
   assert.equal(harness.api.isInlinePlayerActive(), false, 'Enter on EXIT closes the player');
 });
 
+test('emulatorjs.threads and player.showPerformance reach the player; AUTO and off send nothing', async () => {
+  const query = async (settingsText) => {
+    const harness = await inlinePlayerHarness({ settingsText });
+    harness.elements.get('es-play-btn').click();
+    return new URLSearchParams(playerIframe(harness).src.split('?')[1]);
+  };
+  const on = await query('nes.emulatorjs.threads=on\nglobal.player.showPerformance=true\n');
+  assert.equal(on.get('threads'), '1');
+  assert.equal(on.get('perf'), '1');
+  assert.equal((await query('nes["Game.nes"].emulatorjs.threads=off\n')).get('threads'), '0', 'per game');
+  const auto = await query('');
+  assert.equal(auto.has('threads'), false);
+  assert.equal(auto.has('perf'), false);
+});
+
 test('holding Escape for 0.8 s opens the pause menu', async () => {
   const timers = [];
   const harness = await inlinePlayerHarness({ setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } });

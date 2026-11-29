@@ -446,6 +446,7 @@ lines in `settings/lobby240p.conf`) control how:
 | `player.shader` | `crt-geom.glslp` (default; the handhelds get `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `off` (default) · `tv` (TV + GAME, with the frame) · `game` (GAME ONLY) | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
+| `player.showPerformance` | `false` (default) · `true`: the game's and the screen's frame rate, the core, threads and shader in a corner of the game | global |
 | `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
 | `saves.keepStates` | 1–50 manual save states kept per game (default 10) | global |
 

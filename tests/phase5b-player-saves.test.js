@@ -149,6 +149,22 @@ test('the adapter makes the settings a game of several discs writes to before Em
   assert.equal(EmulatorAdapter.create(() => null).prepareDisksMenu(), false);
 });
 
+test('the adapter reports the threads and shader EmulatorJS runs with, its own menu first', () => {
+  const saved = {};
+  const emulator = { config: { threads: false, defaultOptions: { shader: 'crt-geom.glslp' } }, preGetSetting: (name) => saved[name] };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  const sab = typeof SharedArrayBuffer === 'function';
+  assert.deepEqual(adapter.runningOptions(), { threads: false, webgl2: false, shader: 'crt-geom.glslp' });
+  Object.assign(emulator, { supportsWebgl2: true, webgl2Enabled: true });
+  assert.equal(adapter.runningOptions().webgl2, true);
+  emulator.config.threads = true;
+  assert.equal(adapter.runningOptions().threads, sab);
+  saved.ejs_threads = 'disabled';
+  saved.shader = 'disabled';
+  assert.deepEqual(adapter.runningOptions(), { threads: false, webgl2: true, shader: 'none' }, 'EmulatorJS\'s menu wins');
+  assert.equal(EmulatorAdapter.create(() => null).runningOptions(), null);
+});
+
 test('the adapter hands EmulatorJS\'s gamepad listeners the pad\'s place in its list, not the browser index', () => {
   const seen = [];
   const pad = { id: '8BitDo Arcade Stick', index: 1 };

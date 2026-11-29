@@ -97,6 +97,24 @@ and LIBRARY HEALTH.
   EMULATORJS CORE row state the rule at every level (see
   [player-and-frames.md](player-and-frames.md#nintendo-ds)).
 
+## Threads
+
+EmulatorJS 4.2.3 has a threaded build of every core
+(`cores/<core>-thread[-legacy]-wasm.data`; 4.2.0 and 4.2.1 lack one core),
+which can use more than one processor core and needs `SharedArrayBuffer`
+(the server sends `player.html` with COOP/COEP). It loads it when
+`EJS_threads` is true, unless a choice saved in its own menu (Threads,
+`ejs_threads`) says otherwise. `emulatorjs.threads` (Phase 7.8b, per
+system and game): AUTO leaves it as before (only PSP, whose core requires
+it), ON sends `threads=1`, OFF `threads=0`; PSP keeps threads either way.
+An offline install already holds every build of an installed core.
+
+EmulatorJS also loads a core's legacy (WebGL 1) build unless WebGL 2 is
+chosen in its menu or the core's report asks for it (`defaultWebGL2`;
+4.2.3's snes9x report does not). The performance readout shows which
+build runs; whether WebGL 2 or threads help is for the measuring round
+(Phase 7.8c).
+
 ## Runtime manifests
 
 `system/data/emulatorjs/<version>.json` (format 1), built by
@@ -225,6 +243,7 @@ or reports that it is unavailable, instead of breaking.
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
 | `core` | `getCore()` | the core that runs, recorded with each save state |
 | `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player-and-frames.md](player-and-frames.md#the-player-page)) |
+| `running` | `preGetSetting()`, `config`, `supportsWebgl2`, `webgl2Enabled` | the threads, build and shader the performance readout shows (`runningOptions`, Phase 7.8a) |
 | `disks` | `allSettings` | a game of several discs starts: 4.2.3 builds its disk menu before its settings menu and the first disc choice writes to `allSettings`, which only the settings menu creates ("Failed to start game"); `prepareDisksMenu` makes it on `EJS_ready`, before the game loads |
 
 ## Adopting a new EmulatorJS version

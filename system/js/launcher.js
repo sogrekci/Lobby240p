@@ -77,6 +77,10 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   params.set('shader', String(setting('player.shader') || 'none'));
   params.set('volume', String(setting('player.volume') ?? 50));
   params.set('keep', String(setting('saves.keepStates') ?? 10));
+  // Threads (Phase 7.8b): AUTO leaves it to the player (PSP only).
+  const threads = setting('emulatorjs.threads');
+  if (!demo && (threads === 'on' || threads === 'off')) params.set('threads', threads === 'on' ? '1' : '0');
+  if (setting('player.showPerformance') === true) params.set('perf', '1');
   if (fullscreen !== 'off' && !inline) params.set('fullscreen', '1');
 
   // A console frame may need the core to draw the game to match its picture

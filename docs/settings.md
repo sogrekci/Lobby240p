@@ -108,10 +108,12 @@ not reach the handhelds), and the user can see, change or delete them.
 | `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-geom.glslp`) | global, system, game | the in-game shader |
 | `player.fullscreenOnLaunch` | `off`, `tv`, `game` (off) | global, system, game | start games in fullscreen: TV + GAME (with the frame) or GAME ONLY; an old `true` / `false` line reads as `tv` / `off` (an enum's `aliases`, Phase 7.5c) |
 | `player.volume` | 0–100, step 10 (50) | global, game | starting game volume |
+| `player.showPerformance` | on/off (off) | global | the performance readout in a corner of the game (Phase 7.8a; see [player-and-frames.md](player-and-frames.md#the-player-page)) |
 | `player.autosaveOnExit` | on/off (off) | global, system, game | save to the autosave slot on exit |
 | `saves.keepStates` | 1–50 (10) | global, game | manual save states kept per game |
 | `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
+| `emulatorjs.threads` | `auto`, `on`, `off` (auto) | global, system, game | the core's threaded build (Phase 7.8b; see [emulatorjs.md](emulatorjs.md#threads)) |
 | `emulatorjs.core` | `default` or a core name (default) | system, game | the core of a system or game (see [emulatorjs.md](emulatorjs.md#choosing-a-core)); the only setting without a global value, documented in the default file as `<system>.emulatorjs.core=default` |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar |

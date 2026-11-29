@@ -163,12 +163,28 @@ maintainer's tests, which run with the next steps. The plan, the findings
 and what was built are in
 [decisions.md](decisions.md#phase-76--fixes-from-the-second-test-round-2026-11-14).
 
-**Next, in this order (maintainer, 2026-11-14):** small usability fixes
-(the Escape hold, vertical moves in the pause menu, GAME ONLY kept after
-RESUME, a delay before preview sound, CONTINUE for older-version saves, the
-KEEP/RESET explanation, status colours in SETTINGS and LIBRARY HEALTH, an
-install progress bar, a brighter shader preview picture); measuring latency
-and performance (shader, frame, iframe; DS and PSP; the clone Pro
+### 7.7 Small usability fixes — in progress (branch `phase-7.7`)
+
+From the second test round's notes (plan approved 2026-11-29):
+
+- **7.7a The player.** Holding Escape opens the pause menu after 0.8 s
+  (was 1.5 s). ↑ ↓ walk every item of the pause menu, the fullscreen pair
+  included (← → still switch within the pair). A game paused in GAME ONLY
+  goes back to it on RESUME: real fullscreen after a click or key, the
+  game filling the window after a gamepad press (the browser's rule).
+- **7.7b The launcher.** A game's preview (video and sound) starts once the
+  selection has stayed 0.4 s, so moving fast through a list or grid plays
+  nothing. CONTINUE also offers the newest save of another EmulatorJS
+  version or core, with its badge and a short warning while it loads. The
+  demo removal says so when there are no settings of one's own to keep or
+  reset.
+- **7.7c The look.** One set of status colours (fine, warning, error,
+  hint) in SETTINGS and LIBRARY HEALTH; progress bars for the EmulatorJS
+  and frame installs; brighter shader preview pictures, made from a demo
+  game's picture.
+
+**Next, in this order (maintainer, 2026-11-14):** measuring latency and
+performance (shader, frame, iframe; DS and PSP; the clone Pro
 Controller); the frame strategy (bezels, the arcade cabinet, handhelds) and
 faster moves in large grids; documenting the macOS Share button.
 

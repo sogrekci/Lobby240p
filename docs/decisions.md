@@ -1582,3 +1582,79 @@ merged on 2026-11-29.
 
 **Still to test (maintainer, later):** 7.6a Metal Gear Solid's picture and
 disc change in Chrome and Safari; 7.6b the grid on Windows (Chrome, Edge).
+
+## Phase 7.8 — Latency and performance (2026-11-29 – 2026-12-04)
+
+Measure first, then decide. 7.8a added the performance readout
+(`player.showPerformance`), 7.8b the `emulatorjs.threads` setting; the
+maintainer's measuring round (7.8c, 2026-12-04, Chrome on a Mac) is in
+[roadmap.md](roadmap.md). Findings: threads and WebGL 2 made no
+difference; the frames (PlayStation: 59.4 → a steady 60 without them) and
+crt-geom (SNES, DS) cost frame rate; PSP's PPSSPP core is slow whatever the
+setting. Two faults found on the way: the readout showed a thread choice
+made in EmulatorJS's menu at once, though it applies only at the next
+start (now read when the game starts), and 4.2.3's `pcsx_rearmed-thread`
+stops after four frames (Threads ON is ignored for it). Decisions (7.8d,
+maintainer, 2026-12-04): the player loses its frames and shaders follow
+the console generation (built in 7.9 and 7.10); PSP keeps no shader and
+gets no further work.
+
+## Phase 7.9 — A player without frames (2026-12-04)
+
+Decided with the maintainer on 2026-12-04: the frames made the game half
+the screen's height at most, too small from 1–2 m, and cost frame rate.
+One branch `phase-7.9`, merged with 7.10 after the maintainer's live test.
+
+- [x] **7.9a–b The player and the frames.** The game fills the window on
+  black, above the help bar, scaled by EmulatorJS; the pause menu is one
+  column over the game (RESUME, SAVE & EXIT, EXIT, FULLSCREEN) and stays
+  inside fullscreen, so pausing keeps it. `player.fullscreenOnLaunch` is
+  OFF · ON (`tv`, `game`, `true` read as ON); `player.frame`,
+  `player.layout`, `player.arcadeScreen` and `player.consoleTv` retired.
+  Removed with the frames: the console + TV pack (frameInstaller.js,
+  `/api/frames`, frames.json, consoleFrames.js, frameState.js, SETTINGS →
+  FRAMES, the Library Health section), the CRT TV and cabinet pictures,
+  the arcade monitor, the DS screen gap and core note, the GAME PANEL
+  layout and `tools/frame-measure.js` (option b: nothing unused left in
+  SETTINGS). `runtime/frames/` is not deleted from the user's disk.
+  `docs/player-and-frames.md` became `docs/player.md`. How the frames
+  worked is in the history above (Phases 6 and 7.0–7.6) and in
+  [lessons-and-studies.md](lessons-and-studies.md#frames).
+- [x] **7.9c A pause menu in the popup.** A popup had none, so a gamepad
+  alone could not leave it (the maintainer's test, 2026-11-29):
+  `popupMenu.js` opens RESUME · SAVE & EXIT · EXIT on a held Escape or
+  Select+Start; EXIT closes the window, saving the autosave slot first
+  with `autosave=1`.
+- [x] **7.9d Shaders by generation**, then reversed in 7.10a. Found on the
+  way: a system line applied only to the identical folder id, so the
+  `gamegear` default never reached a `segaGG` folder; a system line now
+  reaches every folder id of its system, below one for the folder's own
+  id.
+
+## Phase 7.10 — Follow-ups to 7.9 (2026-12-04)
+
+From the maintainer's live test of 7.9; branch `phase-7.10` on
+`phase-7.9`, merged together on 2026-12-04 after the maintainer's live
+test (SETTINGS reset, shaders, list, logos all passed).
+
+- [x] **7.10a The light shader by default.** The maintainer's point: a
+  system added later took the heavier global crt-geom. The global default
+  is crt-zfast; the 8-bit consoles and older get crt-geom lines, PSP none.
+  A global `none` was declined (the CRT look is Lobby240p's character).
+- [x] **7.10b No white frame around the focused list**; the active row
+  shows the focus.
+- [x] **7.10c Logos for Most Played and Forgotten**, composed from the
+  other card logos' letters with icons drawn for Lobby240p (CC BY-NC-SA 2.0
+  like their sources).
+
+**Declined (maintainer, 2026-12-04):** starting the preview video at once
+(a video load at every step of a fast scroll; the maintainer's ScreenScraper
+pictures, a screenshot framed by the cover, logo and cartridge, made the
+video look like a zoom after the picture) and a shorter wait; the preview
+keeps 7.7b's behaviour. A source line saying which system default a value
+comes from was dropped (the maintainer renamed the `segaMD` folder to
+`megadrive`).
+
+**Tests (maintainer):** PlayStation works (Tekken 3, 2026-12-04). Still to
+test: Metal Gear Solid's two discs and disc change (7.6a), the grid on
+Windows (7.6b).

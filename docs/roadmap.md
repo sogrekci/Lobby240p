@@ -171,84 +171,32 @@ version or core, status colours, install progress bars and brighter shader
 previews. The plan and what was built are in
 [decisions.md](decisions.md#phase-77--small-usability-fixes-2026-11-29).
 
-### 7.8 Latency and performance — 7.8a–c done, 7.8d under discussion (branch `phase-7.8`)
+### 7.8 Latency and performance — done (2026-12-04, branch `phase-7.8`)
 
-Measure first, then decide (plan approved 2026-11-29).
+A performance readout and a threads setting, then the maintainer's
+measuring round (Arcade 60 everywhere; SNES and DS lose a little to
+crt-geom; PlayStation a steady 60 only without the frame; PSP 40–60 whatever
+the setting; threads and WebGL 2 no help). The decisions it led to were
+built in 7.9 and 7.10. Details:
+[decisions.md](decisions.md#phase-78--latency-and-performance-2026-11-29--2026-12-04).
 
-- [x] **7.8a A performance readout.** `player.showPerformance`: the game's
-  and the screen's frame rate, core, threads, the core's build (WebGL 2 or
-  legacy), shader and canvas in a corner of the game. Threads and build
-  are read when the game starts.
-- [x] **7.8b Threads.** `emulatorjs.threads` AUTO · ON · OFF per system and
-  game; ON is ignored for `pcsx_rearmed`, whose threaded build in 4.2.3
-  stops after four frames.
-- [x] **7.8c The measuring round** (maintainer, 2026-12-04, Chrome on a
-  Mac): Arcade (Final Fight) 60 everywhere; SNES (Super Mario World)
-  59.3–60.7 by default, about 60 without the shader or the frame; DS (New
-  Super Mario Bros., melonDS) 60 with crt-zfast, unsteady with crt-geom;
-  PlayStation (Tekken 3) 59.4–59.8, a steady 60 without the frame or in
-  the popup; PSP (Maverick Hunter X) 40–60 whatever the setting. Threads
-  and WebGL 2 made no difference; no sound faults anywhere.
-- [x] **7.8d Decisions** (maintainer, 2026-12-04): the player loses its
-  frames, shaders follow the console generation, PSP keeps no shader and
-  gets no further work (its core is the limit). Built in 7.9.
+### 7.9 A player without frames — done (2026-12-04, branch `phase-7.9`)
 
-### 7.9 A player without frames — in progress (branch `phase-7.9`)
+The game fills the window; the frames and everything built for them are
+gone; the popup has a pause menu of its own. Details:
+[decisions.md](decisions.md#phase-79--a-player-without-frames-2026-12-04).
 
-The frames made the game small (half the screen's height at most, too
-small from 1–2 m), cost frame rate (PlayStation: 59.4 → a steady 60
-without them) and were the most involved part of Lobby240p. Decided with
-the maintainer on 2026-12-04:
+### 7.10 Follow-ups to 7.9 — done (2026-12-04, branch `phase-7.10`)
 
-- **7.9a The player.** The game always fills the window, as large as its
-  aspect allows, on black; the pause menu sits over the game. One
-  fullscreen choice (on or off): `player.fullscreenOnLaunch` becomes
-  OFF · ON (`tv`, `game` and `true` read as ON). `player.frame`,
-  `player.consoleTv`, `player.arcadeScreen` and `player.layout` retire (a
-  leftover line is ignored without an issue). The DS shows melonDS's two
-  screens as they come; a vertical arcade game stands narrow in the
-  middle.
-- **7.9b The frames go.** The console frame pack (install, verification,
-  `/api/frames`, `runtime/frames/`), the CRT TV and cabinet pictures, the
-  DS core note (7.6c) and `tools/frame-measure.js` are removed (option b:
-  no unused feature waits in SETTINGS). Nothing is deleted from the
-  user's disk: an installed `runtime/frames/` can be deleted by hand.
-  Frames in the launcher's video preview are a later design discussion.
-- **7.9c A pause menu in the popup.** The popup player had none, so a
-  gamepad alone could not leave it: Select+Start and a held Escape open
-  RESUME · SAVE & EXIT · EXIT there too (EXIT closes the window).
-- **7.9d Shaders by generation.** System lines: crt-zfast for the 16-bit
-  consoles, arcade and the 32/64-bit ones (SNES, Mega Drive, Sega CD, 32X,
-  Neo Geo, arcade, PlayStation, N64, Saturn), as for the handhelds; the
-  8-bit ones and older keep the global crt-geom; PSP keeps none. An
-  existing settings file gets them with RESET ALL SETTINGS (the maintainer
-  is reminded at the next live test).
+The light crt-zfast as the default shader (crt-geom for the 8-bit
+consoles), no white frame around the list, logos for Most Played and
+Forgotten. Details:
+[decisions.md](decisions.md#phase-710--follow-ups-to-79-2026-12-04).
 
-
-### 7.10 Follow-ups to 7.9 — in progress (branch `phase-7.10`, on `phase-7.9`)
-
-From the maintainer's live test of 7.9 (2026-12-04; PlayStation works:
-Tekken 3 played):
-
-- **7.10a Shaders, the safe way round.** The global default becomes
-  crt-zfast, so a system added later (or one Lobby240p does not know)
-  starts light; the 8-bit consoles and older get crt-geom as system lines
-  (NES, Famicom Disk System, Master System, Atari 2600/5200/7800,
-  ColecoVision, PC Engine), PSP keeps none, and the handheld lines go (the
-  global value covers them). "None" as the default was declined: the CRT
-  look is Lobby240p's character.
-- **7.10b No white frame around the list.** The list's own focus outline
-  goes; the selected row's outline still shows where the focus is.
-- **7.10c Logos for Most Played and Forgotten** in the design of the other
-  collection logos, shown to the maintainer before they are kept.
-
-Declined (maintainer, 2026-12-04): starting the preview video at once (it
-would load a video at every step of a fast scroll) and a shorter wait; the
-preview keeps 7.7b's behaviour.
-
-**Next, in this order (maintainer, 2026-11-14):** the clone Pro Controller
-(a pad test log first); the frame strategy (bezels, the arcade cabinet, handhelds) and
-faster moves in large grids; documenting the macOS Share button.
+**Next, in this order (maintainer, 2026-11-14; the frame strategy was
+settled by 7.9):** the clone Pro Controller (a pad test log first); faster
+moves in large grids; documenting the macOS Share button; later, frames in
+the launcher's video preview (a design discussion).
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player.md](player.md),

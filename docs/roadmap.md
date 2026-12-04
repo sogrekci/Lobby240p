@@ -171,25 +171,26 @@ version or core, status colours, install progress bars and brighter shader
 previews. The plan and what was built are in
 [decisions.md](decisions.md#phase-77--small-usability-fixes-2026-11-29).
 
-### 7.8 Latency and performance — in progress (branch `phase-7.8`)
+### 7.8 Latency and performance — 7.8a–c done, 7.8d under discussion (branch `phase-7.8`)
 
-Measure first, then decide (plan approved 2026-11-29). EmulatorJS 4.2.3
-has a threaded build (`-thread`) of every core, melonDS and DeSmuME
-included (gam.onl's `melonds_threaded` is the same idea); Lobby240p turns
-threads on only for PSP. Shader, frame and popup can already be switched
-off to compare; what is missing is a number.
+Measure first, then decide (plan approved 2026-11-29).
 
-- **7.8a A performance readout.** `player.showPerformance` (SETTINGS →
-  PLAYER, off by default): the game's own frame rate (the core's frames a
-  second), the screen's, the core, threads, shader and canvas size in a
-  corner of the game.
-- **7.8b Threads.** `emulatorjs.threads` AUTO (only where the core needs
-  it, as today) · ON · OFF, per system and game. A choice in EmulatorJS's
-  own menu still wins.
-- **7.8c The measuring round (maintainer).** A few games (DS, PSP, SNES,
-  arcade) as they are, without shader, without frame, in the popup and
-  with threads; a table in the checklist page.
-- **7.8d Decisions** on defaults from the numbers, approved separately.
+- [x] **7.8a A performance readout.** `player.showPerformance`: the game's
+  and the screen's frame rate, core, threads, the core's build (WebGL 2 or
+  legacy), shader and canvas in a corner of the game. Threads and build
+  are read when the game starts.
+- [x] **7.8b Threads.** `emulatorjs.threads` AUTO · ON · OFF per system and
+  game; ON is ignored for `pcsx_rearmed`, whose threaded build in 4.2.3
+  stops after four frames.
+- [x] **7.8c The measuring round** (maintainer, 2026-12-04, Chrome on a
+  Mac): Arcade (Final Fight) 60 everywhere; SNES (Super Mario World)
+  59.3–60.7 by default, about 60 without the shader or the frame; DS (New
+  Super Mario Bros., melonDS) 60 with crt-zfast, unsteady with crt-geom;
+  PlayStation (Tekken 3) 59.4–59.8, a steady 60 without the frame or in
+  the popup; PSP (Maverick Hunter X) 40–60 whatever the setting. Threads
+  and WebGL 2 made no difference; no sound faults anywhere.
+- [ ] **7.8d Decisions** (under discussion): a player without frames,
+  default shaders by console generation; PSP keeps no shader.
 
 **Next, in this order (maintainer, 2026-11-14):** the clone Pro Controller
 (a pad test log first); the frame strategy (bezels, the arcade cabinet, handhelds) and

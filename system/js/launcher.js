@@ -70,9 +70,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   // Presentation settings (settingsSchema.js, player.*).
   const setting = (key) => effectiveSetting(key, systemId, game.romPath);
   const inline = setting('player.mode') !== 'popup';
-  // OFF, TV + GAME (the frame too) or GAME ONLY.
-  const fullscreenSetting = setting('player.fullscreenOnLaunch');
-  const fullscreen = fullscreenSetting === true ? 'tv' : ['tv', 'game'].includes(fullscreenSetting) ? fullscreenSetting : 'off';
+  const fullscreen = setting('player.fullscreenOnLaunch') === 'on' ? 'on' : 'off';
   params.set('host', inline ? 'inline' : 'popup');
   params.set('shader', String(setting('player.shader') || 'none'));
   params.set('volume', String(setting('player.volume') ?? 50));
@@ -85,13 +83,6 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   if (setting('player.showPerformance') === true) params.set('perf', '1');
   if (fullscreen !== 'off' && !inline) params.set('fullscreen', '1');
 
-  // A console frame may need the core to draw the game to match its picture
-  // (the DS screens with the hinge gap between them).
-  const consoleFrame = inline && !demo && setting('player.frame') === 'console' ? installedConsoleFrame(systemId, game.romPath) : null;
-  for (const [key, value] of Object.entries(consoleFrame?.frame.coreOptions || {})) {
-    params.append('coreopt', `${key}=${value}`);
-  }
-
   if (inline) {
     hideStatus('popup');
     clearPlayerPoll();
@@ -101,9 +92,6 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     openInlinePlayer(`player.html?${params.toString()}`, {
       systemId,
       romPath: game.romPath,
-      layout: setting('player.layout'),
-      frame: setting('player.frame'),
-      arcadeScreen: setting('player.arcadeScreen'),
       fullscreen,
     });
     return;

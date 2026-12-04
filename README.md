@@ -4,7 +4,7 @@ Lobby240p is a local-first retro game library and launcher with a deliberately
 chunky pixel/CRT personality. It reads a personal game archive directly from
 the filesystem, presents EmulationStation-style metadata and media, and plays
 games with [EmulatorJS](https://emulatorjs.org/) right inside the launcher,
-framed by the console and a CRT TV.
+as large as the window allows.
 
 It is a small, single-user application: plain HTML, CSS and JavaScript; one
 zero-dependency Node.js server; no database; no build step; no account; and no
@@ -38,9 +38,7 @@ This README is the user guide. How Lobby240p is built, and why, is in the
   plain-video fallback if WebGL is unavailable.
 - Detects mapped BIOS files, distinguishes required and optional firmware, and
   never passes a missing BIOS URL to EmulatorJS.
-- Plays games inside the launcher page, in place of the game panel or as a
-  full-window scene, framed by the system's console in front of a TV (optional
-  picture download), a CRT TV or an arcade cabinet (see
+- Plays games inside the launcher page, filling the window (see
   [Playing](#playing)); a separate popup window remains an option.
 - Gives every launch a deterministic numeric `EJS_gameID` based on the resolved
   core and raw ROM path, keeping EmulatorJS saves/states/cache separated with
@@ -118,15 +116,14 @@ a gamepad):
   `OFF · GLOBAL`); choosing that first value again removes your setting;
 - **THIS GAME** — only the selected game, for the settings that support it.
 
-The settings are grouped in sections on the left: PREVIEWS, PLAYER, FRAMES,
+The settings are grouped in sections on the left: PREVIEWS, PLAYER,
 SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA, STATISTICS,
 LIBRARY HEALTH and RESET (PageUp/PageDown, or L1/R1). Up/Down select a row, Left/Right or
 Enter change it; with the mouse, click ◀ or ▶. The panel on the right
 explains the selected setting, says where its value comes from, and shows
-a picture of frames and shaders. Changes are saved immediately; Escape (or
+a picture of the shaders. Changes are saved immediately; Escape (or
 M, B, Start) closes SETTINGS. The install rows for EmulatorJS runtimes and
-console frames and the library-data export/import rows are in their
-sections.
+the library-data export/import rows are in their sections.
 
 Settings are saved in `settings/lobby240p.conf`, a Batocera-style text file
 you can also edit by hand while Lobby240p is not running:
@@ -188,8 +185,8 @@ files are only read and hashed.
 
 Lobby240p never writes to `games/`. It writes only to three folders beside it:
 `settings/` (settings and library data), `saves/` (save states and exported
-save files) and `runtime/` (downloaded EmulatorJS runtimes, console frame
-pictures and the [demo library](#demo-library)). Each write is
+save files) and `runtime/` (downloaded EmulatorJS runtimes and the
+[demo library](#demo-library)). Each write is
 atomic, so an interrupted save keeps the previous file. Deleting `settings/`
 resets Lobby240p to its defaults.
 
@@ -268,7 +265,7 @@ Lobby240p/                    # this folder may have any name
 │               └── Game.bin
 ├── settings/                 # written by Lobby240p: settings + library data
 ├── saves/                    # written by Lobby240p: save states and exported save files
-├── runtime/                  # written by Lobby240p: EmulatorJS runtimes, console frame pictures, the demo
+├── runtime/                  # written by Lobby240p: EmulatorJS runtimes, the demo
 └── system/                   # Lobby240p application; do not put ROMs here
 ```
 
@@ -439,12 +436,8 @@ lines in `settings/lobby240p.conf`) control how:
 | Setting | Values | Scope |
 | --- | --- | --- |
 | `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
-| `player.layout` | `scene` (the whole window becomes a dark room or arcade hall, default) · `panel` (replaces the game panel) | global, system |
-| `player.frame` | `console` (console + TV, default) · `crt-tv` · `arcade` · `none` | global, system, game |
-| `player.arcadeScreen` | `auto` (default) · `horizontal` · `vertical`: the arcade cabinet's monitor | global, system, game |
-| `player.consoleTv` | `nes` (the NES television for every system, default) · `mastersystem` · `own` (each system's own) | global, system |
 | `player.shader` | `crt-geom.glslp` (default; the handhelds get `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
-| `player.fullscreenOnLaunch` | `off` (default) · `tv` (TV + GAME, with the frame) · `game` (GAME ONLY) | global, system |
+| `player.fullscreenOnLaunch` | `off` (default) · `on` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
 | `player.showPerformance` | `false` (default) · `true`: the game's and the screen's frame rate, the core, threads and shader in a corner of the game | global |
 | `player.autosaveOnExit` | `false` (default) · `true` (leaving saves the autosave slot) | global, system |
@@ -452,70 +445,30 @@ lines in `settings/lobby240p.conf`) control how:
 
 To pause or leave a game: hold **Escape** for 0.8 seconds, press
 **Select+Start** together on a standard gamepad, or move the mouse
-and click **✕** in the corner. The pause menu appears on the TV screen, with
+and click **✕** in the corner. The pause menu appears over the game, with
 the game paused: **RESUME**, **SAVE & EXIT** (stores a save state first),
-**EXIT**, and **TV + GAME** or **GAME ONLY** to switch to fullscreen with or
-without the frame. Arrow keys or the D-pad choose, Enter/A confirms,
+**EXIT**, and **FULLSCREEN**. Up/Down or the D-pad choose, Enter/A confirms,
 Escape/B resumes; a line under the menu explains each item. With
 `player.autosaveOnExit` EXIT updates the game's autosave slot instead of
 losing progress, so the menu has no separate SAVE & EXIT then. Exiting stops the emulator and returns to the launcher.
-The **⛶** and **GAME** buttons in the corner switch fullscreen too.
-**Fullscreen on launch** starts a game as TV + GAME (with the frame) or
-GAME ONLY; it works when PLAY is pressed with a mouse or keyboard
-(browsers refuse fullscreen for a gamepad press, so the player then fills
-the window instead).
+The **⛶** button in the corner switches fullscreen too.
+**Fullscreen on launch** starts a game fullscreen; it works when PLAY is
+pressed with a mouse or keyboard (browsers refuse fullscreen for a gamepad
+press, so the game then fills the window instead).
+
+The game always fills the window, as large as its shape allows, on black:
+a 4:3 game has black bars at its sides, a game made for an upright arcade
+monitor stands narrow in the middle, and the Nintendo DS shows its two
+screens one above the other. (Until Phase 7.9 the game sat in a picture
+of its console and a TV, a CRT TV or an arcade cabinet; those frames made
+it small and cost speed, so they went. A `runtime/frames/` folder left
+from an earlier install can be deleted.)
 
 In Safari the game may wait on a **PRESS START** screen: the browser only
 starts sound after a click or key press inside the game, so click it or press
 Enter once. A gamepad cannot do this (browsers do not count a gamepad press
 for sound, and the game waits for its sound): pressing A or Start there
 shows a reminder, and Select+Start still opens the pause menu.
-
-### Console frames
-
-`console` draws a photo of the system's console, pads and a TV around the
-game, with the TV enlarged behind the console. By default every system shows the same television, the one from the NES
-picture (`player.consoleTv`), so the screen is the same size everywhere and no
-brand names are on show; the console and its pads always come from the
-system's own picture. `own` gives each system the television it was
-photographed with.
-
-The pictures are not part of Lobby240p: **INSTALL CONSOLE FRAMES** in SETTINGS
-downloads them, and makes CONSOLE + TV the frame when another one was set
-globally (a system's or game's own choice stays). It downloads them (about 55 MB, checked against pinned SHA-256 checksums) into
-`runtime/frames/`. They are Ckau's ckau-book theme art under
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) —
-non-commercial use only (see [`docs/legal/third-party-notices.md`](docs/legal/third-party-notices.md)). Systems with a
-picture: NES, Famicom, Famicom Disk System, SNES, Super Famicom, Nintendo 64,
-Mega Drive, Genesis, 32X, Master System, Mega-CD, Saturn, PlayStation, 3DO,
-PC Engine, PC-FX, Atari 2600, 5200 and 7800, plus the handhelds Game Boy,
-Game Boy Color, Game Boy Advance, Game Gear, Neo Geo Pocket, PSP, Lynx and
-Nintendo DS.
-A handheld is its own frame: the device is drawn at the size it was
-photographed, with the game on its screen, so `player.consoleTv` does not
-apply to it. On the DS both screens are used: Lobby240p asks the melonDS core
-to draw them with a gap as tall as the hinge in the picture
-(`melonds_screen_gap`, only as a default — a value saved in EmulatorJS's own
-menu wins) and draws the hinge over that gap; click the lower screen to touch
-it. Arcade systems (arcade, fbneo, mame) use the arcade cabinet; other systems
-without a picture, and every console until the pictures are installed, use
-the CRT TV. Library Health lists which systems have a console frame.
-
-When the pictures are installed, pressing INSTALL CONSOLE FRAMES again checks
-every picture's SHA-256 and downloads a damaged one again, Library Health
-reports the check, and **REMOVE CONSOLE FRAMES** (a second Enter confirms)
-deletes them.
-
-### Arcade cabinet
-
-The arcade cabinet has a horizontal and a vertical monitor. With
-`player.arcadeScreen=auto` (the default) the game starts on the horizontal
-one and moves to the vertical one when the core's picture is taller than
-wide (games made for an upright monitor); set a game to `horizontal` or
-`vertical` in SETTINGS → THIS GAME if AUTO picks the wrong one. The cabinet
-pictures (`system/img/frames/arcade-*.jpg`) and the CRT TV
-(`system/img/frames/crt-tv.jpg`) were made for Lobby240p with an AI image
-generator. Their edges fade into the background.
 
 ## Controls
 
@@ -677,8 +630,7 @@ Mega Drive, arcade, N64 …). **SETTINGS → EMULATORJS CORE**, for a system
 or a game, chooses one; DEFAULT is the version's own choice, and the
 setting's panel lists what the version offers. A core the chosen version
 does not have shows a badge such as **NO DESMUME IN EMULATORJS 4.2.1**. A
-core chosen in EmulatorJS's own menu for a game still wins. The DS console
-frame lines up with melonDS: with another DS core the CRT TV is used.
+core chosen in EmulatorJS's own menu for a game still wins.
 
 To use a version Lobby240p cannot download (for example `4.3.0-pre` or a
 custom build), download that release from the
@@ -810,8 +762,8 @@ preview videos.
   random picture and video for each. A system with games of your own hides
   its demo, and LIBRARY HEALTH suggests removing the demo once you have
   games. Favorites, history, collections and STATISTICS work in the demo.
-- **PLAY** opens the player with its frame as for any game, but the TV
-  shows the game's preview video with the CRT effect and a DEMO label
+- **PLAY** opens the player as for any game, but it shows the game's
+  preview video with the CRT effect and a DEMO label
   (without a video, an INSERT CARTRIDGE test screen). The pause menu and
   EXIT work as usual; there is nothing to save.
 - Nothing is downloaded and nothing is written to `games/`: the demo is
@@ -898,8 +850,7 @@ node --test tests/*.test.js
 Original Lobby240p code and public project documentation are available under
 the root [MIT License](LICENSE). This is a mixed-license distribution:
 third-party system logos/metadata (Canvas-ES / Art Book Next, CC BY-NC-SA),
-ScreenScraper-obtained demo media, the downloadable console frames (ckau-book,
-CC BY-NC-SA 4.0), EmulatorJS, CRTFilterWebGL and Press Start 2P remain subject
+ScreenScraper-obtained demo media, EmulatorJS, CRTFilterWebGL and Press Start 2P remain subject
 to their own
 upstream notices or distribution terms. The MIT license does not relicense
 those materials, and their non-commercial/share-alike terms do not

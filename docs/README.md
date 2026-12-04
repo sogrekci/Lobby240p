@@ -28,7 +28,7 @@ the document is a bug.
 | [library.md](library.md) | Library discovery: system folders and IDs, gamelists, the fallback scan and ROM policy, media, game identity, library state (Favorites, history), collection cards, Library Health. |
 | [launcher.md](launcher.md) | The browser application: the ordered launcher scripts, shared state and generations, screens, input (keyboard, gamepad, mouse), the help bar, the splash screen, the preview CRT effect. |
 | [settings.md](settings.md) | The settings file format, the schema, levels and resolution, system defaults, the SETTINGS screen (sections, levels, previews, Library Health), reset, and how to add a setting. |
-| [player-and-frames.md](player-and-frames.md) | The in-page player: layouts, fullscreen, exit and pause, and the frames: console + TV pictures in layers, handhelds, the Nintendo DS, the arcade cabinet, the CRT TV. |
+| [player.md](player.md) | The player: the page that runs EmulatorJS and its parameters, the window-filling in-page player and the popup, controls, the pause menu, fullscreen, the performance readout, playlists. |
 | [saves.md](saves.md) | Save states and save files: storage layout, API, the in-game hooks, CONTINUE and the SAVES list. |
 | [bios.md](bios.md) | BIOS verification: the manifest, the ZIP reader, the checks, the Library Health report and the badge. |
 | [emulatorjs.md](emulatorjs.md) | EmulatorJS: the pinned version, CDN / local / offline loading, runtime manifests and installs, the adapter to EmulatorJS internals, and the checklist for adopting a new version. |

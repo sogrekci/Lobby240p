@@ -60,7 +60,6 @@ async function init() {
   const runtimeReady = loadRuntimeInfo();
   const collectionsReady = loadCustomCollections();
   const demoReady = loadDemoStatus();
-  loadFrameInfo();
 
   try {
     const response = await fetch('/api/systems');

@@ -91,8 +91,6 @@ const state = {
     coreTables: {},
     job: null, // current install job (GET /api/runtime/install)
   },
-  // Frame manifest + client copy of GET /api/frames (see frameState.js).
-  frames: { loaded: false, manifest: null, pack: null, installed: [], complete: false, totalBytes: 0, job: null },
 };
 
 const el = {
@@ -131,12 +129,10 @@ const el = {
   main: document.querySelector('.es-main'),
   screen: document.getElementById('es-screen'),
   player: document.getElementById('es-player'),
-  playerFrame: document.getElementById('es-player-frame'),
   playerScreen: document.getElementById('es-player-screen'),
   playerHint: document.getElementById('es-player-hint'),
   playerFullscreen: document.getElementById('es-player-fullscreen'),
   playerExit: document.getElementById('es-player-exit'),
-  playerGameFullscreen: document.getElementById('es-player-game-fullscreen'),
   playerDialog: document.getElementById('es-player-dialog'),
   playerDialogTitle: document.getElementById('es-player-dialog-title'),
   playerDialogText: document.getElementById('es-player-dialog-text'),
@@ -145,8 +141,6 @@ const el = {
   playerDialogResume: document.getElementById('es-player-dialog-resume'),
   playerDialogGame: document.getElementById('es-player-dialog-game'),
   playerDialogFullscreen: document.getElementById('es-player-dialog-fullscreen'),
-  playerDialogTv: document.getElementById('es-player-dialog-tv'),
-  playerDialogGameOnly: document.getElementById('es-player-dialog-game-only'),
   playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };
 
@@ -234,7 +228,7 @@ function systemFolderUrl(system) {
 // it is the card; on a collection card each game brings its own (stamped when
 // its system's games load, see libraryData.js), and without a game there is
 // none. The card still owns the async generation; everything about the game
-// itself (core, BIOS, runtime, settings, saves, Favorite, frame, preview)
+// itself (core, BIOS, runtime, settings, saves, Favorite, preview)
 // follows this.
 function activeGameSystemId(game = state.activeGame) {
   if (game?.systemId) return game.systemId;

@@ -1,15 +1,12 @@
-// In-page player host. Runs player.html in a same-origin iframe inside the
-// launcher: in place of the game panel (layout "panel") or filling the window
-// (layout "scene"), inside a console + TV picture (when installed, see
-// frameState.js), a CRT TV, an arcade cabinet or no frame. The arcade
-// cabinet has a horizontal and a vertical monitor (player.arcadeScreen); AUTO
-// picks one from the aspect ratio of the picture the core outputs.
+// In-page player host. Runs player.html in a same-origin iframe that fills
+// the window on black; EmulatorJS scales the game inside it to the largest
+// size its aspect allows (Phase 7.9a: the console, TV and cabinet frames are
+// gone, they made the game small and cost frame rate).
 //
 // The pause menu: the ✕ button (shown on mouse movement), holding Escape for
 // EXIT_HOLD_MS (0.8 s since Phase 7.7a), or pressing Select+Start together on a standard gamepad (no
 // hold since Phase 7.5d: games rarely use the pair) opens it
-// (RESUME · SAVE & EXIT · EXIT · fullscreen with or without the frame; a game
-// paused in GAME ONLY goes back to it on RESUME);
+// (RESUME · SAVE & EXIT · EXIT · FULLSCREEN, which the menu stays inside);
 // exiting removes the iframe, which tears EmulatorJS down, and resumes the
 // launcher. Because the iframe is same-origin, the host listens to keys
 // inside it; the game still receives every key except while the menu is
@@ -21,10 +18,6 @@ const PLAYER_HINT_MS = 4000;
 const MIN_COUNTED_PLAY_MS = 3000;
 const GAMEPAD_SELECT = 8;
 const GAMEPAD_START = 9;
-// AUTO arcade monitor: how long and how often the core's aspect is checked
-// after the game starts (some cores report it after the first frames).
-const ARCADE_SCREEN_CHECK_MS = 250;
-const ARCADE_SCREEN_CHECKS = 20;
 
 const playerSession = {
   active: false,
@@ -41,22 +34,16 @@ const playerSession = {
   dialogOpen: false,
   dialogMode: null,
   dialogRow: 0,
-  dialogColumn: 0,
   name: '',
   controlsTimer: null,
   hintTimer: null,
-  arcadeScreenTimer: null,
-  arcadeScreenChecks: 0,
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
 window.LobbyPlayerHost = Object.freeze({
   onPlayerEvent(event) {
     if (!playerSession.active) return;
-    if (event === 'started' && !playerSession.startedAt) {
-      playerSession.startedAt = Date.now();
-      if (el.player.dataset.frame === 'arcade' && el.player.dataset.screen === 'auto') checkArcadeScreen();
-    }
+    if (event === 'started' && !playerSession.startedAt) playerSession.startedAt = Date.now();
     if (event === 'started' || event === 'press-start') focusPlayerFrame();
   },
 });
@@ -86,7 +73,7 @@ function playerEmulatorAdapter() {
   return adapter?.capabilities?.().state ? adapter : null;
 }
 
-// A demo game's player (player.js, Phase 7.4c): pause, resume, videoAspect.
+// A demo game's player (player.js, Phase 7.4c): pause, resume.
 function playerDemo() {
   try {
     return playerSession.iframe?.contentWindow?.LobbyDemoPlayer || null;
@@ -100,29 +87,6 @@ function playerPauseTarget() {
   return playerEmulatorAdapter() || playerDemo();
 }
 
-// The core's output aspect ratio (emulatorAdapter.js), or the demo video's; null.
-function playerVideoAspect() {
-  try {
-    const demo = playerDemo();
-    if (demo) return demo.videoAspect();
-    return playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter?.videoAspect?.() ?? null;
-  } catch (error) {
-    return null;
-  }
-}
-
-// AUTO arcade monitor: the vertical one for a picture taller than wide. The
-// horizontal monitor shows until the core reports its aspect.
-function checkArcadeScreen() {
-  clearTimeout(playerSession.arcadeScreenTimer);
-  if (!playerSession.active || el.player.dataset.screen !== 'auto') return;
-  const aspect = playerVideoAspect();
-  if (aspect !== null) el.player.dataset.orientation = aspect < 1 ? 'vertical' : 'horizontal';
-  if (++playerSession.arcadeScreenChecks < ARCADE_SCREEN_CHECKS) {
-    playerSession.arcadeScreenTimer = setTimeout(checkArcadeScreen, ARCADE_SCREEN_CHECK_MS);
-  }
-}
-
 function showPlayerControls() {
   if (!playerSession.active) return;
   el.player.classList.add('show-controls');
@@ -130,70 +94,9 @@ function showPlayerControls() {
   playerSession.controlsTimer = setTimeout(() => el.player.classList.remove('show-controls'), PLAYER_CONTROLS_MS);
 }
 
-// CONSOLE + TV: the installed picture drawn as layers (consoleFrames.js)
-// behind and in front of the screen. Boxes are placed as percentages of the
-// layered canvas, whose ratio becomes the frame's.
-function applyConsoleFrame({ frame, url, tvFrame, tvUrl }) {
-  const [imageWidth, imageHeight] = state.frames.manifest.imageSize;
-  const { canvas, screen, layers } = LobbyConsoleFrames.layout(frame, { tvFrame });
-  const [kx, ky, kw, kh] = canvas;
-  const percent = (value) => `${Math.round(value * 1e6) / 1e4}%`;
-  const place = (node, [x, y, w, h]) => Object.assign(node.style, {
-    left: percent((x - kx) / kw), top: percent((y - ky) / kh), width: percent(w / kw), height: percent(h / kh),
-  });
-  el.playerFrame.style.setProperty('--frame-ratio', String(kw / kh));
-  for (const layer of layers) {
-    const [sx, sy, sw, sh] = layer.src;
-    const node = document.createElement('div');
-    node.className = `es-frame-layer es-frame-layer-${layer.kind}`;
-    place(node, layer.dest);
-    Object.assign(node.style, {
-      backgroundImage: `url("${layer.image === 'tv' ? tvUrl : url}")`,
-      backgroundSize: `${percent(imageWidth / sw)} ${percent(imageHeight / sh)}`,
-      backgroundPosition: `${percent(sx / (imageWidth - sw))} ${percent(sy / (imageHeight - sh))}`,
-    });
-    if (layer.mirror) node.style.transform = 'scaleX(-1)';
-    if (layer.mask) node.style.maskImage = node.style.webkitMaskImage = layer.mask;
-    el.playerFrame.appendChild(node);
-  }
-  place(el.playerScreen, screen);
-}
-
-function clearConsoleFrame() {
-  for (const node of [...el.playerFrame.children]) {
-    if (node !== el.playerScreen) node.remove();
-  }
-  el.playerFrame.style.removeProperty?.('--frame-ratio');
-  Object.assign(el.playerScreen.style, { left: '', top: '', width: '', height: '' });
-}
-
-function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'console', arcadeScreen = 'auto', fullscreen = 'off' }) {
+function openInlinePlayer(url, { systemId, romPath, fullscreen = 'off' }) {
   if (playerSession.active) closeInlinePlayer();
-
-  clearConsoleFrame();
-  el.player.dataset.layout = layout === 'panel' ? 'panel' : 'scene';
-  const consoleFrame = frame === 'console' ? installedConsoleFrame(systemId, romPath) : null;
-  if (consoleFrame) {
-    el.player.dataset.frame = 'console';
-    applyConsoleFrame(consoleFrame);
-  } else if (frame === 'console') {
-    // No console picture: the arcade cabinet or the CRT TV.
-    el.player.dataset.frame = consoleFallbackFrame(systemId);
-  } else {
-    el.player.dataset.frame = ['crt-tv', 'arcade', 'none'].includes(frame) ? frame : 'crt-tv';
-  }
-  // The arcade monitor: fixed, or chosen once the game runs.
-  const screen = ['horizontal', 'vertical'].includes(arcadeScreen) ? arcadeScreen : 'auto';
-  el.player.dataset.screen = screen;
-  el.player.dataset.orientation = screen === 'vertical' ? 'vertical' : 'horizontal';
-  playerSession.arcadeScreenChecks = 0;
-  clearTimeout(playerSession.arcadeScreenTimer);
-  if (el.player.dataset.frame === 'arcade' && screen === 'auto' && typeof Image === 'function') {
-    // Loaded ahead so switching to the vertical monitor does not flash.
-    new Image().src = 'img/frames/arcade-vertical.jpg';
-  }
   el.main.classList.add('is-playing');
-  el.main.classList.toggle('is-scene', el.player.dataset.layout === 'scene');
 
   const iframe = document.createElement('iframe');
   iframe.title = 'Game';
@@ -215,16 +118,13 @@ function openInlinePlayer(url, { systemId, romPath, layout = 'scene', frame = 'c
     padPreviousDirections: {},
     dialogOpen: false,
     dialogMode: null,
-    resumeGameOnly: false,
   });
 
-  // The Fullscreen API works when PLAY was a click or key press; a
-  // gamepad-triggered launch falls back to filling the window. TV + GAME
-  // takes the frame along, GAME ONLY the game alone.
-  if (fullscreen === 'game') enterGameFullscreen();
-  else if (fullscreen === 'tv' || fullscreen === true) enterPlayerFullscreen();
+  // The Fullscreen API works when PLAY was a click or key press; after a
+  // gamepad press the player stays as it is, filling the window.
+  if (fullscreen === 'on' || fullscreen === true) enterPlayerFullscreen();
 
-  // The help bar lists the exit keys already; the in-frame hint is for users
+  // The help bar lists the exit keys already; the on-screen hint is for users
   // who turned it off.
   el.playerHint.classList.toggle('visible', !helpBarEnabled());
   clearTimeout(playerSession.hintTimer);
@@ -334,10 +234,8 @@ function pollPlayerPad(now) {
   if (playerSession.dialogOpen) {
     // A combo still held when the dialog closes must not reopen it.
     playerSession.padHoldSince = pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START] ? Infinity : null;
-    if (turned('up')) movePlayerDialogSelection(-1, 'vertical');
-    if (turned('down')) movePlayerDialogSelection(1, 'vertical');
-    if (turned('left')) movePlayerDialogSelection(-1, 'horizontal');
-    if (turned('right')) movePlayerDialogSelection(1, 'horizontal');
+    if (turned('up')) movePlayerDialogSelection(-1);
+    if (turned('down')) movePlayerDialogSelection(1);
     if (edge(0)) activatePlayerDialogSelection();
     if (edge(1)) closePlayerDialog();
     return;
@@ -357,10 +255,9 @@ function pollPlayerPad(now) {
 // ---------- pause menu ----------
 
 // Opened by holding Esc, pressing Select+Start, or with ✕. The game is paused
-// beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT, then the
-// fullscreen pair TV + GAME · GAME ONLY), 'saving' (no items) and 'failed'
-// (EXIT without saving · RESUME). ↑↓ walk the rows, ←→ switch within the
-// pair; a line under the menu explains the selected item.
+// beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT · FULLSCREEN),
+// 'saving' (no items) and 'failed' (EXIT without saving · RESUME). ↑↓ walk
+// the items; a line under the menu explains the selected one.
 
 function playerSetting(key) {
   return effectiveSetting(key, playerSession.systemId, playerSession.romPath);
@@ -385,7 +282,7 @@ function pauseMenuRows() {
   const visible = (button) => !button.hidden;
   const rows = playerSession.dialogMode === 'failed'
     ? [[el.playerDialogExit], [el.playerDialogResume]]
-    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogTv, el.playerDialogGameOnly]];
+    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen]];
   return rows.map((row) => row.filter(visible)).filter((row) => row.length > 0);
 }
 
@@ -399,26 +296,11 @@ function pauseMenuHelp(button) {
     case el.playerDialogExit: return autosaveOnExit()
       ? 'Return to the library. The autosave is updated first.'
       : 'Return to the library. Progress since the last save is lost; the game\'s own save file is kept.';
-    case el.playerDialogTv: return isPlayerFullscreen()
-      ? 'Leave fullscreen.'
-      : 'Fullscreen with the frame: the whole screen shows the TV or cabinet and the game, as you see them now.';
-    case el.playerDialogGameOnly: return 'Fullscreen, game only: the whole screen shows the game alone, without the frame. Choose again to go back.';
+    case el.playerDialogFullscreen: return isPlayerFullscreen()
+      ? 'Leave fullscreen: the game fills the window.'
+      : 'Fullscreen: the game fills the whole screen.';
     default: return '';
   }
-}
-
-// Centres the menu on the frame's screen, or on the whole player when that
-// screen is too small to hold it.
-function placePauseMenu() {
-  const player = el.player.getBoundingClientRect?.();
-  const screen = el.playerScreen.getBoundingClientRect?.();
-  const fits = player && screen && screen.width >= 300 && screen.height >= 300;
-  Object.assign(el.playerDialog.style, fits ? {
-    left: `${screen.left - player.left}px`,
-    top: `${screen.top - player.top}px`,
-    width: `${screen.width}px`,
-    height: `${screen.height}px`,
-  } : { left: '', top: '', width: '', height: '' });
 }
 
 function showPlayerDialog(mode) {
@@ -433,23 +315,19 @@ function showPlayerDialog(mode) {
   el.playerDialogSave.hidden = mode !== 'menu' || !playerSaves() || autosaveOnExit();
   el.playerDialogExit.hidden = mode === 'saving';
   el.playerDialogFullscreen.hidden = mode !== 'menu';
+  el.playerDialogFullscreen.textContent = isPlayerFullscreen() ? 'LEAVE FULLSCREEN' : 'FULLSCREEN';
   if (!playerSession.dialogOpen) {
     playerSession.dialogOpen = true;
     // The game stands still beneath the menu (when EmulatorJS allows it).
     if (mode === 'menu') playerPauseTarget()?.pause();
   }
-  placePauseMenu();
   el.playerDialog.classList.add('open');
   playerSession.dialogRow = 0;
-  playerSession.dialogColumn = 0;
   updatePlayerDialogSelection();
 }
 
 function requestPlayerExit() {
   if (!playerSession.active || playerSession.dialogOpen) return;
-  // A fullscreen game would hide the menu; RESUME brings it back.
-  playerSession.resumeGameOnly = isGameFullscreen();
-  exitGameFullscreen();
   showPlayerDialog('menu');
 }
 
@@ -483,46 +361,33 @@ function saveAndExit() {
   if (playerSession.dialogMode === 'menu') exitWithSave('manual');
 }
 
-// TV + GAME / GAME ONLY: closes the menu, then switches that fullscreen.
-function pauseMenuFullscreen(toggle) {
+// FULLSCREEN: closes the menu, then switches fullscreen.
+function pauseMenuFullscreen() {
   if (playerSession.dialogMode !== 'menu') return;
-  playerSession.resumeGameOnly = false;
   closePlayerDialog();
-  toggle();
+  togglePlayerFullscreen();
 }
 
 function updatePlayerDialogSelection() {
   const rows = pauseMenuRows();
   playerSession.dialogRow = Math.max(0, Math.min(playerSession.dialogRow, rows.length - 1));
-  const row = rows[playerSession.dialogRow] || [];
-  playerSession.dialogColumn = Math.max(0, Math.min(playerSession.dialogColumn, row.length - 1));
-  const selected = row[playerSession.dialogColumn] || null;
-  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogTv, el.playerDialogGameOnly]) {
+  const selected = rows[playerSession.dialogRow]?.[0] || null;
+  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen]) {
     button.classList.toggle('selected', button === selected);
   }
   el.playerDialogHelp.textContent = selected ? pauseMenuHelp(selected) : '';
 }
 
-// ↑↓ (axis 'vertical') walk every item in order, the fullscreen pair's two
-// included (Phase 7.7a); ←→ switch within the pair.
-function movePlayerDialogSelection(delta, axis = 'vertical') {
+// ↑↓ walk the items and wrap around; the menu is one column (Phase 7.9a).
+function movePlayerDialogSelection(delta) {
   const rows = pauseMenuRows();
   if (rows.length === 0) return;
-  if (axis === 'horizontal') {
-    const row = rows[playerSession.dialogRow];
-    if (row.length < 2) return;
-    playerSession.dialogColumn = (playerSession.dialogColumn + delta + row.length) % row.length;
-  } else {
-    const items = rows.flatMap((row, rowIndex) => row.map((button, column) => [rowIndex, column]));
-    const current = items.findIndex(([row, column]) => row === playerSession.dialogRow && column === playerSession.dialogColumn);
-    [playerSession.dialogRow, playerSession.dialogColumn] = items[(Math.max(0, current) + delta + items.length) % items.length];
-  }
+  playerSession.dialogRow = (playerSession.dialogRow + delta + rows.length) % rows.length;
   updatePlayerDialogSelection();
 }
 
 function activatePlayerDialogSelection() {
-  const row = pauseMenuRows()[playerSession.dialogRow] || [];
-  row[playerSession.dialogColumn]?.click();
+  pauseMenuRows()[playerSession.dialogRow]?.[0]?.click();
 }
 
 function closePlayerDialog() {
@@ -531,8 +396,6 @@ function closePlayerDialog() {
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
   playerPauseTarget()?.resume();
-  if (playerSession.resumeGameOnly) enterGameFullscreen();
-  playerSession.resumeGameOnly = false;
   focusPlayerFrame();
 }
 
@@ -544,10 +407,9 @@ function handlePlayerDialogKey(event) {
     event.stopPropagation?.();
     return;
   }
-  const vertical = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
-  const horizontal = { ArrowLeft: -1, ArrowRight: 1 };
-  if (event.key in vertical) movePlayerDialogSelection(vertical[event.key], 'vertical');
-  else if (event.key in horizontal) movePlayerDialogSelection(horizontal[event.key], 'horizontal');
+  const moves = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
+  if (event.key in moves) movePlayerDialogSelection(moves[event.key]);
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { /* one column: nothing to the side */ }
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
   else if (event.key === 'Escape') closePlayerDialog();
   else return;
@@ -557,76 +419,27 @@ function handlePlayerDialogKey(event) {
 
 // ---------- fullscreen ----------
 
-// Real fullscreen when possible. When another element is already fullscreen
-// (the start screen's GO FULLSCREEN makes the whole page fullscreen) Safari
-// refuses a nested request, and a gamepad press is no user activation; in
-// both cases the player fills the window instead, which looks the same.
+// The player already fills the window; fullscreen takes the whole screen.
+// It is the player element, so the pause menu and the corner buttons stay
+// inside it. A page already fullscreen (the start screen's GO FULLSCREEN)
+// counts; a gamepad press is no user activation, so the player then stays
+// as it is.
 function isPlayerFullscreen() {
-  return document.fullscreenElement === el.player || el.player.classList.contains('is-filled') || isGameFullscreen();
-}
-
-function setPlayerFilled(filled) {
-  el.player.classList.toggle('is-filled', filled);
-  el.main.classList.toggle('is-filled', filled);
+  return !!document.fullscreenElement;
 }
 
 function enterPlayerFullscreen() {
-  if (document.fullscreenElement || typeof el.player.requestFullscreen !== 'function') {
-    setPlayerFilled(true);
-    return;
-  }
-  Promise.resolve(el.player.requestFullscreen()).catch(() => {
-    if (playerSession.active) setPlayerFilled(true);
-  });
+  if (document.fullscreenElement || typeof el.player.requestFullscreen !== 'function') return;
+  Promise.resolve(el.player.requestFullscreen()).catch(() => {});
 }
 
 function exitPlayerFullscreen() {
-  setPlayerFilled(false);
-  if (document.fullscreenElement === el.player) document.exitFullscreen?.()?.catch?.(() => {});
+  if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
 }
 
 function togglePlayerFullscreen() {
-  exitGameFullscreen();
   if (isPlayerFullscreen()) exitPlayerFullscreen();
   else enterPlayerFullscreen();
-  focusPlayerFrame();
-}
-
-// The game alone, without the frame: the player's iframe goes fullscreen
-// (EmulatorJS scales itself), or fills the window where fullscreen is not
-// possible (page already fullscreen in Safari, gamepad press).
-function isGameFullscreen() {
-  return (!!playerSession.iframe && document.fullscreenElement === playerSession.iframe) ||
-    el.player.classList.contains('is-game-filled');
-}
-
-function setGameFilled(filled) {
-  el.player.classList.toggle('is-game-filled', filled);
-  el.main.classList.toggle('is-game-filled', filled);
-}
-
-function enterGameFullscreen() {
-  const iframe = playerSession.iframe;
-  if (!iframe) return;
-  if (document.fullscreenElement || typeof iframe.requestFullscreen !== 'function') {
-    setGameFilled(true);
-    return;
-  }
-  Promise.resolve(iframe.requestFullscreen()).catch(() => {
-    if (playerSession.active) setGameFilled(true);
-  });
-}
-
-function exitGameFullscreen() {
-  setGameFilled(false);
-  if (playerSession.iframe && document.fullscreenElement === playerSession.iframe) {
-    document.exitFullscreen?.()?.catch?.(() => {});
-  }
-}
-
-function toggleGameFullscreen() {
-  if (isGameFullscreen()) exitGameFullscreen();
-  else enterGameFullscreen();
   focusPlayerFrame();
 }
 
@@ -658,14 +471,11 @@ function closeInlinePlayer() {
   playerSession.iframe = null;
 
   el.playerScreen.replaceChildren();
-  clearConsoleFrame();
-  clearTimeout(playerSession.arcadeScreenTimer);
   el.playerDialog.classList.remove('open');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');
-  exitGameFullscreen();
-  exitPlayerFullscreen();
-  el.main.classList.remove('is-playing', 'is-scene');
+  if (document.fullscreenElement === el.player) exitPlayerFullscreen();
+  el.main.classList.remove('is-playing');
 
   recordPlayerSessionTime(startedAt, systemId, romPath);
   state.playerOpen = false;
@@ -675,14 +485,12 @@ function closeInlinePlayer() {
 
 el.playerExit.addEventListener('click', () => requestPlayerExit());
 el.playerFullscreen.addEventListener('click', togglePlayerFullscreen);
-el.playerGameFullscreen.addEventListener('click', toggleGameFullscreen);
 el.playerDialogSave.addEventListener('click', saveAndExit);
 el.playerDialogExit.addEventListener('click', confirmPlayerExit);
 el.playerDialogResume.addEventListener('click', () => closePlayerDialog());
-el.playerDialogTv.addEventListener('click', () => pauseMenuFullscreen(togglePlayerFullscreen));
-el.playerDialogGameOnly.addEventListener('click', () => pauseMenuFullscreen(toggleGameFullscreen));
+el.playerDialogFullscreen.addEventListener('click', pauseMenuFullscreen);
 el.player.addEventListener('mousemove', showPlayerControls);
 // Keys typed while focus is in the launcher document (e.g. after using the
-// frame buttons) follow the same rules as keys inside the game.
+// corner buttons) follow the same rules as keys inside the game.
 document.addEventListener('keydown', onPlayerKeydown, true);
 document.addEventListener('keyup', onPlayerKeyup, true);

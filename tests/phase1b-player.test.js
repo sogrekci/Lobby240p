@@ -274,20 +274,6 @@ test('presentation parameters map to documented EmulatorJS options', () => {
   assert.equal(harness.window.EJS_defaultOptions, undefined);
 });
 
-test('core options a console frame needs become EmulatorJS default options', () => {
-  const query = new URLSearchParams({ runtime: 'cdn', shader: 'crt-geom.glslp' });
-  query.append('coreopt', 'melonds_screen_layout=Top/Bottom');
-  query.append('coreopt', 'melonds_screen_gap=98');
-  query.append('coreopt', 'Bad-Key=1');
-  query.append('coreopt', 'melonds_touch_mode="><script>');
-  const harness = createPlayerHarness(`&${query.toString()}`);
-  assert.deepEqual({ ...harness.window.EJS_defaultOptions }, {
-    melonds_screen_layout: 'Top/Bottom',
-    melonds_screen_gap: '98',
-    shader: 'crt-geom.glslp',
-  });
-});
-
 test('an inline player reports its events to the launcher; a popup has no host', () => {
   const events = [];
   let harness = createPlayerHarness('&runtime=cdn&host=inline', { hostEvents: events });
@@ -496,7 +482,6 @@ test('a demo game plays its preview video, which the pause menu pauses and resum
   assert.equal(video.paused, true);
   demo.resume();
   assert.equal(video.paused, false);
-  assert.equal(demo.videoAspect(), 320 / 240);
 });
 
 test('a demo video the browser will not play with sound plays muted behind PRESS START; a broken one shows the test screen', async () => {

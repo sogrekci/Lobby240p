@@ -38,7 +38,7 @@ agreed decisions); what was decided before and why is
 
 - `games/` holds only the demo library in git (the maintainer's ROMs and
   BIOS files are local), and `runtime/` (installed EmulatorJS versions,
-  console frame pictures), `settings/` and `saves/` are not in git. The
+  an installed demo), `settings/` and `saves/` are not in git. The
   test suite needs none of them.
 - `.claude/launch.json` and `system/mockups/` are local to the maintainer's
   machine (excluded from git).

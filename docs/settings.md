@@ -6,7 +6,7 @@
 SETTINGS screen), the settings routes of `system/server.js`.
 **Related:** [server-and-api.md](server-and-api.md) (endpoints),
 [launcher.md](launcher.md) (screens and input),
-[player-and-frames.md](player-and-frames.md), [emulatorjs.md](emulatorjs.md).
+[player.md](player.md), [emulatorjs.md](emulatorjs.md).
 
 ## The file
 
@@ -101,14 +101,10 @@ not reach the handhelds), and the user can see, change or delete them.
 | `preview.autoplay` | on/off (on) | global, system | play the preview video on selection |
 | `preview.audio` | on/off (off) | global | preview video sound |
 | `player.mode` | `inline`, `popup` (inline) | global | in-page player or a popup window |
-| `player.layout` | `panel`, `scene` (scene) | global, system, game | GAME PANEL or FULL SCENE |
-| `player.frame` | `console`, `crt-tv`, `arcade`, `none` (console) | global, system, game | the frame around the screen |
-| `player.arcadeScreen` | `auto`, `horizontal`, `vertical` (auto) | global, system, game | the arcade cabinet's monitor orientation |
-| `player.consoleTv` | `nes`, `mastersystem`, `own` (nes) | global, system, game | the TV of the CONSOLE + TV frame |
 | `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-geom.glslp`) | global, system, game | the in-game shader |
-| `player.fullscreenOnLaunch` | `off`, `tv`, `game` (off) | global, system, game | start games in fullscreen: TV + GAME (with the frame) or GAME ONLY; an old `true` / `false` line reads as `tv` / `off` (an enum's `aliases`, Phase 7.5c) |
+| `player.fullscreenOnLaunch` | `off`, `on` (off) | global, system, game | start games in fullscreen; an old `true`, `tv` (TV + GAME) or `game` (GAME ONLY) line reads as `on` (an enum's `aliases`, Phases 7.5c and 7.9a) |
 | `player.volume` | 0–100, step 10 (50) | global, game | starting game volume |
-| `player.showPerformance` | on/off (off) | global | the performance readout in a corner of the game (Phase 7.8a; see [player-and-frames.md](player-and-frames.md#the-player-page)) |
+| `player.showPerformance` | on/off (off) | global | the performance readout in a corner of the game (Phase 7.8a; see [player.md](player.md#the-player-page)) |
 | `player.autosaveOnExit` | on/off (off) | global, system, game | save to the autosave slot on exit |
 | `saves.keepStates` | 1–50 (10) | global, game | manual save states kept per game |
 | `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
@@ -130,15 +126,17 @@ not reach the handhelds), and the user can see, change or delete them.
 | `collections.hideEmpty` | on/off (on) | global | leave out a card known to be empty (see [library.md](library.md#collection-cards)) |
 
 A retired setting is ignored without an issue when a line still names it
-(`RETIRED_KEYS`): `player.confirmExit` (removed with the pause menu) and
+(`RETIRED_KEYS`): `player.confirmExit` (removed with the pause menu),
 `ui.language` (Lobby240p is English only: there will be no other
-interface language).
+interface language), and `player.layout`, `player.frame`,
+`player.arcadeScreen` and `player.consoleTv` (the frames, removed in
+Phase 7.9a).
 
 Shaders: `none`, `crt-easymode.glslp`, `crt-geom.glslp`,
 `crt-aperture.glslp`, `crt-mattias.glslp`, `crt-beam`, `crt-caligari`,
 `crt-lottes`, `crt-yeetron`, `crt-zfast` (the set EmulatorJS 4.2.3 ships).
 
-What each player setting does in detail: [player-and-frames.md](player-and-frames.md);
+What each player setting does in detail: [player.md](player.md);
 the runtime settings: [emulatorjs.md](emulatorjs.md); saves:
 [saves.md](saves.md).
 
@@ -151,7 +149,7 @@ the runtime settings: [emulatorjs.md](emulatorjs.md); saves:
 - Player settings are resolved **for the game** at launch and passed to the
   player page as URL parameters (`shader`, `volume`, `keep`, `host`,
   `fullscreen`, `coreopt`…). The player never reads the settings file; see
-  [player-and-frames.md](player-and-frames.md).
+  [player.md](player.md).
 - Preview settings take effect when SETTINGS closes (the preview stops
   while the screen covers it); `emulatorjs.*` changes update PLAY
   availability; `collections.*` changes rebuild the carousel at once and
@@ -172,7 +170,7 @@ picked up.
 ├──────────────┬──────────────────────────┬────────────────────────┤
 │ PREVIEWS   3 │ CRT PREVIEW EFFECT ◀ ON ▶│ CRT PREVIEW EFFECT     │
 │ PLAYER     5 │ AUTOPLAY …         ◀ ON ▶│ help text              │
-│ FRAMES     5 │ …                        │ Built-in default.      │
+│ SHADERS    1 │ …                        │ Built-in default.      │
 │ …            │                          │ [preview picture]      │
 │ LIBRARY HEALTH (the report spans the two right columns)          │
 │ RESET      1 │                          │ key hints              │
@@ -184,9 +182,9 @@ picked up.
   there is a system or game to edit. Tab / Shift+Tab or the gamepad's
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
-  FRAMES, SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus STATISTICS (see [library.md](library.md#statistics)),
+  SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus STATISTICS (see [library.md](library.md#statistics)),
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
-  there (THIS GAME: PLAYER, FRAMES, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
+  there (THIS GAME: PLAYER, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,
   wrapping around.
 - **Rows** (middle): `LABEL ◀ value ▶`. At the system and game levels an
@@ -197,20 +195,16 @@ picked up.
   on their value.
 - **Detail** (right): the help text, where the value comes from ("Set here
   (SYSTEM).", "Inherited from GLOBAL.", "Built-in default."), notes such as
-  the state of an EmulatorJS version, and a **preview**: the frame picture
-  for `player.frame` / `player.consoleTv` (the current system's console
-  picture when installed, else the CRT TV or cabinet it falls back to), the
-  cabinet monitor for `player.arcadeScreen`, and the shader preview picture
-  for `player.shader` (`system/img/shaders/`, made with
+  the state of an EmulatorJS version, and a **preview**: the shader preview
+  picture for `player.shader` (`system/img/shaders/`, made with
   `tools/shader-previews.js`; see [maintenance.md](maintenance.md)).
   Explanatory text uses the body font; labels stay in the pixel font.
   Notes carry a status colour (Phase 7.7c, `--status-*` in `es.css`):
   green when fine (the reference version), yellow worth a look (another
-  version, a frame the running core cannot use, ignored settings lines),
+  version, a threaded build that does not run, ignored settings lines),
   red when something does not work (PLAY blocked by a missing core, an
-  unreadable settings file), blue a hint marked → (the DS core rule,
-  INSTALL CONSOLE FRAMES).
-- An install under way (EmulatorJS, console frames) shows its percentage
+  unreadable settings file), blue a hint marked →.
+- An EmulatorJS install under way shows its percentage
   and a bar along the INSTALLING row's foot.
 - **LIBRARY HEALTH** is a section (global level): the report is built when
   the section first opens (once per opening of the screen) and drawn across

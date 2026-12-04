@@ -171,17 +171,6 @@ test('the install API validates requests without starting a download', async () 
   assert.equal(reference.sharedBytes + Object.values(reference.coreBytes).reduce((a, b) => a + b, 0), reference.totalBytes);
 });
 
-test('GET /api/frames reports the console frame pack without downloading anything', async () => {
-  const response = await get('/api/frames');
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.pack.id, 'ckau');
-  assert.match(body.pack.license, /NC/);
-  assert.deepEqual(body.installed, []);
-  assert.equal(body.complete, false);
-  assert.ok(body.totalFiles > 0 && body.totalBytes > 0);
-  assert.equal(body.job, null);
-  assert.equal((await get('/api/frames', { method: 'PUT' })).status, 405);
-  // Cancelling without a job is harmless.
-  assert.equal((await (await get('/api/frames', { method: 'DELETE' })).json()).cancelled, false);
+test('the console frame pack is gone: /api/frames does not exist', async () => {
+  assert.equal((await get('/api/frames')).status, 404);
 });

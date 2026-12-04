@@ -43,8 +43,8 @@ define(['megadrive', 'genesis', 'segamd'], 'segaMD', 'segaMd', 'megadrive');
   folder name is never passed through as a core.
 - `romPolicy`: the extension group of the fallback scan (below).
 - `biosKey`: the key in `system/data/bios.json` (see [bios.md](bios.md)).
-- `aliases`: every folder id of the same system, used by frames, BIOS
-  reports and labels.
+- `aliases`: every folder id of the same system, used by BIOS reports and
+  labels.
 
 `systemMap.js` builds `getSystemInfo(id)` on top: the display label (from
 `system/themes/default/systems_data/metadata/<id>.xml`, `<systemName>`),
@@ -120,7 +120,7 @@ empty folder does not). The launcher loads a demo system's gamelist from
 - **PLAY** (Phase 7.4c) opens the player with its layout and frame, but the
   TV shows the game's preview video with the CRT effect and a DEMO label
   instead of EmulatorJS (see
-  [player-and-frames.md](player-and-frames.md#demo-games)). A demo system
+  [player.md](player.md#demo-games)). A demo system
   needs no BIOS and no runtime; demo games have no saves. A launch counts
   as a play and the time counts, so Last Played, Most Played and
   STATISTICS fill in the demo.
@@ -175,7 +175,7 @@ no gamelist:
   `.chd`, `.m3u`, `.iso`, and per system `.pbp`, `.cso` …) but not track
   files such as `.bin` / `.img`; an `.m3u` hides the discs it lists (a
   broken playlist hides nothing), and the player loads them with it
-  ([player-and-frames.md](player-and-frames.md#the-player-page));
+  ([player.md](player.md#the-player-page));
 - media is matched by base name, case-insensitively, in `media/images/` and
   `media/videos/`;
 - the game name is the file name without its extension; the list is sorted
@@ -374,7 +374,6 @@ information and the settings issues:
   [bios.md](bios.md));
 - EmulatorJS: source, version, installed runtimes, offline readiness per
   system;
-- console frames: pictures installed and verified, systems with a frame;
 - settings: ignored lines of the settings file, library-state problems;
 - the demo library, when installed (above).
 

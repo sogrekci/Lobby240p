@@ -20,7 +20,7 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections', 'library-data']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections', 'library-data']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   // labels: optional display names for enum values
@@ -90,50 +90,6 @@
       help: 'IN PAGE plays inside Lobby240p. POPUP WINDOW opens a separate window (useful with two monitors).',
     },
     {
-      key: 'player.layout',
-      type: 'enum',
-      values: ['panel', 'scene'],
-      labels: { panel: 'GAME PANEL', scene: 'FULL SCENE' },
-      default: 'scene',
-      levels: ['global', 'system', 'game'],
-      category: 'player',
-      label: 'Player layout',
-      help: 'GAME PANEL shows the game in place of the game details. FULL SCENE fills the window with a room or arcade hall around the screen.',
-    },
-    {
-      key: 'player.frame',
-      type: 'enum',
-      values: ['console', 'crt-tv', 'arcade', 'none'],
-      labels: { console: 'CONSOLE + TV', 'crt-tv': 'CRT TV', arcade: 'ARCADE CABINET', none: 'NONE' },
-      default: 'console',
-      levels: ['global', 'system', 'game'],
-      category: 'frames',
-      label: 'Frame',
-      help: 'The frame drawn around the game screen. CONSOLE + TV shows the system\'s console in front of a TV once the console frames are installed (SETTINGS); arcade systems use the arcade cabinet and other systems the CRT TV.',
-    },
-    {
-      key: 'player.arcadeScreen',
-      type: 'enum',
-      values: ['auto', 'horizontal', 'vertical'],
-      labels: { auto: 'AUTO', horizontal: 'HORIZONTAL', vertical: 'VERTICAL' },
-      default: 'auto',
-      levels: ['global', 'system', 'game'],
-      category: 'frames',
-      label: 'Arcade monitor',
-      help: 'The monitor of the arcade cabinet frame. AUTO turns it for games made for an upright screen once the game starts; set a game to HORIZONTAL or VERTICAL if AUTO picks the wrong one.',
-    },
-    {
-      key: 'player.consoleTv',
-      type: 'enum',
-      values: ['nes', 'mastersystem', 'own'],
-      labels: { nes: 'NES TV', mastersystem: 'MASTER SYSTEM TV', own: 'EACH SYSTEM\'S OWN TV' },
-      default: 'nes',
-      levels: ['global', 'system', 'game'],
-      category: 'frames',
-      label: 'Console frame TV',
-      help: 'Which television the CONSOLE + TV frame uses. One TV for every system keeps the size of the screen the same everywhere; the console and its pads always come from the system\'s own picture.',
-    },
-    {
       key: 'player.shader',
       type: 'enum',
       values: Object.keys(SHADER_LABELS),
@@ -149,15 +105,16 @@
     {
       key: 'player.fullscreenOnLaunch',
       type: 'enum',
-      values: ['off', 'tv', 'game'],
-      labels: { off: 'OFF', tv: 'TV + GAME', game: 'GAME ONLY' },
-      // Until Phase 7.5c an on/off setting: true was TV + GAME.
-      aliases: { true: 'tv', false: 'off' },
+      values: ['off', 'on'],
+      labels: { off: 'OFF', on: 'ON' },
+      // Until Phase 7.5c on/off (true), then TV + GAME (tv) or GAME ONLY
+      // (game) until the frames went in Phase 7.9a: all of them read as ON.
+      aliases: { true: 'on', false: 'off', tv: 'on', game: 'on' },
       default: 'off',
       levels: ['global', 'system', 'game'],
       category: 'player',
       label: 'Fullscreen on launch',
-      help: 'Start games in fullscreen: TV + GAME with their frame, or GAME ONLY without it.',
+      help: 'Start games in fullscreen. The game fills the window either way.',
     },
     {
       key: 'player.volume',
@@ -435,7 +392,12 @@
   // player.confirmExit: removed with the pause menu (Phase 7.0d, 2026-09-28).
   // Settings that no longer exist: a line naming one is ignored silently.
   // ui.language went with the decision that Lobby240p is English only.
-  const RETIRED_KEYS = Object.freeze(['player.confirmExit', 'ui.language']);
+  // Settings that no longer exist; a leftover line is ignored without an
+  // issue. The frames went in Phase 7.9a with their four settings.
+  const RETIRED_KEYS = Object.freeze([
+    'player.confirmExit', 'ui.language',
+    'player.layout', 'player.frame', 'player.arcadeScreen', 'player.consoleTv',
+  ]);
 
   function getDefinition(key) {
     return byKey.get(key) || null;

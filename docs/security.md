@@ -17,8 +17,8 @@ protects against:
   `runtime/` are written, and never `games/`.
 - **Symlink tricks:** a link inside `games/` or a data area must not lead
   elsewhere.
-- **Tampered downloads:** EmulatorJS runtimes and frame pictures are
-  accepted only when they match pinned SHA-256 checksums.
+- **Tampered downloads:** EmulatorJS runtimes are accepted only when they
+  match pinned SHA-256 checksums.
 - **Crashes from bad input:** malformed URLs, `%` in file names, huge bodies.
 
 Out of scope: other programs running as the same user (they can read the
@@ -27,7 +27,7 @@ the browser's WebAssembly sandbox).
 
 A known gap: there is no CSRF protection. A web page open in the same
 browser could send requests to `127.0.0.1:8080` (for example start a
-runtime or frame download, or change a setting). The impact is limited
+runtime download, or change a setting). The impact is limited
 (downloads come only from the pinned sources and are verified; nothing
 leaves the machine), and it is recorded for the opt-in LAN work in
 [roadmap.md](roadmap.md), which must add authentication anyway.
@@ -79,11 +79,10 @@ exists in the library.
 | What | From | Verified by |
 |---|---|---|
 | EmulatorJS runtime files | `https://cdn.emulatorjs.org/<version>/data/…` (versioned path, never `stable`) | size + SHA-256 from `system/data/emulatorjs/<version>.json`; installed files are re-verified and remembered |
-| Console frame pictures | `raw.githubusercontent.com/…/<pinned commit>/…` | size + SHA-256 from `system/data/frames.json`; `GET /api/frames/verify` re-checks |
 
 Downloads start only on the user's request, go to a temporary folder or
 temporary files, and are moved into place only after verification. See
-[emulatorjs.md](emulatorjs.md) and [player-and-frames.md](player-and-frames.md).
+[emulatorjs.md](emulatorjs.md).
 
 ## The player page
 

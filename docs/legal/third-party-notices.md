@@ -108,49 +108,19 @@ listed below.
   and several game-title names. They are recognizable cultural references in
   project-created art, not separately licensed assets or claims of affiliation.
 
-## Lobby240p player frames (project-created)
-
-- **Bundled files:** `system/img/frames/crt-tv.jpg`,
-  `system/img/frames/arcade-horizontal.jpg`, `system/img/frames/arcade-vertical.jpg`
-- **Origin:** custom-created for Lobby240p by the project owner through an AI
-  image-generation workflow, 2026-09-23: a CRT television, and one arcade
-  cabinet with a horizontal and a vertical monitor. The television was
-  prompted as an original design; a console frame picture (below) served
-  only as a loose style reference and was checked not to be copied. Covered
-  by the root MIT License.
-- **Classification:** Lobby240p project assets, listed here only to make the
-  distribution inventory explicit. They use no third-party artwork or marks:
-  no text, logos, brand names or characters (the cabinet marquee is blank).
-
 ## Lobby240p shader previews (project-created)
 
 - **Bundled files:** `system/img/shaders/*.webp` (ten pictures, one per
   `player.shader` value).
-- **Origin:** rendered 2026-09-26 with `tools/shader-previews.js` from a crop
-  of the project's own splash picture (the shelf, clock, mug and arcade
-  stick; no third-party look-alikes are inside the crop), drawn through the
-  CRT shaders embedded in EmulatorJS 4.2.3 (libretro shaders by their
-  respective authors, e.g. crt-geom GPL-2.0-or-later). The pictures are the
-  output of those programs on Lobby240p's own image; no shader code is
-  bundled.
-- **Classification:** Lobby240p project assets derived from the splash
-  artwork above, listed here to make the distribution inventory explicit.
-
-## Console frames (downloaded on request, not bundled)
-
-- **Files:** none in the repository. `system/data/frames.json` lists console +
-  TV pictures that SETTINGS → INSTALL CONSOLE FRAMES downloads into
-  `runtime/frames/ckau/` from a pinned commit of
-  [CkauNui/ckau-book-addons-Colorful-4K-Images](https://github.com/CkauNui/ckau-book-addons-Colorful-4K-Images).
-- **Author:** Ckau (@CkauNui) and contributors, ckau-book EmulationStation
-  theme; most console photos come from the Vanamo Online Game Museum
-  (Evan-Amos).
-- **License:** [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
-  (non-commercial, share-alike). The pictures are shown unmodified; Lobby240p
-  draws parts of them in layers at display time. They are not covered by
-  Lobby240p's MIT License and must not be redistributed commercially.
-- **Geometry:** the screen, TV and occluder coordinates in `frames.json` were
-  measured by Lobby240p and are covered by the MIT License.
+- **Origin:** rendered with `tools/shader-previews.js` from a test scene the
+  tool draws itself (sky, sun, clouds, hills, a robot sprite, a score line
+  and colour bars; since Phase 7.7c, before that a crop of the splash
+  picture), drawn through the CRT shaders embedded in EmulatorJS 4.2.3
+  (libretro shaders by their respective authors, e.g. crt-geom
+  GPL-2.0-or-later). The pictures are the output of those programs on
+  Lobby240p's own image; no shader code is bundled.
+- **Classification:** Lobby240p project assets, listed here to make the
+  distribution inventory explicit.
 
 ## ScreenScraper demo media
 

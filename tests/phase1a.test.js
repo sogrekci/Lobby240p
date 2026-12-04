@@ -15,16 +15,14 @@ const SettingsSchema = require('../system/js/settingsSchema');
 const EmulatorJsRuntime = require('../system/js/emulatorjsRuntime');
 const EmulatorAdapter = require('../system/js/emulatorAdapter');
 const SavesClient = require('../system/js/savesClient');
-const ConsoleFrames = require('../system/js/consoleFrames');
 const GamepadNavigation = require('../system/js/gamepadNavigation');
-const FRAMES_MANIFEST = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'frames.json'), 'utf8'));
 
 // The launcher is a set of ordered classic scripts sharing one global scope.
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'frameState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -183,9 +181,9 @@ function createHarness(options = {}) {
     'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
-    'es-player', 'es-player-frame', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit', 'es-player-game-fullscreen',
+    'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
-    'es-player-dialog-tv', 'es-player-dialog-game-only', 'es-player-dialog-help', 'es-sound-hint',
+    'es-player-dialog-help', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge',
   ];
@@ -198,7 +196,6 @@ function createHarness(options = {}) {
     );
     elements.set(id, new FakeElement(id, tagName));
   });
-  elements.get('es-player-frame').appendChild(elements.get('es-player-screen'));
   if (options.overlay) elements.set(options.overlay, new FakeElement(options.overlay));
   if (options.helpBar) elements.set('help-bar', new FakeElement('help-bar'));
   elements.get('es-status').hidden = true;
@@ -446,21 +443,6 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
-  // In-memory /api/frames (the real manifest; nothing installed by default).
-  const framesServer = {
-    installed: options.framesInstalled || [],
-    posts: 0,
-    status() {
-      return {
-        pack: { id: FRAMES_MANIFEST.pack.id, name: FRAMES_MANIFEST.pack.name, license: FRAMES_MANIFEST.pack.license, credit: FRAMES_MANIFEST.pack.credit },
-        installed: this.installed,
-        complete: this.installed.length === Object.keys(FRAMES_MANIFEST.files).length,
-        totalFiles: Object.keys(FRAMES_MANIFEST.files).length,
-        totalBytes: 1000,
-        job: this.job || null,
-      };
-    },
-  };
   const fetchImpl = async (url, request = {}) => {
     if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
     if (url === '/api/settings/reset') {
@@ -469,28 +451,6 @@ function createHarness(options = {}) {
       if (body.level === 'global') settingsServer.text = SettingsSchema.createDefaultConfText();
       const payload = settingsServer.payload();
       return { ok: true, status: 200, json: async () => payload };
-    }
-    if (url === 'data/frames.json') return { ok: true, status: 200, json: async () => FRAMES_MANIFEST };
-    if (url === '/api/frames/verify') {
-      const damaged = framesServer.damaged || [];
-      const payload = { verified: framesServer.installed.filter((name) => !damaged.includes(name)), damaged, missing: [] };
-      return { ok: true, status: 200, json: async () => payload };
-    }
-    if (url === '/api/frames/remove') {
-      framesServer.removed = (framesServer.removed || 0) + 1;
-      framesServer.installed = [];
-      const payload = { removed: true, ...framesServer.status() };
-      return { ok: true, status: 200, json: async () => payload };
-    }
-    if (url === '/api/frames') {
-      const method = request.method || 'GET';
-      if (method === 'POST') {
-        framesServer.posts++;
-        framesServer.job = { id: framesServer.posts, status: 'running', totalFiles: 2, doneFiles: 0, totalBytes: 1000, doneBytes: 0, error: null };
-      }
-      if (method === 'DELETE' && framesServer.job) framesServer.job.status = 'cancelled';
-      const payload = framesServer.status();
-      return { ok: true, status: method === 'POST' ? 202 : 200, json: async () => payload };
     }
     if (url === '/api/settings') return settingsServer.handle(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
@@ -545,7 +505,6 @@ function createHarness(options = {}) {
     LobbySettingsSchema: SettingsSchema,
     LobbyEmulatorJsRuntime: EmulatorJsRuntime,
     LobbySavesClient: SavesClient,
-    LobbyConsoleFrames: ConsoleFrames,
     Image: FakeImage,
     URLSearchParams,
     Promise,
@@ -587,7 +546,7 @@ function createHarness(options = {}) {
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
-    pollRuntimeInstall, activateSettingsRow, loadFrameInfo, pollFramesInstall, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
+    pollRuntimeInstall, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
@@ -600,7 +559,6 @@ function createHarness(options = {}) {
     collectionsServer,
     demoServer,
     runtimeServer,
-    framesServer,
     elements,
     video,
     images,
@@ -2084,7 +2042,7 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
   assert.equal(harness.video.src, '', 'the preview stops behind the screen');
   assert.ok(harness.crt.detachCount > 0);
   const sections = screenSectionIds(harness);
-  assert.deepEqual(sections.slice(0, 7), ['previews', 'player', 'frames', 'shaders', 'saves', 'emulatorjs', 'interface']);
+  assert.deepEqual(sections.slice(0, 7), ['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list']);
   assert.ok(sections.includes('library-health') && sections.at(-1) === 'reset', sections.join(' '));
   assert.deepEqual(screenLevelTexts(harness), ['GLOBAL *', 'THIS SYSTEM', 'THIS GAME · Video Game']);
   const rows = screenRowTexts(harness);
@@ -2148,10 +2106,9 @@ test('THIS SYSTEM and THIS GAME list only their settings and INHERIT removes the
   // THIS GAME: only the settings a single game can have.
   pressKey(harness, 'Tab');
   assert.match(screenLevelTexts(harness)[2], / \*$/);
-  assert.deepEqual(screenSectionIds(harness), ['player', 'frames', 'shaders', 'saves', 'emulatorjs', 'reset']);
+  assert.deepEqual(screenSectionIds(harness), ['player', 'shaders', 'saves', 'emulatorjs', 'reset']);
   assert.deepEqual(screenRowTexts(harness).map((row) => row.split(' ◀')[0]),
-    ['PLAYER LAYOUT', 'FULLSCREEN ON LAUNCH', 'GAME VOLUME'], 'only what a single game can have');
-  pressKey(harness, 'PageDown');
+    ['FULLSCREEN ON LAUNCH', 'GAME VOLUME'], 'only what a single game can have');
   pressKey(harness, 'PageDown');
   assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT GEOM · DEFAULT ▶');
   assert.match(screenDetailText(harness), /Built-in default\./);
@@ -2639,175 +2596,6 @@ test('LIBRARY HEALTH reports runtimes and which systems are ready for offline pl
 
 // ---------- console frames ----------
 
-test('SETTINGS installs the console frames and LIBRARY HEALTH reports them', async () => {
-  const { harness } = await settingsHarness();
-  await openSettings(harness, 'frames');
-  selectScreenRow(harness, /^INSTALL CONSOLE FRAMES \d+\.\d MB$/);
-  assert.match(screenDetailText(harness), /CC BY-NC-SA 4\.0, non-commercial use only/);
-
-  pressKey(harness, 'Enter');
-  await flushAsync();
-  assert.equal(harness.framesServer.posts, 1);
-  let rows = screenRowTexts(harness);
-  assert.ok(rows.includes('INSTALLING CONSOLE FRAMES 0%'), rows.join(' | '));
-
-  harness.framesServer.job.status = 'done';
-  harness.framesServer.installed = Object.keys(JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'frames.json'), 'utf8')).files);
-  await harness.api.pollFramesInstall();
-  assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE FRAMES INSTALLED AND VERIFIED/);
-  rows = screenRowTexts(harness);
-  assert.ok(rows.includes('INSTALL CONSOLE FRAMES INSTALLED'), rows.join(' | '));
-
-  pressKey(harness, 'Escape');
-  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }, { id: 'mame', hasGamelist: true, hasGames: true }];
-  harness.api.state.detectedSystems = [];
-  await openSettings(harness, 'library-health');
-  let text = screenText(harness);
-  assert.match(text, /CONSOLE FRAMES/);
-  assert.match(text, /1 OF 2 SYSTEMS HAVE A CONSOLE FRAME/);
-  assert.match(text, /mame: CRT TV FRAME \(NO CONSOLE PICTURE\)/);
-  assert.match(text, /27 PICTURES VERIFIED \(SHA-256\)/);
-
-  harness.framesServer.damaged = ['nes.png'];
-  pressKey(harness, 'h'); // closes LIBRARY HEALTH
-  assert.equal(harness.api.isScreenOpen(), false);
-  pressKey(harness, 'h'); // opens a fresh report
-  await flushAsync(40);
-  text = screenText(harness);
-  assert.match(text, /nes\.png: DAMAGED — INSTALL CONSOLE FRAMES IN SETTINGS DOWNLOADS IT AGAIN/);
-});
-
-test('REMOVE CONSOLE FRAMES deletes the pictures after a second ENTER', async () => {
-  const { harness } = await settingsHarness({ framesInstalled: ['nes.png', 'famicom.png'] });
-  await openSettings(harness, 'frames');
-  const index = selectScreenRow(harness, /^REMOVE CONSOLE FRAMES /);
-  assert.match(screenRowTexts(harness)[index], /REMOVE CONSOLE FRAMES \d+\.\d MB/);
-  pressKey(harness, 'Enter');
-  assert.equal(screenRowTexts(harness)[index], 'REMOVE CONSOLE FRAMES PRESS AGAIN');
-  assert.equal(harness.framesServer.removed, undefined, 'nothing is removed on the first ENTER');
-  pressKey(harness, 'Enter');
-  await flushAsync(10);
-  assert.equal(harness.framesServer.removed, 1);
-  assert.equal(screenRowTexts(harness).some((row) => row.startsWith('REMOVE CONSOLE FRAMES')), false);
-  assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE FRAMES WERE REMOVED/);
-});
-
-test('CONSOLE + TV draws the installed picture in layers around the game, else the CRT TV', async () => {
-  const harness = await inlinePlayerHarness({ framesInstalled: ['nes.png'] });
-  await harness.api.loadFrameInfo();
-  harness.elements.get('es-play-btn').click();
-
-  const player = harness.elements.get('es-player');
-  const frame = harness.elements.get('es-player-frame');
-  const screen = harness.elements.get('es-player-screen');
-  assert.equal(player.dataset.layout, 'scene', 'FULL SCENE is the default');
-  assert.equal(player.dataset.frame, 'console');
-  const layers = frame.children.filter((child) => child !== screen);
-  assert.deepEqual(layers.map((layer) => layer.className), [
-    'es-frame-layer es-frame-layer-patch', 'es-frame-layer es-frame-layer-tv',
-    'es-frame-layer es-frame-layer-glass', 'es-frame-layer es-frame-layer-front',
-  ]);
-  assert.equal(layers[0].style.backgroundImage, 'url("/runtime/frames/ckau/nes.png")');
-  assert.equal(layers[0].style.transform, 'scaleX(-1)');
-  assert.match(layers.at(-1).style.maskImage, /^url\("data:image\/svg\+xml/);
-  assert.match(screen.style.left, /^\d+(\.\d+)?%$/);
-  assert.ok(Number(frame.style['--frame-ratio']) > 1, 'the frame takes the layered canvas ratio');
-
-  // Only a frame that needs them sends core options (the DS frame does).
-  assert.deepEqual(new URLSearchParams(playerIframe(harness).src.split('?')[1]).getAll('coreopt'), []);
-  harness.api.closeInlinePlayer();
-  assert.deepEqual(frame.children, [screen]);
-  assert.equal(screen.style.left, '');
-  assert.equal(frame.style['--frame-ratio'], undefined);
-
-  // With the shared TV picture installed too, the TV comes from it and the
-  // console still comes from the system's own picture (player.consoleTv).
-  harness.framesServer.installed = ['nes.png', 'famicom.png'];
-  await harness.api.loadFrameInfo();
-  harness.elements.get('es-play-btn').click();
-  const sources = frame.children.filter((child) => child !== screen).map((layer) => layer.style.backgroundImage);
-  assert.deepEqual(sources, [
-    'url("/runtime/frames/ckau/famicom.png")', 'url("/runtime/frames/ckau/famicom.png")',
-    'url("/runtime/frames/ckau/famicom.png")', 'url("/runtime/frames/ckau/nes.png")',
-  ], 'patch, TV and glass from the shared TV; the console from the system');
-  harness.api.closeInlinePlayer();
-
-  // A system without an installed picture uses the CRT TV.
-  harness.framesServer.installed = [];
-  await harness.api.loadFrameInfo();
-  harness.elements.get('es-play-btn').click();
-  assert.equal(player.dataset.frame, 'crt-tv');
-  assert.deepEqual(frame.children, [screen]);
-});
-
-test('the DS frame asks the core for the screen gap its picture needs', async () => {
-  const selected = game('Billiards', { romPath: '/games/roms/nds/Billiards.nds' });
-  const harness = createHarness({ playerMode: 'inline', framesInstalled: ['nds.png'] });
-  await harness.api.loadSettings();
-  await harness.api.loadFrameInfo();
-  harness.api.state.systems = [{ id: 'nds', hasGamelist: true, hasGames: true }];
-  harness.api.state.cache.nds = { games: [selected], source: 'gamelist', error: null };
-  harness.api.renderSystem(0);
-  await flushAsync();
-  harness.elements.get('es-play-btn').click();
-  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
-  assert.deepEqual(query.getAll('coreopt'), ['melonds_screen_layout=Top/Bottom', 'melonds_screen_gap=98']);
-  const layers = harness.elements.get('es-player-frame').children.map((child) => child.className);
-  assert.ok(layers.includes('es-frame-layer es-frame-layer-front'), 'the hinge is drawn over the gap');
-  harness.api.closeInlinePlayer();
-});
-
-async function arcadeHarness(extra = {}) {
-  const selected = game('Shooter', { romPath: '/games/roms/arcade/shooter.zip' });
-  const harness = createHarness({ playerMode: 'inline', ...extra });
-  await harness.api.loadSettings();
-  await harness.api.loadFrameInfo();
-  harness.api.state.systems = [{ id: 'arcade', hasGamelist: true, hasGames: true }];
-  harness.api.state.cache.arcade = { games: [selected], source: 'gamelist', error: null };
-  harness.api.renderSystem(0);
-  await flushAsync();
-  return harness;
-}
-
-function reportVideoAspect(harness, aspect) {
-  playerIframe(harness).contentWindow = {
-    focus() {},
-    LobbyPlayerSaves: { adapter: { videoAspect: () => aspect } },
-  };
-  harness.api.onPlayerEvent('started');
-}
-
-test('arcade systems use the arcade cabinet and turn its monitor for upright games', async () => {
-  const harness = await arcadeHarness();
-  const player = harness.elements.get('es-player');
-  harness.elements.get('es-play-btn').click();
-  assert.equal(player.dataset.frame, 'arcade', 'CONSOLE + TV falls back to the cabinet for arcade systems');
-  assert.equal(player.dataset.screen, 'auto');
-  assert.equal(player.dataset.orientation, 'horizontal', 'horizontal until the core reports its picture');
-  reportVideoAspect(harness, 0.75);
-  assert.equal(player.dataset.orientation, 'vertical');
-  harness.api.closeInlinePlayer();
-
-  harness.elements.get('es-play-btn').click();
-  reportVideoAspect(harness, 4 / 3);
-  assert.equal(player.dataset.orientation, 'horizontal');
-  harness.api.closeInlinePlayer();
-});
-
-test('a fixed arcade monitor ignores the picture, and other systems keep the CRT TV', async () => {
-  const harness = await arcadeHarness({ settingsText: 'arcade.player.arcadeScreen=horizontal\n' });
-  const player = harness.elements.get('es-player');
-  harness.elements.get('es-play-btn').click();
-  reportVideoAspect(harness, 0.75);
-  assert.equal(player.dataset.orientation, 'horizontal');
-  harness.api.closeInlinePlayer();
-
-  const nes = await inlinePlayerHarness();
-  nes.elements.get('es-play-btn').click();
-  assert.equal(nes.elements.get('es-player').dataset.frame, 'crt-tv');
-  nes.api.closeInlinePlayer();
-});
-
 // ---------- Phase 5a: in-page player ----------
 
 async function inlinePlayerHarness(extra = {}) {
@@ -2832,8 +2620,10 @@ function standardPad(pressedIndexes) {
 
 test('in-page PLAY opens the player iframe with presentation settings instead of a popup', async () => {
   const harness = await inlinePlayerHarness({
-    settingsText: 'global.player.shader=crt-geom.glslp\nglobal.player.volume=70\nnes.player.frame=arcade\nglobal.player.layout=scene\n',
+    // The frame settings retired in Phase 7.9a: their lines are no issue.
+    settingsText: 'global.player.shader=crt-geom.glslp\nglobal.player.volume=70\nnes.player.frame=arcade\nglobal.player.layout=scene\nglobal.player.consoleTv=own\nglobal.player.arcadeScreen=auto\n',
   });
+  assert.deepEqual(harness.api.state.settings.issues, []);
   harness.elements.get('es-play-btn').click();
 
   assert.equal(harness.openCalls.length, 0, 'no popup window');
@@ -2846,12 +2636,9 @@ test('in-page PLAY opens the player iframe with presentation settings instead of
   assert.equal(query.get('shader'), 'crt-geom.glslp');
   assert.equal(query.get('volume'), '70');
   assert.equal(query.get('fullscreen'), null, 'fullscreen is requested by the host, not the player');
+  assert.equal(query.has('coreopt'), false, 'no frame asks the core for anything');
 
-  const player = harness.elements.get('es-player');
-  assert.equal(player.dataset.frame, 'arcade');
-  assert.equal(player.dataset.layout, 'scene');
-  assert.ok(harness.main.classList.contains('is-playing'));
-  assert.ok(harness.main.classList.contains('is-scene'));
+  assert.ok(harness.main.classList.contains('is-playing'), 'the player fills the window');
   assert.equal(harness.api.state.playerOpen, true);
   assert.equal(harness.api.isLauncherInputBlocked(), true, 'the launcher ignores input while a game runs');
   assert.deepEqual(harness.playHistoryCalls, [{ systemId: 'nes', romPath: '/games/roms/nes/Game.nes' }]);
@@ -2896,20 +2683,27 @@ test('the pause menu resumes the game or closes the player and resumes the launc
   assert.equal(harness.api.isLauncherInputBlocked(), false);
 });
 
-test('the pause menu\'s fullscreen pair closes the menu and switches that fullscreen', async () => {
+test('the pause menu\'s FULLSCREEN closes the menu and switches fullscreen; the menu stays inside it', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   const player = harness.elements.get('es-player');
+  player.requestFullscreen = () => { harness.document.fullscreenElement = player; return Promise.resolve(); };
+  harness.document.exitFullscreen = () => { harness.document.fullscreenElement = null; return Promise.resolve(); };
+  const item = harness.elements.get('es-player-dialog-fullscreen');
+
   harness.api.requestPlayerExit();
-  harness.elements.get('es-player-dialog-tv').click();
+  assert.equal(item.textContent, 'FULLSCREEN');
+  harness.api.movePlayerDialogSelection(-1); // up from RESUME wraps to FULLSCREEN
+  assert.match(harness.elements.get('es-player-dialog-help').textContent, /fills the whole screen/);
+  item.click();
   assert.equal(harness.elements.get('es-player-dialog').classList.contains('open'), false);
-  assert.ok(player.classList.contains('is-filled'), 'TV + GAME: the player with its frame fills the screen');
+  assert.equal(harness.document.fullscreenElement, player, 'the player, with its menu and buttons, is fullscreen');
+
   harness.api.requestPlayerExit();
-  assert.match(harness.elements.get('es-player-dialog-help').textContent, /Back to the game/);
-  harness.api.movePlayerDialogSelection(-2); // up from RESUME wraps to GAME ONLY, then TV + GAME
-  assert.equal(harness.elements.get('es-player-dialog-help').textContent, 'Leave fullscreen.');
-  harness.elements.get('es-player-dialog-game-only').click();
-  assert.ok(player.classList.contains('is-game-filled'), 'GAME ONLY: the game alone');
+  assert.equal(harness.document.fullscreenElement, player, 'pausing keeps fullscreen: the menu is inside it');
+  assert.equal(item.textContent, 'LEAVE FULLSCREEN');
+  item.click();
+  assert.equal(harness.document.fullscreenElement, null);
   assert.equal(harness.api.isInlinePlayerActive(), true);
 });
 
@@ -2930,30 +2724,24 @@ test('pause menu keys navigate and confirm while the game keeps every other key'
     }
     return event;
   };
+  const selected = (id) => harness.elements.get(id).classList.contains('selected');
 
   assert.equal(keydown('ArrowRight').prevented, false, 'game keys pass through while no menu is open');
   harness.api.requestPlayerExit();
   assert.equal(keydown('ArrowRight').prevented, true, 'menu keys stay in the menu');
-  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), '←→ only switch within the fullscreen pair');
+  assert.ok(selected('es-player-dialog-resume'), 'one column: nothing to the side');
   keydown('Enter');
   assert.equal(harness.api.isInlinePlayerActive(), true, 'Enter on RESUME returns to the game');
 
   harness.api.requestPlayerExit();
   keydown('ArrowDown'); // EXIT (no SAVE & EXIT without the adapter)
-  keydown('ArrowDown'); // the fullscreen pair
-  assert.ok(harness.elements.get('es-player-dialog-tv').classList.contains('selected'));
-  keydown('ArrowRight');
-  assert.ok(harness.elements.get('es-player-dialog-game-only').classList.contains('selected'));
-  assert.match(harness.elements.get('es-player-dialog-help').textContent, /game alone/);
-  keydown('ArrowLeft');
   keydown('ArrowDown');
-  assert.ok(harness.elements.get('es-player-dialog-game-only').classList.contains('selected'), '↓ reaches GAME ONLY too');
+  assert.ok(selected('es-player-dialog-fullscreen'));
   keydown('ArrowDown');
-  assert.ok(harness.elements.get('es-player-dialog-resume').classList.contains('selected'), 'and wraps to the top');
+  assert.ok(selected('es-player-dialog-resume'), 'and wraps to the top');
   keydown('ArrowUp');
   keydown('ArrowUp');
-  keydown('ArrowUp');
-  assert.ok(harness.elements.get('es-player-dialog-exit').classList.contains('selected'));
+  assert.ok(selected('es-player-dialog-exit'));
   keydown('Enter');
   assert.equal(harness.api.isInlinePlayerActive(), false, 'Enter on EXIT closes the player');
 });
@@ -3184,35 +2972,30 @@ test('a held Escape that opened the pause menu cannot close it through key repea
   assert.equal(dialog.classList.contains('open'), false, 'a fresh Escape cancels');
 });
 
-test('fullscreen falls back to filling the window when the page is already fullscreen', async () => {
+test('fullscreen takes the whole screen for the player; a page already fullscreen counts', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   const player = harness.elements.get('es-player');
   let requests = 0;
-  player.requestFullscreen = () => { requests++; return Promise.resolve(); };
+  player.requestFullscreen = () => { requests++; harness.document.fullscreenElement = player; return Promise.resolve(); };
+  harness.document.exitFullscreen = () => { harness.document.fullscreenElement = null; return Promise.resolve(); };
 
-  harness.document.fullscreenElement = { id: 'html' };
   harness.api.togglePlayerFullscreen();
-  assert.equal(requests, 0, 'no nested fullscreen request (Safari refuses it)');
-  assert.ok(player.classList.contains('is-filled'));
-  assert.ok(harness.main.classList.contains('is-filled'));
+  assert.equal(requests, 1);
+  assert.equal(harness.document.fullscreenElement, player);
   harness.api.togglePlayerFullscreen();
-  assert.equal(player.classList.contains('is-filled'), false);
+  assert.equal(harness.document.fullscreenElement, null);
 
-  harness.document.fullscreenElement = null;
+  harness.document.fullscreenElement = { id: 'html' }; // the start screen's GO FULLSCREEN
   harness.api.togglePlayerFullscreen();
-  assert.equal(requests, 1, 'otherwise the Fullscreen API is used');
+  assert.equal(requests, 1, 'already fullscreen: it is left, not requested again');
+  assert.equal(harness.document.fullscreenElement, null);
 
-  player.requestFullscreen = () => Promise.reject(new Error('not allowed'));
-  harness.document.fullscreenElement = null;
-  player.classList.remove('is-filled');
+  player.requestFullscreen = () => Promise.reject(new Error('not allowed')); // a gamepad press
   harness.api.togglePlayerFullscreen();
   await flushAsync();
-  assert.ok(player.classList.contains('is-filled'), 'a refused request fills the window');
-
+  assert.equal(harness.api.isInlinePlayerActive(), true, 'refused: the player stays, filling the window');
   harness.api.closeInlinePlayer();
-  assert.equal(player.classList.contains('is-filled'), false);
-  assert.equal(harness.main.classList.contains('is-filled'), false);
 });
 
 test('a preview forced muted turns its sound on at the next click or key press', async () => {
@@ -3382,6 +3165,8 @@ test('the help bar context follows the screen', async () => {
   harness.api.requestPlayerExit();
   assert.equal(harness.api.helpBarContext(), 'pause');
   harness.elements.get('es-player-dialog-resume').click();
+  const player = harness.elements.get('es-player');
+  player.requestFullscreen = () => { harness.document.fullscreenElement = player; return Promise.resolve(); };
   harness.api.togglePlayerFullscreen();
   assert.equal(harness.api.helpBarContext(), null, 'hidden while the game is fullscreen');
 });
@@ -3588,7 +3373,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   assert.match(text, /PLAY TIME/);
   assert.match(text, /\/games\/roms\/nes\/Game\.nes/);
   assert.match(text, /EMULATORJS 4\.2\.3/);
-  assert.match(text, /FRAME/);
+  assert.doesNotMatch(text, /FRAME/, 'no frames since Phase 7.9');
 
   // Past COLLECTIONS and LIST, back to SAVES, and start from the remaining save.
   key('PageDown');
@@ -3788,56 +3573,6 @@ test('a BIOS file that differs only in capitals is passed under its real name', 
 });
 
 // ---------- game-only fullscreen ----------
-
-test('GAME makes the game alone fullscreen, falls back to filling the window and yields to the exit dialog', async () => {
-  const harness = await inlinePlayerHarness();
-  harness.elements.get('es-play-btn').click();
-  const player = harness.elements.get('es-player');
-  const iframe = playerIframe(harness);
-  const isGameOnly = () => player.classList.contains('is-game-filled') || harness.document.fullscreenElement === playerIframe(harness);
-  let requests = 0;
-  iframe.requestFullscreen = () => { requests++; harness.document.fullscreenElement = iframe; return Promise.resolve(); };
-  harness.document.exitFullscreen = () => { harness.document.fullscreenElement = null; return Promise.resolve(); };
-  const gameButton = harness.elements.get('es-player-game-fullscreen');
-
-  gameButton.click();
-  assert.equal(requests, 1, 'the iframe itself goes fullscreen');
-  assert.equal(harness.api.helpBarContext(), null, 'no help bar over a fullscreen game');
-  gameButton.click();
-  assert.equal(harness.document.fullscreenElement, null, 'a second press leaves it');
-
-  harness.document.fullscreenElement = { id: 'html' };
-  gameButton.click();
-  assert.equal(requests, 1, 'no nested request when the page is already fullscreen');
-  assert.ok(player.classList.contains('is-game-filled'));
-  assert.ok(harness.main.classList.contains('is-game-filled'));
-
-  harness.api.requestPlayerExit();
-  assert.equal(player.classList.contains('is-game-filled'), false, 'the pause menu is never hidden behind the game');
-  harness.elements.get('es-player-dialog-resume').click();
-  assert.ok(player.classList.contains('is-game-filled'), 'RESUME goes back to GAME ONLY');
-
-  harness.document.fullscreenElement = null;
-  harness.api.requestPlayerExit();
-  harness.elements.get('es-player-dialog-game-only').click();
-  assert.equal(requests, 2, 'GAME ONLY chosen in the menu asks for fullscreen once');
-  harness.api.requestPlayerExit();
-  harness.elements.get('es-player-dialog-tv').click();
-  assert.equal(isGameOnly(), false, 'TV + GAME chosen in the menu does not bring GAME ONLY back');
-  harness.api.requestPlayerExit();
-  harness.elements.get('es-player-dialog-resume').click();
-  assert.equal(isGameOnly(), false, 'a game paused without GAME ONLY resumes without it');
-  harness.api.closeInlinePlayer();
-
-  harness.elements.get('es-play-btn').click();
-  harness.document.fullscreenElement = { id: 'html' };
-  gameButton.click();
-  harness.elements.get('es-player-fullscreen').click();
-  assert.equal(player.classList.contains('is-game-filled'), false, 'switching to the framed fullscreen replaces it');
-  assert.ok(player.classList.contains('is-filled'));
-  harness.api.closeInlinePlayer();
-  assert.equal(player.classList.contains('is-filled'), false);
-});
 
 // ---------- Phase 7.1: collection cards ----------
 
@@ -5301,91 +5036,6 @@ test('the offline install counts chosen cores and games with a version of their 
   await harness.api.pollRuntimeInstall();
 });
 
-test('the DS picture is used only with melonDS: another core gets the CRT TV and no screen gap', async () => {
-  const selected = game('Billiards', { romPath: '/games/roms/nds/Billiards.nds' });
-  const harness = createHarness({
-    playerMode: 'inline', framesInstalled: ['nds.png'],
-    runtimeInfo: runtimeInfo({ tables: NDS_TABLES }),
-    settingsText: 'nds.emulatorjs.core=desmume2015\n',
-  });
-  await harness.api.loadSettings();
-  await harness.api.loadRuntimeInfo();
-  await harness.api.loadFrameInfo();
-  harness.api.state.systems = [{ id: 'nds', hasGamelist: true, hasGames: true }];
-  harness.api.state.cache.nds = { games: [selected], source: 'gamelist', error: null };
-  harness.api.renderSystem(0);
-  await flushAsync();
-
-  await openSettings(harness, 'frames');
-  pressKey(harness, 'Tab'); // THIS SYSTEM
-  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
-  assert.match(screenDetailText(harness), /lines up with the MELONDS core; with DESMUME2015 it uses the CRT TV/);
-  pressKey(harness, 'Escape');
-
-  harness.elements.get('es-play-btn').click();
-  const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
-  assert.equal(query.get('core'), 'desmume2015');
-  assert.deepEqual(query.getAll('coreopt'), []);
-  assert.equal(harness.elements.get('es-player').dataset.frame, 'crt-tv');
-  harness.api.closeInlinePlayer();
-});
-
-test('the DS core rule shows in FRAMES and EMULATOR at every level, whichever core a level runs', async () => {
-  const selected = game('Billiards', { romPath: '/games/roms/nds/Billiards.nds' });
-  const harness = createHarness({
-    playerMode: 'inline', framesInstalled: ['nds.png'],
-    runtimeInfo: runtimeInfo({ tables: NDS_TABLES }),
-    settingsText: 'nds["Billiards.nds"].emulatorjs.core=desmume\n',
-  });
-  await harness.api.loadSettings();
-  await harness.api.loadRuntimeInfo();
-  await harness.api.loadFrameInfo();
-  harness.api.state.systems = [{ id: 'nds', hasGamelist: true, hasGames: true }];
-  harness.api.state.cache.nds = { games: [selected], source: 'gamelist', error: null };
-  harness.api.renderSystem(0);
-  await flushAsync();
-  const rule = /needs the MELONDS core; other cores use the CRT TV/;
-
-  await openSettings(harness, 'frames');
-  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
-  assert.match(screenDetailText(harness), rule, 'ALL');
-  pressKey(harness, 'Tab'); // THIS SYSTEM: melonDS runs, the picture is used
-  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
-  assert.match(screenDetailText(harness), /The console picture of/);
-  assert.match(screenDetailText(harness), rule, 'THIS SYSTEM');
-  pressKey(harness, 'Tab'); // THIS GAME: DeSmuME, the CRT TV
-  selectScreenRow(harness, /^CONSOLE FRAME|^FRAME/);
-  assert.match(screenDetailText(harness), /with DESMUME it uses the CRT TV/);
-  pressKey(harness, 'Escape');
-
-  await openSettings(harness, 'emulatorjs');
-  pressKey(harness, 'Tab'); // THIS SYSTEM
-  selectScreenRow(harness, /^EMULATORJS CORE/);
-  assert.match(screenDetailText(harness), /Runs MELONDS\./);
-  assert.match(screenDetailText(harness), rule);
-  pressKey(harness, 'Tab'); // THIS GAME
-  selectScreenRow(harness, /^EMULATORJS CORE/);
-  assert.match(screenDetailText(harness), /Runs DESMUME\./);
-  assert.match(screenDetailText(harness), rule);
-  const notes = [];
-  const walk = (node) => {
-    if ((node.className || '').includes('es-screen-note')) notes.push(node);
-    for (const child of node.children || []) walk(child);
-  };
-  walk(harness.elements.get('es-screen'));
-  assert.ok(notes.some((node) => rule.test(node.textContent) && node.className.includes('is-hint')), 'the rule is a hint');
-});
-
-test('a system whose picture fits every core has no core rule', async () => {
-  const harness = await runtimeHarness({ info: runtimeInfo({ tables: NDS_TABLES }) });
-  await harness.api.loadFrameInfo();
-  await openSettings(harness, 'emulatorjs');
-  pressKey(harness, 'Tab'); // THIS SYSTEM (nes)
-  selectScreenRow(harness, /^EMULATORJS CORE/);
-  assert.match(screenDetailText(harness), /Runs FCEUMM\./);
-  assert.doesNotMatch(screenDetailText(harness), /console picture needs/);
-});
-
 test('Threads ON is ignored for pcsx_rearmed, whose threaded build stops, and SETTINGS says so', async () => {
   const tables = { '4.2.3': { psx: ['pcsx_rearmed', 'mednafen_psx_hw'] } };
   const launch = async (settingsText) => {
@@ -5428,28 +5078,15 @@ test('a search shows its count in the title; the A–Z jump puts the found game 
 
 // ---------- Phase 7.5c: the player ----------
 
-test('installing the console frames makes CONSOLE + TV the global frame', async () => {
-  const { harness } = await settingsHarness({ settingsText: 'global.player.frame=crt-tv\nnes.player.frame=arcade\n' });
-  await openSettings(harness, 'frames');
-  selectScreenRow(harness, /^INSTALL CONSOLE FRAMES \d+\.\d MB$/);
-  pressKey(harness, 'Enter');
-  await flushAsync();
-  harness.framesServer.job.status = 'done';
-  await harness.api.pollFramesInstall();
-  await harness.api.state.settingsSaveChain;
-  assert.match(harness.elements.get('es-status-text').textContent, /CONSOLE \+ TV IS NOW THE FRAME/);
-  assert.match(harness.settingsServer.text, /^global\.player\.frame=console$/m);
-  assert.match(harness.settingsServer.text, /^nes\.player\.frame=arcade$/m, 'a system value stays');
-});
-
-test('fullscreen on launch: TV + GAME fills with the frame, GAME ONLY without it; an old true reads as TV + GAME', async () => {
-  for (const [value, filled, gameFilled] of [['tv', true, false], ['game', false, true], ['true', true, false], ['off', false, false]]) {
+test('fullscreen on launch: ON asks for fullscreen; old true, tv and game read as ON', async () => {
+  for (const [value, wanted] of [['on', true], ['tv', true], ['game', true], ['true', true], ['off', false]]) {
     const harness = await inlinePlayerHarness({ settingsText: `global.player.fullscreenOnLaunch=${value}\n` });
     assert.deepEqual(harness.api.state.settings.issues, [], `${value} is no issue`);
-    harness.elements.get('es-play-btn').click();
     const player = harness.elements.get('es-player');
-    assert.equal(player.classList.contains('is-filled'), filled, `${value}: the frame fills`);
-    assert.equal(player.classList.contains('is-game-filled'), gameFilled, `${value}: the game alone fills`);
+    let requests = 0;
+    player.requestFullscreen = () => { requests++; return Promise.resolve(); };
+    harness.elements.get('es-play-btn').click();
+    assert.equal(requests, wanted ? 1 : 0, value);
     harness.api.closeInlinePlayer();
   }
   const popup = await inlinePlayerHarness({ settingsText: 'global.player.mode=popup\nglobal.player.fullscreenOnLaunch=game\n' });

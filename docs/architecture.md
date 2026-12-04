@@ -64,16 +64,15 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── biosCheck.js, zipReader.js,          BIOS verification and assembly
 │   │   zipWriter.js
 │   ├── runtimeInventory.js, runtimeInstaller.js   EmulatorJS installs
-│   ├── frameInstaller.js        console frame picture pack
 │   ├── demoLibrary.js           the demo library: install and remove
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)
 │   ├── css/style.css, css/es.css
 │   ├── js/                      browser scripts (see launcher.md)
-│   ├── data/                    manifests: bios.json, frames.json,
+│   ├── data/                    manifests: bios.json,
 │   │                            emulatorjs/<version>.json
-│   ├── img/                     splash, frames (CRT TV, arcade cabinet), shader previews
+│   ├── img/                     splash, shader previews
 │   ├── fonts/                   Press Start 2P
 │   └── themes/default/systems_data/   system logos and metadata
 ├── games/                       the user's library (served at /games/)
@@ -84,7 +83,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── settings/                    written by Lobby240p (never served)
 ├── saves/                       written by Lobby240p (never served)
 ├── runtime/                     written by Lobby240p (served read-only at /runtime/):
-│                                EmulatorJS versions, frame pictures, demo/
+│                                EmulatorJS versions, demo/
 ├── tools/                       maintainer tools
 └── tests/                       Node test suite and fixtures
 ```
@@ -106,7 +105,7 @@ flowchart LR
     DS[dataStore.js]
     S --> DS
   end
-  L -- /api/systems, /api/scan-folder,<br/>/api/settings, /api/library-state,<br/>/api/collections, /api/bios, /api/runtime, /api/frames --> S
+  L -- /api/systems, /api/scan-folder,<br/>/api/settings, /api/library-state,<br/>/api/collections, /api/bios, /api/runtime --> S
   P -- /api/saves --> S
   L & P -- /system, /games, /runtime --> S
   DS --> D[(settings/ saves/ runtime/)]
@@ -123,12 +122,12 @@ flowchart LR
 - **Player** (`system/player.html` + `player.js`, `playerSaves.js`,
   `emulatorAdapter.js`, `savesClient.js`): configures and loads EmulatorJS
   for one game. It runs in an iframe inside the launcher (default) or in a
-  popup window. See [player-and-frames.md](player-and-frames.md) and
+  popup window. See [player.md](player.md) and
   [emulatorjs.md](emulatorjs.md).
 - **Shared modules** (UMD: usable by the server with `require` and by the
   browser as globals): `settingsConf.js`, `settingsSchema.js`,
   `libraryState.js`, `customCollections.js`, `systemDefinitions.js`, `emulatorjsRuntime.js`,
-  `consoleFrames.js`, `savesClient.js`, `emulatorAdapter.js`,
+  `savesClient.js`, `emulatorAdapter.js`,
   `libraryDiscovery.js`, `libraryDiagnostics.js`, `libraryStatistics.js`, `romNames.js`. One implementation serves
   both sides and the tests.
 
@@ -141,7 +140,7 @@ flowchart LR
    (`LOBBY240P_OPEN_BROWSER=1` opens the browser; `=0` keeps it closed). `GET /` redirects to
    `/system/`.
 2. The splash screen shows; the launcher loads settings, library state,
-   runtime and frame information and `/api/systems` in parallel.
+   runtime information and `/api/systems` in parallel.
 3. The first system (or the remembered one) renders: its game list comes
    from `gamelist.xml` (filtered to files that exist) or from the fallback
    scan. Preview media and the CRT effect start only after the splash is
@@ -170,11 +169,11 @@ after another in the global scope, in the order of `index.html`:
    `gamelistParser.js`, `gameIdentity.js`, `libraryState.js`,
    `customCollections.js`, `libraryDiscovery.js`, `libraryStatistics.js`, `romNames.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
-   `savesClient.js`, `consoleFrames.js`.
+   `savesClient.js`.
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
    `screenHost.js`, `demoView.js`, `settingsView.js`, `settingsScreen.js`,
-   `runtimeState.js`, `frameState.js`, `saveViews.js`, `gameMenu.js`,
+   `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `playerHost.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
 3. Independent: `splash.js`, then `crtVideoEffect.js` (an ES module).
@@ -192,7 +191,7 @@ the order in `index.html`.
 |---|---|---|
 | `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections) | no |
 | `saves/` | save states, screenshots and save files per game | no (only through `/api/saves`) |
-| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), the console frame pictures (`frames/<pack>/`) | read-only at `/runtime/` |
+| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), the demo library (`demo/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
 
 All writes go through `system/dataStore.js`: paths are relative, contained
 and symlink-free, files are written to a temporary file, fsynced and renamed
@@ -207,6 +206,5 @@ over the target, and each area has a per-file size limit. See
 | CRTFilterWebGL (MIT) | CRT effect on preview videos | `system/js/vendor/` |
 | Press Start 2P (OFL 1.1) | the pixel font | `system/fonts/` |
 | Canvas-ES / Art Book Next logos and metadata | system logos and names | `system/themes/default/` |
-| ckau-book console pictures (CC BY-NC-SA 4.0) | console frames | no: downloaded on request |
 
 Details and licenses: [legal/third-party-notices.md](legal/third-party-notices.md).

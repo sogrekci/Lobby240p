@@ -179,6 +179,10 @@ Verified from its source, not its README:
 
 ## Frames
 
+The frames were removed in Phase 7.9 (see
+[decisions.md](decisions.md#phase-79--a-player-without-frames-2026-12-04));
+what they taught is kept here.
+
 - **Even-odd masks:** overlapping holes in one SVG path with `evenodd`
   cancel each other, and a cut-out cartridge strip reappeared. Holes are
   now drawn black in an inner `<mask>` (a union).

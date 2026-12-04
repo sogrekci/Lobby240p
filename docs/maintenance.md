@@ -47,33 +47,6 @@ node tools/build-emulatorjs-manifest.js --systems-only 4.2.3
 - Review the result (file count, new or missing cores) before committing
   it.
 
-### `tools/frame-measure.js`
-
-Measures frame pictures for `system/data/frames.json` and the bundled
-frames in `es.css`. Coordinates are in the picture's own pixels. It reads
-8-bit PNG (for a JPEG, measure its PNG original) and writes PNG.
-
-| Command | Use |
-|---|---|
-| `grid <png> [x y w h] [--max 800] [--out f.png]` | a crop with a coordinate grid (red 100 px, blue 50 px, yellow 500 px) to read edges from |
-| `glass <png> [--scale 4]` | semi-transparent regions: the screen glass of a ckau picture |
-| `parts <png> [--scale 4]` | opaque regions: a handheld, a console, a cartridge |
-| `profile <png> row\|col <at> [--band 20] [--step 10]` | brightness along a band: the glass edge of an opaque picture (the AI TV, the cabinet) |
-| `check <frame-key> [--dir runtime/frames/ckau] [--out f.png]` | draws a frames.json entry on its picture: tv yellow, screen green, content cyan, occluders red, overlays magenta |
-| `hash <png> …` | the `files` entries (size, SHA-256) |
-| `review [keys…] [--tv nes\|mastersystem\|own] [--cell 480] [--cols 4]` | every frame drawn as the player draws it (the real layers, a test screen, the glass) in one contact sheet |
-
-**A new console frame:** `hash` the picture into `files`; `parts` / `glass`
-for rough boxes; `grid` crops at each corner for exact `tv`, `screen` and
-`content`; occluder polygons with `grid`; `check` the entry; `review` it
-with the shared TVs; run the tests (`frames.test.js` checks that every
-frame fits its picture and names a pinned file).
-
-**A new bundled frame** (CRT TV, cabinet): find the screen box with
-`profile` and `grid`, convert it to percentages of the picture, update
-`es.css`, and keep the pixel box in the CSS comment and in
-[player-and-frames.md](player-and-frames.md).
-
 ### `tools/shader-previews.js`
 
 Renders the preview pictures of the in-game shaders that the settings
@@ -177,8 +150,8 @@ gamelist can no longer hide a user's own games.
 - personal library content (`games/roms/**`, `games/bios/*`), so a copied
   ROM or BIOS is not added by accident;
 - everything Lobby240p writes to `settings/`, `saves/` and `runtime/`
-  (settings, library state, saves, installed runtimes, frame pictures and
-  an installed demo);
+  (settings, library state, saves, installed runtimes and an installed
+  demo);
 - OS and editor debris.
 
 Tests and fixtures stay in the repository: they document the security and
@@ -193,14 +166,12 @@ A convenience ZIP for users may contain: `start.command`, `start.sh`, `start.bat
 ordinary GitHub source archives include them, which is expected.
 
 Never in any package: personal ROM, BIOS, media or save files, anything
-Lobby240p wrote to the data areas (downloaded runtimes and frame pictures
-included), local development artifacts.
+Lobby240p wrote to the data areas (downloaded runtimes included), local
+development artifacts.
 
-An offline EmulatorJS or the console frame pictures are not part of any
-package: users download them from SETTINGS. Bundling a runtime would need a
-versioned inventory and EmulatorJS's and each core's license and source
-obligations; the console pictures' license (CC BY-NC-SA 4.0) is the reason
-they are downloaded on request.
+An offline EmulatorJS is not part of any package: users download it from
+SETTINGS. Bundling a runtime would need a versioned inventory and
+EmulatorJS's and each core's license and source obligations.
 
 ## Legal upkeep
 

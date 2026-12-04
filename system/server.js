@@ -32,7 +32,6 @@ const { createRuntimeInventory } = require('./runtimeInventory');
 const { createRuntimeInstaller } = require('./runtimeInstaller');
 const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
-const { createFrameInstaller, loadFramesManifest } = require('./frameInstaller');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -91,8 +90,6 @@ const MAX_SETTINGS_CHANGES = 100;
 const saveStore = createSaveStore({ dataStore });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
 const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, manifest: loadBiosManifest(BIOS_MANIFEST_PATH) });
-const FRAMES_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'frames.json');
-const frameInstaller = createFrameInstaller({ manifest: loadFramesManifest(FRAMES_MANIFEST_PATH), dataStore });
 // A raw PSP state is ~40 MB; it is gzip-compressed before it is written.
 const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
@@ -1224,28 +1221,6 @@ const server = http.createServer((req, res) => {
       return resetSettings(req, res);
     }
 
-    // Optional console frame pack (frameInstaller.js): status, install, cancel.
-    if (requestPath === '/api/frames') {
-      if (req.method === 'GET') return sendJson(res, 200, frameInstaller.status());
-      if (req.method === 'POST') return sendJson(res, 202, frameInstaller.install());
-      if (req.method === 'DELETE') return sendJson(res, 200, { cancelled: frameInstaller.cancel(), ...frameInstaller.status() });
-      return methodNotAllowed(res, ['GET', 'POST', 'DELETE']);
-    }
-    if (requestPath === '/api/frames/verify') {
-      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
-      return sendJson(res, 200, frameInstaller.verify());
-    }
-    if (requestPath === '/api/frames/remove') {
-      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
-      try {
-        const result = frameInstaller.remove();
-        return sendJson(res, result.reason ? 409 : 200, { ...result, ...frameInstaller.status() });
-      } catch (error) {
-        console.error('Frames remove error:', error);
-        return sendJson(res, 500, { error: 'the console frames could not be removed' });
-      }
-    }
-
     if (requestPath === '/api/bios') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getBios(req, res);
@@ -1373,7 +1348,6 @@ module.exports = {
   runtimeInventory,
   runtimeInstaller,
   saveStore,
-  frameInstaller,
   MAX_STATE_BODY_BYTES,
   MAX_SCREENSHOT_BYTES,
   MAX_SAV_BODY_BYTES,

@@ -2,7 +2,7 @@
 // column; the header chooses the level being edited (GLOBAL, THIS SYSTEM,
 // THIS GAME) and the body has three columns: the sections, the rows of the
 // current section and a detail panel for the selected row (help, where the
-// value comes from, a preview picture for frames and shaders). The LIBRARY
+// value comes from, a preview picture for shaders). The LIBRARY
 // HEALTH section shows the report across the rows and detail columns.
 //
 //   ↑ ↓ / D-pad       row (in LIBRARY HEALTH: scroll the report)
@@ -41,7 +41,6 @@ const LIBRARY_DATA_ROWS = Object.freeze([
 const SETTINGS_SECTIONS = Object.freeze([
   { id: 'previews', label: 'PREVIEWS' },
   { id: 'player', label: 'PLAYER' },
-  { id: 'frames', label: 'FRAMES', actions: (level) => frameInstallRows(level) },
   { id: 'shaders', label: 'SHADERS' },
   { id: 'saves', label: 'SAVES' },
   { id: 'emulatorjs', label: 'EMULATORJS', actions: (level, context) => runtimeInstallRows(level, context) },
@@ -57,12 +56,6 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
   { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },
 ].map(Object.freeze));
-
-const FRAME_PICTURES = Object.freeze({
-  'crt-tv': 'img/frames/crt-tv.jpg',
-  arcade: 'img/frames/arcade-horizontal.jpg',
-  'arcade-vertical': 'img/frames/arcade-vertical.jpg',
-});
 
 function settingsSectionRows(section, level, context) {
   if (section.report) return [];
@@ -137,8 +130,8 @@ async function openSettingsScreen({ section = null } = {}) {
   });
   renderSettingsScreen();
 
-  // Pick up hand edits and runtime or frame changes made since startup.
-  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo()]);
+  // Pick up hand edits and runtime changes made since startup.
+  await Promise.all([loadSettings(), loadRuntimeInfo()]);
   refreshSettingsScreen();
 }
 
@@ -485,30 +478,6 @@ function settingPreview(definition, value, context, level) {
       className: 'is-shader',
     };
   }
-  if (definition.key === 'player.arcadeScreen') {
-    return value === 'vertical'
-      ? { src: FRAME_PICTURES['arcade-vertical'] }
-      : { src: FRAME_PICTURES.arcade, note: value === 'auto' ? 'AUTO turns to the vertical monitor for games made for an upright screen.' : null };
-  }
-  if (definition.key === 'player.frame' || definition.key === 'player.consoleTv') {
-    const frame = definition.key === 'player.frame' ? value : 'console';
-    const label = context.systemLabel || 'this system';
-    if (frame === 'console') {
-      const installed = context.systemId ? installedConsoleFrame(context.systemId, level === 'game' ? context.romPath : null) : null;
-      const rule = context.systemId ? consoleFrameCoreRule(context.systemId) : null;
-      if (installed) return { src: installed.url, note: `The console picture of ${label}. The TV is enlarged behind the console when a game runs.`, hint: rule };
-      const fallback = context.systemId ? consoleFallbackFrame(context.systemId) : 'crt-tv';
-      const coreNote = context.systemId ? consoleFrameCoreNote(context.systemId, level === 'game' ? context.romPath : null) : null;
-      if (coreNote) return { src: FRAME_PICTURES[fallback], note: coreNote, tone: 'warn' };
-      return {
-        src: FRAME_PICTURES[fallback],
-        note: `No console picture for ${label}: it uses the ${fallback === 'arcade' ? 'arcade cabinet' : 'CRT TV'}.`,
-        hint: [state.frames.installed.length ? null : 'INSTALL CONSOLE FRAMES below adds the pictures.', rule].filter(Boolean).join(' ') || null,
-      };
-    }
-    if (FRAME_PICTURES[frame]) return { src: FRAME_PICTURES[frame] };
-    return { src: null, note: 'No frame: the game alone on a dark stage.' };
-  }
   return null;
 }
 
@@ -542,8 +511,6 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     if (definition.type === 'core') {
       const level = row.level || screen.level;
       detail.appendChild(note(coreHint(screen.context, level), coreHintTone(screen.context, level)));
-      const rule = screen.context?.systemId ? consoleFrameCoreRule(screen.context.systemId) : null;
-      if (rule) detail.appendChild(note(rule, 'hint'));
     }
     const preview = settingPreview(definition, rowState.value, screen.context, row.level || screen.level);
     if (preview) {

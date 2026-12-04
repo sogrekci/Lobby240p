@@ -3,7 +3,7 @@
 **Covers:** `system/server.js` and the modules it wires together
 (`pathSafety.js`, `dataStore.js`, `romPolicy.js`, `saveStore.js`,
 `biosCheck.js`, `zipReader.js`, `runtimeInventory.js`,
-`runtimeInstaller.js`, `frameInstaller.js`).
+`runtimeInstaller.js`, `demoLibrary.js`).
 **Related:** [security.md](security.md) for the reasons behind the checks.
 
 ## Overview
@@ -32,7 +32,7 @@ default browser once the server listens.
 | `/games/demo/roms/` | `runtime/demo/roms/` | an installed demo library's gamelists and placeholders |
 | `/games/demo/media/` | `system/demo/media/` | the demo library's pictures and videos |
 | `/games/` | `games/` (or the test archive) | ROMs, gamelists, media, BIOS |
-| `/runtime/` | `runtime/` | installed EmulatorJS versions and frame pictures, read-only |
+| `/runtime/` | `runtime/` | installed EmulatorJS versions and the demo library, read-only |
 
 - `GET /` redirects (302) to `/system/`; a path ending in `/` serves its
   `index.html`. Anything else, including project files, `.git`, `settings/`
@@ -108,18 +108,6 @@ Format and semantics: [settings.md](settings.md), [library.md](library.md).
 
 Details: [emulatorjs.md](emulatorjs.md).
 
-### Console frames
-
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/frames` | `{ pack: { id, name, license, credit, source }, installed: [file names], complete, totalFiles, totalBytes, job }`. A file counts as installed when it exists with the manifest's size. |
-| `POST /api/frames` | Starts downloading the missing or damaged pictures (202). |
-| `DELETE /api/frames` | Cancels the running download. |
-| `GET /api/frames/verify` | `{ verified, damaged, missing }`: a full SHA-256 check of the installed pictures. |
-| `POST /api/frames/remove` | Deletes `runtime/frames/<pack>/` (409 while installing). |
-
-Details: [player-and-frames.md](player-and-frames.md).
-
 ### BIOS
 
 | Endpoint | Purpose |
@@ -156,7 +144,6 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | `saveStore.js` | Save states and save files (see [saves.md](saves.md)). |
 | `biosCheck.js`, `zipReader.js` | BIOS verification (see [bios.md](bios.md)). |
 | `runtimeInventory.js`, `runtimeInstaller.js` | Installed EmulatorJS versions and the installer (see [emulatorjs.md](emulatorjs.md)). |
-| `frameInstaller.js` | The console frame picture pack (see [player-and-frames.md](player-and-frames.md)). |
 | `demoLibrary.js` | The demo library: the pool, the random plan, the generated gamelists, install and remove (see [library.md](library.md#the-demo-library)). |
 
 ## Adding an endpoint

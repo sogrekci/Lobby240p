@@ -5,9 +5,9 @@ games can launch fully offline. Lobby240p does not redistribute EmulatorJS;
 a runtime is downloaded on request from the official project and keeps its
 own license (GPL-3.0) files.
 
-The optional console frame pictures (`runtime/frames/<pack>/`, SETTINGS →
-INSTALL CONSOLE FRAMES) are downloaded the same way and keep their own
-license (CC BY-NC-SA 4.0, see `docs/legal/third-party-notices.md`).
+An installed demo library lives in `runtime/demo/`. A `runtime/frames/`
+folder left from before Phase 7.9 (the console frame pictures) is no
+longer used and can be deleted.
 
 Everything in this folder except this README is ignored by git. It is safe
 to delete; everything can be downloaded again.

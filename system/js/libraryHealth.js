@@ -235,7 +235,7 @@ async function collectLibraryHealth(onProgress = null) {
   // their display names are loaded like the library's own.
   const biosSystemIds = Object.keys(biosReport?.systems || {})
     .flatMap((id) => getSystemInfo(id).aliases || [id]);
-  await Promise.all([loadSettings(), loadRuntimeInfo(), loadFrameInfo().then(loadFrameVerification), loadSystemLabels(biosSystemIds)]);
+  await Promise.all([loadSettings(), loadRuntimeInfo(), loadSystemLabels(biosSystemIds)]);
   const report = LobbyLibraryDiagnostics.deriveReport(systemResults, biosReport, {
     biosKeyFor: (id) => getSystemInfo(id).biosKey || id,
     labelFor: (id) => getSystemInfo(id).label,
@@ -280,7 +280,6 @@ function renderLibraryHealth(report) {
       : toned(`${countOf(report.unsupported.length, 'SYSTEM')} CANNOT LAUNCH`, 'warn'),
   ], report.unsupported.map((system) => toned(`${system.label}: ${system.reason}`, 'warn')));
   appendRuntimeDiagnostics(root);
-  appendFrameDiagnostics(root);
   appendSettingsDiagnostics(root);
   return root;
 }

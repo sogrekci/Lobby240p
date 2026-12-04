@@ -5,7 +5,7 @@
 `system/data/emulatorjs/<version>.json`,
 `tools/build-emulatorjs-manifest.js`, the loader in `system/js/player.js`,
 `system/js/emulatorAdapter.js`.
-**Related:** [player-and-frames.md](player-and-frames.md),
+**Related:** [player.md](player.md),
 [saves.md](saves.md), [security.md](security.md),
 [maintenance.md](maintenance.md).
 
@@ -91,11 +91,6 @@ and LIBRARY HEALTH.
 - A chosen core the version lacks (another version selected later) blocks
   PLAY: `⚠ NO <CORE> IN EMULATORJS <version>`. The value is checked only
   for its form in the settings file (`[a-z0-9_]`, 40 characters).
-- Console frames measured for one core name it (`core` in `frames.json`):
-  the DS picture lines up with melonDS's screen gap, so with DeSmuME the
-  DS uses the CRT TV and SETTINGS and GAME INFO say why; FRAMES and the
-  EMULATORJS CORE row state the rule at every level (see
-  [player-and-frames.md](player-and-frames.md#nintendo-ds)).
 
 ## Threads
 
@@ -207,9 +202,9 @@ installed runtimes and offline readiness per system.
 ## EmulatorJS's own settings
 
 EmulatorJS's menu keeps its own settings **per game in the browser's
-storage** (shader, volume, key mapping, core options such as the DS screen
-gap), keyed by `EJS_gameID`. They **win** over the defaults Lobby240p sends
-(`EJS_defaultOptions`: shader, frame core options). Lobby240p does not set
+storage** (shader, volume, key mapping, core options), keyed by
+`EJS_gameID`. They **win** over the defaults Lobby240p sends
+(`EJS_defaultOptions`: the shader). Lobby240p does not set
 `EJS_disableLocalStorage`, because that would also throw away the user's
 key mapping. Consequences:
 
@@ -230,7 +225,7 @@ Other EmulatorJS internals worth knowing (4.2.3):
   but one it downloads from a URL is written as 0 bytes (an `ArrayBuffer`
   handed to `FS.writeFile`); data it is given (a `Blob`) is written whole.
   The player therefore downloads the discs itself
-  ([player-and-frames.md](player-and-frames.md#the-player-page)).
+  ([player.md](player.md#the-player-page)).
 
 ## The adapter
 
@@ -245,10 +240,9 @@ or reports that it is unavailable, instead of breaking.
 | `screenshot` | `takeScreenshot(source, format, upscale)` | pictures in the save lists (4.2.3 gives `EJS_onSaveState` no screenshot) |
 | `pause` | `pause()`, `play()` | the game stands still under the dialog and overlay |
 | `frames` | `gameManager.getFrameNum()` | CONTINUE waits for 30 running frames |
-| `video` | `gameManager.getVideoDimensions('aspect')` (or width/height) | the AUTO arcade monitor |
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
 | `core` | `getCore()` | the core that runs, recorded with each save state |
-| `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player-and-frames.md](player-and-frames.md#the-player-page)) |
+| `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player.md](player.md#the-player-page)) |
 | `running` | `preGetSetting()`, `config`, `supportsWebgl2`, `webgl2Enabled` | the threads, build and shader the performance readout shows (`runningOptions`, Phase 7.8a) |
 | `disks` | `allSettings` | a game of several discs starts: 4.2.3 builds its disk menu before its settings menu and the first disc choice writes to `allSettings`, which only the settings menu creates ("Failed to start game"); `prepareDisksMenu` makes it on `EJS_ready`, before the game loads |
 
@@ -264,11 +258,9 @@ planned for v1.0.0; see [roadmap.md](roadmap.md)):
    the `EJS_*` options and callbacks `player.js` and `playerSaves.js` set,
    the update-check URL, BIOS archive extraction, `getRetroArchCfg`, the
    shader names in `settingsSchema.js`. Read the diff of `src/emulator.js`.
-3. Core table: added or removed cores and each system's **default core**
-   (nds must stay melonDS for the DS frame's screen gap, or the frame's
-   `core` must follow; arcade FBNeo for the arcade monitor).
-4. Core-specific behaviour: melonDS option names, FBNeo's aspect for
-   rotated games, PSP threads, DOS support.
+3. Core table: added or removed cores and each system's **default core**.
+4. Core-specific behaviour: PSP threads, threaded builds that do not run
+   (`THREADS_BROKEN_CORES`), DOS support.
 5. Offline CSP and COOP/COEP: any new network request.
 6. The core matrix in [testing.md](testing.md), Safari sound,
    save / load / CONTINUE, and loading states saved with the previous

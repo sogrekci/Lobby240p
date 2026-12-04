@@ -9,7 +9,7 @@
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
 **Related:** [architecture.md](architecture.md) (script order),
 [library.md](library.md), [settings.md](settings.md),
-[player-and-frames.md](player-and-frames.md).
+[player.md](player.md).
 
 ## Screen
 
@@ -304,7 +304,7 @@ games of many systems. `activeGameSystemId(game)` (`appState.js`) gives
 the game's own system (`game.systemId`, see
 [library.md](library.md#game-lists)), or the card when there is no game.
 Everything about the game uses it: PLAY (core, BIOS, runtime, player
-settings, the console frame, play history), the runtime badge, Favorite,
+settings, play history), the runtime badge, Favorite,
 the preview settings, the save lists and CONTINUE, the GAME MENU and the
 THIS SYSTEM level of SETTINGS. The card keeps what belongs to the card:
 the logo, the game list, the generation and the remembered selection.
@@ -321,7 +321,7 @@ not check each system again; the next visit checks afresh.
 ## Launching
 
 `launchGame` (`launcher.js`) checks the core, the BIOS state and the runtime
-choice, then builds the player URL (see [player-and-frames.md](player-and-frames.md)
+choice, then builds the player URL (see [player.md](player.md)
 for the parameters) and:
 
 - **in-page** (`player.mode=inline`, the default): opens the player in an
@@ -372,7 +372,7 @@ Rules:
   [Screens](#screens)).
 - Keys are ignored while the splash, the fullscreen prompt or the in-page
   player is up; the player has its own keys (see
-  [player-and-frames.md](player-and-frames.md)).
+  [player.md](player.md)).
 
 ### Gamepad
 

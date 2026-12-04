@@ -7,7 +7,7 @@
 //                  version the row shows (and PLAY starts) this session
 //   GAME SETTINGS  every setting a single game can have, as in SETTINGS at
 //                  the THIS GAME level, and RESET THIS GAME
-//   GAME INFO      play time, the ROM file, what runs it, the frame
+//   GAME INFO      play time, the ROM file, what runs it
 //   COLLECTIONS    the custom collections: the game IN or OUT of each,
 //                  NEW COLLECTION; N / R2 renames, Del / X twice deletes
 //   LIST           the sort and the card's filters (listView.js); O opens
@@ -371,24 +371,6 @@ function formatPlayTime(seconds) {
   return `${Math.floor(minutes / 60)} H ${minutes % 60} MIN`;
 }
 
-function gameMenuFrameText(menu) {
-  const { systemId, game } = menu;
-  const frame = effectiveSetting('player.frame', systemId, game.romPath);
-  const label = getSystemInfo(systemId).label;
-  if (frame === 'console') {
-    const installed = installedConsoleFrame(systemId, game.romPath);
-    if (installed) {
-      const choice = effectiveSetting('player.consoleTv', systemId, game.romPath);
-      const tv = installed.tvFrame ? `, ${LobbySettingsSchema.getDefinition('player.consoleTv').labels[choice] || 'SHARED TV'}` : '';
-      return `CONSOLE + TV (${label} picture${tv})`;
-    }
-    const coreNote = consoleFrameCoreNote(systemId, game.romPath);
-    if (coreNote) return `CONSOLE + TV: ${coreNote.toUpperCase()}`;
-    return `CONSOLE + TV: NO PICTURE, SO THE ${consoleFallbackFrame(systemId) === 'arcade' ? 'ARCADE CABINET' : 'CRT TV'}`;
-  }
-  return { 'crt-tv': 'CRT TV', arcade: 'ARCADE CABINET', none: 'NONE' }[frame] || String(frame).toUpperCase();
-}
-
 function renderGameInfo(menu) {
   const report = screenNode('div', 'es-screen-report es-game-info');
   report.id = 'es-screen-report';
@@ -418,7 +400,6 @@ function renderGameInfo(menu) {
     `CORE ${core || info.core}${launch?.chosen ? ' (CHOSEN)' : ''} · EMULATORJS ${runtime.version} (${runtime.runtime === 'local' ? 'INSTALLED RUNTIME' : 'CDN'})`,
     bios,
   ] : ['NO EMULATORJS CORE FOR THIS SYSTEM']);
-  appendDiagnosticSection(root, 'FRAME', [gameMenuFrameText(menu)]);
   report.appendChild(root);
   return report;
 }

@@ -12,7 +12,7 @@
 - A demo library: fictional games on ten systems with pictures and preview
   videos, offered when the library is empty (TRY THE DEMO / NOT NOW /
   NEVER ASK) and installed or removed in SETTINGS → LIBRARY DATA. PLAY
-  opens the player with its frame and shows the game's preview video with
+  opens the player and shows the game's preview video with
   the CRT effect and a DEMO label instead of a game. Each
   install picks other games; a system with games of your own hides its
   demo, and removing it forgets the demo games' plays and Favorites and
@@ -58,7 +58,7 @@
   is a carousel card; EXPORT / IMPORT LIBRARY DATA include them.
 - SETTINGS is a screen over the right side: level tabs, sections, and a
   detail panel that explains each setting, says where its value comes from
-  and shows a picture of frames and shaders. LIBRARY HEALTH is one of its
+  and shows a picture of the shaders. LIBRARY HEALTH is one of its
   sections.
 - A GAME MENU for the selected game (G, Select): its saves as cards, its
   own settings, and its play time and details. Seven more settings can be
@@ -74,17 +74,19 @@
 
 ### Changed
 
-- Holding Escape opens the pause menu after 0.8 s (was 1.5 s). ↑ ↓ reach
-  every item of the pause menu, GAME ONLY included, and a game paused in
-  GAME ONLY goes back to it on RESUME.
+- The game fills the window, as large as its shape allows, on black, and
+  the pause menu sits over it: RESUME, SAVE & EXIT, EXIT and FULLSCREEN,
+  one column. Fullscreen on launch is OFF or ON (an old `tv`, `game` or
+  `true` reads as ON).
+- Holding Escape opens the pause menu after 0.8 s (was 1.5 s).
 - A game's preview video (and its sound) starts once the selection has
   stayed 0.4 s, so moving fast through a list plays nothing.
 - CONTINUE also appears when the only saves were made with another
   EmulatorJS version or core: a badge names it and a message warns that it
   may not load.
 - SETTINGS and LIBRARY HEALTH colour their notes and lines by status:
-  fine, worth a look, broken, a hint; EmulatorJS and console frame installs
-  show a progress bar.
+  fine, worth a look, broken, a hint; EmulatorJS installs show a progress
+  bar.
 - The shader previews in SETTINGS show a bright, colourful test scene
   instead of a dark crop of the start picture.
 - The demo is no longer part of `games/`: the eight sample gamelists left
@@ -92,11 +94,7 @@
   demo media moved to `system/demo/`, and `games/` is wholly yours.
 - The gamepad opens the pause menu with Select+Start pressed together (no
   hold).
-- Fullscreen on launch has three choices: OFF, TV + GAME (with the frame)
-  and GAME ONLY; an old on value reads as TV + GAME.
 - With autosave on exit, the pause menu has no separate SAVE & EXIT.
-- Installing the console frames makes CONSOLE + TV the frame when another
-  one was set globally.
 - L1/R1 and PageUp/PageDown change the system everywhere, in a list and in
   a grid; Left/Right page a list. `,` and `.` change the system too (for a
   Mac keyboard without PageUp/PageDown).
@@ -113,11 +111,17 @@
   in `docs/README.md`; the root keeps the user README, `LICENSE` and this
   file.
 
+### Removed
+
+- The frames around the game: the console + TV pictures (and their
+  download, SETTINGS → FRAMES and the Library Health section), the CRT TV,
+  the arcade cabinet and its monitor, and the GAME PANEL layout. They made
+  the game small and cost speed. Their settings (`player.frame`,
+  `player.layout`, `player.arcadeScreen`, `player.consoleTv`) are ignored;
+  an old `runtime/frames/` folder can be deleted.
+
 ### Fixed
 
-- The note that the DS console frame needs melonDS now shows in FRAMES at
-  every level and with the EMULATORJS CORE row, not only where another
-  core was chosen.
 - A long grid (e.g. SNES with artwork) could go blank while moving down it,
   above all on Windows; it now keeps its rows after a resize.
 - Games in a playlist (`.m3u`, e.g. PlayStation discs) did not start:

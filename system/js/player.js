@@ -35,7 +35,6 @@ const allowFallback = params.get('fallback') === '1';
 //   shader=<name>       EmulatorJS shader (EJS_defaultOptions.shader)
 //   volume=0..100       starting volume
 //   fullscreen=1        popup only; inline fullscreen is done by the launcher
-//   coreopt=<key>=<v>   EmulatorJS core option a console frame needs (repeatable)
 //   threads=1|0         EmulatorJS's threaded core build (emulatorjs.threads);
 //                       without it only PSP gets threads, which it needs
 //   perf=1              the performance readout (player.showPerformance)
@@ -43,11 +42,6 @@ const host = params.get('host') === 'inline' ? 'inline' : 'popup';
 const shader = params.get('shader');
 const volume = Number(params.get('volume'));
 const fullscreen = params.get('fullscreen') === '1';
-const coreOptions = {};
-for (const entry of params.getAll('coreopt')) {
-  const match = /^([a-z0-9_]{1,64})=([A-Za-z0-9 /._-]{1,32})$/.exec(entry);
-  if (match) coreOptions[match[1]] = match[2];
-}
 // demo=1: a game of the demo library (Phase 7.4c). EmulatorJS is not loaded;
 // the TV shows the game's preview video (video=<raw path>) with the CRT
 // effect, or a test screen without one.
@@ -112,7 +106,7 @@ if (demo) {
   window.EJS_language = 'en-US';
   window.EJS_disableAutoLang = false;
   // Defaults only: settings saved from EmulatorJS's own menu still win.
-  const defaultOptions = { ...coreOptions };
+  const defaultOptions = {};
   if (shader && shader !== 'none' && /^[a-z0-9_.-]{1,40}$/.test(shader)) defaultOptions.shader = shader;
   if (Object.keys(defaultOptions).length) window.EJS_defaultOptions = defaultOptions;
   if (Number.isFinite(volume) && volume >= 0 && volume <= 100 && params.has('volume')) {
@@ -120,7 +114,7 @@ if (demo) {
   }
   if (host === 'popup' && fullscreen) window.EJS_fullscreenOnLoaded = true;
   // EmulatorJS's own Exit button ends in an "EmulatorJS has exited" page;
-  // Lobby240p provides its own exit (frame button, held Escape, Select+Start).
+  // Lobby240p provides its own exit (the ✕ button, held Escape, Select+Start).
   // (4.2.3 rejects custom toolbar buttons, so no "back" button is added.)
   window.EJS_Buttons = { exitEmulation: false };
   window.EJS_onGameStart = () => {
@@ -234,7 +228,6 @@ function startDemo() {
       if (!video.getAttribute('src')) return;
       video.play().then(attachCrt).catch(() => {});
     },
-    videoAspect: () => (video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : null),
   });
   if (!demoVideo || !demoVideo.startsWith('/games/')) {
     showTestScreen();

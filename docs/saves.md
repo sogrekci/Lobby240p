@@ -93,7 +93,7 @@ adapter takes its own (`takeScreenshot`).
 
 ## Exit with saving
 
-The pause menu (see [player-and-frames.md](player-and-frames.md#the-pause-menu)) offers
+The pause menu (see [player.md](player.md#the-pause-menu)) offers
 SAVE & EXIT when states work for the core and `player.autosaveOnExit` is
 off; with it on, EXIT updates the autosave and SAVE & EXIT is not shown
 (Phase 7.5c: two save items were one too many). Before saving, the

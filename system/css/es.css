@@ -624,106 +624,16 @@ span.es-screen-level{ cursor: default; }
 }
 
 /* ---------- in-page player (js/playerHost.js) ---------- */
-/* Hidden by default; .es-main.is-playing swaps it in for the game panel.
+/* Hidden by default; .es-main.is-playing shows it over everything, filling
+   the window on black (Phase 7.9a: no frames). EmulatorJS scales the game
+   inside the iframe to the largest size its aspect allows. .es-main is a
+   stacking context (z-index: 1), so it is lifted above the sidebar.
    (A class, not [hidden]: author display rules would override [hidden].) */
-.es-player{
-  display: none; position: relative; flex: 2 1 0; min-height: 0; overflow: hidden;
-  background: #07040b; border: 1px solid rgba(232, 121, 249, 0.15); border-radius: 8px;
-}
-.es-main.is-playing .es-game-panel{ display: none; }
+.es-player{ display: none; position: fixed; inset: 0 0 var(--help-bar-height) 0; z-index: 800; overflow: hidden; background: #000; }
+.es-main.is-playing{ z-index: 50; }
 .es-main.is-playing .es-player{ display: block; }
-/* While playing, the player takes the whole right column. */
-.es-main.is-playing .es-system-panel{ display: none; }
-/* Scene layout fills the window. .es-main is a stacking context (z-index: 1),
-   so it is lifted above the sidebar while a scene is shown. */
-.es-main.is-scene{ z-index: 50; }
-.es-player[data-layout="scene"]{ position: fixed; inset: 0; z-index: 800; border: 0; border-radius: 0; }
-/* Window-filling fallback for fullscreen (playerHost.js enterPlayerFullscreen). */
-.es-main.is-filled{ z-index: 60; }
-.es-player.is-filled{ position: fixed; inset: 0; z-index: 900; border: 0; border-radius: 0; }
-
-.es-player-stage{
-  position: absolute; inset: 0; box-sizing: border-box; padding: 14px;
-  display: flex; align-items: center; justify-content: center;
-  container-type: size;
-}
-/* The frame keeps its artwork's ratio and is as large as the stage allows. */
-.es-player-frame{
-  --frame-ratio: 1.25;
-  position: relative; aspect-ratio: var(--frame-ratio);
-  width: min(100cqw, 100cqh * var(--frame-ratio));
-  background: center / 100% 100% no-repeat;
-}
-.es-player[data-layout="scene"] .es-player-frame{ width: min(96cqw, 94cqh * var(--frame-ratio)); }
 .es-player-screen{ position: absolute; inset: 0; overflow: hidden; background: #000; }
 .es-player-screen iframe{ display: block; width: 100%; height: 100%; border: 0; }
-
-/* CRT TV: art 1448x1086 (img/frames/crt-tv.jpg); the game sits on the glass
-   as a 4:3 box, x135 y158 w945 h709, rounded like the glass corners. */
-.es-player[data-frame="crt-tv"] .es-player-frame{ --frame-ratio: 1.3333; background-image: url('../img/frames/crt-tv.jpg'); }
-.es-player[data-frame="crt-tv"] .es-player-screen{ left: 9.3232%; top: 14.5488%; width: 65.2624%; height: 65.2855%; border-radius: 7.5% / 10%; }
-.es-player[data-frame="crt-tv"] .es-player-screen::after{
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  background:
-    radial-gradient(ellipse at 28% 18%, rgba(255,255,255,0.08), transparent 50%),
-    radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.38));
-}
-/* Arcade cabinet: art 1448x1086 (img/frames/arcade-*.jpg). The game sits on
-   the glass as a 4:3 box, x302 y116 w840 h630 (horizontal monitor), or a 3:4
-   box, x478 y116 w489 h652 (vertical monitor, data-orientation, playerHost.js). */
-.es-player[data-frame="arcade"] .es-player-frame{ --frame-ratio: 1.3333; background-image: url('../img/frames/arcade-horizontal.jpg'); }
-.es-player[data-frame="arcade"] .es-player-screen{ left: 20.8564%; top: 10.6814%; width: 58.011%; height: 58.011%; border-radius: 1.5% / 2%; }
-.es-player[data-frame="arcade"][data-orientation="vertical"] .es-player-frame{ background-image: url('../img/frames/arcade-vertical.jpg'); }
-.es-player[data-frame="arcade"][data-orientation="vertical"] .es-player-screen{ left: 33.011%; width: 33.7707%; height: 60.0368%; border-radius: 2% / 1.5%; }
-/* The glass: two soft reflections, as in the picture, over the game. */
-.es-player[data-frame="arcade"] .es-player-screen::after{
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  background:
-    radial-gradient(ellipse 9% 7% at 8% 12%, rgba(255, 244, 230, 0.12), transparent),
-    radial-gradient(ellipse 9% 7% at 92% 12%, rgba(255, 244, 230, 0.12), transparent),
-    radial-gradient(ellipse at center, transparent 70%, rgba(0, 0, 0, 0.3));
-}
-/* Console + TV (js/playerHost.js applyConsoleFrame): layers of the installed
-   picture, placed inline, behind (patch, tv) and in front of (front) the
-   screen; each layer's SVG mask spans its whole box. */
-.es-frame-layer{
-  position: absolute; z-index: 0; pointer-events: none; background-repeat: no-repeat;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-}
-.es-player[data-frame="console"] .es-player-screen{ z-index: 1; }
-/* The picture's own glass over the game, faint: its reflections and tint. */
-.es-frame-layer-glass{ z-index: 2; opacity: var(--frame-glass-opacity, 0.3); }
-.es-frame-layer-front{ z-index: 3; }
-/* The TV and cabinet pictures fade into the background at their edges. */
-.es-player[data-frame="crt-tv"] .es-player-frame,
-.es-player[data-frame="arcade"] .es-player-frame{
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent),
-    linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent, #000 3%, #000 97%, transparent),
-    linear-gradient(to bottom, transparent, #000 3%, #000 97%, transparent);
-  mask-composite: intersect;
-}
-/* A mask would also clip the game when it fills the window (GAME). */
-.es-player.is-game-filled .es-player-frame{ -webkit-mask-image: none; mask-image: none; }
-/* No frame: a plain 4:3 screen. */
-.es-player[data-frame="none"] .es-player-frame{ --frame-ratio: 1.3333; }
-
-/* Scenes: a dark room for the TV, an arcade hall for the cabinet. */
-.es-player[data-layout="scene"]{ background: radial-gradient(ellipse at 50% 42%, #26143a 0%, #0c0614 55%, #030106 90%); }
-.es-player[data-layout="scene"][data-frame="crt-tv"]{
-  background:
-    radial-gradient(ellipse at 50% 46%, rgba(120, 80, 200, 0.28) 0%, transparent 42%),
-    linear-gradient(to bottom, #0f0819 0%, #0f0819 72%, #1a1024 72%, #07040b 100%);
-}
-.es-player[data-layout="scene"][data-frame="arcade"]{
-  background:
-    radial-gradient(circle at 8% 30%, rgba(255, 79, 216, 0.22), transparent 26%),
-    radial-gradient(circle at 92% 26%, rgba(34, 211, 238, 0.2), transparent 26%),
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 120px),
-    linear-gradient(to bottom, #0d0618 0%, #0d0618 76%, #1b0f2e 76%, #06030c 100%);
-}
 
 .es-player-hint{
   position: absolute; left: 0; right: 0; bottom: 10px; margin: 0; text-align: center; pointer-events: none;
@@ -742,22 +652,6 @@ span.es-screen-level{ cursor: default; }
   border: 1px solid rgba(232, 121, 249, 0.5); background: rgba(10, 5, 18, 0.8); color: #fff;
   font-size: 15px; line-height: 1;
 }
-.es-player-control-game{
-  width: auto; padding: 0 8px; font-family: 'Press Start 2P', var(--body-font); font-size: 8px;
-  color: #ffd166; border-color: rgba(255, 209, 102, 0.6);
-}
-/* Game-only fullscreen fallback: the screen fills the window. The stage's
-   size containment would contain a fixed child, so it is lifted here; the
-   console frame's inline screen box is overridden. */
-.es-main.is-game-filled{ z-index: 70; }
-.es-player.is-game-filled .es-player-stage{ container-type: normal; }
-.es-player.is-game-filled .es-player-screen{
-  position: fixed; left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
-  z-index: 950; border-radius: 0;
-}
-.es-player.is-game-filled .es-player-screen::after{ display: none; }
-.es-player.is-game-filled .es-player-controls,
-.es-player.is-game-filled .es-player-dialog{ position: fixed; z-index: 960; }
 .es-player-control:hover, .es-player-control:focus-visible{ border-color: var(--accent-glow); outline: 2px solid var(--accent-glow); outline-offset: 1px; }
 
 .es-player-dialog{
@@ -765,7 +659,7 @@ span.es-screen-level{ cursor: default; }
   overflow: hidden; background: rgba(5, 2, 10, 0.72);
 }
 .es-player-dialog.open{ display: flex; }
-/* The pause menu, centred on the frame's screen (placePauseMenu). */
+/* The pause menu, centred over the game. */
 .es-player-dialog-card{
   width: min(360px, 88%); display: flex; flex-direction: column; align-items: stretch; gap: 8px;
   padding: 18px 20px; text-align: center; border-radius: 8px;
@@ -774,7 +668,7 @@ span.es-screen-level{ cursor: default; }
 .es-player-dialog-card h2{ margin: 0; font-size: 13px; letter-spacing: 2px; color: #ffd166; }
 .es-player-dialog-game{ margin: 0 0 6px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
 .es-player-dialog-text{ margin: 0 0 6px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
-.es-player-dialog-text[hidden], .es-player-dialog-fullscreen[hidden]{ display: none; }
+.es-player-dialog-text[hidden]{ display: none; }
 .es-player-dialog-actions{ display: flex; flex-direction: column; gap: 8px; }
 .es-player-dialog-button{
   padding: 11px 10px; cursor: pointer; border-radius: 6px;
@@ -785,10 +679,6 @@ span.es-screen-level{ cursor: default; }
 .es-player-dialog-button.selected, .es-player-dialog-button:focus-visible{
   border-color: #fff; background: linear-gradient(90deg, var(--card-red), var(--accent-glow)); outline: none;
 }
-.es-player-dialog-fullscreen{ margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(232, 121, 249, 0.18); }
-.es-player-dialog-group{ margin: 0 0 8px; font-size: 7px; color: var(--card-ink-muted); }
-.es-player-dialog-pair{ display: flex; gap: 8px; }
-.es-player-dialog-pair .es-player-dialog-button{ flex: 1 1 0; min-width: 0; padding: 9px 6px; font-size: 8px; }
 .es-player-dialog-help{
   min-height: 3.2em; margin: 6px 0 0; font-family: var(--body-font); font-size: 13px; line-height: 1.5;
   text-transform: none; color: var(--card-ink-muted);

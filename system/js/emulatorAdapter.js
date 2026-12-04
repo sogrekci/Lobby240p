@@ -6,7 +6,6 @@
 //
 //   state      gameManager.getState() / loadState(bytes)   SAVE & EXIT, autosave, loading
 //   screenshot takeScreenshot(source, format, upscale)      pictures in the save list
-//   video      gameManager.getVideoDimensions('aspect')      arcade monitor orientation
 //              (4.2.3 hands EJS_onSaveState an undefined screenshot)
 //   pause      pause() / play()                             game halted under menus
 //   frames     gameManager.getFrameNum()                     CONTINUE waits for running frames
@@ -51,7 +50,6 @@
         screenshot: isFunction(ejs?.takeScreenshot),
         pause: isFunction(ejs?.pause) && isFunction(ejs?.play),
         frames: isFunction(gm?.getFrameNum),
-        video: isFunction(gm?.getVideoDimensions),
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
         core: isFunction(ejs?.getCore),
@@ -104,23 +102,6 @@
       try {
         const frames = Number(manager().getFrameNum());
         return Number.isFinite(frames) ? frames : null;
-      } catch (error) {
-        return null;
-      }
-    }
-
-    // The aspect ratio of the picture the core outputs (below 1 for a game
-    // on a vertical monitor), or null when unknown. The aspect includes the
-    // core's rotation (FBNeo 1942: 256x224 frames, aspect 0.75); width and
-    // height do not, so they are only a fallback.
-    function videoAspect() {
-      if (!capabilities().video) return null;
-      try {
-        const aspect = Number(manager().getVideoDimensions('aspect'));
-        if (Number.isFinite(aspect) && aspect > 0) return aspect;
-        const width = Number(manager().getVideoDimensions('width'));
-        const height = Number(manager().getVideoDimensions('height'));
-        return width > 0 && height > 0 ? width / height : null;
       } catch (error) {
         return null;
       }
@@ -287,7 +268,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, videoAspect, coreName, alignGamepadEvents, adoptGamepads, prepareDisksMenu, runningOptions, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, prepareDisksMenu, runningOptions, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

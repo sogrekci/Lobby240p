@@ -443,11 +443,13 @@ test('emulatorjs.core is set per system or game: default or a core name', () => 
 
 test('an enum reads an old spelling of a value as its new one', () => {
   const definition = schema.getDefinition('player.fullscreenOnLaunch');
-  assert.deepEqual(schema.parseValue(definition, 'true'), { ok: true, value: 'tv' });
+  assert.deepEqual(schema.parseValue(definition, 'true'), { ok: true, value: 'on' });
   assert.deepEqual(schema.parseValue(definition, 'false'), { ok: true, value: 'off' });
-  assert.deepEqual(schema.parseValue(definition, 'game'), { ok: true, value: 'game' });
+  // TV + GAME and GAME ONLY until the frames went (Phase 7.9a).
+  assert.deepEqual(schema.parseValue(definition, 'tv'), { ok: true, value: 'on' });
+  assert.deepEqual(schema.parseValue(definition, 'game'), { ok: true, value: 'on' });
   assert.equal(schema.parseValue(definition, 'yes').ok, false);
-  const { entries, issues } = schema.analyzeConf(conf.parseConf('global.player.fullscreenOnLaunch=true\n'));
-  assert.deepEqual(issues, []);
-  assert.equal(entries[0].value, 'tv');
+  const { entries, issues } = schema.analyzeConf(conf.parseConf('global.player.fullscreenOnLaunch=true\nglobal.player.frame=console\nnes.player.layout=panel\n'));
+  assert.deepEqual(issues, [], 'the retired frame settings are no issue');
+  assert.equal(entries[0].value, 'on');
 });

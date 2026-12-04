@@ -26,13 +26,13 @@ or the `settings/`, `saves/` and `runtime/` folders.
 
 | Kind | How | Examples |
 |---|---|---|
-| Pure modules | `require` the UMD module | `settingsConf`, `settingsSchema`, `libraryState`, `libraryDiscovery`, `libraryDiagnostics`, `consoleFrames`, `emulatorAdapter`, `savesClient`, `romPolicy`, `pathSafety` |
+| Pure modules | `require` the UMD module | `settingsConf`, `settingsSchema`, `libraryState`, `libraryDiscovery`, `libraryDiagnostics`, `emulatorAdapter`, `savesClient`, `romPolicy`, `pathSafety` |
 | Server in-process | `LOBBY240P_TEST_ARCHIVE_ROOT` points the server at a fixture or temporary archive; requests go over real HTTP to an ephemeral port | static serving, headers, ranges, every `/api/…` route |
 | Server as a process | `spawn(node system/server.js)` | stream errors, aborted requests, an occupied port |
-| Launcher scripts | the launcher harness (below) | generations, collection cards, input, SETTINGS, the in-page player, frames |
+| Launcher scripts | the launcher harness (below) | generations, collection cards, input, SETTINGS, the in-page player |
 | Player scripts | a fake window around `player.js` / `playerSaves.js` | loader fallback, PRESS START, save hooks, CONTINUE |
-| Installers | a fake `fetch` serving generated files | runtime and frame installs: verification, retries, cancel, `loader.js` last |
-| Tools | the tool's exported functions on generated pictures | `tools/frame-measure.js` |
+| Installers | a fake `fetch` serving generated files | runtime installs: verification, retries, cancel, `loader.js` last |
+| Tools | the tool's exported functions | `tools/shader-previews.js` |
 
 ### The launcher harness
 
@@ -63,7 +63,7 @@ extend the older files where the behaviour belongs.
 | File | Area |
 |---|---|
 | `phase0.test.js`, `phase0-http.test.js` | path containment, byte ranges, static serving rules, methods |
-| `phase1a.test.js` | the launcher harness: generations, collection cards, search, input, SETTINGS, player host, frames (the largest file) |
+| `phase1a.test.js` | the launcher harness: generations, collection cards, search, input, SETTINGS, player host (the largest file) |
 | `phase1b-crt.test.js` | the preview CRT effect attach/detach and rollback |
 | `phase1b-player.test.js` | the EmulatorJS loader, fallback, player parameters |
 | `phase1b-server.test.js` | server robustness as a separate process |
@@ -77,8 +77,6 @@ extend the older files where the behaviour belongs.
 | `phase3-bios.test.js`, `phase6-bios.test.js` | the BIOS manifest, ZIP reader, checks, hints, report |
 | `phase4-*.test.js` | runtime inventory, installer, runtime serving and API |
 | `phase5b-saves.test.js`, `phase5b-player-saves.test.js` | the save store and API; the player's save hooks and adapter |
-| `frames.test.js` | the frames manifest, layers, shared TVs, masks, the frame installer |
-| `frame-measure.test.js` | the measuring tool |
 | `phase7-collections.test.js` | the custom collections module and `/api/collections` |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
@@ -118,7 +116,6 @@ table (and re-run the core matrix) whenever the reference version changes.
 | CDN isolation headers | `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *` on both paths, so the CDN works under Lobby240p's COEP `require-corp` |
 | Release artifact | `4.2.3.7z` on GitHub releases (7-Zip, not extractable with Node built-ins); the installer downloads files individually from the versioned CDN |
 | Manifests | `system/data/emulatorjs/4.2.0–4.2.3.json`, built with `node tools/build-emulatorjs-manifest.js <version>` (rebuild when adding a version) |
-| Frame geometry | `system/data/frames.json` and the bundled frames in `es.css`, measured with `node tools/frame-measure.js`; review an entry with `check <frame>` and all of them with `review` (needs the pack in `runtime/frames/`) |
 | BIOS archives | 4.2.3 `emulator.js` (`downloadGameFile`) decompresses a BIOS archive and writes each member by base name next to the core, unless `EJS_dontExtractBIOS` is set |
 
 ## Manual smoke test
@@ -166,33 +163,30 @@ n/a.
    HEALTH and the GAME MENU say "assembled"; nothing appears in games/.
 6. SETTINGS (M): the level tabs (Tab), every section (PgUp/PgDn), a global,
    a system and a game value, inheriting again (the first value), the
-   frame and shader previews, LIBRARY HEALTH (H), export library data and
+   shader previews, LIBRARY HEALTH (H), export library data and
    import it back; the changes survive a reload; Esc closes it and the
    preview restarts.
-7. PLAY opens the in-page player (FULL SCENE, CONSOLE + TV); ✕ and holding
-   Escape open the pause menu on the TV glass; RESUME returns to the game,
-   EXIT to the launcher with the preview restored; TV + GAME and GAME ONLY
-   switch fullscreen.
+7. PLAY opens the in-page player, the game filling the window above the
+   help bar; ✕ and holding Escape open the pause menu over the game;
+   RESUME returns to the game, EXIT to the launcher with the preview
+   restored; FULLSCREEN and ⛶ switch fullscreen, and pausing in
+   fullscreen keeps it.
 7a. GAME MENU (G): the save cards (start, delete twice), GAME SETTINGS
    (a change reaches only this game), GAME INFO, the ☆; the game panel's
    ☆ after the title and PLAY / CONTINUE ▼.
 7b. Space: a tap continues, a hold fills the line and opens the save
    picker; ▼ and L open it too; after switching a game's EmulatorJS
    version, its older states show ⚠ and CONTINUE skips them.
-8. Every frame (`console` with and without the pack installed, `crt-tv`,
-   `arcade` with AUTO on a vertical game, `none`) in both layouts; the ⛶
-   and GAME buttons and `player.fullscreenOnLaunch`; `player.shader` and
-   `player.volume` apply; the DS frame shows both screens with the hinge
-   over the gap.
+8. `player.fullscreenOnLaunch` ON (with a click or key), a vertical arcade
+   game (narrow in the middle) and a DS game (both screens);
+   `player.shader` and `player.volume` apply.
 9. Safari: a PSP game shows PRESS START and starts after a click or Enter.
 10. `player.mode=popup`: PLAY opens the popup; closing it restores the
     preview. Popup blocked: the status message appears and no play is
     recorded.
 11. Repeated launch/exit (10×) of a heavy core does not grow memory.
-12. Hold Escape 0.8 s in a windowed game: the pause menu opens and stays.
-    In GAME ONLY, pause and RESUME with a click: the game is fullscreen
-    again; ↑ ↓ reach every item, GAME ONLY included.
-    Safari after GO FULLSCREEN: ⛶ fills the window.
+12. Hold Escape 0.8 s in a windowed game: the pause menu opens and stays;
+    ↑ ↓ reach every item. Safari after GO FULLSCREEN: ⛶ leaves fullscreen.
 13. Preview sound on in Safari: CLICK FOR SOUND appears; a click or key turns
     the sound on.
 14. Without a mouse: PageUp/PageDown, M, H, G, F, R, Space, L; the help bar
@@ -206,17 +200,14 @@ n/a.
     from the chosen state, also in popup mode;
     deleting needs a second press; Export/Import Save File round-trips;
     saves survive clearing browser data.
-16. Console frames: INSTALL CONSOLE FRAMES, Library Health verification,
-    REMOVE CONSOLE FRAMES (second Enter); RESET THIS GAME / SYSTEM / ALL
-    SETTINGS (the `.bak` file appears).
+16. RESET THIS GAME / SYSTEM / ALL SETTINGS (the `.bak` file appears).
 17. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
     renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and
     ALL SYSTEMS (Enter/A expands) with the right statuses and hints; the
     system badge matches; PLAY still works; nothing under `games/` changes.
 18. EmulatorJS core: EMULATORJS CORE for a system and for one game (e.g.
     the DS on DeSmuME, NES on Nestopia): the game boots on that core (GAME
-    INFO names it), the DS frame falls back to the CRT TV with its note,
-    INSTALL MY SYSTEMS / INSTALL THIS GAME include the core, OFFLINE mode
+    INFO names it), INSTALL MY SYSTEMS / INSTALL THIS GAME include the core, OFFLINE mode
     plays it after the install; a version without that core shows the badge.
 19. Demo library: the question on an empty library (each answer, keyboard,
     gamepad, mouse), INSTALL / REMOVE in LIBRARY DATA (both settings

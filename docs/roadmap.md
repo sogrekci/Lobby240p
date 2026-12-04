@@ -82,7 +82,7 @@ panel, the key table with tap-or-hold CONTINUE, the clickable help bar, the
 on-screen keyboard and the pause menu. The design and what was built are in
 [decisions.md](decisions.md#phase-70--interface-shell-2026-09-26--2026-09-28);
 how they work is in [launcher.md](launcher.md), [settings.md](settings.md),
-[saves.md](saves.md) and [player-and-frames.md](player-and-frames.md).
+[saves.md](saves.md) and [player.md](player.md).
 Left for 7.1: the discovery buttons go with the cards, and L1/R1 ·
 PgUp/PgDn become "page through the list".
 
@@ -230,7 +230,7 @@ the maintainer on 2026-12-04:
 faster moves in large grids; documenting the macOS Share button.
 
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
-[settings.md](settings.md), [player-and-frames.md](player-and-frames.md),
+[settings.md](settings.md), [player.md](player.md),
 [saves.md](saves.md) …) in the same change.
 
 ---

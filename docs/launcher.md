@@ -224,7 +224,9 @@ of a grid hold its columns of tiles.
   reload; a resize measures the rows again.
 - Moving the selection scrolls to it (`scrollListToIndex`) and draws that
   window; the highlight touches only the old and the new row, and
-  `aria-activedescendant` names the active row while it is drawn.
+  `aria-activedescendant` names the active row while it is drawn. The
+  focused list draws no frame of its own (Phase 7.10b: a white box around
+  the list); the active row's accent outline shows the focus.
 - Paging uses the rows that fit; A–Z, clicks and the restored selection
   work as in a short list.
 - Everything that writes the list (hints, errors, a new card) goes through

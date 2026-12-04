@@ -193,7 +193,10 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-game-row-system{ flex: none; font-size: 10px; letter-spacing: 0.5px; opacity: 0.6; }
 .es-game-row:hover{ background: rgba(255,255,255,0.08); }
 .es-game-row.active{ background: rgba(255,255,255,0.1); color: white; }
-.es-sidebar-list:focus-visible{ outline: 2px solid #fff; outline-offset: -4px; }
+/* The list draws no frame of its own when focused (it showed as a white
+   box around the list with a gamepad, Phase 7.10b): the selected row's
+   outline below shows where the focus is. */
+.es-sidebar-list:focus-visible{ outline: none; }
 .es-sidebar-list:focus-visible .es-game-row.active{ outline: 2px solid var(--accent-glow); outline-offset: -2px; }
 .es-game-desc-box:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
 .es-sidebar-hint{ color: var(--card-ink-muted); font-size: 12px; line-height: 1.7; padding: 10px 12px; }

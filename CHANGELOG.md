@@ -130,6 +130,8 @@
 
 ### Fixed
 
+- A white frame no longer appears around the game list when it has the
+  focus (with a gamepad, or back from a game); the selected row shows it.
 - A long grid (e.g. SNES with artwork) could go blank while moving down it,
   above all on Windows; it now keeps its rows after a resize.
 - Games in a playlist (`.m3u`, e.g. PlayStation discs) did not start:

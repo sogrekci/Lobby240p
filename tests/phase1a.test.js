@@ -4699,6 +4699,12 @@ test('a long grid is virtual too: rows of tiles, the window follows the selectio
   assert.ok(drawnRows(list).some((tile) => tile.title === 'A 903' && tile.getAttribute('aria-selected') === 'true'));
 });
 
+test('the focused list draws no frame of its own; the active row shows the focus', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-sidebar-list:focus-visible\{ outline: none; \}/);
+  assert.match(css, /\.es-sidebar-list:focus-visible \.es-game-row\.active\{ outline: 2px solid/);
+});
+
 test('a long grid\'s spacers span its columns, so a tile measured beside one keeps its own height', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
   assert.match(css, /\.es-sidebar-list\.is-grid \.es-list-spacer\s*\{[^}]*grid-column:\s*1 \/ -1/);

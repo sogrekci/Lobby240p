@@ -289,7 +289,10 @@ function adoptGamepads() {
 // perf=1: once a second, the game's frame rate (frames the core ran), the
 // screen's (this page's animation frames), the core, threads, the core's
 // build (WebGL 2 or legacy), shader and the canvas's backing size, in the
-// top left corner.
+// top left corner. Threads and build are read once, when the game starts:
+// a change in EmulatorJS's own menu takes effect only at the next start,
+// and the readout must show the core that runs (the maintainer's round,
+// 2026-12-04). The shader changes at once and is read each time.
 function startPerformanceReadout() {
   const box = document.getElementById('perf-readout');
   if (!showPerformance || !box || !emulatorAdapter || typeof requestAnimationFrame !== 'function') return;
@@ -300,6 +303,7 @@ function startPerformanceReadout() {
     requestAnimationFrame(countScreenFrame);
   };
   requestAnimationFrame(countScreenFrame);
+  const atStart = emulatorAdapter.runningOptions?.() || {};
   let last = { at: performance.now(), frames: emulatorAdapter.frameCount(), screen: 0 };
   const update = () => {
     const now = performance.now();
@@ -308,14 +312,14 @@ function startPerformanceReadout() {
     const gameFps = frames !== null && last.frames !== null ? (frames - last.frames) / seconds : null;
     const screenFps = (screenFrames - last.screen) / seconds;
     last = { at: now, frames, screen: screenFrames };
-    box.textContent = performanceText(gameFps, screenFps);
+    box.textContent = performanceText(gameFps, screenFps, atStart);
   };
-  box.textContent = performanceText(null, null);
+  box.textContent = performanceText(null, null, atStart);
   setInterval(update, 1000);
 }
 
-function performanceText(gameFps, screenFps) {
-  const running = emulatorAdapter?.runningOptions?.() || {};
+function performanceText(gameFps, screenFps, atStart) {
+  const running = { ...(emulatorAdapter?.runningOptions?.() || {}), threads: atStart.threads, webgl2: atStart.webgl2 };
   const canvas = document.querySelector?.('#game canvas');
   const rate = (value) => (value === null ? '—' : value.toFixed(1));
   return [

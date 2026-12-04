@@ -109,6 +109,12 @@ system and game): AUTO leaves it as before (only PSP, whose core requires
 it), ON sends `threads=1`, OFF `threads=0`; PSP keeps threads either way.
 An offline install already holds every build of an installed core.
 
+Not every threaded build runs: 4.2.3's `pcsx_rearmed-thread` starts a game
+and stops after four frames (measured 2026-12-04 with a `.chd` and an
+`.m3u`), so ON is ignored for that core (`THREADS_BROKEN_CORES` in
+`runtimeState.js`) and the Threads row says so. Turning threads on in
+EmulatorJS's own menu still loads it and freezes the game.
+
 EmulatorJS also loads a core's legacy (WebGL 1) build unless WebGL 2 is
 chosen in its menu or the core's report asks for it (`defaultWebGL2`;
 4.2.3's snes9x report does not). The performance readout shows which

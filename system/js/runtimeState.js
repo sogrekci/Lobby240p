@@ -81,6 +81,19 @@ function launchCoreFor(systemId, romPath = null) {
   return { version, ejsSystem, chosen, cores, core, param: chosen || ejsSystem };
 }
 
+// Cores whose threaded build does not run in EmulatorJS 4.2.3: the game
+// starts and stops after a few frames (pcsx_rearmed-thread, measured
+// 2026-12-04 with a .chd and an .m3u). emulatorjs.threads ON is ignored
+// for them (Phase 7.8).
+const THREADS_BROKEN_CORES = new Set(['pcsx_rearmed']);
+
+// The core that runs for this system or game when its threaded build is
+// broken, else null.
+function threadsBrokenCore(systemId, romPath = null) {
+  const { core } = launchCoreFor(systemId, romPath);
+  return core && THREADS_BROKEN_CORES.has(core) ? core : null;
+}
+
 function versionChoices() {
   const versions = new Set([state.runtime.reference || LobbyEmulatorJsRuntime.REFERENCE_VERSION]);
   for (const entry of state.runtime.downloadable) versions.add(entry.version);

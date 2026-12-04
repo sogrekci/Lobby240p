@@ -534,6 +534,11 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
       const version = rowState.value || state.runtime.reference;
       detail.appendChild(note(versionHint(version), version === state.runtime.reference ? 'ok' : 'warn'));
     }
+    if (definition.key === 'emulatorjs.threads' && screen.context?.systemId) {
+      const level = row.level || screen.level;
+      const broken = threadsBrokenCore(screen.context.systemId, level === 'game' ? screen.context.romPath : null);
+      if (broken) detail.appendChild(note(`The threaded build of ${broken.toUpperCase()} stops after a few frames in EmulatorJS ${state.runtime.reference || LobbyEmulatorJsRuntime.REFERENCE_VERSION}, so ON is ignored here. Do not turn Threads on in EmulatorJS's own menu for it either.`, 'warn'));
+    }
     if (definition.type === 'core') {
       const level = row.level || screen.level;
       detail.appendChild(note(coreHint(screen.context, level), coreHintTone(screen.context, level)));

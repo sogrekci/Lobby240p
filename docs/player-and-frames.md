@@ -48,7 +48,9 @@ a second: the game's frame rate (frames the core ran, from
 the core, threads, the core's build (WebGL 2 or legacy WebGL 1), the shader
 and the canvas's backing size (the CSS size × `devicePixelRatio`). Threads,
 build and shader are what EmulatorJS decided, its own menu included
-(`runningOptions` in the adapter). A game below its system's rate (60, or
+(`runningOptions` in the adapter). Threads and build are read when the game
+starts: a change in EmulatorJS's menu applies at the next start, and the
+readout shows the core that runs; the shader changes at once. A game below its system's rate (60, or
 50 for PAL) is running slow: the sound then breaks up as well.
 
 Other things `player.js` sets up:

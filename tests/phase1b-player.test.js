@@ -422,6 +422,14 @@ test('perf=1 shows the game\'s and the screen\'s frame rate, the core, threads, 
   harness.clock.now = 1000;
   harness.intervals[0]();
   assert.match(box.textContent, /^GAME 30\.0 FPS · SCREEN 0\.0 FPS\nMELONDS · THREADS (ON|OFF) · LEGACY \(WEBGL 1\)\nSHADER CRT-GEOM · CANVAS 1280×960$/);
+  const threadsAtStart = /THREADS (ON|OFF)/.exec(box.textContent)[1];
+  // EmulatorJS's own menu changes threads and shader during the game: the
+  // core that runs keeps its threads until the next start; the shader is live.
+  emulator.preGetSetting = (name) => ({ ejs_threads: threadsAtStart === 'ON' ? 'disabled' : 'enabled', shader: 'crt-zfast.glslp' })[name];
+  harness.clock.now = 2000;
+  harness.intervals[0]();
+  assert.match(box.textContent, new RegExp(`THREADS ${threadsAtStart}`));
+  assert.match(box.textContent, /SHADER CRT-ZFAST/);
 
   const plain = createPlayerHarness('', { emulator });
   plain.window.EJS_onGameStart();

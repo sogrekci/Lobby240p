@@ -5386,6 +5386,24 @@ test('a system whose picture fits every core has no core rule', async () => {
   assert.doesNotMatch(screenDetailText(harness), /console picture needs/);
 });
 
+test('Threads ON is ignored for pcsx_rearmed, whose threaded build stops, and SETTINGS says so', async () => {
+  const tables = { '4.2.3': { psx: ['pcsx_rearmed', 'mednafen_psx_hw'] } };
+  const launch = async (settingsText) => {
+    const harness = await runtimeHarness({ systemId: 'psx', core: 'psx', info: runtimeInfo({ tables }), settingsText });
+    harness.elements.get('es-play-btn').click();
+    return { harness, query: new URLSearchParams(harness.openCalls[0].url.split('?')[1]) };
+  };
+  const { harness, query } = await launch('psx.emulatorjs.threads=on\n');
+  assert.equal(query.has('threads'), false, 'pcsx_rearmed: no threaded build');
+  await openSettings(harness, 'emulatorjs');
+  pressKey(harness, 'Tab'); // THIS SYSTEM
+  selectScreenRow(harness, /^THREADS/);
+  assert.match(screenDetailText(harness), /PCSX_REARMED stops after a few frames/);
+  const other = await launch('psx.emulatorjs.threads=on\npsx.emulatorjs.core=mednafen_psx_hw\n');
+  assert.equal(other.query.get('threads'), '1', 'another core gets threads');
+  assert.equal((await launch('psx.emulatorjs.threads=off\n')).query.get('threads'), '0');
+});
+
 // ---------- Phase 7.5b: the list ----------
 
 test('a search shows its count in the title; the A–Z jump puts the found game at the top of the view', async () => {

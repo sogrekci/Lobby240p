@@ -225,6 +225,27 @@ the maintainer on 2026-12-04:
   is reminded at the next live test).
 
 
+### 7.10 Follow-ups to 7.9 — in progress (branch `phase-7.10`, on `phase-7.9`)
+
+From the maintainer's live test of 7.9 (2026-12-04; PlayStation works:
+Tekken 3 played):
+
+- **7.10a Shaders, the safe way round.** The global default becomes
+  crt-zfast, so a system added later (or one Lobby240p does not know)
+  starts light; the 8-bit consoles and older get crt-geom as system lines
+  (NES, Famicom Disk System, Master System, Atari 2600/5200/7800,
+  ColecoVision, PC Engine), PSP keeps none, and the handheld lines go (the
+  global value covers them). "None" as the default was declined: the CRT
+  look is Lobby240p's character.
+- **7.10b No white frame around the list.** The list's own focus outline
+  goes; the selected row's outline still shows where the focus is.
+- **7.10c Logos for Most Played and Forgotten** in the design of the other
+  collection logos, shown to the maintainer before they are kept.
+
+Declined (maintainer, 2026-12-04): starting the preview video at once (it
+would load a video at every step of a fast scroll) and a shorter wait; the
+preview keeps 7.7b's behaviour.
+
 **Next, in this order (maintainer, 2026-11-14):** the clone Pro Controller
 (a pad test log first); the frame strategy (bezels, the arcade cabinet, handhelds) and
 faster moves in large grids; documenting the macOS Share button.

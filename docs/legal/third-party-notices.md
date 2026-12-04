@@ -53,7 +53,8 @@ listed below.
 
 - **Purpose:** optional system logos, labels and descriptive metadata.
 - **Bundled paths:**
-  `system/themes/default/systems_data/logo/` (327 SVG files) and
+  `system/themes/default/systems_data/logo/` (327 SVG files, plus the two
+  Lobby240p derivatives below) and
   `system/themes/default/systems_data/metadata/` (its README plus 278 XML
   files).
 - **Immediate source recorded by the project:**
@@ -93,6 +94,14 @@ listed below.
   [`licenses/CC0-1.0.txt`](licenses/CC0-1.0.txt).
 - **Marks:** many logos depict third-party names or marks. Canvas-ES licensing
   statements do not themselves establish trademark permission or affiliation.
+- **Lobby240p derivatives:** `auto-mostplayed.svg` and `auto-forgotten.svg`
+  (Phase 7.10c, 2026-12-04) were composed by Lobby240p for the Most Played
+  and Forgotten cards, which had no logo: their letters are the letter
+  outlines of `auto-allgames.svg`, `auto-favorites.svg`,
+  `auto-lastplayed.svg` and `auto-neverplayed.svg`, re-spaced; their icons
+  (ranking bars, an hourglass) were drawn for Lobby240p. As derivatives of
+  the logos above they are treated the same way, CC BY-NC-SA 2.0 with the
+  same attribution, and are not relicensed under MIT.
 
 ## Lobby240p splash artwork (project-created)
 

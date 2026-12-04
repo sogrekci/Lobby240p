@@ -278,8 +278,10 @@ cards from the library state; nothing extra is stored:
   everything about the selected game follows that system (see
   [launcher.md](launcher.md#the-selected-games-system)).
 - Labels come from the theme's metadata (`auto-*.xml`); Most Played and
-  Forgotten have none and use a built-in label (`setFallbackSystemLabel`),
-  shown as text where the theme has no logo.
+  Forgotten have none and use a built-in label (`setFallbackSystemLabel`).
+  Their logos were composed for Lobby240p from the other card logos'
+  letters (Phase 7.10c; see
+  [legal/third-party-notices.md](legal/third-party-notices.md)).
 - **Reserved names:** a `games/roms/` folder named `auto-…` or `custom-…`
   is not a system: it is left out of the carousel and LIBRARY HEALTH names
   it under SYSTEMS.

@@ -84,6 +84,8 @@
   PSP none. A system's settings line now reaches every folder name of that
   system (nes a famicom folder). An existing settings file gets the new
   lines with RESET ALL SETTINGS.
+- The Most Played and Forgotten cards have logos, in the design of the
+  other collection cards.
 - The popup player has a pause menu of its own (held Escape or
   Select+Start: RESUME, SAVE & EXIT, EXIT), so a gamepad alone can leave
   it.

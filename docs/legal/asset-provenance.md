@@ -68,6 +68,12 @@ The 58 files whose current Canvas-ES bytes differ are:
 `stv.svg`, `supergrafx.svg`, `supracan.svg`, `triforce.svg`, `vsmile.svg`,
 `wasm4.svg`, `wii.svg`, `wiiu.svg`, `windows.svg`, `zxspectrum.svg`.
 
+Two further files in that folder are not upstream copies:
+`auto-mostplayed.svg` and `auto-forgotten.svg` were composed by Lobby240p
+on 2026-12-04 (Phase 7.10c) from the letter outlines of four of the logos
+above, with icons drawn for Lobby240p, and are treated under the same
+license (see [third-party-notices.md](third-party-notices.md)).
+
 ## Logo attribution and license treatment
 
 Art Book Next credits most system logos to work by Dan Patrick, modified and

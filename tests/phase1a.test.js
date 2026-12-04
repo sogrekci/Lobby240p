@@ -2110,7 +2110,7 @@ test('THIS SYSTEM and THIS GAME list only their settings and INHERIT removes the
   assert.deepEqual(screenRowTexts(harness).map((row) => row.split(' ◀')[0]),
     ['FULLSCREEN ON LAUNCH', 'GAME VOLUME'], 'only what a single game can have');
   pressKey(harness, 'PageDown');
-  assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT GEOM · DEFAULT ▶');
+  assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT ZFAST · DEFAULT ▶');
   assert.match(screenDetailText(harness), /Built-in default\./);
   pressKey(harness, 'Tab', { shiftKey: true });
   assert.match(screenLevelTexts(harness)[1], / \*$/, 'Shift+Tab goes back');
@@ -2168,14 +2168,14 @@ test('the gamepad and the mouse drive SETTINGS like the keyboard', async () => {
   assert.equal(harness.api.currentSettingsSection().id, 'shaders');
   assert.match(screenDetailText(harness), /Drawn by EmulatorJS 4\.2\.3/);
   const previewImage = () => findNodes(harness.elements.get('es-screen'), (node) => node.tagName === 'IMG' && String(node.src).startsWith('img/'))[0];
-  assert.equal(previewImage().src, 'img/shaders/crt-geom.webp');
-  findNodes(screen, (node) => node.dataset?.delta === '1')[0].click();
+  assert.equal(previewImage().src, 'img/shaders/crt-zfast.webp');
+  findNodes(screen, (node) => node.dataset?.delta === '-1')[0].click();
   await harness.api.state.settingsSaveChain;
-  assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-aperture.glslp');
-  assert.equal(previewImage().src, 'img/shaders/crt-aperture.webp');
+  assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-yeetron');
+  assert.equal(previewImage().src, 'img/shaders/crt-yeetron.webp');
   findNodes(harness.elements.get('es-screen'), (node) => node.dataset?.level === 'game')[0].click();
   assert.match(screenLevelTexts(harness)[2], / \*$/);
-  assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT APERTURE · GLOBAL ▶');
+  assert.equal(screenRowTexts(harness)[0], 'GAME SHADER ◀ CRT GEOM · SYSTEM ▶', 'NES has its own line');
 });
 
 test('a failed save reports a status and falls back to the saved settings', async () => {
@@ -2375,8 +2375,8 @@ test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', a
   pressKey(harness, 'Enter');
   await harness.api.state.settingsSaveChain;
   assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
-  assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-geom.glslp');
-  assert.equal(harness.api.effectiveSetting('player.shader', 'gba'), 'crt-zfast');
+  assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-zfast');
+  assert.equal(harness.api.effectiveSetting('player.shader', 'nes'), 'crt-geom.glslp');
   assert.match(harness.elements.get('es-status-text').textContent, /BACK TO THE DEFAULTS/);
   assert.deepEqual(screenRowTexts(harness), ['RESET ALL SETTINGS ENTER']);
 
@@ -2655,7 +2655,7 @@ test('popup mode keeps the popup launch and passes fullscreen to the player', as
   const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
   assert.equal(query.get('host'), 'popup');
   assert.equal(query.get('fullscreen'), '1');
-  assert.equal(query.get('shader'), 'crt-geom.glslp', 'the default shader');
+  assert.equal(query.get('shader'), 'crt-zfast', 'the default shader');
   assert.equal(query.has('autosave'), false);
   const autosave = await inlinePlayerHarness({ settingsText: 'global.player.mode=popup\nglobal.player.autosaveOnExit=true\n' });
   autosave.elements.get('es-play-btn').click();
@@ -4852,7 +4852,7 @@ test('REMOVE in LIBRARY DATA asks first, then forgets the demo games, their coll
     },
     collections: { version: 1, collections: [{ id: 'mixed1', name: 'Mixed', games: [['nes', DEMO_ROM], ['snes', OWN_ROM]] }] },
     // One setting of the user's own, a demo game's line and a default line.
-    settingsText: `global.preview.crt=false\nnes["${DEMO_ROM}"].player.volume=30\ngba.player.shader=crt-zfast\n`,
+    settingsText: `global.preview.crt=false\nnes["${DEMO_ROM}"].player.volume=30\nnes.player.shader=crt-geom.glslp\n`,
   });
   await harness.api.init();
   await flushAsync(12);

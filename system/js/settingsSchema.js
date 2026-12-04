@@ -45,17 +45,16 @@
   // global value (a global CRT shader must not reach the PSP).
   // A line names one id of a system; it applies to every folder id of that
   // system (resolveSettings), so megadrive also reaches a segaMD folder.
-  const HANDHELD_SHADER_NOTE = 'Handhelds have LCD screens: a light shader without CRT curvature, none for PSP.';
-  // The 8-bit consoles and older keep the global crt-geom; from the 16-bit
-  // era on, arcade and the 3D systems a lighter CRT shader keeps the game at
-  // full speed (the maintainer's measuring round, 2026-12-04; Phase 7.9d).
-  const CONSOLE_SHADER_NOTE = '16-bit consoles, arcade and 32/64-bit systems: a light CRT shader keeps them at full speed; 8-bit and older keep the global CRT GEOM.';
+  // The global shader is the light crt-zfast, so a system added later (or
+  // one Lobby240p does not know) starts at full speed; the 8-bit consoles
+  // and older get crt-geom, whose curvature and mask suit their small
+  // pictures and whose cost their light cores carry (the maintainer's
+  // measuring round, 2026-12-04; Phase 7.10a). The PSP's LCD gets none.
+  const EIGHT_BIT_SHADER_NOTE = '8-bit consoles and older: the fuller CRT GEOM suits their small pictures; everything else uses the light CRT ZFAST.';
   const SYSTEM_DEFAULTS = Object.freeze([
-    { systemId: 'psp', key: 'player.shader', value: 'none', note: HANDHELD_SHADER_NOTE },
-    ...['gb', 'gbc', 'gba', 'gamegear', 'nds', 'ngp', 'lynx']
-      .map((systemId) => ({ systemId, key: 'player.shader', value: 'crt-zfast', note: HANDHELD_SHADER_NOTE })),
-    ...['snes', 'megadrive', 'sega32x', 'segacd', 'arcade', 'mame', 'psx', 'n64', 'segasaturn', '3do', 'jaguar', 'pcfx']
-      .map((systemId) => ({ systemId, key: 'player.shader', value: 'crt-zfast', note: CONSOLE_SHADER_NOTE })),
+    { systemId: 'psp', key: 'player.shader', value: 'none', note: 'The PSP had an LCD screen: no CRT shader.' },
+    ...['nes', 'fds', 'mastersystem', 'atari2600', 'atari5200', 'atari7800', 'coleco', 'pcengine']
+      .map((systemId) => ({ systemId, key: 'player.shader', value: 'crt-geom.glslp', note: EIGHT_BIT_SHADER_NOTE })),
   ].map(Object.freeze));
   // levels: where the setting may be overridden
   // ejs: EmulatorJS mapping (added by the player phases); null when unused
@@ -103,9 +102,9 @@
       type: 'enum',
       values: Object.keys(SHADER_LABELS),
       labels: SHADER_LABELS,
-      // Home consoles and arcade games were played on CRTs; the handhelds get
-      // their own lines in the default file (SYSTEM_DEFAULTS).
-      default: 'crt-geom.glslp',
+      // Light enough for every system; the 8-bit ones and the PSP get their
+      // own lines in the default file (SYSTEM_DEFAULTS, Phase 7.10a).
+      default: 'crt-zfast',
       levels: ['global', 'system', 'game'],
       category: 'shaders',
       label: 'Game shader',

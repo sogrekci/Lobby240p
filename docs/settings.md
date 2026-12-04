@@ -81,40 +81,32 @@ id. The API and the menu report the **source** of each value (`game`,
 
 ```
 psp.player.shader=none
-gb.player.shader=crt-zfast
-gbc.player.shader=crt-zfast
-gba.player.shader=crt-zfast
-gamegear.player.shader=crt-zfast
-nds.player.shader=crt-zfast
-ngp.player.shader=crt-zfast
-lynx.player.shader=crt-zfast
-snes.player.shader=crt-zfast
-megadrive.player.shader=crt-zfast
-sega32x.player.shader=crt-zfast
-segacd.player.shader=crt-zfast
-arcade.player.shader=crt-zfast
-mame.player.shader=crt-zfast
-psx.player.shader=crt-zfast
-n64.player.shader=crt-zfast
-segasaturn.player.shader=crt-zfast
-3do.player.shader=crt-zfast
-jaguar.player.shader=crt-zfast
-pcfx.player.shader=crt-zfast
+nes.player.shader=crt-geom.glslp
+fds.player.shader=crt-geom.glslp
+mastersystem.player.shader=crt-geom.glslp
+atari2600.player.shader=crt-geom.glslp
+atari5200.player.shader=crt-geom.glslp
+atari7800.player.shader=crt-geom.glslp
+coleco.player.shader=crt-geom.glslp
+pcengine.player.shader=crt-geom.glslp
 ```
 
-Home consoles and arcade games were played on CRT televisions, so the
-global default shader is `crt-geom.glslp`, kept by the 8-bit consoles and
-older (NES, Master System, Atari, ColecoVision, PC Engine): its curvature
-and mask suit their low-resolution pictures, and their cores are light.
-From the 16-bit era on, arcade and the 32/64-bit systems get `crt-zfast`,
-a lighter CRT shader (Phase 7.9d: crt-geom cost the SNES and the DS a
-steady 60 frames a second in the maintainer's measuring round,
-2026-12-04). Handhelds had LCD screens: `crt-zfast` too, none for the PSP.
+The global default shader is `crt-zfast`, a light CRT shader that keeps
+every system measured at full speed, so a system added later (or one
+Lobby240p does not know) starts light. The 8-bit consoles and older get
+`crt-geom.glslp`: its curvature and mask suit their low-resolution
+pictures, and their cores are light enough to carry it (it cost the SNES
+and the DS a steady 60 frames a second in the maintainer's measuring
+round, 2026-12-04). The PSP had an LCD screen: no shader. (Phase 7.10a;
+until Phase 7.9 the global default was `crt-geom` with `crt-zfast` lines
+for the handhelds, and in 7.9d for the 16-bit and 3D systems too; a global
+`none` was declined, the CRT look being Lobby240p's character.)
+
 Being lines at the system level means they win over a global value
-(setting a global CRT shader does not reach these systems), and the user
-can see, change or delete them. They reach every folder id of their
-system. An existing settings file gets new default lines only with RESET
-ALL SETTINGS.
+(setting a global shader does not reach these systems), and the user can
+see, change or delete them. They reach every folder id of their system
+(`nes` a `famicom` folder). An existing settings file gets new default
+lines only with RESET ALL SETTINGS.
 
 ## The settings
 
@@ -124,7 +116,7 @@ ALL SETTINGS.
 | `preview.autoplay` | on/off (on) | global, system | play the preview video on selection |
 | `preview.audio` | on/off (off) | global | preview video sound |
 | `player.mode` | `inline`, `popup` (inline) | global | in-page player or a popup window |
-| `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-geom.glslp`) | global, system, game | the in-game shader |
+| `player.shader` | `none` and the EmulatorJS CRT shaders (`crt-zfast`; system lines give the 8-bit consoles `crt-geom.glslp`) | global, system, game | the in-game shader |
 | `player.fullscreenOnLaunch` | `off`, `on` (off) | global, system, game | start games in fullscreen; an old `true`, `tv` (TV + GAME) or `game` (GAME ONLY) line reads as `on` (an enum's `aliases`, Phases 7.5c and 7.9a) |
 | `player.volume` | 0–100, step 10 (50) | global, game | starting game volume |
 | `player.showPerformance` | on/off (off) | global | the performance readout in a corner of the game (Phase 7.8a; see [player.md](player.md#the-player-page)) |

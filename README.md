@@ -436,7 +436,7 @@ lines in `settings/lobby240p.conf`) control how:
 | Setting | Values | Scope |
 | --- | --- | --- |
 | `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
-| `player.shader` | `crt-geom.glslp` (default, for the 8-bit consoles and older; the 16-bit ones, arcade, the 32/64-bit ones and the handhelds get the lighter `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
+| `player.shader` | `crt-zfast` (default, a light CRT shader; the 8-bit consoles and older get the fuller `crt-geom.glslp`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `off` (default) · `on` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
 | `player.showPerformance` | `false` (default) · `true`: the game's and the screen's frame rate, the core, threads and shader in a corner of the game | global |

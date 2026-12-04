@@ -79,11 +79,11 @@
   one column. Fullscreen on launch is OFF or ON (an old `tv`, `game` or
   `true` reads as ON).
 - Holding Escape opens the pause menu after 0.8 s (was 1.5 s).
-- Shaders follow the console generation: the 16-bit consoles, arcade and
-  the 32/64-bit systems get the lighter CRT ZFAST (as the handhelds do),
-  the 8-bit ones and older keep CRT GEOM. A system's settings line now
-  reaches every folder name of that system (megadrive a segaMD folder).
-  An existing settings file gets the new lines with RESET ALL SETTINGS.
+- The default game shader is the light CRT ZFAST, so every system starts
+  at full speed; the 8-bit consoles and older get the fuller CRT GEOM, the
+  PSP none. A system's settings line now reaches every folder name of that
+  system (nes a famicom folder). An existing settings file gets the new
+  lines with RESET ALL SETTINGS.
 - The popup player has a pause menu of its own (held Escape or
   Select+Start: RESUME, SAVE & EXIT, EXIT), so a gamepad alone can leave
   it.

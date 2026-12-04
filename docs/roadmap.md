@@ -189,8 +189,41 @@ Measure first, then decide (plan approved 2026-11-29).
   PlayStation (Tekken 3) 59.4–59.8, a steady 60 without the frame or in
   the popup; PSP (Maverick Hunter X) 40–60 whatever the setting. Threads
   and WebGL 2 made no difference; no sound faults anywhere.
-- [ ] **7.8d Decisions** (under discussion): a player without frames,
-  default shaders by console generation; PSP keeps no shader.
+- [x] **7.8d Decisions** (maintainer, 2026-12-04): the player loses its
+  frames, shaders follow the console generation, PSP keeps no shader and
+  gets no further work (its core is the limit). Built in 7.9.
+
+### 7.9 A player without frames — in progress (branch `phase-7.9`)
+
+The frames made the game small (half the screen's height at most, too
+small from 1–2 m), cost frame rate (PlayStation: 59.4 → a steady 60
+without them) and were the most involved part of Lobby240p. Decided with
+the maintainer on 2026-12-04:
+
+- **7.9a The player.** The game always fills the window, as large as its
+  aspect allows, on black; the pause menu sits over the game. One
+  fullscreen choice (on or off): `player.fullscreenOnLaunch` becomes
+  OFF · ON (`tv`, `game` and `true` read as ON). `player.frame`,
+  `player.consoleTv`, `player.arcadeScreen` and `player.layout` retire (a
+  leftover line is ignored without an issue). The DS shows melonDS's two
+  screens as they come; a vertical arcade game stands narrow in the
+  middle.
+- **7.9b The frames go.** The console frame pack (install, verification,
+  `/api/frames`, `runtime/frames/`), the CRT TV and cabinet pictures, the
+  DS core note (7.6c) and `tools/frame-measure.js` are removed (option b:
+  no unused feature waits in SETTINGS). Nothing is deleted from the
+  user's disk: an installed `runtime/frames/` can be deleted by hand.
+  Frames in the launcher's video preview are a later design discussion.
+- **7.9c A pause menu in the popup.** The popup player had none, so a
+  gamepad alone could not leave it: Select+Start and a held Escape open
+  RESUME · SAVE & EXIT · EXIT there too (EXIT closes the window).
+- **7.9d Shaders by generation.** System lines: crt-zfast for the 16-bit
+  consoles, arcade and the 32/64-bit ones (SNES, Mega Drive, Sega CD, 32X,
+  Neo Geo, arcade, PlayStation, N64, Saturn), as for the handhelds; the
+  8-bit ones and older keep the global crt-geom; PSP keeps none. An
+  existing settings file gets them with RESET ALL SETTINGS (the maintainer
+  is reminded at the next live test).
+
 
 **Next, in this order (maintainer, 2026-11-14):** the clone Pro Controller
 (a pad test log first); the frame strategy (bezels, the arcade cabinet, handhelds) and

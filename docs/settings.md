@@ -69,8 +69,11 @@ game line  →  system line  →  global line  →  schema default
 ```
 
 A more specific level always wins; within one level, the last line wins
-(`resolveSettings`). The API and the menu report the **source** of each
-value (`game`, `system`, `global`, `default`).
+(`resolveSettings`). A system line also reaches the other folder ids of
+its system (`megadrive` a `segaMD` or `genesis` folder, the aliases in
+`systemDefinitions.js`; Phase 7.9d), below a line for the folder's own
+id. The API and the menu report the **source** of each value (`game`,
+`system`, `global`, `default`).
 
 ### System defaults
 
@@ -85,13 +88,33 @@ gamegear.player.shader=crt-zfast
 nds.player.shader=crt-zfast
 ngp.player.shader=crt-zfast
 lynx.player.shader=crt-zfast
+snes.player.shader=crt-zfast
+megadrive.player.shader=crt-zfast
+sega32x.player.shader=crt-zfast
+segacd.player.shader=crt-zfast
+arcade.player.shader=crt-zfast
+mame.player.shader=crt-zfast
+psx.player.shader=crt-zfast
+n64.player.shader=crt-zfast
+segasaturn.player.shader=crt-zfast
+3do.player.shader=crt-zfast
+jaguar.player.shader=crt-zfast
+pcfx.player.shader=crt-zfast
 ```
 
 Home consoles and arcade games were played on CRT televisions, so the
-global default shader is `crt-geom.glslp`. Handhelds had LCD screens: a
-light shader without curvature, none for the PSP. Being lines at the system
-level means they win over a global value (setting a global CRT shader does
-not reach the handhelds), and the user can see, change or delete them.
+global default shader is `crt-geom.glslp`, kept by the 8-bit consoles and
+older (NES, Master System, Atari, ColecoVision, PC Engine): its curvature
+and mask suit their low-resolution pictures, and their cores are light.
+From the 16-bit era on, arcade and the 32/64-bit systems get `crt-zfast`,
+a lighter CRT shader (Phase 7.9d: crt-geom cost the SNES and the DS a
+steady 60 frames a second in the maintainer's measuring round,
+2026-12-04). Handhelds had LCD screens: `crt-zfast` too, none for the PSP.
+Being lines at the system level means they win over a global value
+(setting a global CRT shader does not reach these systems), and the user
+can see, change or delete them. They reach every folder id of their
+system. An existing settings file gets new default lines only with RESET
+ALL SETTINGS.
 
 ## The settings
 

@@ -307,15 +307,19 @@ test('the first PUT creates the documented file; later PUTs update and reset in 
   const text = fs.readFileSync(CONF_PATH, 'utf8');
   assert.match(text, /^# Lobby240p settings/);
   assert.match(text, /# global\.preview\.crt=true\nglobal\.preview\.crt=false\n/);
-  assert.match(text, /\nsnes\.preview\.crt=true\n$/);
+  // Beside the file's snes default line (Phase 7.9d), not necessarily last.
+  assert.match(text, /\nsnes\.preview\.crt=true\n/);
 
   result = await putSettings({ changes: [{ level: 'global', key: 'preview.crt', value: null }] });
   assert.equal(result.status, 200);
   assert.deepEqual(result.body.global['preview.crt'], { value: true, source: 'default' });
   assert.doesNotMatch(fs.readFileSync(CONF_PATH, 'utf8'), /^global\.preview\.crt=/m);
+  // The snes line sits beside the file's snes default line (Phase 7.9d).
+  const snesDefault = SYSTEM_DEFAULT_ENTRIES.findIndex((entry) => entry.systemId === 'snes');
   assert.deepEqual(result.body.entries, [
-    ...SYSTEM_DEFAULT_ENTRIES,
+    ...SYSTEM_DEFAULT_ENTRIES.slice(0, snesDefault + 1),
     { level: 'system', systemId: 'snes', gamePath: null, key: 'preview.crt', value: true },
+    ...SYSTEM_DEFAULT_ENTRIES.slice(snesDefault + 1),
   ]);
 });
 
@@ -439,6 +443,28 @@ test('emulatorjs.core is set per system or game: default or a core name', () => 
   assert.equal(schema.validateChange({ level: 'system', systemId: 'nds', key: 'emulatorjs.core', value: 'desmume' }).text, 'desmume');
   assert.equal(schema.validateChange({ level: 'game', systemId: 'nds', gamePath: 'Game.nds', key: 'emulatorjs.core', value: 'melonds' }).text, 'melonds');
   assert.match(schema.createDefaultConfText(), /^# <system>\.emulatorjs\.core=default$/m);
+});
+
+test('shaders follow the console generation, and a system line reaches every folder id of its system', () => {
+  const lines = schema.createDefaultConfText();
+  for (const id of ['snes', 'megadrive', 'arcade', 'psx', 'n64', 'segasaturn', 'gamegear', 'nds']) {
+    assert.match(lines, new RegExp(`^${id}\\.player\\.shader=crt-zfast$`, 'm'), id);
+  }
+  assert.match(lines, /^psp\.player\.shader=none$/m);
+  assert.doesNotMatch(lines, /^(nes|mastersystem|atari2600)\.player\.shader=/m, '8-bit and older keep the global CRT GEOM');
+
+  const { entries } = schema.analyzeConf(conf.parseConf(lines));
+  const shader = (systemId) => schema.resolveSettings(entries, { systemId })['player.shader'].value;
+  assert.equal(shader('segaMD'), 'crt-zfast', 'megadrive reaches a segaMD folder');
+  assert.equal(shader('segaGG'), 'crt-zfast', 'gamegear reaches a segaGG folder');
+  assert.equal(shader('fbneo'), 'crt-zfast', 'arcade reaches an fbneo folder');
+  assert.equal(shader('nes'), 'crt-geom.glslp');
+  assert.equal(shader('segaMS'), 'crt-geom.glslp');
+
+  // The folder's own line wins over another id's, wherever it stands.
+  const own = schema.analyzeConf(conf.parseConf('segaMD.player.shader=none\nmegadrive.player.shader=crt-lottes\n')).entries;
+  assert.equal(schema.resolveSettings(own, { systemId: 'segaMD' })['player.shader'].value, 'none');
+  assert.equal(schema.resolveSettings(own, { systemId: 'genesis' })['player.shader'].value, 'crt-lottes');
 });
 
 test('an enum reads an old spelling of a value as its new one', () => {

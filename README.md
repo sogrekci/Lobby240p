@@ -436,7 +436,7 @@ lines in `settings/lobby240p.conf`) control how:
 | Setting | Values | Scope |
 | --- | --- | --- |
 | `player.mode` | `inline` (in the page, default) · `popup` (separate window, e.g. for a second monitor) | global |
-| `player.shader` | `crt-geom.glslp` (default; the handhelds get `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
+| `player.shader` | `crt-geom.glslp` (default, for the 8-bit consoles and older; the 16-bit ones, arcade, the 32/64-bit ones and the handhelds get the lighter `crt-zfast`, the PSP `none`, see [Settings](#settings)), `none`, or another of EmulatorJS's CRT shaders | global, system, game |
 | `player.fullscreenOnLaunch` | `off` (default) · `on` | global, system |
 | `player.volume` | 0–100 in steps of 10 (default 50) | global |
 | `player.showPerformance` | `false` (default) · `true`: the game's and the screen's frame rate, the core, threads and shader in a corner of the game | global |
@@ -717,6 +717,10 @@ you, and an installed runtime keeps its license files.
   pressed while the page is in front. Safari may take a while to notice a
   Bluetooth gamepad (an arcade stick showed up only after switching to
   another app and back); once it does, it works as in Chrome.
+- **PSP** games can run below full speed (40–60 frames a second in a
+  busy scene, measured on a Mac in Chrome): the PPSSPP core is heavy in a
+  browser, and neither threads, WebGL 2, the shader nor the popup changed
+  that.
 - Popup permission is required only for `player.mode=popup`.
 - Fullscreen requests can be declined; the launcher continues normally.
 - Lobby240p sends matching COOP/COEP headers on the launcher and player pages so

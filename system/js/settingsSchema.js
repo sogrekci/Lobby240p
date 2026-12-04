@@ -10,10 +10,11 @@
   const isNode = typeof module === 'object' && module.exports;
   const conf = isNode ? require('./settingsConf') : root?.LobbySettingsConf;
   const runtime = isNode ? require('./emulatorjsRuntime') : root?.LobbyEmulatorJsRuntime;
-  const api = factory(conf, runtime);
+  const systems = isNode ? require('./systemDefinitions') : root?.LobbySystemDefinitions;
+  const api = factory(conf, runtime, systems);
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root) root.LobbySettingsSchema = api;
-}(typeof globalThis !== 'undefined' ? globalThis : this, function createSettingsSchemaApi(conf, runtime) {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function createSettingsSchemaApi(conf, runtime, systems) {
   'use strict';
 
   const LEVELS = Object.freeze(['global', 'system', 'game']);
@@ -42,11 +43,19 @@
   // System lines every new settings file starts with, restored by RESET.
   // They are lines in the file, not built-in defaults, so they win over a
   // global value (a global CRT shader must not reach the PSP).
+  // A line names one id of a system; it applies to every folder id of that
+  // system (resolveSettings), so megadrive also reaches a segaMD folder.
   const HANDHELD_SHADER_NOTE = 'Handhelds have LCD screens: a light shader without CRT curvature, none for PSP.';
+  // The 8-bit consoles and older keep the global crt-geom; from the 16-bit
+  // era on, arcade and the 3D systems a lighter CRT shader keeps the game at
+  // full speed (the maintainer's measuring round, 2026-12-04; Phase 7.9d).
+  const CONSOLE_SHADER_NOTE = '16-bit consoles, arcade and 32/64-bit systems: a light CRT shader keeps them at full speed; 8-bit and older keep the global CRT GEOM.';
   const SYSTEM_DEFAULTS = Object.freeze([
     { systemId: 'psp', key: 'player.shader', value: 'none', note: HANDHELD_SHADER_NOTE },
     ...['gb', 'gbc', 'gba', 'gamegear', 'nds', 'ngp', 'lynx']
       .map((systemId) => ({ systemId, key: 'player.shader', value: 'crt-zfast', note: HANDHELD_SHADER_NOTE })),
+    ...['snes', 'megadrive', 'sega32x', 'segacd', 'arcade', 'mame', 'psx', 'n64', 'segasaturn', '3do', 'jaguar', 'pcfx']
+      .map((systemId) => ({ systemId, key: 'player.shader', value: 'crt-zfast', note: CONSOLE_SHADER_NOTE })),
   ].map(Object.freeze));
   // levels: where the setting may be overridden
   // ejs: EmulatorJS mapping (added by the player phases); null when unused
@@ -513,6 +522,13 @@
 
   // Resolves every setting for an optional system/game context. Returns
   // { [key]: { value, source } } where source is game|system|global|default.
+  // Two folder ids of one system (systemDefinitions.js aliases).
+  function sameSystem(a, b) {
+    if (!a || !b || !systems?.getSystemDefinition) return false;
+    const first = systems.getSystemDefinition(a);
+    return !!first && first.aliases === systems.getSystemDefinition(b)?.aliases;
+  }
+
   function resolveSettings(entries, context = {}) {
     const systemId = context.systemId || null;
     const gamePath = context.gamePath || null;
@@ -520,17 +536,21 @@
     for (const definition of DEFINITIONS) {
       result[definition.key] = { value: definition.default, source: 'default' };
     }
-    const rank = { global: 1, system: 2, game: 3 };
+    // A system line for another id of the same system (megadrive for a
+    // segaMD folder, Phase 7.9d) applies too, below one for the folder's own id.
+    const rank = { global: 1, sameSystem: 2, system: 3, game: 4 };
     const bestRank = {};
     for (const entry of entries) {
       const { scope } = entry;
-      const applies = scope.level === 'global' ||
-        (scope.level === 'system' && scope.systemId === systemId) ||
-        (scope.level === 'game' && scope.systemId === systemId && scope.gamePath === gamePath);
-      if (!applies || !(entry.key in result)) continue;
+      let level = null;
+      if (scope.level === 'global') level = 'global';
+      else if (scope.level === 'system' && scope.systemId === systemId) level = 'system';
+      else if (scope.level === 'system' && sameSystem(scope.systemId, systemId)) level = 'sameSystem';
+      else if (scope.level === 'game' && scope.systemId === systemId && scope.gamePath === gamePath) level = 'game';
+      if (!level || !(entry.key in result)) continue;
       // Later lines win within the same level; a more specific level always wins.
-      if ((bestRank[entry.key] || 0) <= rank[scope.level]) {
-        bestRank[entry.key] = rank[scope.level];
+      if ((bestRank[entry.key] || 0) <= rank[level]) {
+        bestRank[entry.key] = rank[level];
         result[entry.key] = { value: entry.value, source: scope.level };
       }
     }

@@ -38,6 +38,7 @@ validated again:
 | `stick` | `dpad`: the system has no analog stick, so the sticks press the D-pad too |
 | `threads` | `1` / `0`: `EJS_threads` (`emulatorjs.threads` ON / OFF; absent for AUTO); PSP gets threads either way |
 | `perf` | `1`: the performance readout (`player.showPerformance`) |
+| `autosave` | `1`: popup only, the popup's EXIT saves the autosave slot first (`player.autosaveOnExit`) |
 | `video` | the demo game's preview video, a raw `/games/…` path |
 
 `EJS_defaultOptions` are defaults only: a value the user saves in
@@ -210,6 +211,15 @@ allows it.
 With `player.autosaveOnExit` on, EXIT saves the autosave slot first (its
 explanation says so). The menu is inside the fullscreen player, so pausing
 leaves fullscreen as it is.
+
+**The popup** (Phase 7.9c) has a pause menu of its own in the player page
+(`popupMenu.js`), since the launcher's is not around it: a held Escape
+(0.8 s) or Select + Start opens RESUME · SAVE & EXIT · EXIT over the game,
+paused beneath; ↑ ↓, the D-pad or either stick choose, Enter / A confirm,
+Esc / B resume. EXIT closes the window (saving the autosave slot first
+with `autosave=1`, sent when `player.autosaveOnExit` is on), and the
+launcher restores itself as when the window is closed by hand. Before it a
+gamepad alone could not leave a popup.
 
 The menu replaced the exit dialog in Phase 7.0d; `player.confirmExit` and
 its DON'T ASK AGAIN toggle went with it (the menu is not a question). A

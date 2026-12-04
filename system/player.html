@@ -41,6 +41,25 @@
     background: rgba(0, 0, 0, 0.7); color: #7ee2a8; font: 11px/1.5 ui-monospace, Menlo, monospace; white-space: pre;
   }
   #perf-readout[hidden] { display: none; }
+  /* The popup's pause menu (js/popupMenu.js; the in-page player's is the launcher's). */
+  #popup-menu {
+    position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
+    background: rgba(5, 2, 10, 0.72); font-family: 'Press Start 2P', monospace;
+  }
+  #popup-menu.open { display: flex; }
+  .popup-menu-card {
+    width: min(360px, calc(100% - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+    padding: 18px 20px; text-align: center; border-radius: 8px; border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.92);
+  }
+  .popup-menu-card h2 { margin: 0; font-size: 13px; letter-spacing: 2px; color: #ffd166; }
+  #popup-menu-text { margin: 0; min-height: 1.6em; font-size: 8px; line-height: 1.6; color: #d4a3e0; }
+  .popup-menu-card button {
+    padding: 11px 10px; cursor: pointer; border-radius: 6px; font: 9px 'Press Start 2P', monospace; color: #fff;
+    border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.85);
+  }
+  .popup-menu-card button[hidden] { display: none; }
+  .popup-menu-card button.selected, .popup-menu-card button:focus-visible { border-color: #fff; background: linear-gradient(90deg, #c0266f, #e879f9); outline: none; }
+  .popup-menu-help { margin: 4px 0 0; font-size: 7px; line-height: 1.8; color: #cdb8e0; }
   #states-overlay {
     position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
     background: rgba(5, 2, 10, 0.8); font-family: 'Press Start 2P', monospace; color: #f8e4ff; outline: none;
@@ -104,6 +123,16 @@
   </div>
   <div id="player-toast" role="status" aria-live="polite"></div>
   <div id="perf-readout" hidden aria-hidden="true"></div>
+  <div id="popup-menu" role="dialog" aria-modal="true" aria-labelledby="popup-menu-title">
+    <div class="popup-menu-card">
+      <h2 id="popup-menu-title">PAUSED</h2>
+      <p id="popup-menu-text" aria-live="polite"></p>
+      <button id="popup-menu-resume" type="button" tabindex="-1">RESUME</button>
+      <button id="popup-menu-save" type="button" tabindex="-1" hidden>SAVE &amp; EXIT</button>
+      <button id="popup-menu-exit" type="button" tabindex="-1">EXIT</button>
+      <p class="popup-menu-help">↑↓ / D-PAD CHOOSE · ENTER / A CONFIRM · ESC / B RESUME</p>
+    </div>
+  </div>
   <div id="states-overlay" role="dialog" aria-modal="true" aria-labelledby="states-title" tabindex="-1">
     <div class="states-card">
       <h2 id="states-title">LOAD STATE</h2>
@@ -121,6 +150,7 @@
   <script src="js/savesClient.js"></script>
   <script src="js/emulatorAdapter.js"></script>
   <script src="js/playerSaves.js"></script>
+  <script src="js/popupMenu.js"></script>
   <script src="js/player.js"></script>
 </body>
 </html>

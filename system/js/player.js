@@ -38,6 +38,8 @@ const allowFallback = params.get('fallback') === '1';
 //   threads=1|0         EmulatorJS's threaded core build (emulatorjs.threads);
 //                       without it only PSP gets threads, which it needs
 //   perf=1              the performance readout (player.showPerformance)
+//   autosave=1          popup only: EXIT saves the autosave slot first
+//                       (player.autosaveOnExit; inline, the launcher does it)
 const host = params.get('host') === 'inline' ? 'inline' : 'popup';
 const shader = params.get('shader');
 const volume = Number(params.get('volume'));
@@ -150,6 +152,12 @@ if (demo) {
 
   if (/\.m3u$/i.test(rom)) loadPlaylistDiscs().then(loadEmulatorJS);
   else loadEmulatorJS();
+}
+
+// A popup has no launcher around it: its pause menu is the page's own
+// (popupMenu.js, Phase 7.9c).
+if (host === 'popup') {
+  window.LobbyPopupMenu?.install({ win: window, doc: document, autosave: params.get('autosave') === '1' });
 }
 
 // EmulatorJS 4.2.3 downloads only EJS_gameUrl, so a playlist (.m3u: a disc

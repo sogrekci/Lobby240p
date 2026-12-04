@@ -78,6 +78,7 @@ extend the older files where the behaviour belongs.
 | `phase4-*.test.js` | runtime inventory, installer, runtime serving and API |
 | `phase5b-saves.test.js`, `phase5b-player-saves.test.js` | the save store and API; the player's save hooks and adapter |
 | `phase7-collections.test.js` | the custom collections module and `/api/collections` |
+| `phase7-popup-menu.test.js` | the popup player's pause menu (`popupMenu.js`) |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
@@ -181,8 +182,9 @@ n/a.
    game (narrow in the middle) and a DS game (both screens);
    `player.shader` and `player.volume` apply.
 9. Safari: a PSP game shows PRESS START and starts after a click or Enter.
-10. `player.mode=popup`: PLAY opens the popup; closing it restores the
-    preview. Popup blocked: the status message appears and no play is
+10. `player.mode=popup`: PLAY opens the popup; a held Escape and the
+    gamepad's Select+Start open its pause menu, whose EXIT (and closing the
+    window) restores the preview. Popup blocked: the status message appears and no play is
     recorded.
 11. Repeated launch/exit (10×) of a heavy core does not grow memory.
 12. Hold Escape 0.8 s in a windowed game: the pause menu opens and stays;

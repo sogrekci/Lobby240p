@@ -451,6 +451,8 @@ the game paused: **RESUME**, **SAVE & EXIT** (stores a save state first),
 Escape/B resumes; a line under the menu explains each item. With
 `player.autosaveOnExit` EXIT updates the game's autosave slot instead of
 losing progress, so the menu has no separate SAVE & EXIT then. Exiting stops the emulator and returns to the launcher.
+A popup window has the same keys and a smaller menu (RESUME, SAVE & EXIT,
+EXIT); its EXIT closes the window.
 The **⛶** button in the corner switches fullscreen too.
 **Fullscreen on launch** starts a game fullscreen; it works when PLAY is
 pressed with a mouse or keyboard (browsers refuse fullscreen for a gamepad

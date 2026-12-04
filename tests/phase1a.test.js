@@ -2656,6 +2656,10 @@ test('popup mode keeps the popup launch and passes fullscreen to the player', as
   assert.equal(query.get('host'), 'popup');
   assert.equal(query.get('fullscreen'), '1');
   assert.equal(query.get('shader'), 'crt-geom.glslp', 'the default shader');
+  assert.equal(query.has('autosave'), false);
+  const autosave = await inlinePlayerHarness({ settingsText: 'global.player.mode=popup\nglobal.player.autosaveOnExit=true\n' });
+  autosave.elements.get('es-play-btn').click();
+  assert.equal(new URLSearchParams(autosave.openCalls[0].url.split('?')[1]).get('autosave'), '1', 'the popup\'s own menu saves on EXIT');
   assert.equal(query.get('volume'), '50');
 });
 

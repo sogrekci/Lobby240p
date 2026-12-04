@@ -79,6 +79,9 @@
   one column. Fullscreen on launch is OFF or ON (an old `tv`, `game` or
   `true` reads as ON).
 - Holding Escape opens the pause menu after 0.8 s (was 1.5 s).
+- The popup player has a pause menu of its own (held Escape or
+  Select+Start: RESUME, SAVE & EXIT, EXIT), so a gamepad alone can leave
+  it.
 - A game's preview video (and its sound) starts once the selection has
   stayed 0.4 s, so moving fast through a list plays nothing.
 - CONTINUE also appears when the only saves were made with another

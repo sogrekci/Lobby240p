@@ -120,9 +120,9 @@ flowchart LR
   Classic scripts that share one global scope, loaded in a fixed order. See
   [launcher.md](launcher.md).
 - **Player** (`system/player.html` + `player.js`, `playerSaves.js`,
-  `emulatorAdapter.js`, `savesClient.js`): configures and loads EmulatorJS
-  for one game. It runs in an iframe inside the launcher (default) or in a
-  popup window. See [player.md](player.md) and
+  `emulatorAdapter.js`, `savesClient.js`, `popupMenu.js`): configures and
+  loads EmulatorJS for one game. It runs in an iframe inside the launcher
+  (default) or in a popup window, which has its own pause menu. See [player.md](player.md) and
   [emulatorjs.md](emulatorjs.md).
 - **Shared modules** (UMD: usable by the server with `require` and by the
   browser as globals): `settingsConf.js`, `settingsSchema.js`,

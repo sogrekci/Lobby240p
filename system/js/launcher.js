@@ -82,6 +82,9 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   if (!demo && threads === 'on' && !threadsBrokenCore(systemId, game.romPath)) params.set('threads', '1');
   if (setting('player.showPerformance') === true) params.set('perf', '1');
   if (fullscreen !== 'off' && !inline) params.set('fullscreen', '1');
+  // A popup's own pause menu saves the autosave slot on EXIT (inline, the
+  // launcher's menu does).
+  if (!inline && !demo && setting('player.autosaveOnExit') === true) params.set('autosave', '1');
 
   if (inline) {
     hideStatus('popup');

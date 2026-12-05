@@ -138,6 +138,35 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
 });
 
+test('players 2-4 get player 1\'s pad buttons, not its keys; a mapping of their own is kept', () => {
+  const emulator = {
+    defaultControllers: {
+      0: { 0: { value: 'x', value2: 'BUTTON_2' }, 4: { value: 'up arrow', value2: 'DPAD_UP' }, 24: { value: '1' }, 27: {} },
+      1: {}, 2: {}, 3: {},
+    },
+    controls: {
+      0: { 0: { value: 88, value2: 'BUTTON_2' } },
+      1: {},
+      2: { 0: { value2: 'BUTTON_1' } },
+      3: { 0: { value: 90 } },
+    },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.sharePadControls(), 2, 'players 2 and 4');
+  const copy = { 0: { value2: 'BUTTON_2' }, 4: { value2: 'DPAD_UP' } };
+  assert.deepEqual(JSON.parse(JSON.stringify(emulator.controls[1])), copy, 'the pad buttons only: the keyboard stays player 1\'s');
+  assert.deepEqual(JSON.parse(JSON.stringify(emulator.controls[3])), copy, 'a player with keys only has no pad mapping');
+  assert.deepEqual(JSON.parse(JSON.stringify(emulator.controls[2])), { 0: { value2: 'BUTTON_1' } }, 'set in EmulatorJS\'s menu: kept');
+  assert.deepEqual(JSON.parse(JSON.stringify(emulator.controls[0])), { 0: { value: 88, value2: 'BUTTON_2' } });
+  for (const player of [1, 2, 3]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(emulator.defaultControllers[player])), copy, 'Reset in EmulatorJS\'s menu keeps the copy');
+  }
+  emulator.controls[1] = copy;
+  assert.equal(adapter.sharePadControls(), 0, 'once is enough');
+  assert.equal(EmulatorAdapter.create(() => ({})).sharePadControls(), 0);
+  assert.equal(EmulatorAdapter.create(() => ({ controls: {}, defaultControllers: {} })).sharePadControls(), 0);
+});
+
 test('the adapter makes the settings a game of several discs writes to before EmulatorJS 4.2.3 has them', () => {
   const emulator = {};
   const adapter = EmulatorAdapter.create(() => emulator);

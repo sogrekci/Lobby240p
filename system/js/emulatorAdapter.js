@@ -27,6 +27,7 @@
   'use strict';
 
   const isFunction = (value) => typeof value === 'function';
+  const isObject = (value) => value !== null && typeof value === 'object';
 
   // getEmulator returns the EmulatorJS instance (window.EJS_emulator) or null.
   function create(getEmulator) {
@@ -207,6 +208,41 @@
       }
     }
 
+    // EmulatorJS (4.2.0-4.2.3) maps buttons for player 1 alone: its defaults
+    // give players 2-4 none, so the pad it hands player 2 moves nothing.
+    // Gives each of them without a pad mapping a copy of player 1's default
+    // pad mapping (`value2`), without its keys (`value`): the keyboard stays
+    // player 1's. A player with a pad mapping of its own (set in EmulatorJS's
+    // menu) keeps it. The defaults get the copy too, so the menu's Reset
+    // keeps it. Run when the game starts: EmulatorJS has loaded the game's
+    // saved settings by then. Returns how many players got the copy.
+    function sharePadControls() {
+      try {
+        const ejs = emulator();
+        const first = ejs?.defaultControllers?.[0];
+        if (!isObject(ejs?.controls) || !isObject(first)) return 0;
+        const hasPad = (mapping) => isObject(mapping) &&
+          Object.values(mapping).some((entry) => typeof entry?.value2 === 'string' && entry.value2 !== '');
+        const padOnly = () => {
+          const mapping = {};
+          for (const [button, entry] of Object.entries(first)) {
+            if (typeof entry?.value2 === 'string' && entry.value2 !== '') mapping[button] = { value2: entry.value2 };
+          }
+          return mapping;
+        };
+        let shared = 0;
+        for (const player of [1, 2, 3]) {
+          if (!hasPad(ejs.defaultControllers[player])) ejs.defaultControllers[player] = padOnly();
+          if (hasPad(ejs.controls[player])) continue;
+          ejs.controls[player] = padOnly();
+          shared++;
+        }
+        return shared;
+      } catch (error) {
+        return 0;
+      }
+    }
+
     // EmulatorJS 4.2.3 builds the disk menu of a game with several discs (a
     // playlist) before its settings menu, and choosing the first disc there
     // writes to allSettings, which only the settings menu creates: the game
@@ -268,7 +304,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, prepareDisksMenu, runningOptions, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, runningOptions, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

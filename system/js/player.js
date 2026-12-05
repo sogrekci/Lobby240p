@@ -121,6 +121,8 @@ if (demo) {
   window.EJS_Buttons = { exitEmulation: false };
   window.EJS_onGameStart = () => {
     notifyHost('started');
+    // Players 2-4 get player 1's pad buttons (EmulatorJS maps none for them).
+    emulatorAdapter?.sharePadControls?.();
     adoptGamepads();
     setupPressStart();
     startPerformanceReadout();

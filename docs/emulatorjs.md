@@ -243,6 +243,7 @@ or reports that it is unavailable, instead of breaking.
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
 | `core` | `getCore()` | the core that runs, recorded with each save state |
 | `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player.md](player.md#the-player-page)) |
+| `controls` | `controls`, `defaultControllers` | players 2-4 get player 1's pad buttons: 4.2.x maps none for them (`sharePadControls`; see [player.md](player.md#the-player-page)) |
 | `running` | `preGetSetting()`, `config`, `supportsWebgl2`, `webgl2Enabled` | the threads, build and shader the performance readout shows (`runningOptions`, Phase 7.8a) |
 | `disks` | `allSettings` | a game of several discs starts: 4.2.3 builds its disk menu before its settings menu and the first disc choice writes to `allSettings`, which only the settings menu creates ("Failed to start game"); `prepareDisksMenu` makes it on `EJS_ready`, before the game loads |
 

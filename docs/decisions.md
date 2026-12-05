@@ -1818,3 +1818,25 @@ moves about 8.7 rows a second, some 14 minutes to the end of ALL GAMES
   bar has no hint for holding (a "HOLD A-Z" hint was dropped: holding ↓ to
   reach games further down shows it).
 
+
+## The gamepad session (2026-12-05)
+
+A local test page (`system/mockups/gamepad.html`, not in the repository)
+showed what the browsers see of each pad and which pad EmulatorJS gives
+each player, in Chrome 158 and Safari 27.2 on macOS.
+
+- **The clone Pro Controller works** in both browsers, over Bluetooth and
+  USB, with the standard mapping; so do the DualShock 4 and the 8BitDo
+  Arcade Stick in PC mode. The earlier "only Home works" did not come back.
+  Nothing to fix for it.
+- **Known limitations:** Chrome does not show the arcade stick in Switch
+  mode (Safari does: use PC mode in Chrome); macOS takes the Home button
+  over Bluetooth and opens its games app (Lobby240p does not use Home).
+- **Player 1 alone drives the launcher** (maintainer), as before: the first
+  pad with the standard mapping. The other pads play only in the game.
+- **Player 2 never moved:** EmulatorJS 4.2.0-4.2.3 maps buttons for player
+  1 alone. Players 2-4 now get a copy of player 1's pad buttons when the
+  game starts (maintainer: the fix as proposed). The copy is read from
+  EmulatorJS's own defaults rather than written into Lobby240p, so it
+  follows the version; the keys are left out (the keyboard would otherwise
+  move every player); a mapping set in EmulatorJS's menu is kept.

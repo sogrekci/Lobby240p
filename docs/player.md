@@ -103,6 +103,14 @@ Other things `player.js` sets up:
   Chrome gave the maintainer's 8BitDo Arcade Stick index 1 with nothing at
   0 (Phase 7.5d). The adapter wraps those listeners
   (`alignGamepadEvents`) so they get the place in the list.
+- **Players 2-4 (2026-12-05):** EmulatorJS (4.2.0-4.2.3) maps buttons for
+  player 1 alone, so a second pad got player 2 but moved nothing. When the
+  game starts (after EmulatorJS has loaded the game's saved settings) the
+  adapter gives each of players 2-4 without a pad mapping a copy of player
+  1's default pad buttons (`sharePadControls`): the keyboard stays player
+  1's, and a mapping set in EmulatorJS's controls menu is kept. Verified
+  with a simulated pad on player 2 in Mario Bros.: its buttons reached the
+  core as player 2's.
 - **Playlists (Phase 7.6a):** EmulatorJS downloads only the game's own
   file, so an `.m3u` reached the core without its discs and no PSX game
   of the maintainer's started. For an `.m3u` the player first reads the

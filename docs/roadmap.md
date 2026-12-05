@@ -202,6 +202,33 @@ Forgotten. Details:
    mostly the darker red. Everything else (the list, the other screens, the
    glows) stays as it was. Details:
    [decisions.md](decisions.md#type-and-gradients-2026-12-05).
+
+   - **Then the help bar: 16 px, in pages that follow the selected game.** Chosen
+     by the maintainer from local mockups (2026-12-05) over 14 px, two rows,
+     a marquee, and "the items that fit + MORE". Today the strip is 26 px
+     high with 8 px text, and the main screen's list (1338 px with a game's
+     saves) is cut off in windows narrower than that.
+     - **Text 16 px** (the next sharp size of the pixel font), one row,
+       centred as today; the strip becomes about 40 px high everywhere.
+     - **Pages.** A strip that does not fit shows its items in pages: the
+       first for 8 s, the next for 4 s, with a short fade (none with reduced
+       motion); "1/2" at the right. Pages do not turn while the pointer is on
+       the strip. A new screen starts on page 1; a new game keeps the page.
+     - **The main screen (list and grid) follows the selected game.** Page 1
+       is a fixed core, SYSTEM · SEARCH · GAME MENU, a thin divider, then
+       what fits the game: with saves PLAY · CONTINUE · HOLD SAVES; without
+       saves PLAY · FAVORITE · SETTINGS; a favourite without saves PLAY ·
+       SETTINGS; a game that cannot start (no core, BIOS or EmulatorJS)
+       SETTINGS · LIBRARY HEALTH; no game SETTINGS. Page 2 holds the rest,
+       then SURPRISE, LIST, STATISTICS and the direction hints. A favourite's
+       item reads UNFAVORITE. The strip changes 0.3 s after the selection
+       rests, so holding an arrow does not make it flicker.
+     - **Other screens** keep their items, at 16 px; where a window is too
+       narrow the last items go to a next page, but BACK / CLOSE stays on
+       page 1.
+     - **Keys:** SYSTEM shows PGUP/PGDN only (`,` `.` still work and stay in
+       the docs). LIBRARY HEALTH (H) is new in the strip; LIST, STATISTICS
+       and LIBRARY HEALTH have no gamepad key and show for the keyboard only.
 2. **Faster moves in large grids.**
 3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes

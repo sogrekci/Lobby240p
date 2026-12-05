@@ -311,9 +311,9 @@ Forgotten. Details:
      (it draws the mapping before Lobby240p's copy: redraw it after the
      copy); and in PSX (Tekken 3) the sticks did nothing, only the D-pad:
      the PSX core starts with the digital pad, so the sticks press the
-     D-pad there too, as on the other systems without an analog stick. Still
-     to try: the Joy-Cons, and in the real launcher that player 1 alone
-     drives it (Select+Start, the help bar, player 1's pad disconnecting).
+     D-pad there too, as on the other systems without an analog stick. Both
+     verified by the maintainer in the real launcher, with player 1 alone
+     driving it. Still to try: the Joy-Cons.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).
@@ -340,14 +340,21 @@ popup:
   Safari with Mario Bros. (NES), after the player 2 fix: two pads connected
   before the game play together, a pad connected during the game joins,
   and a pad that disconnects and comes back gets its player again.
-- [ ] A two-player game per system type (arcade, a 16-bit console, PSX) with
-  two pads, and with one pad plus the keyboard.
-- [ ] Player 2 cannot drive the launcher (maintainer, 2026-12-05: player 1
+- [x] A two-player game per system type (arcade, a 16-bit console, PSX) with
+  two pads: done 2026-12-05 (Tekken 3 with the sticks after the PSX fix).
+- [ ] One pad plus the keyboard: both are player 1 (to discuss).
+- [x] Player 2 cannot drive the launcher (maintainer, 2026-12-05: player 1
   alone does): the help bar, the pause menu (Select+Start on player 1's
   pad), the game menu; and what happens when player 1's pad disconnects.
+  Done 2026-12-05: only player 1's Select+Start opens the pause menu; when
+  player 1's pad disconnects, the next pad drives the launcher (the first
+  pad connected), so the menu stays reachable.
 - [ ] EmulatorJS's own controls menu shows and changes the player for each
-  pad.
-- [ ] Two identical pads (two of the same model) are told apart.
+  pad. It shows players 2-4's pad buttons (2026-12-05, after the redraw);
+  changing a pad's player there is still to try.
+- [ ] Two identical pads (two of the same model) are told apart. No two
+  pads of the same model to try with: a known limitation unless tried
+  later. The Joy-Cons (left and right) are still to try.
 
 Findings go to [player.md](player.md) and the known limitations; fixes are
 a small sub-phase of their own.

@@ -41,9 +41,9 @@ and the console frames.
 
 | Version | Scope |
 |---|---|
-| **v1.0.0** | Everything except LAN access and netplay: Phases 3–7 and the release gate |
+| **v1.0.0** | Everything except Phase 8: Phases 3–7 and the release gate |
 | **v1.x** | Ideas that come up after the Phase 7 scope freeze |
-| **v2.0.0** | Phase 8: LAN access and netplay (changes the security boundary and usage model) |
+| **v2.0.0** | Phase 8: LAN access, input from the network, screen streaming and a netplay experiment (changes the security boundary and usage model) |
 
 **Scope freeze (2026-09-23):** v1.0.0 is the Phase 7 list as it stands
 here; new ideas go to v1.x. The Phase 7 items are still reviewed one by one
@@ -66,7 +66,7 @@ still change without migration guarantees.
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
 | 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 done (2026-10-02), 7.5 fixes from the first test round done (2026-10-04) | Done, part of v1.0.0 |
 | — | v1.0.0 release gate | First round 2026-10-03; next round after 7.5 |
-| 8 | Multiplayer: LAN access, then netplay | v2.0.0 |
+| 8 | Multiplayer: LAN access, input from the network, screen streaming, a netplay experiment (planned 2026-12-05) | v2.0.0 |
 
 ---
 
@@ -198,41 +198,177 @@ settled by 7.9):** the clone Pro Controller (a pad test log first); faster
 moves in large grids; documenting the macOS Share button; later, frames in
 the launcher's video preview (a design discussion).
 
+**Same-computer multiplayer (before v1.0.0, maintainer 2026-12-05).** Two to
+four players on one computer, one screen, each with a gamepad (or one on the
+keyboard). EmulatorJS supports four players and the adapter hands pads to
+players in order ([emulatorjs.md](emulatorjs.md)), but Lobby240p has never
+been tried with more than one pad. Not a new feature: a test round, and
+fixes for what fails. To try, in Chrome and Safari, in the page and in the
+popup:
+
+- [ ] Which pad becomes which player: pads connected before the launcher
+  opens, before the game starts, during the game; a pad that disconnects
+  and comes back (does it keep its player?).
+- [ ] A two-player game per system type (arcade, a 16-bit console, PSX) with
+  two pads, and with one pad plus the keyboard.
+- [ ] Player 2 cannot drive the launcher by accident where it should not
+  (and can where it should): the help bar, the pause menu (Select+Start on
+  either pad), the game menu.
+- [ ] EmulatorJS's own controls menu shows and changes the player for each
+  pad.
+- [ ] Two identical pads (two of the same model) are told apart.
+
+Findings go to [player.md](player.md) and the known limitations; fixes are
+a small sub-phase of their own.
+
 Each Phase 7 sub-phase updates the documents it touches ([launcher.md](launcher.md),
 [settings.md](settings.md), [player.md](player.md),
 [saves.md](saves.md) …) in the same change.
 
 ---
 
-## Phase 8 — Multiplayer
+## Phase 8 — Multiplayer (after v1.0.0)
 
-### 8.1 LAN access (TODO, opt-in)
+Planned with the maintainer on 2026-12-05 (the why is in
+[decisions.md](decisions.md#phase-8-plan--multiplayer-2026-12-05)).
 
-- [ ] `server.lan` setting, **off by default**. When enabled, bind to the LAN
-  interface in addition to loopback.
-- [ ] Access token/pairing (e.g. a code shown on the host screen); LAN clients
-  are read-only for settings unless paired as admin.
-- [ ] Clear on-screen indicator while LAN access is active.
-- [ ] Responsive/touch layout for tablets and TVs.
-- [ ] Security review before release (the static boundary was designed for
-  loopback only).
+**The goal:** family members play **the same game together**, co-op or
+versus, each with their own controller and, where they want, **on their own
+screen**, inside the home network. One computer runs the Lobby240p server
+(the library, the saves); the games run in browsers, as today.
 
-### 8.2 Netplay (research → prototype)
+**The shape:** a game runs in **one** browser (the host) and the others
+join it: first as controllers (8.2), then as screens that show the host's
+picture and sound (8.3). One game means nothing can drift apart. The other
+model, every player running their own copy of the game with the inputs
+kept in step (EmulatorJS's own netplay), is an experiment beside it (8.4).
 
-- [ ] Research EmulatorJS netplay **(verify)**: it appears to require a
-  separate signaling server (`EJS_netplayServer`, reportedly socket.io based)
-  with WebRTC between players.
-- [ ] Choose an approach that respects the zero-dependency rule:
-  (a) run the upstream netplay server as a separate optional component,
-  (b) implement the minimal protocol with Node built-ins,
-  (c) use a public server (conflicts with local-first; last resort).
-- [ ] Order: netplay inside the LAN first, internet play only if it can be
-  done safely.
-- [ ] Guardrails: both players need the same ROM (hash check, Phase 6
-  tooling) and the same pinned core version (Phase 4); document per-core
-  netplay compatibility.
+**Not part of it:** players on the same computer with one pad each need
+none of this (a test round before v1.0.0, see Phase 7's "Next"); an old
+phone as the server (Android only, through Termux, kept on a charger; a
+documentation note at most); play over the internet (only if it can be
+made safe, an open question).
 
-**Open questions:** approach (a/b/c); whether internet play is in scope.
+Order: 8.1 → 8.2 → 8.3; 8.4 after 8.2, when the relay exists.
+
+### 8.1 LAN access (opt-in)
+
+Other devices on the home network (a laptop, an iPad) open the Lobby240p on
+the server computer and play there, the game running on that device; the
+saves land in the server's `saves/`, so a game started on the iPad
+CONTINUEs on the computer. The base for 8.2–8.4.
+
+- [ ] **The secure context question first (research, before any code).**
+  `http://192.168.x.x` is not a secure context (`127.0.0.1` is), and a page
+  that is not one loses things Lobby240p relies on: cross-origin isolation,
+  so `SharedArrayBuffer` and with it threaded cores (PSP needs them; see
+  [security.md](security.md) for the COOP/COEP headers); in some browsers
+  the Gamepad API; possibly parts of WebRTC (8.3). **Verify** in Chrome,
+  Safari (macOS and iPadOS), Edge and Firefox what works over plain HTTP.
+  Then choose: (a) plain HTTP, with the losses documented; (b) local HTTPS
+  with a certificate Lobby240p makes for itself (Node has no built-in
+  certificate maker: the `openssl` command where present, or a small DER
+  writer with `node:crypto`; every device trusts it once); (c) another way
+  the research finds.
+- [ ] `server.lan` setting, **off by default**. When on, the server also
+  binds to the LAN interface, and the screen shows the address and a QR
+  code for it.
+- [ ] **Pairing:** a short code shown on the server's screen; a paired
+  device gets a token. Roles: player (browse, play, its saves) and admin
+  (SETTINGS, LIBRARY HEALTH, installs); the server's own browser is always
+  admin.
+- [ ] The security boundary grows from loopback to the LAN: the Host and
+  Origin checks, CSRF on every write, no LAN access to `/api` routes that
+  change the system without the admin role, limits on request rates; a
+  security review before release.
+- [ ] A clear indicator on every screen while LAN access is on, and a way to
+  turn it off from the server.
+- [ ] **Touch devices:** EmulatorJS has its own on-screen gamepad for mobile
+  devices; iPadOS Safari presents itself as a Mac, so it may not show.
+  **Verify** and turn it on for touch screens if needed. Pause and exit
+  need a touch way in (no Escape, no Select+Start): an on-screen button.
+  A full touch layout for the launcher (scrolling the lists, the help bar)
+  is a later, separate item.
+- [ ] Performance on the devices that join: the 7.8 measurements, repeated
+  on an iPad.
+
+### 8.2 Input from the network
+
+Phones (or other computers) become controllers of a game running
+elsewhere: the family plays on one screen, each with their own phone or
+pad. The first half of 8.3.
+
+- [ ] A **WebSocket relay** in `server.js` with Node built-ins (the HTTP
+  upgrade and RFC 6455 framing; no dependency). It only forwards messages
+  between the devices of one session.
+- [ ] **Sessions:** the host (the browser running the game) opens one; the
+  screen shows a QR code and a code; a device joins and takes a free
+  player slot (2–4; slot 1 is the host's own). Leaving frees the slot.
+- [ ] A **controller page** (`/pad`): touch buttons in the running system's
+  layout (D-pad, face buttons, Start/Select, shoulders where the system has
+  them), big enough for thumbs, with vibration feedback where the phone
+  allows it. A computer that joins can use its keyboard or gamepad instead.
+- [ ] **On the host:** the player page takes the relayed input and gives it
+  to EmulatorJS for that player (`gameManager.simulateInput`, through
+  `emulatorAdapter.js`, the one place that touches EmulatorJS internals).
+  A device that drops releases every button it held.
+- [ ] Who may open the pause menu and leave the game: the host only, or
+  every player (open question).
+- [ ] Measure the delay from a phone press to the host (the performance
+  readout can show it); home Wi-Fi is the target.
+
+### 8.3 Screen streaming
+
+Each player sees the game on their own screen. The game still runs once,
+on the host; its picture and sound go to the others, their input comes
+back through 8.2.
+
+- [ ] **Video:** the game canvas (`captureStream`) sent over WebRTC to each
+  player that joined; the 8.2 relay carries the connection setup. Inside
+  the LAN no outside server is needed (no STUN or TURN).
+- [ ] **Sound:** EmulatorJS plays through Web Audio; the adapter routes its
+  output into the stream as well.
+- [ ] The host can be one player's own computer or a browser on the server
+  computer that nobody looks at.
+- [ ] A **watch page** for the players who join: the picture scaled to fit
+  (pixel art kept sharp where the browser allows), input from the keyboard,
+  a gamepad or touch buttons as in 8.2.
+- [ ] Where the shader is drawn: on the host (it travels compressed) or on
+  each screen (sharper, but each screen needs WebGL) (open question). Video
+  quality and bitrate as settings, if needed.
+- [ ] Only the host's game saves; the players who join cannot save or load
+  states.
+- [ ] **Measure** the delay from a press to the picture on a joined screen
+  (the target is 100 ms or less in the home network) with the systems of
+  7.8, and the load on the host computer.
+
+### 8.4 Netplay experiment (EmulatorJS's own netplay)
+
+Every player runs their own copy of the game; only the inputs travel.
+Sharper picture and little traffic, but the copies can drift apart.
+**An experiment: it stays if it does better than 8.3 for some games, or it
+is dropped.**
+
+- [x] What EmulatorJS 4.2.3 does (read from its `emulator.min.js`,
+  2026-12-05): a socket.io client connects to `config.netplayUrl` (by
+  default `netplay.emulatorjs.org`, which Lobby240p never uses); the room
+  owner keeps the game in step, sending its state when a player joins;
+  another player's input is scheduled about 10 frames ahead (about
+  170 ms); a player that falls behind pauses briefly. The menus for rooms
+  are EmulatorJS's own.
+- [ ] A **local relay** speaking the part of the socket.io protocol
+  EmulatorJS uses (Engine.IO 4 / Socket.IO 5, with Node built-ins, on the
+  8.2 WebSocket), tried first as a prototype outside the repository.
+- [ ] Every player needs the same ROM (a hash check, as in Phase 6) and the
+  same EmulatorJS version and core (Phase 4).
+- [ ] **Measure** against 8.3 with the same games: the felt delay, how often
+  and how soon the copies drift apart, per core.
+- [ ] Decide with the maintainer: keep it as a choice per game or system,
+  or drop it; record the per-core results in [emulatorjs.md](emulatorjs.md).
+
+**Open questions:** the secure context answer (8.1); who controls the pause
+menu (8.2); where the shader is drawn (8.3); whether play over the internet
+is ever in scope.
 
 
 ---

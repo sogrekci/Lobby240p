@@ -116,8 +116,9 @@ PORT=8090 LOBBY240P_TEST_ARCHIVE_ROOT=/tmp/lobby-large node system/server.js
 - Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0
   file and API formats may change.
 - **v0.9.0** (2026-09-23) is a milestone tag, not a published release.
-- **v1.0.0**: Phases 3–7 and the release gate (everything except LAN and
-  netplay); **v2.0.0**: Phase 8 (LAN and netplay). See
+- **v1.0.0**: Phases 3–7 and the release gate (everything except
+  multiplayer over the network); **v2.0.0**: Phase 8 (LAN access, network
+  input, screen streaming, a netplay experiment). See
   [roadmap.md](roadmap.md).
 
 Making a release:

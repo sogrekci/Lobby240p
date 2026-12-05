@@ -1658,3 +1658,40 @@ comes from was dropped (the maintainer renamed the `segaMD` folder to
 **Tests (maintainer):** PlayStation works (Tekken 3, 2026-12-04). Still to
 test: Metal Gear Solid's two discs and disc change (7.6a), the grid on
 Windows (7.6b).
+
+## Phase 8 plan — Multiplayer (2026-12-05)
+
+From a comparison with RomM (a self-hosted library server) the maintainer
+asked what Lobby240p could do in a home network. Decided with the
+maintainer on 2026-12-05; the plan is in
+[roadmap.md](roadmap.md#phase-8--multiplayer-after-v100).
+
+- **The goal is playing together:** family members in the same game, co-op
+  or versus, each with their own controller and, where they want, their
+  own screen. Browsing one archive from several devices (LAN access alone)
+  is the base for it, not the goal.
+- **Same computer first, before v1.0.0:** two to four pads on the computer
+  running the game needs no network at all; EmulatorJS already supports it.
+  A test round with fixes, not a feature.
+- **One game, many devices (chosen):** the game runs in one browser; phones
+  or computers join as controllers (8.2), then as screens receiving the
+  picture and sound over WebRTC (8.3). One running game cannot drift apart,
+  works with every core, and the joining devices may be weak. It costs some
+  delay (target ≤ 100 ms at home) and a compressed picture.
+- **Every player running the game (an experiment):** EmulatorJS 4.2.3's own
+  netplay sends only inputs, scheduled about 10 frames ahead, through a
+  socket.io server; its copies can drift apart (RomM marks it unstable).
+  Tried with a local relay in 8.4 and kept only if it does better for some
+  games.
+- **An old phone as the server: not a code task.** The server is light
+  enough, but only Android can run it (Termux), it must stay on a charger
+  with battery saving off, and the maintainer has no Android phone; a
+  computer in a corner does the job.
+- **The secure context comes first in 8.1:** a LAN address over plain HTTP
+  loses cross-origin isolation (threaded cores) and possibly the Gamepad API
+  and parts of WebRTC; what each browser allows decides between plain HTTP
+  and local HTTPS.
+
+**Also declined in the same discussion (maintainer):** applying ROM patches
+(IPS/BPS) at launch (too technical for what most users need) and per-person
+profiles.

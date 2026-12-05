@@ -17,7 +17,7 @@ the document is a bug.
 |---|---|
 | [architecture.md](architecture.md) | The big picture: components, folders, how a request and a game launch flow, the ordered launcher scripts, the writable data areas, the principles every change must keep. Read this first. |
 | [decisions.md](decisions.md) | The decision log: what was decided, when and why, phase by phase. |
-| [roadmap.md](roadmap.md) | What comes next: the release plan, Phase 7 (library and interface), Phase 8 (LAN and netplay), the v1.0.0 release gate, unscheduled work. |
+| [roadmap.md](roadmap.md) | What comes next: the release plan, Phase 7 (library and interface), Phase 8 (multiplayer: LAN access, network input, screen streaming), the v1.0.0 release gate, unscheduled work. |
 
 ### Subsystems
 

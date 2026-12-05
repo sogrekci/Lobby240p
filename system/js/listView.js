@@ -312,7 +312,7 @@ function jumpToLetter(letter) {
 
 // The first HELD_JUMP_AFTER_MS of a held ↑ ↓ move a row as usual; after that
 // each step jumps to the next group (a letter, a year, 1 % of the list),
-// HELD_JUMP_EVERY_MS apart, with a large faint label over the list.
+// HELD_JUMP_EVERY_MS apart, with the group shown large over a dimmed list.
 const HELD_JUMP_AFTER_MS = 1200;
 const HELD_JUMP_EVERY_MS = 250;
 const HELD_JUMP_LABEL_MS = 600;
@@ -379,10 +379,19 @@ function showHeldJumpLabel(text) {
     label.setAttribute('aria-hidden', 'true');
     sidebar.appendChild(label);
   }
+  // The veil covers the list only: the title and the search box stay clear.
+  const list = el.sidebarList;
+  Object.assign(label.style, {
+    left: `${list.offsetLeft || 0}px`,
+    top: `${list.offsetTop || 0}px`,
+    width: `${list.offsetWidth || 0}px`,
+    height: `${list.offsetHeight || 0}px`,
+  });
   label.textContent = text;
-  label.hidden = false;
+  label.classList.toggle('is-long', [...text].length > 1);
+  label.classList.add('visible');
   heldMove.labelTimer = setTimeout(() => {
-    label.hidden = true;
+    label.classList.remove('visible');
     heldMove.label = '';
   }, HELD_JUMP_LABEL_MS);
 }

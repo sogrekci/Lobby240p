@@ -198,8 +198,8 @@ n/a.
     a narrow window (about 1000 px) moves items to a next page and keeps
     BACK on page 1.
 14b. Hold ↓ (keyboard, D-pad, stick) on ALL GAMES, in a grid and a list:
-    rows for 1.2 s, then letter by letter about 4 a second with a faint
-    letter over the list; ↑ goes back by letter; YEAR sorting jumps by
+    rows for 1.2 s, then letter by letter about 4 a second, the list
+    dimmed and the letter large and white over it; ↑ goes back by letter; YEAR sorting jumps by
     year, PLAY TIME by percent; Home/End reach the first and last game.
 14a. Without a keyboard: every help bar action is clickable (SETTINGS,
     GAME MENU, SEARCH, SAVES, SECTION, LEVEL, BACK …) and reaches every

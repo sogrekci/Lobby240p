@@ -1798,13 +1798,16 @@ moves about 8.7 rows a second, some 14 minutes to the end of ALL GAMES
   screen of games, so a gamelist in no order (the maintainer's NES list)
   still goes fast. Measured on ALL GAMES at 1440×900: a jump every 0.26 s,
   one letter each.
-- **A faint 64 px label** over the list (the maintainer asked for it to be
-  somewhat faint).
+- **The list dims, the label stays clear:** a 75 % dark veil over the list
+  and the letter in white at 256 px (a year or a percentage at 112 px),
+  sizes the pixel font is drawn sharp at. A faint 64 px letter was tried
+  first and could not be read; the maintainer asked for the grid to fade
+  instead and for the letter to be the main element (192 px is the
+  fallback if 256 is too big).
 - **Not taken:** paging keys in a grid (no free gamepad button: L1/R1
   change the system, L2 is CONTINUE, R2 SEARCH) and the right stick for fast
   scrolling (arcade sticks send their directions as the right stick).
-- **Also:** Home / End select the first and last game (keyboard); the help
-  bar's hint reads "GAME · HOLD A-Z". With it, page 2 of the list view for
-  a game with saves is wider than a 1440 px window and gives ←→ PAGE to a
-  third page.
+- **Also:** Home / End select the first and last game (keyboard). The help
+  bar has no hint for holding (a "HOLD A-Z" hint was dropped: holding ↓ to
+  reach games further down shows it).
 

@@ -252,11 +252,14 @@ Forgotten. Details:
      Most Played, Forgotten), 1 % of the list. A jump moves at least one
      screen of games, so a list in no particular order (a gamelist sorted
      badly) does not slow it down. About 7 s to the end of ALL GAMES.
-   - **A large label** in the middle of the list while jumping: the letter,
-     the year or the percentage, in the pixel font at 64 px, somewhat faint
-     (maintainer); it goes 0.6 s after the last jump.
-   - **The help bar** hint reads "GAME · HOLD A-Z"; **Home / End** (keyboard)
-     select the first / last game.
+   - **The label is the main thing on the grid while jumping:** the list
+     is dimmed (a 75 % dark veil) and the letter stands in its middle in
+     the pixel font, white, at 256 px; a year or a percentage at 112 px
+     (maintainer: a faint letter could not be read; 192 px if 256 is too
+     big). It goes 0.6 s after the last jump.
+   - **No help bar hint** (the maintainer: holding ↓ to reach games further
+     down shows it). **Home / End** (keyboard) select the first / last
+     game.
    - The preview waits for the selection to rest as today, so jumping does
      not start videos and sounds.
    - Details: [decisions.md](decisions.md#hold-to-jump-2026-12-05).

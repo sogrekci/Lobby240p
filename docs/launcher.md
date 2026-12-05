@@ -370,9 +370,10 @@ goes to the start of the group, then of the previous one. The group
 follows the sort (`heldJumpGrouping`): NAME and LIST ORDER the first
 letter (others `#`), YEAR the year, the other sorts and LIST ORDER on Last
 Played, Most Played and Forgotten 1 % of the list. A jump moves at least a
-screen of games (a badly sorted gamelist still goes fast). The letter, year
-or percentage shows large (64 px) and faint over the list
-(`.es-jump-label`) and goes 0.6 s after the last jump. The keyboard's
+screen of games (a badly sorted gamelist still goes fast). While jumping a dark
+veil (75 %) covers the list and the letter shows in its middle, white, at
+256 px; a year or a percentage at 112 px (`.es-jump-label`, `is-long`). It
+goes 0.6 s after the last jump. The keyboard's
 repeats (`event.repeat`) and the gamepad's (`{ repeat: true }`,
 gamepadNavigation.js) take the same path; the preview waits for the
 selection to rest as usual.

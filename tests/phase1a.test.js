@@ -3076,7 +3076,7 @@ test('the help bar\'s actions are buttons for the mouse; direction hints are not
   const bar = harness.elements.get('help-bar');
   const item = (label) => findNodes(bar, hasClass('help-bar-item')).find((node) => collectElementText(node).endsWith(label));
   harness.api.renderHelpBar();
-  assert.equal(item('GAME · HOLD A-Z').tagName, 'SPAN', 'a direction hint');
+  assert.equal(item('GAME').tagName, 'SPAN', 'a direction hint');
   assert.equal(item('SETTINGS').tagName, 'BUTTON');
   assert.equal(item('SETTINGS').tabIndex, -1, 'takes no keyboard focus');
   assert.ok(item('CONTINUE'), 'CONTINUE shows for a game with saves');
@@ -3117,12 +3117,12 @@ test('the main screen\'s help bar pages follow the selected game', () => {
   const pages = (...args) => Array.from(api.helpBarLauncherPages(...args), pageLabels);
   assert.deepEqual(pages('launcher', 'keyboard', 'saves', false), [
     ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'CONTINUE', 'SAVES'],
-    ['SETTINGS', 'FAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME · HOLD A-Z', 'PAGE'],
+    ['SETTINGS', 'FAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
   ]);
   assert.deepEqual(pages('launcher', 'keyboard', 'plain', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'FAVORITE', 'SETTINGS']);
   assert.deepEqual(pages('launcher', 'keyboard', 'favorite', true), [
     ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'SETTINGS'],
-    ['UNFAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME · HOLD A-Z', 'PAGE'],
+    ['UNFAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
   ]);
   assert.deepEqual(pages('launcher', 'keyboard', 'saves', true)[1].slice(0, 2), ['SETTINGS', 'UNFAVORITE'], 'a favourite with saves');
   assert.deepEqual(pages('launcher', 'keyboard', 'unplayable', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS', 'LIBRARY HEALTH']);
@@ -3130,7 +3130,7 @@ test('the main screen\'s help bar pages follow the selected game', () => {
   // The gamepad has no LIST, STATISTICS or LIBRARY HEALTH key; a grid has one direction hint.
   assert.deepEqual(pages('grid', 'gamepad', 'unplayable', false), [
     ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS'],
-    ['FAVORITE', 'SURPRISE', 'GAME · HOLD A-Z'],
+    ['FAVORITE', 'SURPRISE', 'GAME'],
   ]);
   const keys = Array.from(api.helpBarLauncherPages('grid', 'gamepad', 'saves', false).flat().filter((entry) => typeof entry !== 'string'), ([key]) => key);
   assert.deepEqual(keys, ['L1/R1', 'R2', 'SELECT', 'A', 'L2', 'HOLD L2', 'START', 'Y', 'X', 'D-PAD']);
@@ -4693,7 +4693,10 @@ test('holding ↑ ↓ moves a row for 1.2 s, then jumps by letter 4 times a seco
   api.heldVerticalAction(1, true, 1200);
   assert.equal(selected(), 'B 01', 'the next letter');
   assert.equal(api.heldMove.label, 'B');
-  assert.equal(harness.elements.get('es-sidebar').children.find((node) => node.id === 'es-jump-label').textContent, 'B');
+  const label = harness.elements.get('es-sidebar').children.find((node) => node.id === 'es-jump-label');
+  assert.equal(label.textContent, 'B');
+  assert.ok(label.classList.contains('visible'));
+  assert.equal(label.classList.contains('is-long'), false, 'one character: the large size');
   api.heldVerticalAction(1, true, 1300);
   assert.equal(selected(), 'B 01', 'not before 0.25 s');
   api.heldVerticalAction(1, true, 1450);
@@ -4711,9 +4714,10 @@ test('holding ↑ ↓ moves a row for 1.2 s, then jumps by letter 4 times a seco
   assert.equal(selected(), 'A 04', 'the keyboard moves a row');
 });
 
-test('the jump label is 64 px, faint, over the list', () => {
+test('the jump label: a letter at 256 px, a longer label at 112 px, clear over a dimmed list', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
-  assert.match(css, /\.es-jump-label\{[^}]*font-size: 64px;[^}]*color: rgba\(248, 228, 255, 0\.6\);/);
+  assert.match(css, /\.es-jump-label\{[^}]*background: rgba\(10, 5, 20, 0\.75\);[^}]*font-size: 256px;[^}]*color: #fff;/);
+  assert.match(css, /\.es-jump-label\.is-long\{ font-size: 112px; \}/);
   assert.match(css, /\.es-sidebar\{\n  position: relative;/);
 });
 

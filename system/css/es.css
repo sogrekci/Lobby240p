@@ -214,16 +214,21 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 /* The search grid (listView.js): tiles of artwork when a search fits. */
 /* Rows as tall as their tiles: with overflow hidden on a tile its rows would
    otherwise shrink to fit the list instead of scrolling. */
-/* Holding ↑ ↓ jumps by letter (listView.js): the letter, year or
-   percentage, large and faint over the list. */
+/* Holding ↑ ↓ jumps by letter (listView.js): a dark veil over the list
+   (placed over it from script) and the letter, large and clear. One
+   character at 256 px, a longer label (a year, a percentage) at 112 px:
+   sizes the pixel font is drawn sharp at. */
 .es-jump-label{
-  position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none;
-  min-width: 112px; padding: 24px; box-sizing: border-box; text-align: center; border-radius: 8px;
-  background: rgba(10, 5, 20, 0.55); border: 1px solid rgba(232, 121, 249, 0.25);
-  font-family: 'Press Start 2P', var(--body-font); font-size: 64px; line-height: 1; color: rgba(248, 228, 255, 0.6);
+  position: absolute; z-index: 5; pointer-events: none; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 5, 20, 0.75); opacity: 0; visibility: hidden;
+  transition: opacity 0.12s, visibility 0s linear 0.12s;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 256px; line-height: 1; color: #fff;
   -webkit-font-smoothing: antialiased;
 }
-.es-jump-label[hidden]{ display: none; }
+.es-jump-label.is-long{ font-size: 112px; }
+.es-jump-label.visible{ opacity: 1; visibility: visible; transition: opacity 0.12s; }
+@media (prefers-reduced-motion: reduce){ .es-jump-label, .es-jump-label.visible{ transition: none; } }
 .es-sidebar-list.is-grid{ display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; }
 /* A virtual list's spacers (virtualList.js) are whole rows of the grid: in
    one cell, the tile measured beside the bottom spacer stretched to its

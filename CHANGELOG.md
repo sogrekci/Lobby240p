@@ -71,6 +71,9 @@
   fullscreen modes.
 - A clickable help bar and an on-screen keyboard for search (R2), so the
   mouse alone, the keyboard alone and a gamepad alone reach everything.
+- Holding Up/Down in a list of more than 250 games jumps letter by letter
+  after 1.2 s (by year when sorted by year), with the letter large over a
+  dimmed list; Home/End select the first and last game.
 
 ### Changed
 
@@ -117,6 +120,11 @@
   SAVES list are gone. Gamepad: Select opens the GAME MENU, R2 searches.
 - PageUp/PageDown and L1/R1 move one page of the game list (they stepped
   through the library views).
+- The help bar is larger (16 px) and shows its actions in pages that turn
+  by themselves; the main screen's first page follows the selected game
+  (CONTINUE and SAVES for a game with saves, FAVORITE or UNFAVORITE …).
+- Grid tiles name their games in the sharp pixel font, PLAY is in the
+  pixel font, and the accent gradient is darker.
 - Documentation: the technical documentation moved to `docs/`, with a map
   in `docs/README.md`; the root keeps the user README, `LICENSE` and this
   file.

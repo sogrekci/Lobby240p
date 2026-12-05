@@ -292,6 +292,19 @@ Forgotten. Details:
    - **3b. Fixes** follow the findings, as a small sub-phase of their own:
      a mapping for the clone if the browsers see its buttons, otherwise a
      note in the README (how to pair it) and a known limitation.
+   - **Findings (2026-12-05, Chrome and Safari):** the clone Pro Controller,
+     the DualShock 4 and the arcade stick in PC mode work in both browsers
+     over Bluetooth and USB, with the standard mapping: no fix needed for
+     the clone. Chrome does not show the arcade stick in Switch mode
+     (Safari does); macOS takes the Home button (it opens its games app).
+     **Player 2 never moved:** EmulatorJS (4.2.0-4.2.3) gives player 2 its
+     pad but maps no buttons for players 2-4, so their input reaches
+     nothing. Same-computer multiplayer has never worked.
+   - **Fix (maintainer, 2026-12-05):** when a game starts, players 2-4 with
+     no pad mapping get a copy of player 1's pad mapping, read from
+     EmulatorJS's own defaults; the keyboard stays player 1's alone, and a
+     mapping set in EmulatorJS's menu is kept. One pad plus the keyboard
+     (both player 1) is discussed after the round.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).

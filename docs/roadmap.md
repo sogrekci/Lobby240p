@@ -328,7 +328,30 @@ Forgotten. Details:
      later the DualShock 4 was player 1 and its Select chose the game mode.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
-   [release gate](#v100-release-gate)).
+   [release gate](#v100-release-gate)). Plan (maintainer, 2026-12-06):
+   - **Found on GitHub (2026-12-06):** no stable release after 4.2.3 (July
+     2025); 4.3.0-pre (May 2026) is a pre-release with changes likely to
+     break Lobby240p (ES6 modules, new start detection and save state
+     reading, cores not interchangeable). Tags carry a "v" (`v4.2.3`). The
+     reference stays 4.2.3 for v1.0.0.
+   - **4a. The compatibility check,** first:
+     `node tools/check-emulatorjs.js <version>` looks for every name
+     Lobby240p relies on (the `EJS_*` options and callbacks in `loader.js`;
+     the adapter's EmulatorJS members, the gamepad labels and the update
+     check URL in `emulator.min.js`), listed once in
+     `system/data/emulatorjs-contract.json`, in an installed runtime or,
+     if not installed, from the CDN (read in memory, nothing written). A
+     test keeps the list in step with the code. First runs: 4.2.3 and
+     4.3.0-pre.
+   - **4b. CHECK FOR NEW VERSIONS:** a SETTINGS → EMULATORJS row; on
+     request only, the server reads GitHub's release list and keeps it in
+     `runtime/`; stable releases newer than the reference join the version
+     list as UNTESTED, playable from the CDN (offline install MANUAL: no
+     manifest). Pre-releases are left out.
+   - **4c. A more visible offline install:** from a mockup of today's
+     screens.
+   - Network requests while building them (maintainer's approval): GitHub's
+     release list and 4.3.0-pre's files from the CDN.
 5. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on
    Windows).
 6. The README rewrite (with a note on the macOS Share button), the known

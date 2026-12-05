@@ -1847,7 +1847,12 @@ each player, in Chrome 158 and Safari 27.2 on macOS.
   reachable.
 - **Joy-Cons (2026-12-06):** Safari shows them without the standard
   mapping, Chrome reads them every 3 seconds. A Joy-Con connected first had
-  become player 1 while the launcher listened to the DualShock 4. Pads with
-  the standard mapping now get the first players when a game starts.
+  become player 1 while the launcher listened to the DualShock 4. Pads that
+  appear together now get players with the standard mapping first. Doing
+  it only when the game starts was not enough: Safari shows the pads to
+  the game's page at the first button press there, all at once, and
+  EmulatorJS gives them players itself; the order is fixed just after.
+  A pad already playing keeps its player, so nobody's character changes
+  hands mid-game.
   Letting the launcher follow a Joy-Con was rejected: it has no Select, so
   no pad could have opened the pause menu.

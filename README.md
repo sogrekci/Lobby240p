@@ -554,11 +554,12 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   positions. Pressing **Select + Start** together opens the pause menu (if
   a quick press does not open it, hold both a moment; see Browser notes), which the D-pad or either
   stick walks.
-- **Two to four players:** each pad plays as its own player. Pads
-  connected when the game starts get players in order, those with the
-  standard mapping first, so the pad that drives the launcher is player 1;
-  a pad connected during the game becomes the next free player and gets it
-  back if it disconnects and returns. Players 2–4 use player 1's pad
+- **Two to four players:** each pad plays as its own player. Pads that
+  appear together (when the game starts; in Safari, at the first button
+  press in the game) get players in order, those with the standard mapping
+  first, so the pad that drives the launcher is player 1; a pad that joins
+  later becomes the next free player and gets it back if it disconnects
+  and returns. Players 2–4 use player 1's pad
   buttons; the keyboard is player 1's. The launcher and the pause menu
   follow player 1's pad alone (the next pad if it disconnects).
 

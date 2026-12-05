@@ -138,24 +138,43 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
 });
 
-test('pads with the standard mapping get the first players: the launcher listens to the first of them', () => {
+test('pads that appear together are ordered standard first; a pad already playing keeps its player', () => {
   const joyCon = { id: 'Joy-Con (L) Gamepad', index: 0 };
   const ds4 = { id: 'DUALSHOCK 4 Wireless Controller Extended Gamepad', index: 1 };
-  const emulator = {
-    gamepad: {
-      gamepads: [joyCon, ds4],
-      listeners: {},
-      getGamepads: () => [{ index: 0, mapping: '' }, { index: 1, mapping: 'standard' }],
-    },
-    gamepadSelection: ['', '', '', ''],
-  };
+  const pro = { id: 'Pro Controller Extended Gamepad', index: 2 };
+  const live = (...pads) => () => pads.map((pad) => ({ ...pad, mapping: pad === joyCon ? '' : 'standard' }));
+  const key = (pad) => `${pad.id}_${pad.index}`;
+
+  // The game starts with both pads: Lobby240p gives the players.
+  let emulator = { gamepad: { gamepads: [joyCon, ds4], listeners: {}, getGamepads: live(joyCon, ds4) }, gamepadSelection: ['', '', '', ''] };
+  assert.equal(EmulatorAdapter.create(() => emulator).adoptGamepads(), 2);
+  assert.deepEqual(emulator.gamepadSelection, [key(ds4), key(joyCon), '', ''], 'the pad the launcher listens to is player 1');
+
+  // Safari: both appear at the first press in the game, and EmulatorJS
+  // gives them players in the browser's order.
+  emulator = { gamepad: { gamepads: [joyCon, ds4], listeners: {}, getGamepads: live(joyCon, ds4) }, gamepadSelection: [key(joyCon), key(ds4), '', ''] };
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.equal(adapter.adoptGamepads(), 2);
-  assert.deepEqual(emulator.gamepadSelection, [`${ds4.id}_1`, `${joyCon.id}_0`, '', '']);
-  emulator.gamepadSelection = ['', '', '', ''];
-  emulator.gamepad.getGamepads = () => { throw new Error('gone'); };
-  assert.equal(adapter.adoptGamepads(), 2, 'without the live pads: the browser\'s order');
-  assert.deepEqual(emulator.gamepadSelection, [`${joyCon.id}_0`, `${ds4.id}_1`, '', '']);
+  assert.equal(adapter.adoptGamepads(), 0);
+  assert.deepEqual(emulator.gamepadSelection, [key(ds4), key(joyCon), '', '']);
+  emulator.gamepad.gamepads.push(pro);
+  emulator.gamepadSelection[2] = key(pro);
+  adapter.adoptGamepads();
+  assert.deepEqual(emulator.gamepadSelection, [key(ds4), key(joyCon), key(pro), ''], 'a pad joining later: the next player');
+
+  // A Joy-Con playing alone keeps player 1 when a DualShock 4 joins.
+  emulator = { gamepad: { gamepads: [joyCon], listeners: {}, getGamepads: live(joyCon) }, gamepadSelection: [key(joyCon), '', '', ''] };
+  const alone = EmulatorAdapter.create(() => emulator);
+  alone.adoptGamepads();
+  emulator.gamepad.gamepads.push(ds4);
+  emulator.gamepad.getGamepads = live(joyCon, ds4);
+  emulator.gamepadSelection[1] = key(ds4);
+  alone.adoptGamepads();
+  assert.deepEqual(emulator.gamepadSelection, [key(joyCon), key(ds4), '', '']);
+
+  // Without the live pads: the browser's order.
+  emulator = { gamepad: { gamepads: [joyCon, ds4], listeners: {}, getGamepads: () => { throw new Error('gone'); } }, gamepadSelection: ['', '', '', ''] };
+  assert.equal(EmulatorAdapter.create(() => emulator).adoptGamepads(), 2);
+  assert.deepEqual(emulator.gamepadSelection, [key(joyCon), key(ds4), '', '']);
 });
 
 test('players 2-4 get player 1\'s pad buttons, not its keys; a mapping of their own is kept', () => {

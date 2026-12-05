@@ -320,9 +320,10 @@ Forgotten. Details:
      drive the launcher. Chrome shows them as standard but reads them only
      every 3 seconds. A Joy-Con connected before a DualShock 4 became player
      1, while the launcher and the pause menu listened to the DualShock 4.
-     **Fix (maintainer):** when a game starts, pads with the standard
-     mapping get the first players; the Joy-Con notes go to the README's
-     browser notes.
+     **Fix (maintainer):** pads that appear together get the first players
+     with the standard mapping first (at the game's start, and in Safari at
+     the first press in the game, when all pads appear at once); the
+     Joy-Con notes go to the README's browser notes.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).

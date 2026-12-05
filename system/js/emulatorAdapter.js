@@ -185,23 +185,24 @@
     // the emulator starts (a game started with the pad) is never given a
     // player, and EmulatorJS ignores every input of it. Gives each such pad
     // the first free player, as EmulatorJS would for a pad connected later.
-    // Pads with the standard mapping come first (2026-12-06): the launcher
-    // and its pause menu listen to the first of them, so it is player 1
-    // rather than a pad the browser shows without a mapping (a Joy-Con in
-    // Safari, which has no Select). Returns how many pads got a player.
+    //
+    // Then the pads new since the last call (all of them when the game
+    // starts; in Safari, every pad at once when the first button is pressed
+    // in the game, which EmulatorJS has just given players in the browser's
+    // order) are ordered among the players they hold: those with the
+    // standard mapping first (2026-12-06). The launcher and its pause menu
+    // listen to the first of them, so it is player 1 rather than a pad shown
+    // without a mapping (a Joy-Con in Safari, which has no Select). A pad
+    // that already plays keeps its player. Run when the game starts and
+    // just after a pad connects. Returns how many pads got a player.
+    const seenPads = new Set();
     function adoptGamepads() {
       if (!capabilities().gamepads) return 0;
       try {
         const ejs = emulator();
         const selection = ejs.gamepadSelection;
-        let live = [];
-        try { live = Array.from(ejs.gamepad.getGamepads?.() || []); } catch (error) { live = []; }
-        const standard = (pad) => live.some((candidate) => candidate?.index === pad?.index && candidate.mapping === 'standard');
-        const pads = ejs.gamepad.gamepads.map((pad, order) => ({ pad, order }))
-          .sort((a, b) => (standard(b.pad) - standard(a.pad)) || (a.order - b.order))
-          .map(({ pad }) => pad);
         let adopted = 0;
-        for (const pad of pads) {
+        for (const pad of ejs.gamepad.gamepads) {
           if (!pad || pad.id === undefined || pad.index === undefined) continue;
           const key = `${pad.id}_${pad.index}`;
           if (selection.includes(key)) continue;
@@ -210,7 +211,19 @@
           selection[free] = key;
           adopted++;
         }
-        if (adopted && isFunction(ejs.updateGamepadLabels)) ejs.updateGamepadLabels();
+        let live = [];
+        try { live = Array.from(ejs.gamepad.getGamepads?.() || []); } catch (error) { live = []; }
+        const standard = (key) => live.some((pad) => pad && `${pad.id}_${pad.index}` === key && pad.mapping === 'standard');
+        const fresh = selection.map((key, player) => ({ key, player })).filter(({ key }) => key && !seenPads.has(key));
+        const ordered = [...fresh].sort((a, b) => (standard(b.key) - standard(a.key)) || (a.player - b.player));
+        let moved = false;
+        fresh.forEach(({ player }, place) => {
+          if (selection[player] === ordered[place].key) return;
+          selection[player] = ordered[place].key;
+          moved = true;
+        });
+        for (const key of selection) if (key) seenPads.add(key);
+        if ((adopted || moved) && isFunction(ejs.updateGamepadLabels)) ejs.updateGamepadLabels();
         return adopted;
       } catch (error) {
         return 0;

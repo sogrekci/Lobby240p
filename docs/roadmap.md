@@ -203,7 +203,8 @@ Forgotten. Details:
    glows) stays as it was. Details:
    [decisions.md](decisions.md#type-and-gradients-2026-12-05).
 
-   - **Then the help bar: 16 px, in pages that follow the selected game.** Chosen
+   - **Then the help bar: 16 px, in pages that follow the selected game —
+     done (2026-12-05, branch `help-bar-pages`).** Chosen
      by the maintainer from local mockups (2026-12-05) over 14 px, two rows,
      a marquee, and "the items that fit + MORE". Today the strip is 26 px
      high with 8 px text, and the main screen's list (1338 px with a game's
@@ -229,6 +230,7 @@ Forgotten. Details:
      - **Keys:** SYSTEM shows PGUP/PGDN only (`,` `.` still work and stay in
        the docs). LIBRARY HEALTH (H) is new in the strip; LIST, STATISTICS
        and LIBRARY HEALTH have no gamepad key and show for the keyboard only.
+     - Details: [decisions.md](decisions.md#the-help-bar-in-pages-2026-12-05).
 2. **Faster moves in large grids.**
 3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes

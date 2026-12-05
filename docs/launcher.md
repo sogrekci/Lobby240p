@@ -417,10 +417,33 @@ Items that do something (PLAY, CONTINUE, SAVES, FAVORITE, SURPRISE,
 GAME MENU, LIST, SEARCH, SETTINGS, SECTION, LEVEL, BACK, …) are **buttons** for
 the mouse (`HELP_BAR_ACTIONS`, the same operations as their keys); direction
 hints are plain text. This is how a mouse reaches the functions whose
-sidebar buttons were removed. The buttons take no keyboard focus. CONTINUE
-and SAVES appear only for a game with saves. The context is derived from the DOM and `state` every 250 ms and the
-DOM is touched only when the text changes, so no screen has to report its
+sidebar buttons were removed. The buttons take no keyboard focus. The
+context is derived from the DOM and `state` every 100 ms and the DOM is
+touched only when the text changes, so no screen has to report its
 changes. `ui.helpBar=false` hides it; in fullscreen play it hides itself.
+
+The text is 16 px (a size the pixel font is drawn sharp at) in one centred
+row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
+
+- On the **main screen** (list and grid) page 1 starts with SYSTEM · SEARCH ·
+  GAME MENU, a thin divider, then what suits the selected game
+  (`helpBarGameState`, `HELP_BAR_GAME_STATES`): with saves PLAY · CONTINUE ·
+  HOLD SAVES; without saves PLAY · FAVORITE · SETTINGS; a favourite without
+  saves PLAY · SETTINGS; a game that cannot start (PLAY disabled: no core,
+  BIOS or EmulatorJS) SETTINGS · LIBRARY HEALTH; no game SETTINGS. Page 2
+  holds the rest, then SURPRISE, LIST, STATISTICS and the direction hints.
+  A favourite's item reads UNFAVORITE. SYSTEM shows PGUP/PGDN only (`,` `.`
+  work too). LIST, STATISTICS and LIBRARY HEALTH have no gamepad key and
+  show for the keyboard only.
+- **Other screens** show their items (`HELP_BAR_TEXT`) on one page.
+- Where a page is wider than the window, its last items move to the next
+  page (`fitHelpBarPages`, `helpBarOverflow`); BACK and CLOSE stay.
+- Page 1 stays 8 s, a later page 4 s, with a 0.25 s fade (none with reduced
+  motion); "1/2" at the right. The pointer on the strip holds the page.
+  The pages turn on the same timer (`turnHelpBarPage`).
+- A new screen (or input device) starts on page 1 at once; a new game on
+  the same screen is drawn 0.3 s after the selection rests (so holding an
+  arrow does not make the strip flicker) and keeps the page shown.
 
 ## Interface sounds
 
@@ -469,13 +492,13 @@ CRTFilterWebGL (MIT, `system/js/vendor/`) over the preview video:
 
 ## Styles
 
-- `style.css`: the page frame, splash, fullscreen prompt, help bar.
-- `es.css`: the launcher, screens (SETTINGS), the in-page player and the frame
-  layers.
+- `style.css`: the page frame, splash, fullscreen prompt.
+- `es.css`: the launcher, the help bar, screens (SETTINGS), the in-page
+  player and the frame layers.
 - The pixel font is Press Start 2P (`system/fonts/`), with `--body-font`
   as fallback.
   It is drawn on an 8-pixel grid and is sharp at 8, 16 and 24 px; grid
-  tiles use 8 px. Buttons do not inherit the page font, so a button in the
+  tiles use 8 px, the help bar 16 px. Buttons do not inherit the page font, so a button in the
   pixel font names it (PLAY, CONTINUE).
 - The accent gradient is `--accent-gradient` in `es.css`: the darker red
   over 70 %, then into the accent. `player.html` repeats its stops for the

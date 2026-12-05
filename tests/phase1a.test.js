@@ -548,7 +548,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem,
-    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -3074,7 +3074,7 @@ test('the help bar\'s actions are buttons for the mouse; direction hints are not
   const harness = await inlinePlayerHarness({ helpBar: true, saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
   await flushAsync();
   const bar = harness.elements.get('help-bar');
-  const item = (label) => bar.children.find((node) => collectElementText(node).endsWith(label));
+  const item = (label) => findNodes(bar, hasClass('help-bar-item')).find((node) => collectElementText(node).endsWith(label));
   harness.api.renderHelpBar();
   assert.equal(item('GAME').tagName, 'SPAN', 'a direction hint');
   assert.equal(item('SETTINGS').tagName, 'BUTTON');
@@ -3107,6 +3107,101 @@ test('the help bar\'s actions are buttons for the mouse; direction hints are not
   harness.api.renderHelpBar();
   item('START FROM SAVE').click();
   assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
+});
+
+// The harness runs in another realm: plain arrays for deepEqual.
+const pageLabels = (page) => Array.from(page, (entry) => (typeof entry === 'string' ? entry : entry[1]));
+
+test('the main screen\'s help bar pages follow the selected game', () => {
+  const { api } = createHarness();
+  const pages = (...args) => Array.from(api.helpBarLauncherPages(...args), pageLabels);
+  assert.deepEqual(pages('launcher', 'keyboard', 'saves', false), [
+    ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'CONTINUE', 'SAVES'],
+    ['SETTINGS', 'FAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
+  ]);
+  assert.deepEqual(pages('launcher', 'keyboard', 'plain', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'FAVORITE', 'SETTINGS']);
+  assert.deepEqual(pages('launcher', 'keyboard', 'favorite', true), [
+    ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'SETTINGS'],
+    ['UNFAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
+  ]);
+  assert.deepEqual(pages('launcher', 'keyboard', 'saves', true)[1].slice(0, 2), ['SETTINGS', 'UNFAVORITE'], 'a favourite with saves');
+  assert.deepEqual(pages('launcher', 'keyboard', 'unplayable', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS', 'LIBRARY HEALTH']);
+  assert.deepEqual(pages('launcher', 'keyboard', 'none', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS']);
+  // The gamepad has no LIST, STATISTICS or LIBRARY HEALTH key; a grid has one direction hint.
+  assert.deepEqual(pages('grid', 'gamepad', 'unplayable', false), [
+    ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS'],
+    ['FAVORITE', 'SURPRISE', 'GAME'],
+  ]);
+  const keys = Array.from(api.helpBarLauncherPages('grid', 'gamepad', 'saves', false).flat().filter((entry) => typeof entry !== 'string'), ([key]) => key);
+  assert.deepEqual(keys, ['L1/R1', 'R2', 'SELECT', 'A', 'L2', 'HOLD L2', 'START', 'Y', 'X', 'D-PAD']);
+  assert.equal(api.helpBarLauncherPages('launcher', 'keyboard', 'plain', false)[0][0][0], 'PGUP/PGDN', ', and . are left to the docs');
+});
+
+test('the help bar draws its pages, turns them on time, holds under the pointer and waits for the selection to rest', async () => {
+  const harness = await inlinePlayerHarness({ helpBar: true, saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
+  await flushAsync();
+  const { api } = harness;
+  const bar = harness.elements.get('help-bar');
+  const pages = () => findNodes(bar, hasClass('help-bar-page'));
+  const pager = () => findNodes(bar, hasClass('help-bar-pager'))[0];
+  const shown = () => pages().findIndex((page) => !page.hidden);
+  assert.equal(api.helpBarGameState(), 'saves');
+  api.renderHelpBar({ now: 0 });
+  assert.equal(pages().length, 2);
+  assert.equal(shown(), 0);
+  assert.equal(pager().textContent, '1/2');
+  assert.equal(findNodes(pages()[0], hasClass('help-bar-divider')).length, 1);
+  assert.match(collectElementText(pages()[0]), /CONTINUE/);
+
+  api.turnHelpBarPage(7999);
+  assert.equal(shown(), 0, 'page 1 stays 8 s');
+  api.turnHelpBarPage(8000);
+  assert.ok(pages()[0].classList.contains('fading'));
+  api.turnHelpBarPage(8250);
+  assert.equal(shown(), 1);
+  assert.equal(pager().textContent, '2/2');
+  api.helpBar.hovered = true;
+  api.turnHelpBarPage(20000);
+  assert.equal(shown(), 1, 'the pointer holds the page');
+  api.helpBar.hovered = false;
+  api.turnHelpBarPage(23999);
+  assert.equal(shown(), 1, 'page 2 stays 4 s after the pointer left');
+  api.turnHelpBarPage(24000);
+  api.turnHelpBarPage(24250);
+  assert.equal(shown(), 0);
+
+  // A new game on the same screen: drawn after 0.3 s of rest, on the page shown.
+  api.turnHelpBarPage(32250);
+  api.turnHelpBarPage(32500);
+  assert.equal(shown(), 1);
+  harness.elements.get('es-favorite-btn').setAttribute('aria-pressed', 'true');
+  api.renderHelpBar({ settle: true, now: 40000 });
+  api.renderHelpBar({ settle: true, now: 40200 });
+  assert.doesNotMatch(collectElementText(bar), /UNFAVORITE/, 'not yet');
+  api.renderHelpBar({ settle: true, now: 40300 });
+  assert.match(collectElementText(bar), /UNFAVORITE/);
+  assert.equal(shown(), 1, 'a new game keeps the page');
+
+  // A new screen starts on page 1 at once.
+  api.noteInputDevice('gamepad');
+  api.renderHelpBar({ settle: true, now: 40400 });
+  assert.equal(shown(), 0);
+  assert.match(collectElementText(pages()[0]), /L1\/R1/);
+});
+
+test('a page too wide for the window gives its last items to the next one, but BACK stays', () => {
+  const { api } = createHarness();
+  assert.deepEqual([...api.helpBarOverflow([100, 100, 100], 300)], []);
+  assert.deepEqual([...api.helpBarOverflow([100, 100, 100, 100], 250)], [2, 3]);
+  assert.deepEqual([...api.helpBarOverflow([100, 100, 100, 100], 250, (index) => index === 3)], [1, 2], 'the last item is BACK');
+  assert.deepEqual([...api.helpBarOverflow([500, 100], 50)], [1], 'the first item always stays');
+});
+
+test('the help bar is 16 px, centred, and the launcher leaves 40 px for it', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-body\.has-help-bar\{ --help-bar-height: 40px; \}/);
+  assert.match(css, /\.help-bar\{[^}]*height: 40px;[^}]*justify-content: safe center;[^}]*font-size: 16px;/);
+  assert.match(css, /\.help-bar-page\[hidden\]\{ display: none; \}/);
 });
 
 test('R2 opens the on-screen keyboard: the gamepad, the keyboard and the mouse search with it', async () => {

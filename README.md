@@ -507,10 +507,14 @@ shows a reminder, and Select+Start still opens the pause menu.
   question Up/Down choose and Enter confirms.
 - PLAY, CONTINUE and Favorite remain ordinary focusable buttons.
 
-A thin help bar at the bottom lists the controls of the current screen, with
+A help bar at the bottom lists the controls of the current screen, with
 keyboard or gamepad names depending on what you used last. Click an item to
-do the same with the mouse (for example SETTINGS or GAME MENU). Turn it off with
-SETTINGS → Controls help bar (`ui.helpBar=false`).
+do the same with the mouse (for example SETTINGS or GAME MENU). When the
+controls do not fit in one row, the bar turns its pages (1/2 at the right;
+it holds while the pointer is on it). On the main screen the first page
+follows the selected game: CONTINUE and SAVES for a game with saves,
+FAVORITE or UNFAVORITE, LIBRARY HEALTH for a game that cannot start. Turn it
+off with SETTINGS → Controls help bar (`ui.helpBar=false`).
 
 ### Standard gamepads
 

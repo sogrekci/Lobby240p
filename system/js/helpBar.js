@@ -1,12 +1,23 @@
-// Help bar: a thin strip at the bottom of the window listing the controls of
-// the current screen (start screen, launcher, screens, game, pause menu), with keyboard or gamepad names depending on the last input used.
+// Help bar: a strip at the bottom of the window listing the controls of the
+// current screen (start screen, launcher, screens, game, pause menu), with
+// keyboard or gamepad names depending on the last input used.
 // Items that do something are buttons for the mouse (direction hints are
 // not), so every function stays reachable without a keyboard or gamepad.
 // ui.helpBar=false hides it. The context is derived from the DOM and state,
 // so no screen has to report its changes: a cheap timer re-checks it and the
 // DOM is only touched when the text changes.
+// A strip that does not fit turns its pages (the first one longer); on the
+// main screen the pages follow the selected game (saves, favourite, whether
+// it can start).
 
-const HELP_BAR_REFRESH_MS = 250;
+const HELP_BAR_REFRESH_MS = 100;
+// A new game on the same screen shows once the selection rests.
+const HELP_BAR_SETTLE_MS = 300;
+// How long page 1, page 2 (and any later page) stay; the fade between them.
+const HELP_BAR_PAGE_MS = Object.freeze([8000, 4000]);
+const HELP_BAR_FADE_MS = 250;
+// A thin line between the main screen's fixed items and the game's.
+const HELP_BAR_DIVIDER = '|';
 
 // An item: [keys, label, options]; options.action names HELP_BAR_ACTIONS,
 // options.saves shows it only for a game with saves.
@@ -18,30 +29,6 @@ const HELP_BAR_TEXT = Object.freeze({
   splash: {
     keyboard: [['ENTER', 'BEGIN']],
     gamepad: [['A / START', 'BEGIN']],
-  },
-  launcher: {
-    keyboard: [['↑↓', 'GAME'], ['←→', 'PAGE'], ['PGUP/PGDN , .', 'SYSTEM', { action: 'nextSystem' }], ['ENTER', 'PLAY', { action: 'play' }],
-      ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
-      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }],
-      ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],
-      ['T', 'STATISTICS', { action: 'statistics' }], ['M', 'SETTINGS', { action: 'settings' }]],
-    gamepad: [['↑↓', 'GAME'], ['←→', 'PAGE'], ['L1/R1', 'SYSTEM', { action: 'nextSystem' }], ['A', 'PLAY', { action: 'play' }],
-      ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
-      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }],
-      ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
-  },
-  // A grid view: the arrows move in it; L1/R1 · PgUp/PgDn · , . change the
-  // system, as in a list.
-  grid: {
-    keyboard: [['↑↓←→', 'GAME'], ['PGUP/PGDN , .', 'SYSTEM', { action: 'nextSystem' }], ['ENTER', 'PLAY', { action: 'play' }],
-      ['SPACE', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD SPACE', 'SAVES', { action: 'saves', saves: true }],
-      ['F', 'FAVORITE', { action: 'favorite' }], ['R', 'SURPRISE', { action: 'surprise' }],
-      ['G', 'GAME MENU', { action: 'gameMenu' }], ['O', 'LIST', { action: 'list' }], ['/', 'SEARCH', { action: 'search' }],
-      ['T', 'STATISTICS', { action: 'statistics' }], ['M', 'SETTINGS', { action: 'settings' }]],
-    gamepad: [['D-PAD', 'GAME'], ['L1/R1', 'SYSTEM', { action: 'nextSystem' }], ['A', 'PLAY', { action: 'play' }],
-      ['L2', 'CONTINUE', { action: 'continue', saves: true }], ['HOLD L2', 'SAVES', { action: 'saves', saves: true }],
-      ['Y', 'FAVORITE', { action: 'favorite' }], ['X', 'SURPRISE', { action: 'surprise' }],
-      ['SELECT', 'GAME MENU', { action: 'gameMenu' }], ['R2', 'SEARCH', { action: 'search' }], ['START', 'SETTINGS', { action: 'settings' }]],
   },
   // The search grid: the arrows move in it; Esc / B clear the search.
   'search-grid': {
@@ -98,6 +85,76 @@ const HELP_BAR_TEXT = Object.freeze({
   },
 });
 
+// The main screen (list and grid): the keys of each item per device (null:
+// no key there) and the action of a click.
+const HELP_BAR_LAUNCHER_ITEMS = Object.freeze({
+  SYSTEM: { keyboard: 'PGUP/PGDN', gamepad: 'L1/R1', action: 'nextSystem' },
+  SEARCH: { keyboard: '/', gamepad: 'R2', action: 'search' },
+  'GAME MENU': { keyboard: 'G', gamepad: 'SELECT', action: 'gameMenu' },
+  PLAY: { keyboard: 'ENTER', gamepad: 'A', action: 'play' },
+  CONTINUE: { keyboard: 'SPACE', gamepad: 'L2', action: 'continue' },
+  SAVES: { keyboard: 'HOLD SPACE', gamepad: 'HOLD L2', action: 'saves' },
+  FAVORITE: { keyboard: 'F', gamepad: 'Y', action: 'favorite' },
+  UNFAVORITE: { keyboard: 'F', gamepad: 'Y', action: 'favorite' },
+  SETTINGS: { keyboard: 'M', gamepad: 'START', action: 'settings' },
+  'LIBRARY HEALTH': { keyboard: 'H', gamepad: null, action: 'health' },
+  SURPRISE: { keyboard: 'R', gamepad: 'X', action: 'surprise' },
+  LIST: { keyboard: 'O', gamepad: null, action: 'list' },
+  STATISTICS: { keyboard: 'T', gamepad: null, action: 'statistics' },
+});
+// Page 1 starts with the same three items on every game; after the divider
+// comes what suits the selected game. Page 2 holds the rest.
+const HELP_BAR_CORE = Object.freeze(['SYSTEM', 'SEARCH', 'GAME MENU']);
+const HELP_BAR_GAME_STATES = Object.freeze({
+  saves: { first: ['PLAY', 'CONTINUE', 'SAVES'], second: ['SETTINGS', 'FAVORITE'] },
+  plain: { first: ['PLAY', 'FAVORITE', 'SETTINGS'], second: [] },
+  favorite: { first: ['PLAY', 'SETTINGS'], second: ['FAVORITE'] },
+  // No core, BIOS or EmulatorJS: SETTINGS and LIBRARY HEALTH say why.
+  unplayable: { first: ['SETTINGS', 'LIBRARY HEALTH'], second: ['FAVORITE'] },
+  none: { first: ['SETTINGS'], second: [] },
+});
+const HELP_BAR_LATER = Object.freeze(['SURPRISE', 'LIST', 'STATISTICS']);
+
+// The selected game, as the main screen's pages see it.
+function helpBarGameState() {
+  if (!state.activeGame?.romPath) return 'none';
+  if (el.playBtn.disabled) return 'unplayable';
+  if (state.saves.states.length > 0) return 'saves';
+  return el.favoriteBtn.getAttribute('aria-pressed') === 'true' ? 'favorite' : 'plain';
+}
+
+// The main screen's pages: lists of [keys, label, options] items, with
+// HELP_BAR_DIVIDER after the fixed ones.
+function helpBarLauncherPages(context, device, gameState, favorite) {
+  const rows = HELP_BAR_GAME_STATES[gameState] || HELP_BAR_GAME_STATES.none;
+  const item = (label) => {
+    const name = label === 'FAVORITE' && favorite ? 'UNFAVORITE' : label;
+    const spec = HELP_BAR_LAUNCHER_ITEMS[name];
+    return spec[device] ? [spec[device], name, { action: spec.action }] : null;
+  };
+  const hints = context === 'grid'
+    ? [[device === 'gamepad' ? 'D-PAD' : '↑↓←→', 'GAME']]
+    : [['↑↓', 'GAME'], ['←→', 'PAGE']];
+  return [
+    [...HELP_BAR_CORE.map(item), HELP_BAR_DIVIDER, ...rows.first.map(item)].filter(Boolean),
+    [...[...rows.second, ...HELP_BAR_LATER].map(item).filter(Boolean), ...hints],
+  ];
+}
+
+// A page wider than the room gives its last items to the next page, but
+// BACK and CLOSE stay (keep). widths: each item's width with its gap;
+// returns the indexes that move, in order.
+function helpBarOverflow(widths, room, keep = () => false) {
+  let used = widths.reduce((sum, width) => sum + width, 0);
+  const moved = [];
+  for (let index = widths.length - 1; index > 0 && used > room; index -= 1) {
+    if (keep(index)) continue;
+    used -= widths[index];
+    moved.unshift(index);
+  }
+  return moved;
+}
+
 // What a click on a help bar item does: the same operation as its keys.
 const HELP_BAR_ACTIONS = Object.freeze({
   play: () => { if (!el.playBtn.disabled) el.playBtn.click(); },
@@ -112,6 +169,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   search: () => (helpBar.device === 'gamepad' ? openSearchKeyboard() : el.searchInput.focus()),
   settings: () => toggleSettingsShortcut(),
   statistics: () => toggleSettingsShortcut('statistics'),
+  health: () => toggleSettingsShortcut('library-health'),
   clearSearch: () => clearSearchShortcut(),
   nextSystem: () => stepSystem(1),
   back: () => screenCommand('back'),
@@ -128,6 +186,20 @@ const helpBar = {
   element: document.getElementById('help-bar'),
   device: 'keyboard',
   rendered: '',
+  // The screen (context and device) shown: a new one starts on page 1.
+  screen: '',
+  // A new text on the same screen waits until it has not changed for
+  // HELP_BAR_SETTLE_MS.
+  pending: '',
+  pendingSince: 0,
+  pages: [],
+  page: 0,
+  pageSince: 0,
+  fadingSince: 0,
+  pager: null,
+  hovered: false,
+  // The window width: a new one splits the pages again.
+  width: 0,
 };
 
 function noteInputDevice(device) {
@@ -168,50 +240,156 @@ function helpBarEnabled() {
   return !state.settings.loaded || effectiveSetting('ui.helpBar') !== false;
 }
 
-function renderHelpBar() {
+function helpBarItemNode(entry) {
+  if (entry === HELP_BAR_DIVIDER) {
+    const divider = document.createElement('span');
+    divider.className = 'help-bar-divider';
+    return divider;
+  }
+  const [keys, label, options = {}] = entry;
+  const action = HELP_BAR_ACTIONS[options.action];
+  const item = document.createElement(action ? 'button' : 'span');
+  item.className = action ? 'help-bar-item is-action' : 'help-bar-item';
+  if (action) {
+    item.type = 'button';
+    item.tabIndex = -1;
+    item.title = `Click: ${label}`;
+    item.dataset.action = options.action;
+    // A click must not move the keyboard focus (Space would click it again).
+    item.addEventListener('mousedown', (event) => event.preventDefault?.());
+    item.addEventListener('click', () => action());
+  }
+  // Each key is its own label ("HOLD SPACE" and "HOLD L2" are one); gamepad
+  // face buttons are drawn as badges (the pixel font has no circled letters).
+  for (const key of keys.split(/ (?!(?:SPACE|L2)$)/)) {
+    const keyLabel = document.createElement('b');
+    keyLabel.textContent = key;
+    if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';
+    item.appendChild(keyLabel);
+  }
+  const text = document.createElement('span');
+  text.textContent = label;
+  item.appendChild(text);
+  return item;
+}
+
+// Narrow windows: a page that does not fit moves its last items to the next
+// page. Needs a laid-out strip (skipped where nothing is measured).
+function fitHelpBarPages() {
+  const bar = helpBar.element;
+  const width = bar.clientWidth;
+  if (!width) return;
+  // The pager sits at the right; the centred page keeps clear of it on both sides.
+  const room = width - 2 * (helpBar.pager.getBoundingClientRect().width + 40);
+  for (let index = 0; index < helpBar.pages.length; index += 1) {
+    const page = helpBar.pages[index];
+    const nodes = [...page.children];
+    const widths = nodes.map((node, at) => node.getBoundingClientRect().width + (at ? 24 : 0));
+    const moved = helpBarOverflow(widths, room, (at) => nodes[at].dataset?.action === 'back').map((at) => nodes[at]);
+    if (moved.length === 0) continue;
+    let next = helpBar.pages[index + 1];
+    if (!next) {
+      next = document.createElement('div');
+      next.className = 'help-bar-page';
+      bar.insertBefore(next, helpBar.pager);
+      helpBar.pages.push(next);
+    }
+    const first = next.children[0] || null;
+    for (const node of moved) {
+      if (node.className === 'help-bar-divider') node.remove();
+      else next.insertBefore(node, first);
+    }
+    // No divider at the end of a page.
+    const last = page.children[page.children.length - 1];
+    if (last?.className === 'help-bar-divider') last.remove();
+  }
+}
+
+function showHelpBarPage(index, now = Date.now()) {
+  helpBar.page = index;
+  helpBar.pageSince = now;
+  helpBar.fadingSince = 0;
+  helpBar.pages.forEach((page, at) => {
+    page.hidden = at !== index;
+    page.classList.remove('fading');
+  });
+  helpBar.pager.textContent = helpBar.pages.length > 1 ? `${index + 1}/${helpBar.pages.length}` : '';
+}
+
+// Called on every refresh: fades the page out when its time is up, then shows
+// the next one. The pointer on the strip holds the page.
+function turnHelpBarPage(now = Date.now()) {
+  if (helpBar.pages.length < 2) return;
+  if (helpBar.hovered) { helpBar.pageSince = now; return; }
+  if (helpBar.fadingSince) {
+    if (now - helpBar.fadingSince >= HELP_BAR_FADE_MS) showHelpBarPage((helpBar.page + 1) % helpBar.pages.length, now);
+    return;
+  }
+  const stay = HELP_BAR_PAGE_MS[helpBar.page] ?? HELP_BAR_PAGE_MS[HELP_BAR_PAGE_MS.length - 1];
+  if (now - helpBar.pageSince < stay) return;
+  helpBar.fadingSince = now;
+  helpBar.pages[helpBar.page].classList.add('fading');
+}
+
+// settle: a change on the same screen waits for HELP_BAR_SETTLE_MS (the
+// timer's calls); direct calls draw at once.
+function renderHelpBar({ settle = false, now = Date.now() } = {}) {
   if (!helpBar.element) return;
   const context = helpBarEnabled() ? helpBarContext() : null;
-  // CONTINUE and SAVES show only for a game that has saves.
+  const device = helpBar.device;
+  const main = context === 'launcher' || context === 'grid';
+  const gameState = main ? helpBarGameState() : '';
+  const favorite = main && el.favoriteBtn.getAttribute('aria-pressed') === 'true';
+  // CONTINUE (search grid) shows only for a game that has saves.
   const hasSaves = state.saves.states.length > 0;
-  const items = (context ? HELP_BAR_TEXT[context][helpBar.device] : [])
-    .filter(([, , options]) => !options?.saves || hasSaves);
-  const key = `${context}|${helpBar.device}|${hasSaves}`;
-  if (key === helpBar.rendered) return;
+  const key = `${context}|${device}|${main ? `${gameState}|${favorite}` : hasSaves}|${helpBar.width || 0}`;
+  if (key === helpBar.rendered) { helpBar.pending = ''; return; }
+  const screen = `${context}|${device}`;
+  const sameScreen = screen === helpBar.screen;
+  if (settle && sameScreen) {
+    if (key !== helpBar.pending) {
+      helpBar.pending = key;
+      helpBar.pendingSince = now;
+      return;
+    }
+    if (now - helpBar.pendingSince < HELP_BAR_SETTLE_MS) return;
+  }
+  helpBar.pending = '';
   helpBar.rendered = key;
+  helpBar.screen = screen;
 
-  const nodes = items.map(([keys, label, options = {}]) => {
-    const action = HELP_BAR_ACTIONS[options.action];
-    const item = document.createElement(action ? 'button' : 'span');
-    item.className = action ? 'help-bar-item is-action' : 'help-bar-item';
-    if (action) {
-      item.type = 'button';
-      item.tabIndex = -1;
-      item.title = `Click: ${label}`;
-      // A click must not move the keyboard focus (Space would click it again).
-      item.addEventListener('mousedown', (event) => event.preventDefault?.());
-      item.addEventListener('click', () => action());
-    }
-    // Each key is its own label ("HOLD SPACE" and "HOLD L2" are one); gamepad
-    // face buttons are drawn as badges (the pixel font has no circled letters).
-    for (const key of keys.split(/ (?!(?:SPACE|L2)$)/)) {
-      const keyLabel = document.createElement('b');
-      keyLabel.textContent = key;
-      if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';
-      item.appendChild(keyLabel);
-    }
-    const text = document.createElement('span');
-    text.textContent = label;
-    item.appendChild(text);
-    return item;
+  let pages = [];
+  if (main) pages = helpBarLauncherPages(context, device, gameState, favorite);
+  else if (context) pages = [HELP_BAR_TEXT[context][device].filter(([, , options]) => !options?.saves || hasSaves)];
+  pages = pages.filter((entries) => entries.length > 0);
+
+  helpBar.pages = pages.map((entries) => {
+    const page = document.createElement('div');
+    page.className = 'help-bar-page';
+    entries.forEach((entry) => page.appendChild(helpBarItemNode(entry)));
+    return page;
   });
-  helpBar.element.replaceChildren(...nodes);
-  helpBar.element.hidden = items.length === 0;
+  helpBar.pager = document.createElement('span');
+  helpBar.pager.className = 'help-bar-pager';
+  helpBar.element.replaceChildren(...helpBar.pages, helpBar.pager);
+  helpBar.element.hidden = pages.length === 0;
   document.body.classList.toggle('has-help-bar', helpBarEnabled());
+  if (pages.length === 0) return;
+  fitHelpBarPages();
+  // A new game keeps the page shown; a new screen starts on page 1.
+  showHelpBarPage(sameScreen ? Math.min(helpBar.page, helpBar.pages.length - 1) : 0, now);
 }
 
 window.LobbyHelpBar = Object.freeze({ noteInputDevice, refresh: renderHelpBar });
 document.addEventListener('keydown', () => noteInputDevice('keyboard'), true);
 if (helpBar.element) {
-  setInterval(renderHelpBar, HELP_BAR_REFRESH_MS);
+  helpBar.element.addEventListener('mouseenter', () => { helpBar.hovered = true; });
+  helpBar.element.addEventListener('mouseleave', () => { helpBar.hovered = false; });
+  // A new window width splits the pages again.
+  window.addEventListener?.('resize', () => { helpBar.width = window.innerWidth; });
+  setInterval(() => {
+    renderHelpBar({ settle: true });
+    turnHelpBarPage();
+  }, HELP_BAR_REFRESH_MS);
   renderHelpBar();
 }

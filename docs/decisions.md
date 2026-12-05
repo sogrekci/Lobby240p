@@ -1747,3 +1747,37 @@ launcher.
   colour not to get lighter.
 - **Glows stay as they are;** a smaller, fainter set was tried and not
   chosen.
+
+## The help bar in pages (2026-12-05)
+
+Planned in [roadmap.md](roadmap.md) (the item after type and gradients);
+chosen by the maintainer from local mockups on the real launcher.
+
+- **Why:** the strip was 26 px high with 8 px text, hard to read from a
+  sofa, and the main screen's keyboard list was 1338 px wide with a game's
+  saves, so windows narrower than that cut its last items.
+- **16 px,** the next size the pixel font is sharp at. 14 px was measured
+  (2148 px for the main screen) and not taken: it is not on the font's
+  8-pixel grid, so it is soft on every screen.
+- **Declined:** two rows where needed (it reads like a paragraph), a taller
+  strip with 8 px text (little gained), dropping items for one row (SURPRISE
+  has no other mouse path, and the strip is where keys are learnt), "the
+  items that fit + MORE", and a marquee (waiting for a key to come round,
+  movement beside the video preview, moving buttons are hard to click, and
+  pixel text blurs while it moves).
+- **Pages instead:** page 1 for 8 s, page 2 for 4 s, held under the
+  pointer; a fade, none with reduced motion.
+- **Page 1 follows the selected game** (the maintainer: the priority of the
+  items depends on the game; D-PAD and SURPRISE stay on page 2 in any
+  case). A fixed core first (SYSTEM · SEARCH · GAME MENU), then per state:
+  saves, a plain game, a favourite, a game that cannot start, no game. With
+  saves, HOLD SAVES takes the place of SETTINGS, which moves to page 2
+  (SETTINGS is also behind the runtime badge).
+- **Centred, as before** (the mockup was aligned left; the maintainer kept
+  the centre).
+- **Steady while browsing:** the strip waits 0.3 s after the selection
+  rests, and a new game keeps the page shown; a new screen starts on page 1.
+- **Narrow windows:** a page's last items move to the next page; BACK and
+  CLOSE stay on page 1. SYSTEM shows PGUP/PGDN only: `, .` read like a typo
+  in the strip; they still work and stay in the docs.
+

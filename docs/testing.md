@@ -192,7 +192,11 @@ n/a.
 13. Preview sound on in Safari: CLICK FOR SOUND appears; a click or key turns
     the sound on.
 14. Without a mouse: PageUp/PageDown, M, H, G, F, R, Space, L; the help bar
-    matches each screen.
+    matches each screen. Its pages turn (8 s, then 4 s; held under the
+    pointer); on the main screen page 1 changes with the selected game
+    (saves, favourite, a game that cannot start) once the selection rests;
+    a narrow window (about 1000 px) moves items to a next page and keeps
+    BACK on page 1.
 14a. Without a keyboard: every help bar action is clickable (SETTINGS,
     GAME MENU, SEARCH, SAVES, SECTION, LEVEL, BACK …) and reaches every
     function.

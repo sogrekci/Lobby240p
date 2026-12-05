@@ -231,7 +231,8 @@ Forgotten. Details:
        the docs). LIBRARY HEALTH (H) is new in the strip; LIST, STATISTICS
        and LIBRARY HEALTH have no gamepad key and show for the keyboard only.
      - Details: [decisions.md](decisions.md#the-help-bar-in-pages-2026-12-05).
-2. **Faster moves in large grids (and lists): hold to jump.** From the
+2. **Faster moves in large grids (and lists): hold to jump — done
+   (2026-12-05, branch `grid-fast-moves`).** From the
    second test round (2026-10-30: "with many games the grid is not fast
    enough; holding ↓ could scroll much faster; jumping letter by letter
    could be considered"). Today a held ↓ moves one row every 0.115 s after
@@ -258,6 +259,7 @@ Forgotten. Details:
      select the first / last game.
    - The preview waits for the selection to rest as today, so jumping does
      not start videos and sounds.
+   - Details: [decisions.md](decisions.md#hold-to-jump-2026-12-05).
 3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes
    which player; then the clone Pro Controller fix and the same-computer

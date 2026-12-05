@@ -345,6 +345,8 @@ All three input methods call the same semantic operations (`input.js`).
 | Operation | Keyboard | Gamepad (standard mapping) | Mouse |
 |---|---|---|---|
 | Previous / next game or row | ↑ ↓ | D-pad / either stick ↑ ↓ | click a row |
+| Jump by letter (held 1.2 s; below) | hold ↑ ↓ | hold ↑ ↓ | wheel, scrollbar |
+| First / last game | Home / End | hold ↑ ↓ | wheel, scrollbar |
 | Page up / down the list (in a grid: the previous / next tile) | ← → | D-pad / either stick ← → | scroll the list |
 | Previous / next system (a list and a grid alike; Phase 7.5b) | PageUp / PageDown, `,` / `.` | L1 / R1 (4 / 5) | ◀ ▶ |
 | Play | Enter | A (0) | PLAY |
@@ -360,6 +362,20 @@ All three input methods call the same semantic operations (`input.js`).
 | LIBRARY HEALTH (a SETTINGS section; toggle) | H | through SETTINGS | through SETTINGS |
 | STATISTICS (a SETTINGS section; toggle) | T | through SETTINGS | help bar, SETTINGS |
 | Search | / (Esc clears, then leaves) | R2 (7): on-screen keyboard | the search box, help bar |
+
+**Holding ↑ ↓** (`heldVerticalAction`, listView.js; 2026-12-05): the
+first 1.2 s move a row (a game in a list) as a tap does; after that each
+step jumps to the next group, 0.25 s apart, until the key is released. ↑
+goes to the start of the group, then of the previous one. The group
+follows the sort (`heldJumpGrouping`): NAME and LIST ORDER the first
+letter (others `#`), YEAR the year, the other sorts and LIST ORDER on Last
+Played, Most Played and Forgotten 1 % of the list. A jump moves at least a
+screen of games (a badly sorted gamelist still goes fast). The letter, year
+or percentage shows large (64 px) and faint over the list
+(`.es-jump-label`) and goes 0.6 s after the last jump. The keyboard's
+repeats (`event.repeat`) and the gamepad's (`{ repeat: true }`,
+gamepadNavigation.js) take the same path; the preview waits for the
+selection to rest as usual.
 
 Rules:
 

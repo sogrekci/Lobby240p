@@ -308,6 +308,115 @@ function jumpToLetter(letter) {
   return false;
 }
 
+// ---------- holding ↑ ↓: jumps by letter ----------
+
+// The first HELD_JUMP_AFTER_MS of a held ↑ ↓ move a row as usual; after that
+// each step jumps to the next group (a letter, a year, 1 % of the list),
+// HELD_JUMP_EVERY_MS apart, with a large faint label over the list.
+const HELD_JUMP_AFTER_MS = 1200;
+const HELD_JUMP_EVERY_MS = 250;
+const HELD_JUMP_LABEL_MS = 600;
+const HELD_JUMP_PERCENT = 0.01;
+const heldMove = { direction: 0, since: 0, lastJump: 0, label: '', labelTimer: null };
+
+// What a jump groups by under the sort: a game's group key, or null for
+// steps of 1 % of the list. LIST ORDER on the history cards is by play, not
+// by name.
+function heldJumpGrouping(sort = effectiveSetting('list.sort') || 'default', cardId = currentCardId()) {
+  const initial = (game) => {
+    const first = gameInitial(game);
+    return /[a-z]/.test(first) ? first.toUpperCase() : '#';
+  };
+  if (sort === 'name') return initial;
+  if (sort === 'default') {
+    const byPlay = Object.hasOwn(COLLECTION_HISTORY_MODES, cardId) && cardId !== 'auto-favorites';
+    return byPlay ? null : initial;
+  }
+  if (sort === 'year') return (game) => String(gameYear(game) ?? '—');
+  return null;
+}
+
+// Where a jump from index lands (delta 1 or -1) and its label. A jump moves
+// at least `page` games, so a list in no order of its own still goes fast.
+function heldJumpTarget(games, index, delta, page, keyOf) {
+  const last = games.length - 1;
+  if (games.length === 0 || index < 0) return null;
+  let target;
+  if (!keyOf) {
+    const step = Math.max(page, Math.ceil(games.length * HELD_JUMP_PERCENT));
+    target = Math.max(0, Math.min(last, index + delta * step));
+    return { index: target, label: `${Math.round(last ? (target / last) * 100 : 100)}%` };
+  }
+  if (delta > 0) {
+    const key = keyOf(games[index]);
+    let next = index + 1;
+    while (next <= last && keyOf(games[next]) === key) next += 1;
+    target = Math.min(last, Math.max(next, index + page));
+  } else {
+    // The start of this group, or of the previous one when already there.
+    const startOf = (at) => {
+      const key = keyOf(games[at]);
+      while (at > 0 && keyOf(games[at - 1]) === key) at -= 1;
+      return at;
+    };
+    let start = startOf(index);
+    if (start === index && index > 0) start = startOf(index - 1);
+    target = Math.max(0, Math.min(start, index - page));
+  }
+  return { index: target, label: keyOf(games[target]) };
+}
+
+function showHeldJumpLabel(text) {
+  heldMove.label = text;
+  clearTimeout(heldMove.labelTimer);
+  const sidebar = document.getElementById('es-sidebar');
+  if (!sidebar) return;
+  let label = document.getElementById('es-jump-label');
+  if (!label) {
+    label = document.createElement('div');
+    label.id = 'es-jump-label';
+    label.className = 'es-jump-label';
+    label.setAttribute('aria-hidden', 'true');
+    sidebar.appendChild(label);
+  }
+  label.textContent = text;
+  label.hidden = false;
+  heldMove.labelTimer = setTimeout(() => {
+    label.hidden = true;
+    heldMove.label = '';
+  }, HELD_JUMP_LABEL_MS);
+}
+
+function selectGameAt(index, atTop = true) {
+  const games = state.filteredGames;
+  if (index < 0 || index >= games.length || games[index] === state.activeGame) return;
+  selectGame(games[index], state.systemGeneration);
+  playUiSound('move');
+  scrollListToIndex(index, atTop);
+}
+
+// ↑ ↓ from the keyboard or the gamepad; repeat: the key is still held.
+function heldVerticalAction(delta, repeat, now = Date.now()) {
+  if (!repeat || heldMove.direction !== delta) {
+    heldMove.direction = delta;
+    heldMove.since = now;
+    heldMove.lastJump = 0;
+  }
+  if (now - heldMove.since < HELD_JUMP_AFTER_MS) {
+    verticalAction(delta);
+    return;
+  }
+  if (now - heldMove.lastJump < HELD_JUMP_EVERY_MS) return;
+  heldMove.lastJump = now;
+  const games = state.filteredGames;
+  const page = gameListPageSize() * (state.gridColumns || 1);
+  const jump = heldJumpTarget(games, games.indexOf(state.activeGame), delta, page, heldJumpGrouping());
+  if (!jump) return;
+  showHeldJumpLabel(jump.label);
+  // The found game heads the view going down, ends it going up.
+  selectGameAt(jump.index, delta > 0);
+}
+
 // ---------- SEARCH ALL GAMES ----------
 
 function searchAllGamesIndex() {

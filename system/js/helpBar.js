@@ -132,9 +132,10 @@ function helpBarLauncherPages(context, device, gameState, favorite) {
     const spec = HELP_BAR_LAUNCHER_ITEMS[name];
     return spec[device] ? [spec[device], name, { action: spec.action }] : null;
   };
+  // Holding ↑ ↓ jumps by letter (listView.js).
   const hints = context === 'grid'
-    ? [[device === 'gamepad' ? 'D-PAD' : '↑↓←→', 'GAME']]
-    : [['↑↓', 'GAME'], ['←→', 'PAGE']];
+    ? [[device === 'gamepad' ? 'D-PAD' : '↑↓←→', 'GAME · HOLD A-Z']]
+    : [['↑↓', 'GAME · HOLD A-Z'], ['←→', 'PAGE']];
   return [
     [...HELP_BAR_CORE.map(item), HELP_BAR_DIVIDER, ...rows.first.map(item)].filter(Boolean),
     [...[...rows.second, ...HELP_BAR_LATER].map(item).filter(Boolean), ...hints],

@@ -178,8 +178,15 @@ function handleLauncherKeydown(e) {
     return;
   }
 
-  if (e.key === 'ArrowUp') { e.preventDefault(); verticalAction(-1); return; }
-  if (e.key === 'ArrowDown') { e.preventDefault(); verticalAction(1); return; }
+  if (e.key === 'ArrowUp') { e.preventDefault(); heldVerticalAction(-1, !!e.repeat); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); heldVerticalAction(1, !!e.repeat); return; }
+  // Home / End: the first / last game (not while typing: the caret's keys).
+  if ((e.key === 'Home' || e.key === 'End') && !inSearch) {
+    e.preventDefault();
+    focusLauncherList();
+    selectGameAt(e.key === 'Home' ? 0 : state.filteredGames.length - 1, e.key === 'Home');
+    return;
+  }
 
   if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
     e.preventDefault();
@@ -202,8 +209,8 @@ function initializeGamepadNavigation() {
     isBlocked: isLauncherInputBlocked,
     actions: Object.fromEntries(Object.entries({
       // Each action goes to an open screen first (screenCommand returns true).
-      onUp: () => screenCommand('up') || (focusLauncherList(), verticalAction(-1)),
-      onDown: () => screenCommand('down') || (focusLauncherList(), verticalAction(1)),
+      onUp: (event) => screenCommand('up') || (focusLauncherList(), heldVerticalAction(-1, !!event?.repeat)),
+      onDown: (event) => screenCommand('down') || (focusLauncherList(), heldVerticalAction(1, !!event?.repeat)),
       onLeft: () => screenCommand('left') || (focusLauncherList(), horizontalAction(-1)),
       onRight: () => screenCommand('right') || (focusLauncherList(), horizontalAction(1)),
       onPrimary: () => screenCommand('primary') || (focusLauncherList(), activateCurrentAction('gamepad')),

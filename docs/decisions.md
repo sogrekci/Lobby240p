@@ -1781,3 +1781,30 @@ chosen by the maintainer from local mockups on the real launcher.
   CLOSE stay on page 1. SYSTEM shows PGUP/PGDN only: `, .` read like a typo
   in the strip; they still work and stay in the docs.
 
+## Hold to jump (2026-12-05)
+
+The second item before v1.0.0, from the second test round's note that
+large grids are slow to move through. Measured: a held ↓ on the gamepad
+moves about 8.7 rows a second, some 14 minutes to the end of ALL GAMES
+(21,489 games in 7,163 rows of 3).
+
+- **Holding ↑ ↓ jumps by group after 1.2 s, 4 times a second** (maintainer:
+  the plan as proposed). Chosen over a plain speed-up, which overshoots and
+  loses the place: the letter tells where the list is, and it is the
+  "letter by letter" the maintainer suggested.
+- **The group follows the sort:** a letter for NAME and LIST ORDER, the
+  year for YEAR, 1 % of the list for the rest and for the cards ordered by
+  play (Last Played, Most Played, Forgotten). Every jump moves at least a
+  screen of games, so a gamelist in no order (the maintainer's NES list)
+  still goes fast. Measured on ALL GAMES at 1440×900: a jump every 0.26 s,
+  one letter each.
+- **A faint 64 px label** over the list (the maintainer asked for it to be
+  somewhat faint).
+- **Not taken:** paging keys in a grid (no free gamepad button: L1/R1
+  change the system, L2 is CONTINUE, R2 SEARCH) and the right stick for fast
+  scrolling (arcade sticks send their directions as the right stick).
+- **Also:** Home / End select the first and last game (keyboard); the help
+  bar's hint reads "GAME · HOLD A-Z". With it, page 2 of the list view for
+  a game with saves is wider than a 1440 px window and gives ←→ PAGE to a
+  third page.
+

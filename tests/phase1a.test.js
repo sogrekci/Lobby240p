@@ -185,7 +185,7 @@ function createHarness(options = {}) {
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
     'es-player-dialog-help', 'es-sound-hint',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
-    'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge',
+    'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge', 'es-sidebar',
   ];
   ids.forEach((id) => {
     const tagName = id === 'es-search-input' ? 'INPUT' : (
@@ -548,7 +548,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem,
-    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -3076,7 +3076,7 @@ test('the help bar\'s actions are buttons for the mouse; direction hints are not
   const bar = harness.elements.get('help-bar');
   const item = (label) => findNodes(bar, hasClass('help-bar-item')).find((node) => collectElementText(node).endsWith(label));
   harness.api.renderHelpBar();
-  assert.equal(item('GAME').tagName, 'SPAN', 'a direction hint');
+  assert.equal(item('GAME · HOLD A-Z').tagName, 'SPAN', 'a direction hint');
   assert.equal(item('SETTINGS').tagName, 'BUTTON');
   assert.equal(item('SETTINGS').tabIndex, -1, 'takes no keyboard focus');
   assert.ok(item('CONTINUE'), 'CONTINUE shows for a game with saves');
@@ -3117,12 +3117,12 @@ test('the main screen\'s help bar pages follow the selected game', () => {
   const pages = (...args) => Array.from(api.helpBarLauncherPages(...args), pageLabels);
   assert.deepEqual(pages('launcher', 'keyboard', 'saves', false), [
     ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'CONTINUE', 'SAVES'],
-    ['SETTINGS', 'FAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
+    ['SETTINGS', 'FAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME · HOLD A-Z', 'PAGE'],
   ]);
   assert.deepEqual(pages('launcher', 'keyboard', 'plain', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'FAVORITE', 'SETTINGS']);
   assert.deepEqual(pages('launcher', 'keyboard', 'favorite', true), [
     ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'SETTINGS'],
-    ['UNFAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
+    ['UNFAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME · HOLD A-Z', 'PAGE'],
   ]);
   assert.deepEqual(pages('launcher', 'keyboard', 'saves', true)[1].slice(0, 2), ['SETTINGS', 'UNFAVORITE'], 'a favourite with saves');
   assert.deepEqual(pages('launcher', 'keyboard', 'unplayable', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS', 'LIBRARY HEALTH']);
@@ -3130,7 +3130,7 @@ test('the main screen\'s help bar pages follow the selected game', () => {
   // The gamepad has no LIST, STATISTICS or LIBRARY HEALTH key; a grid has one direction hint.
   assert.deepEqual(pages('grid', 'gamepad', 'unplayable', false), [
     ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS'],
-    ['FAVORITE', 'SURPRISE', 'GAME'],
+    ['FAVORITE', 'SURPRISE', 'GAME · HOLD A-Z'],
   ]);
   const keys = Array.from(api.helpBarLauncherPages('grid', 'gamepad', 'saves', false).flat().filter((entry) => typeof entry !== 'string'), ([key]) => key);
   assert.deepEqual(keys, ['L1/R1', 'R2', 'SELECT', 'A', 'L2', 'HOLD L2', 'START', 'Y', 'X', 'D-PAD']);
@@ -4642,6 +4642,80 @@ function artGames(prefix, count, withArt) {
     image: index < withArt ? `/games/roms/${prefix}/media/${index + 1}.png` : null,
   }));
 }
+
+// ---------- holding ↑ ↓: jumps (2026-12-05) ----------
+
+test('a held jump lands on the next letter, at least a screen of games on', () => {
+  const { api } = createHarness();
+  const names = ['Alpha', 'Atlas', 'Axe', 'Bomb', 'Bravo', 'Cobra', '1942', 'Dig'];
+  const games = names.map((name) => game(name));
+  const initial = api.heldJumpGrouping('name');
+  const jump = (index, delta, page = 1) => {
+    const found = api.heldJumpTarget(games, index, delta, page, initial);
+    return [found.index, found.label];
+  };
+  assert.deepEqual(jump(0, 1), [3, 'B']);
+  assert.deepEqual(jump(3, 1), [5, 'C']);
+  assert.deepEqual(jump(5, 1), [6, '#'], 'digits are #');
+  assert.deepEqual(jump(7, 1), [7, 'D'], 'the end stays');
+  assert.deepEqual(jump(4, -1), [3, 'B'], 'up: the start of this letter');
+  assert.deepEqual(jump(3, -1), [0, 'A'], 'then the previous letter');
+  assert.deepEqual(jump(0, 1, 5), [5, 'C'], 'a jump moves at least a screen');
+  assert.deepEqual(jump(7, -1, 5), [2, 'A']);
+  // YEAR: by year; the play-ordered sorts and cards: 1 % of the list.
+  const years = ['1985', '1985', '1990', ''].map((year, index) => game(`G${index}`, { releaseDate: year ? `${year}0101T000000` : '' }));
+  assert.equal(api.heldJumpTarget(years, 0, 1, 1, api.heldJumpGrouping('year')).label, '1990');
+  assert.equal(api.heldJumpTarget(years, 2, 1, 1, api.heldJumpGrouping('year')).label, '—');
+  const many = Array.from({ length: 1000 }, (_, index) => game(`G${index}`));
+  assert.equal(api.heldJumpGrouping('playtime'), null);
+  assert.deepEqual({ ...api.heldJumpTarget(many, 0, 1, 3, null) }, { index: 10, label: '1%' });
+  assert.deepEqual({ ...api.heldJumpTarget(many, 0, 1, 30, null) }, { index: 30, label: '3%' });
+  assert.equal(api.heldJumpGrouping('default', 'auto-lastplayed'), null, 'Last Played is by play');
+  assert.equal(typeof api.heldJumpGrouping('default', 'auto-favorites'), 'function', 'Favorites is by name');
+  assert.equal(typeof api.heldJumpGrouping('default', 'A'), 'function');
+});
+
+test('holding ↑ ↓ moves a row for 1.2 s, then jumps by letter 4 times a second with a label; Home and End reach the ends', async () => {
+  const letters = 'ABCDEFGH';
+  const games = [...letters].flatMap((letter) => Array.from({ length: 60 }, (_, index) => game(`${letter} ${String(index + 1).padStart(2, '0')}`, {
+    romPath: `/games/roms/A/${letter}${index}.zip`,
+    image: `/games/roms/A/media/${letter}${index}.png`,
+  })));
+  const harness = await collectionHarness({ games: { A: games, B: [] }, settingsText: 'global.list.sort=name\n' });
+  const { api } = harness;
+  assert.equal(api.state.gridColumns, 3);
+  // A jump moves at least a screen: 10 rows of 3 before the list has a layout.
+  const selected = () => api.state.activeGame.name;
+  api.heldVerticalAction(1, false, 0);
+  assert.equal(selected(), 'A 04', 'a row of three');
+  api.heldVerticalAction(1, true, 1199);
+  assert.equal(selected(), 'A 07');
+  api.heldVerticalAction(1, true, 1200);
+  assert.equal(selected(), 'B 01', 'the next letter');
+  assert.equal(api.heldMove.label, 'B');
+  assert.equal(harness.elements.get('es-sidebar').children.find((node) => node.id === 'es-jump-label').textContent, 'B');
+  api.heldVerticalAction(1, true, 1300);
+  assert.equal(selected(), 'B 01', 'not before 0.25 s');
+  api.heldVerticalAction(1, true, 1450);
+  assert.equal(selected(), 'C 01');
+  api.heldVerticalAction(-1, true, 1500);
+  assert.equal(selected(), 'B 58', 'a new direction starts with rows');
+  api.heldVerticalAction(1, false, 2000);
+  assert.equal(selected(), 'C 01', 'a new press starts with rows');
+
+  pressKey(harness, 'End');
+  assert.equal(selected(), 'H 60');
+  pressKey(harness, 'Home');
+  assert.equal(selected(), 'A 01');
+  pressKey(harness, 'ArrowDown');
+  assert.equal(selected(), 'A 04', 'the keyboard moves a row');
+});
+
+test('the jump label is 64 px, faint, over the list', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-jump-label\{[^}]*font-size: 64px;[^}]*color: rgba\(248, 228, 255, 0\.6\);/);
+  assert.match(css, /\.es-sidebar\{\n  position: relative;/);
+});
 
 test('list.view AUTO shows a grid where 70 % of the games have pictures; LIST, GRID and THIS SYSTEM override', async () => {
   const games = { A: artGames('A', 10, 7), B: artGames('B', 10, 6) };

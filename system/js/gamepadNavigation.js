@@ -128,11 +128,13 @@
 
       for (const [name, definition] of Object.entries(DIRECTIONS)) {
         const pressed = snapshot[name];
+        // A held direction's repeats say so ({ repeat: true }): holding ↑ ↓
+        // jumps by letter after a while (listView.js).
         if (pressed && !previous[name]) {
-          actions[definition.action]?.();
+          actions[definition.action]?.({ repeat: false });
           nextRepeat[name] = now + repeatDelay;
         } else if (pressed && now >= (nextRepeat[name] ?? Infinity)) {
-          actions[definition.action]?.();
+          actions[definition.action]?.({ repeat: true });
           nextRepeat[name] = now + repeatInterval;
         } else if (!pressed) {
           delete nextRepeat[name];

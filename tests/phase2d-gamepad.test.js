@@ -62,6 +62,22 @@ test('held directions move immediately and repeat only after centralized timing 
   assert.deepEqual(calls, ['down', 'down', 'down', 'down']);
 });
 
+test('a held direction\'s repeats say they are repeats', () => {
+  const calls = [];
+  const processor = GamepadNavigation.createInputProcessor(
+    { onDown: (event) => calls.push(event.repeat) },
+    { repeatDelay: 300, repeatInterval: 100 },
+  );
+  const down = pad({ buttons: { 13: true } });
+  processor.update(pad(), 0);
+  processor.update(down, 10);
+  processor.update(down, 310);
+  processor.update(down, 410);
+  processor.update(pad(), 420);
+  processor.update(down, 430);
+  assert.deepEqual(calls, [false, true, true, false]);
+});
+
 test('D-pad and intentional stick movement map to directions while drift stays neutral', () => {
   const calls = [];
   const processor = GamepadNavigation.createInputProcessor({

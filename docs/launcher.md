@@ -369,7 +369,9 @@ step jumps to the next group, 0.25 s apart, until the key is released. ↑
 goes to the start of the group, then of the previous one. The group
 follows the sort (`heldJumpGrouping`): NAME and LIST ORDER the first
 letter (others `#`), YEAR the year, the other sorts and LIST ORDER on Last
-Played, Most Played and Forgotten 1 % of the list. A jump moves at least a
+Played, Most Played and Forgotten 1 % of the list. A list of 250 games or
+fewer (`HELD_JUMP_MIN_GAMES`; the list on screen, after a search) only
+moves by rows while held. A jump moves at least a
 screen of games (a badly sorted gamelist still goes fast). While jumping a dark
 veil (75 %) covers the list and the letter shows in its middle, white, at
 256 px; a year or a percentage at 112 px (`.es-jump-label`, `is-long`). It

@@ -313,6 +313,9 @@ function jumpToLetter(letter) {
 // The first HELD_JUMP_AFTER_MS of a held ↑ ↓ move a row as usual; after that
 // each step jumps to the next group (a letter, a year, 1 % of the list),
 // HELD_JUMP_EVERY_MS apart, with the group shown large over a dimmed list.
+// A list of HELD_JUMP_MIN_GAMES or fewer (the one on screen, after a
+// search) only moves by rows: holding reaches its end soon enough.
+const HELD_JUMP_MIN_GAMES = 250;
 const HELD_JUMP_AFTER_MS = 1200;
 const HELD_JUMP_EVERY_MS = 250;
 const HELD_JUMP_LABEL_MS = 600;
@@ -411,7 +414,7 @@ function heldVerticalAction(delta, repeat, now = Date.now()) {
     heldMove.since = now;
     heldMove.lastJump = 0;
   }
-  if (now - heldMove.since < HELD_JUMP_AFTER_MS) {
+  if (now - heldMove.since < HELD_JUMP_AFTER_MS || state.filteredGames.length <= HELD_JUMP_MIN_GAMES) {
     verticalAction(delta);
     return;
   }

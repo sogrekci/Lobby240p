@@ -1807,6 +1807,13 @@ moves about 8.7 rows a second, some 14 minutes to the end of ALL GAMES
 - **Not taken:** paging keys in a grid (no free gamepad button: L1/R1
   change the system, L2 is CONTINUE, R2 SEARCH) and the right stick for fast
   scrolling (arcade sticks send their directions as the right stick).
+- **Only in lists of more than 250 games** (maintainer, after trying it):
+  on PSP's 4 games the jump showed the last letter at once, and on 50-106
+  games the rows had nearly reached the end before the jump began. The
+  count is the list on screen, so a search that leaves 250 or fewer moves
+  by rows. A fixed count was chosen over one in rows or screens (which
+  would differ between the grid and the list view): easier to tell and to
+  foresee. With the gamepad a grid of 250 takes about 10 s end to end.
 - **Also:** Home / End select the first and last game (keyboard). The help
   bar has no hint for holding (a "HOLD A-Z" hint was dropped: holding ↓ to
   reach games further down shows it).

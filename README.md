@@ -68,8 +68,9 @@ state—never ROM data or absolute filesystem paths.
   year, rating, last played, play count or play time; filters a card by
   genre, players, developer, publisher, years or Favorites (**O** → LIST);
   jumps to a letter (**Shift+letter**, or JUMP on the on-screen keyboard);
-  holding **Up/Down** (or the D-pad) for a moment jumps letter by letter
-  (by year when sorted by year), with the letter shown over the list;
+  in a list of more than 250 games, holding **Up/Down** (or the D-pad) for
+  a moment jumps letter by letter (by year when sorted by year), with the
+  letter shown over the list;
   and offers SEARCH ALL GAMES when a search finds nothing on a system.
 - Optionally groups versions of a game (**1G1R**, SETTINGS → LIST → Group
   versions, off by default): `Hero (USA)`, `Hero (Europe) (Rev 1)` … become
@@ -484,8 +485,9 @@ shows a reminder, and Select+Start still opens the pause menu.
 - Click a game or press **Up/Down** to change the selected game;
   **Left/Right** move one page of the list (in a grid of pictures: the
   previous/next game); **Shift+letter** jumps to the next game starting
-  with that letter and shows it at the top of the list. Hold **Up/Down**:
-  after 1.2 s the selection jumps letter by letter. **Home/End** select the
+  with that letter and shows it at the top of the list. Hold **Up/Down**
+  in a list of more than 250 games: after 1.2 s the selection jumps letter
+  by letter. **Home/End** select the
   first/last game.
 - While you search, the list's title shows how many games match
   (`12 / 2744 GAMES`).

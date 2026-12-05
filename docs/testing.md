@@ -201,6 +201,8 @@ n/a.
     rows for 1.2 s, then letter by letter about 4 a second, the list
     dimmed and the letter large and white over it; ↑ goes back by letter; YEAR sorting jumps by
     year, PLAY TIME by percent; Home/End reach the first and last game.
+    On a system of 250 games or fewer (and after a search that leaves
+    that many) holding moves by rows to the end, with no letter.
 14a. Without a keyboard: every help bar action is clickable (SETTINGS,
     GAME MENU, SEARCH, SAVES, SECTION, LEVEL, BACK …) and reaches every
     function.

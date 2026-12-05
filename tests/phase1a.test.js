@@ -4714,6 +4714,39 @@ test('holding ↑ ↓ moves a row for 1.2 s, then jumps by letter 4 times a seco
   assert.equal(selected(), 'A 04', 'the keyboard moves a row');
 });
 
+test('holding ↑ ↓ jumps only in a list of more than 250 games (the one on screen, after a search)', async () => {
+  const listOf = (count) => Array.from({ length: count }, (_, index) => {
+    const letter = 'ABCDEFGHIJ'[Math.floor(index / 30)];
+    return game(`${letter} ${String(index).padStart(3, '0')}`, {
+      romPath: `/games/roms/A/${index}.zip`,
+      image: `/games/roms/A/media/${index}.png`,
+    });
+  });
+  const hold = (api, until) => {
+    api.heldVerticalAction(1, false, 0);
+    for (let now = 50; now <= until; now += 50) api.heldVerticalAction(1, true, now);
+  };
+
+  const small = await collectionHarness({ games: { A: listOf(250), B: [] }, settingsText: 'global.list.sort=name\n' });
+  hold(small.api, 2000);
+  assert.equal(small.api.state.activeGame.name, 'E 123', 'a row of three each step: 41 steps');
+  assert.equal(small.api.heldMove.label, '', 'no label');
+  assert.equal(small.elements.get('es-sidebar').children.find((node) => node.id === 'es-jump-label'), undefined);
+
+  const large = await collectionHarness({ games: { A: listOf(251), B: [] }, settingsText: 'global.list.sort=name\n' });
+  hold(large.api, 1200);
+  assert.ok(large.api.heldMove.label, 'one more game: the jump');
+
+  // A search that leaves 250 or fewer moves by rows again.
+  large.api.applySearch('C');
+  const first = large.api.state.filteredGames.length;
+  assert.ok(first <= 250);
+  large.api.selectGame(large.api.state.filteredGames[0], large.api.state.systemGeneration);
+  large.api.heldMove.label = '';
+  hold(large.api, 1500);
+  assert.equal(large.api.heldMove.label, '');
+});
+
 test('the jump label: a letter at 256 px, a longer label at 112 px, clear over a dimmed list', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
   assert.match(css, /\.es-jump-label\{[^}]*background: rgba\(10, 5, 20, 0\.75\);[^}]*font-size: 256px;[^}]*color: #fff;/);

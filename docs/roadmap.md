@@ -271,7 +271,27 @@ Forgotten. Details:
 3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes
    which player; then the clone Pro Controller fix and the same-computer
-   multiplayer round below.
+   multiplayer round below. Plan (maintainer, 2026-12-05):
+   - **3a. The test page** (`system/mockups/gamepad.html`, local), run in
+     Chrome and Safari: every pad the browser sees (index, name with vendor
+     and product, mapping, button and axis counts), the buttons and axes
+     live, a log of connections and presses to copy, and a real game in the
+     player page with EmulatorJS's players and the pad Lobby240p listens
+     to.
+   - **Pads:** the clone Pro Controller (Bluetooth and, for comparison,
+     USB), the 8BitDo Arcade Stick (in PC mode, and in Switch mode, where
+     it presents itself as a Pro Controller: if it works there the
+     browsers read the Pro Controller and the fault is the clone's), a
+     DualShock 4, and a pair of original Joy-Cons (left and right, two
+     different models). There are no two pads of the same model, so that
+     check of the round below becomes a known limitation unless the
+     Joy-Cons show the same name.
+   - **Player 1 alone drives the launcher** (and the splash, the popups and
+     the pause menu), as today: the first pad with the standard mapping.
+     The other pads play only in the game.
+   - **3b. Fixes** follow the findings, as a small sub-phase of their own:
+     a mapping for the clone if the browsers see its buttons, otherwise a
+     note in the README (how to pair it) and a known limitation.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).
@@ -297,9 +317,9 @@ popup:
   and comes back (does it keep its player?).
 - [ ] A two-player game per system type (arcade, a 16-bit console, PSX) with
   two pads, and with one pad plus the keyboard.
-- [ ] Player 2 cannot drive the launcher by accident where it should not
-  (and can where it should): the help bar, the pause menu (Select+Start on
-  either pad), the game menu.
+- [ ] Player 2 cannot drive the launcher (maintainer, 2026-12-05: player 1
+  alone does): the help bar, the pause menu (Select+Start on player 1's
+  pad), the game menu; and what happens when player 1's pad disconnects.
 - [ ] EmulatorJS's own controls menu shows and changes the player for each
   pad.
 - [ ] Two identical pads (two of the same model) are told apart.

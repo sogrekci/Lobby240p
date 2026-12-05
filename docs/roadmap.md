@@ -305,6 +305,15 @@ Forgotten. Details:
      EmulatorJS's own defaults; the keyboard stays player 1's alone, and a
      mapping set in EmulatorJS's menu is kept. One pad plus the keyboard
      (both player 1) is discussed after the round.
+   - **Second round (maintainer, 2026-12-05):** two players work on every
+     system tried (NES, arcade, a 16-bit console, PSX). Two fixes:
+     EmulatorJS's controls menu showed player 2 empty although it played
+     (it draws the mapping before Lobby240p's copy: redraw it after the
+     copy); and in PSX (Tekken 3) the sticks did nothing, only the D-pad:
+     the PSX core starts with the digital pad, so the sticks press the
+     D-pad there too, as on the other systems without an analog stick. Still
+     to try: the Joy-Cons, and in the real launcher that player 1 alone
+     drives it (Select+Start, the help bar, player 1's pad disconnecting).
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).

@@ -554,6 +554,13 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   positions. Pressing **Select + Start** together opens the pause menu (if
   a quick press does not open it, hold both a moment; see Browser notes), which the D-pad or either
   stick walks.
+- **Two to four players:** each pad plays as its own player. Pads
+  connected when the game starts get players in order, those with the
+  standard mapping first, so the pad that drives the launcher is player 1;
+  a pad connected during the game becomes the next free player and gets it
+  back if it disconnects and returns. Players 2–4 use player 1's pad
+  buttons; the keyboard is player 1's. The launcher and the pause menu
+  follow player 1's pad alone (the next pad if it disconnects).
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
 frame-rate-speed navigation. Controller state resets around overlays, hidden
@@ -563,8 +570,8 @@ treat a polled gamepad press as trusted popup activation; when that happens
 Lobby240p asks for one keyboard/mouse press on PLAY instead of pretending the
 launch succeeded.
 
-Controller support here is only for the Lobby240p launcher and the exit
-combination. EmulatorJS owns controller mapping after a game opens.
+In a game, EmulatorJS owns the button mapping: its controls menu changes it
+for each player.
 
 ## EmulatorJS
 
@@ -723,6 +730,13 @@ you, and an installed runtime keeps its license files.
   Arcade) and may hold Select back while it tells a short press from a
   long one. Turning those shortcuts off in System Settings → Game
   Controllers may help.
+- **Joy-Cons:** each Joy-Con is a small sideways pad: − or + is Start and
+  there is no Select, so a Joy-Con alone cannot open the pause menu.
+  Safari shows Joy-Cons without the standard mapping: they play in games
+  but do not drive the launcher. Chrome on macOS reads them only every 3
+  seconds; use Safari.
+- **8BitDo Arcade Stick in Switch mode:** Chrome does not show it (Safari
+  does); use its PC (X) mode in Chrome.
 - Browsers show a gamepad to a page only after one of its buttons is
   pressed while the page is in front. Safari may take a while to notice a
   Bluetooth gamepad (an arcade stick showed up only after switching to

@@ -313,7 +313,16 @@ Forgotten. Details:
      the PSX core starts with the digital pad, so the sticks press the
      D-pad there too, as on the other systems without an analog stick. Both
      verified by the maintainer in the real launcher, with player 1 alone
-     driving it. Still to try: the Joy-Cons.
+     driving it.
+   - **Joy-Cons (2026-12-06):** each is a small sideways pad (− or + is
+     Start, no Select). Safari shows them without the standard mapping:
+     they play in games (EmulatorJS reads the buttons by number) but do not
+     drive the launcher. Chrome shows them as standard but reads them only
+     every 3 seconds. A Joy-Con connected before a DualShock 4 became player
+     1, while the launcher and the pause menu listened to the DualShock 4.
+     **Fix (maintainer):** when a game starts, pads with the standard
+     mapping get the first players; the Joy-Con notes go to the README's
+     browser notes.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).

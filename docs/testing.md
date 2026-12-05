@@ -261,6 +261,11 @@ n/a.
 5. In popup mode, a gamepad PLAY either opens the player or shows the
    keyboard/mouse confirmation message (browser-dependent), never a silent
    failure.
+6. Two pads, Mario Bros. (NES) "2 PLAYER GAME A": both play; a pad
+   connected during the game joins; a pad that disconnects and returns
+   plays its player again. With a Joy-Con connected before a DualShock 4,
+   the DualShock 4 is player 1 (its Select chooses the game mode). Only
+   player 1's Select+Start opens the pause menu.
 
 ### Filesystem (Windows)
 

@@ -1840,3 +1840,14 @@ each player, in Chrome 158 and Safari 27.2 on macOS.
   EmulatorJS's own defaults rather than written into Lobby240p, so it
   follows the version; the keys are left out (the keyboard would otherwise
   move every player); a mapping set in EmulatorJS's menu is kept.
+- **Second round:** two players on every system type tried; the controls
+  menu is redrawn after the copy; the PlayStation's sticks press the D-pad
+  (its core starts with the digital pad). Player 1's pad disconnecting
+  hands the launcher to the next pad: kept, so the pause menu stays
+  reachable.
+- **Joy-Cons (2026-12-06):** Safari shows them without the standard
+  mapping, Chrome reads them every 3 seconds. A Joy-Con connected first had
+  become player 1 while the launcher listened to the DualShock 4. Pads with
+  the standard mapping now get the first players when a game starts.
+  Letting the launcher follow a Joy-Con was rejected: it has no Select, so
+  no pad could have opened the pause menu.

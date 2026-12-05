@@ -185,14 +185,23 @@
     // the emulator starts (a game started with the pad) is never given a
     // player, and EmulatorJS ignores every input of it. Gives each such pad
     // the first free player, as EmulatorJS would for a pad connected later.
-    // Returns how many pads got a player.
+    // Pads with the standard mapping come first (2026-12-06): the launcher
+    // and its pause menu listen to the first of them, so it is player 1
+    // rather than a pad the browser shows without a mapping (a Joy-Con in
+    // Safari, which has no Select). Returns how many pads got a player.
     function adoptGamepads() {
       if (!capabilities().gamepads) return 0;
       try {
         const ejs = emulator();
         const selection = ejs.gamepadSelection;
+        let live = [];
+        try { live = Array.from(ejs.gamepad.getGamepads?.() || []); } catch (error) { live = []; }
+        const standard = (pad) => live.some((candidate) => candidate?.index === pad?.index && candidate.mapping === 'standard');
+        const pads = ejs.gamepad.gamepads.map((pad, order) => ({ pad, order }))
+          .sort((a, b) => (standard(b.pad) - standard(a.pad)) || (a.order - b.order))
+          .map(({ pad }) => pad);
         let adopted = 0;
-        for (const pad of ejs.gamepad.gamepads) {
+        for (const pad of pads) {
           if (!pad || pad.id === undefined || pad.index === undefined) continue;
           const key = `${pad.id}_${pad.index}`;
           if (selection.includes(key)) continue;

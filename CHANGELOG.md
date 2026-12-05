@@ -142,7 +142,9 @@
 
 - A second, third or fourth gamepad now plays: EmulatorJS gave it a player
   but no buttons. Players 2-4 get player 1's pad buttons (the keyboard
-  stays player 1's), and EmulatorJS's controls menu shows them.
+  stays player 1's), and EmulatorJS's controls menu shows them. Pads with
+  the standard mapping become the first players, so player 1 is the pad
+  that drives the launcher.
 - On the PlayStation both sticks steer like the D-pad: its core starts with
   the digital pad, where the sticks did nothing.
 - A white frame no longer appears around the game list when it has the

@@ -109,7 +109,12 @@ Other things `player.js` sets up:
   adapter gives each of players 2-4 without a pad mapping a copy of player
   1's default pad buttons (`sharePadControls`): the keyboard stays player
   1's, and a mapping set in EmulatorJS's controls menu is kept. The menu,
-  drawn before the copy, is redrawn so it shows it. Verified
+  drawn before the copy, is redrawn so it shows it.
+- **Player order (2026-12-06):** `adoptGamepads` gives pads with the
+  standard mapping the first players, so the pad the launcher and the pause
+  menu listen to is player 1 (in Safari a Joy-Con, shown without a
+  mapping, had become player 1 and has no Select). A pad connected during
+  the game gets the next free player from EmulatorJS itself. Verified
   with a simulated pad on player 2 in Mario Bros.: its buttons reached the
   core as player 2's; then by the maintainer with two real pads in Chrome
   and Safari: both play, a pad connected during the game joins, and a pad

@@ -138,6 +138,26 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
 });
 
+test('pads with the standard mapping get the first players: the launcher listens to the first of them', () => {
+  const joyCon = { id: 'Joy-Con (L) Gamepad', index: 0 };
+  const ds4 = { id: 'DUALSHOCK 4 Wireless Controller Extended Gamepad', index: 1 };
+  const emulator = {
+    gamepad: {
+      gamepads: [joyCon, ds4],
+      listeners: {},
+      getGamepads: () => [{ index: 0, mapping: '' }, { index: 1, mapping: 'standard' }],
+    },
+    gamepadSelection: ['', '', '', ''],
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.adoptGamepads(), 2);
+  assert.deepEqual(emulator.gamepadSelection, [`${ds4.id}_1`, `${joyCon.id}_0`, '', '']);
+  emulator.gamepadSelection = ['', '', '', ''];
+  emulator.gamepad.getGamepads = () => { throw new Error('gone'); };
+  assert.equal(adapter.adoptGamepads(), 2, 'without the live pads: the browser\'s order');
+  assert.deepEqual(emulator.gamepadSelection, [`${joyCon.id}_0`, `${ds4.id}_1`, '', '']);
+});
+
 test('players 2-4 get player 1\'s pad buttons, not its keys; a mapping of their own is kept', () => {
   const emulator = {
     defaultControllers: {

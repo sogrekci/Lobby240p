@@ -257,6 +257,11 @@ Forgotten. Details:
      the pixel font, white, at 256 px; a year or a percentage at 112 px
      (maintainer: a faint letter could not be read; 192 px if 256 is too
      big). It goes 0.6 s after the last jump.
+   - **Only in long lists:** a list of 250 games or fewer (the list on
+     screen, after a search) keeps moving row by row while held, with no
+     label (maintainer: on PSP's 4 games it showed the last letter at once,
+     and on 50-106 games the plain move had nearly reached the end before
+     the jump began).
    - **No help bar hint** (the maintainer: holding ↓ to reach games further
      down shows it). **Home / End** (keyboard) select the first / last
      game.

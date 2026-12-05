@@ -1695,3 +1695,26 @@ maintainer on 2026-12-05; the plan is in
 **Also declined in the same discussion (maintainer):** applying ROM patches
 (IPS/BPS) at launch (too technical for what most users need) and per-person
 profiles.
+
+## v1.x plans (2026-12-05)
+
+Planned with the maintainer after the Phase 8 discussion; the plans are in
+[roadmap.md](roadmap.md#unscheduled-future-work).
+
+- **Genre collections move to v1.x**, with libretro-database as the source
+  instead of gamelists (many libraries have none; scrapers name genres
+  differently).
+- **Themes (colours only) move to v1.x.** The type and gradient clean-up
+  goes first before v1.0.0, chosen from a mockup.
+- **`games/` stays read-only, also for scraping.** For ES compatibility the
+  maintainer first wanted captured media and gamelist edits written into
+  the library, so ES-DE, Batocera and RetroPie would see them at once.
+  Weighed against it: a frontend open on the same library rewrites its
+  gamelist on exit (the last writer wins), sync folders make conflicting
+  copies, and a damaged gamelist costs the user's curated data. Decided:
+  keep the principle; edits and media go to a Lobby240p overlay in ES
+  layout, and an export produces a folder the user copies into any ES-style
+  library.
+- **Local scraping** captures screenshots and videos from the user's own
+  games (no web search, no licence questions); metadata comes from
+  libretro-database; descriptions are left open.

@@ -521,6 +521,56 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   About the size of 7.2. The maintainer's library (11 gamelists, about
   21,500 games) is a local test bed only: nothing from it is published.
 
+- **Local scraping and gamelist editing (v1.x, planned 2026-12-05; after
+  genre collections, whose game identification and libretro data it
+  reuses).** Media made from the user's own games instead of searched on
+  the web, and every gamelist field editable as in RetroPie and Batocera,
+  **without writing to `games/`** (the maintainer weighed writing into the
+  library for ES compatibility and kept it read-only; see
+  [decisions.md](decisions.md#v1x-plans-2026-12-05)). Plan:
+  - **An overlay in ES layout.** Edits and captured media live in a
+    Lobby240p data area that mirrors `games/` in the Batocera/RetroPie
+    layout (`<system>/gamelist.xml`, `<system>/media/images/`,
+    `<system>/media/videos/`); the overlay stores only the changed fields
+    and new entries. Lobby240p reads the library's gamelist and applies the
+    overlay over it. Not `runtime/` (safe to delete, re-downloadable) and
+    not `settings/`: a new data area, through `dataStore.js` (its name is an
+    open question).
+  - **Gamelist editor** (an EDIT section in the GAME MENU): every field of
+    an entry; the known ones with fitting inputs (rating as stars, stored
+    0–1; the release date as a year or a full date, stored
+    `YYYYMMDDT000000`; players "1-2"; hidden, kidgame on/off), unknown ones
+    as plain text; a game without an entry gets one. A field the overlay
+    changes is marked, with "back to the library's value". A gamepad edits
+    through the on-screen keyboard, extended with lowercase and
+    punctuation.
+  - **Screenshot capture:** the game runs muted at unlimited fast forward
+    (`setFastForwardRatio(0)` in EmulatorJS 4.2.3), shots at several moments,
+    the fullest one kept (not black, not one colour). A title shot for every
+    game; arcade games reach their attract mode, so in-game shots there.
+  - **Video capture:** after a fast forward, a real-time recording with
+    sound (EmulatorJS's `MediaRecorder` capture); about 15 s per game, so
+    for chosen systems or games. ES and Batocera expect MP4; Chrome may only
+    record WebM **(verify per browser)**.
+  - **Capture runs in an open tab** (a CAPTURE screen with a small muted
+    game and a progress bar, left running overnight): browsers stop drawing
+    in hidden or background tabs, and a headless browser would need a
+    dependency.
+  - **Metadata from libretro-database:** genre, year, players, developer,
+    publisher proposed per game; the user confirms before they enter the
+    overlay. **Descriptions: undecided** (no open, local source; discuss
+    again).
+  - **Export:** per system or all, a folder ready to copy into an ES-DE,
+    Batocera or RetroPie library: the library's `gamelist.xml` with the
+    overlay merged in (every unknown field and the order kept) and the new
+    media, named the way that system's gamelist already names its media.
+    After the user has copied it, a clean-up drops overlay entries the
+    library now holds, so they do not hide later changes.
+
+  Open questions: the data area's name; how gamelist `favorite`,
+  `playcount` and `lastplayed` relate to Lobby240p's own Favorites and play
+  history; descriptions.
+
 - **Themes (v1.x, maintainer 2026-12-05).** An `interface.theme` setting
   that changes only colours: Lobby240p (today's palette, the default), Dark
   and Light, perhaps "follow the system" (`prefers-color-scheme`). First

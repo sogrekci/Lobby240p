@@ -323,7 +323,9 @@ Forgotten. Details:
      **Fix (maintainer):** pads that appear together get the first players
      with the standard mapping first (at the game's start, and in Safari at
      the first press in the game, when all pads appear at once); the
-     Joy-Con notes go to the README's browser notes.
+     Joy-Con notes go to the README's browser notes. Verified by the
+     maintainer in Safari: EmulatorJS made the Joy-Con player 1, and 50 ms
+     later the DualShock 4 was player 1 and its Select chose the game mode.
 4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).
@@ -364,7 +366,7 @@ popup:
   changing a pad's player there is still to try.
 - [ ] Two identical pads (two of the same model) are told apart. No two
   pads of the same model to try with: a known limitation unless tried
-  later. The Joy-Cons (left and right) are still to try.
+  later. The Joy-Cons (left and right): tried 2026-12-06, see item 3.
 
 Findings go to [player.md](player.md) and the known limitations; fixes are
 a small sub-phase of their own.

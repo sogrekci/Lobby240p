@@ -1854,5 +1854,9 @@ each player, in Chrome 158 and Safari 27.2 on macOS.
   EmulatorJS gives them players itself; the order is fixed just after.
   A pad already playing keeps its player, so nobody's character changes
   hands mid-game.
+- **One pad and the keyboard** (maintainer, 2026-12-06): both are player 1;
+  EmulatorJS's controls menu moves the pad to player 2 for the game (tried
+  in Safari with Mario Bros.). Documented in the README rather than built
+  into Lobby240p.
   Letting the launcher follow a Joy-Con was rejected: it has no Select, so
   no pad could have opened the pause menu.

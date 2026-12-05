@@ -354,16 +354,19 @@ popup:
   and a pad that disconnects and comes back gets its player again.
 - [x] A two-player game per system type (arcade, a 16-bit console, PSX) with
   two pads: done 2026-12-05 (Tekken 3 with the sticks after the PSX fix).
-- [ ] One pad plus the keyboard: both are player 1 (to discuss).
+- [x] One pad plus the keyboard: both are player 1. Kept (maintainer,
+  2026-12-06): EmulatorJS's controls menu moves the pad to player 2 for
+  the game (Player 1: Not Connected, Player 2: the pad); the README tells
+  how. Verified in Safari with Mario Bros.
 - [x] Player 2 cannot drive the launcher (maintainer, 2026-12-05: player 1
   alone does): the help bar, the pause menu (Select+Start on player 1's
   pad), the game menu; and what happens when player 1's pad disconnects.
   Done 2026-12-05: only player 1's Select+Start opens the pause menu; when
   player 1's pad disconnects, the next pad drives the launcher (the first
   pad connected), so the menu stays reachable.
-- [ ] EmulatorJS's own controls menu shows and changes the player for each
-  pad. It shows players 2-4's pad buttons (2026-12-05, after the redraw);
-  changing a pad's player there is still to try.
+- [x] EmulatorJS's own controls menu shows and changes the player for each
+  pad. It shows players 2-4's pad buttons (2026-12-05, after the redraw)
+  and moves a pad to another player (2026-12-06).
 - [ ] Two identical pads (two of the same model) are told apart. No two
   pads of the same model to try with: a known limitation unless tried
   later. The Joy-Cons (left and right): tried 2026-12-06, see item 3.

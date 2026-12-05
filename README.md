@@ -562,6 +562,12 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   and returns. Players 2–4 use player 1's pad
   buttons; the keyboard is player 1's. The launcher and the pause menu
   follow player 1's pad alone (the next pad if it disconnects).
+- **One pad and the keyboard:** both are player 1 at first. To play two,
+  open the controls in the game's EmulatorJS menu: under Player 1 set
+  Connected Gamepad to Not Connected, and under Player 2 choose the pad.
+  The keyboard is then player 1 and the pad player 2 (in a game's title
+  screen the keyboard's Select is **V** and its Start **Enter**). The
+  choice lasts until the game closes.
 
 A 0.55 analog dead zone and controlled key-repeat prevent stick drift and
 frame-rate-speed navigation. Controller state resets around overlays, hidden

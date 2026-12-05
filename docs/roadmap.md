@@ -95,7 +95,8 @@ list; SETTINGS → COLLECTIONS. The plan, its decisions (A–H) and what was
 built are in
 [decisions.md](decisions.md#phase-71--virtual-system-cards-2026-09-29--2026-09-30);
 how they work is in [library.md](library.md#collection-cards) and
-[launcher.md](launcher.md). Left for later: genre collections (v1.x), the
+[launcher.md](launcher.md). Left for later: genre collections (v1.x, see
+[unscheduled future work](#unscheduled-future-work)), the
 Custom Collections card (with 7.2), logos for Most Played and Forgotten
 (7.3 or after).
 
@@ -193,10 +194,24 @@ consoles), no white frame around the list, logos for Most Played and
 Forgotten. Details:
 [decisions.md](decisions.md#phase-710--follow-ups-to-79-2026-12-04).
 
-**Next, in this order (maintainer, 2026-11-14; the frame strategy was
-settled by 7.9):** the clone Pro Controller (a pad test log first); faster
-moves in large grids; documenting the macOS Share button; later, frames in
-the launcher's video preview (a design discussion).
+**Next, in this order (maintainer, 2026-12-05):**
+
+1. **Faster moves in large grids.**
+2. **A gamepad session:** one local test page (not in the repository) that
+   logs the clone Pro Controller's buttons and axes and which pad becomes
+   which player; then the clone Pro Controller fix and the same-computer
+   multiplayer round below.
+3. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
+   compatibility check, a more visible offline install (see the
+   [release gate](#v100-release-gate)).
+4. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on
+   Windows).
+5. The README rewrite (with a note on the macOS Share button), the known
+   limitations, `v1.0.0`.
+
+Dropped: frames around the launcher's video preview (maintainer,
+2026-12-05: no frames anywhere from now on). Genre collections went to
+[unscheduled future work](#unscheduled-future-work) (v1.x).
 
 **Same-computer multiplayer (before v1.0.0, maintainer 2026-12-05).** Two to
 four players on one computer, one screen, each with a gamepad (or one on the
@@ -473,6 +488,28 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   menu already does this, and the adapter reads the shader in use (7.8's
   performance readout); setting it is a new adapter capability
   **(verify)**. Idea from 2026-09-26.
+
+- **Genre collections (v1.x, planned 2026-12-05).** Cards such as Fighting,
+  Beat'em Up or Shoot'em Up across every system, a "2+ Players" card, and a
+  LIST genre filter with one set of names. Gamelists cannot be the source:
+  many libraries have none, and scrapers name genres differently (the
+  maintainer's ScreenScraper lists write one genre three ways). The source
+  is libretro-database (CC BY-SA 4.0): `metadat/genre/` (CRC → one of about
+  25 genres, the same names on every system) and `metadat/maxusers/`
+  (players). Its limits: no sub-genres (Tennis is Sports), and no genre
+  files for PlayStation or arcade. Steps:
+  (a) a tool turns those files into a compact data file in the repository,
+  with the licence noted (a one-time download, with the maintainer's
+  approval; about 2.7 MB and 2 MB raw);
+  (b) the server identifies each game: by its No-Intro file name, then the
+  CRC stored in its zip, then the CRC of the whole file (cached in
+  `runtime/`; NES headers to verify; Node 18 has no `zlib.crc32`, so a
+  small CRC function); LIBRARY HEALTH shows how many games have a genre;
+  (c) the cards drawn like custom collection cards (text, no new logos),
+  a setting to show them, the LIST filter on the same names;
+  (d) a gamelist's own genre, matched by keyword, where the data has none.
+  About the size of 7.2. The maintainer's library (11 gamelists, about
+  21,500 games) is a local test bed only: nothing from it is published.
 
 ---
 

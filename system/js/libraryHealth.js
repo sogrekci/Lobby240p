@@ -1,8 +1,8 @@
 // LIBRARY HEALTH: a read-only report on the library, built on demand when the
 // LIBRARY HEALTH section of the settings screen opens (settingsScreen.js
 // shows it and owns its async generation). It checks gamelists, scanned
-// folders, media, BIOS files, EmulatorJS runtimes, console frames and the
-// settings file; it never reads ROM contents or changes anything.
+// folders, media, BIOS files, EmulatorJS runtimes and the settings file;
+// it never reads ROM contents or changes anything.
 
 function emptyDiagnosticMedia() {
   return {
@@ -220,7 +220,7 @@ function appendDiagnosticSection(root, heading, lines, details = []) {
 }
 
 // Collects the report: every detected system (onProgress(done, total) after
-// each), the BIOS check, and fresh settings, runtime and frame information.
+// each), the BIOS check, and fresh settings and runtime information.
 async function collectLibraryHealth(onProgress = null) {
   const systems = (state.detectedSystems.length ? state.detectedSystems : state.systems).slice();
   let completed = 0;

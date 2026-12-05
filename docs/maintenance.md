@@ -47,6 +47,27 @@ node tools/build-emulatorjs-manifest.js --systems-only 4.2.3
 - Review the result (file count, new or missing cores) before committing
   it.
 
+### `tools/check-emulatorjs.js`
+
+Does an EmulatorJS version still have every name Lobby240p relies on? Step
+2 of adopting a version (see [emulatorjs.md](emulatorjs.md#adopting-a-new-emulatorjs-version)).
+
+```sh
+node tools/check-emulatorjs.js 4.2.3 [4.3.0-pre …]
+```
+
+- The names are listed once in `system/data/emulatorjs-contract.json`, by
+  the file they appear in: the `EJS_*` options and callbacks in
+  `loader.js`; the adapter's EmulatorJS members, the gamepad labels and
+  the update check URL in `emulator.min.js`.
+  `tests/emulatorjs-contract.test.js` fails when the code uses a name the
+  list lacks, or the list keeps one the code no longer uses.
+- It reads an installed runtime (`runtime/emulatorjs/<version>/`), else
+  the versioned CDN, in memory (nothing is written). It prints what is
+  missing and exits 1 when anything is.
+- It checks names, not behaviour: a version that has them all can still
+  work differently (the rest of the checklist).
+
 ### `tools/shader-previews.js`
 
 Renders the preview pictures of the in-game shaders that the settings

@@ -249,16 +249,20 @@ or reports that it is unavailable, instead of breaking.
 
 ## Adopting a new EmulatorJS version
 
-The checklist (the compatibility-check tool that automates step 2 is
-planned for v1.0.0; see [roadmap.md](roadmap.md)):
+The checklist:
 
 1. `node tools/build-emulatorjs-manifest.js <version>`; review the file
    set.
-2. Check that every name Lobby240p relies on still exists in
-   `emulator.min.js` / `src/emulator.js`: the adapter's functions above,
-   the `EJS_*` options and callbacks `player.js` and `playerSaves.js` set,
-   the update-check URL, BIOS archive extraction, `getRetroArchCfg`, the
-   shader names in `settingsSchema.js`. Read the diff of `src/emulator.js`.
+2. `node tools/check-emulatorjs.js <version>`: every name Lobby240p relies
+   on (`system/data/emulatorjs-contract.json`: the `EJS_*` options and
+   callbacks, the adapter's members, the gamepad labels, the update-check
+   URL) is still there (see [maintenance.md](maintenance.md)). Then read the
+   diff of `src/emulator.js` for what names do not show: BIOS archive
+   extraction, `getRetroArchCfg`, the shader names in `settingsSchema.js`,
+   changed behaviour. Results on 2026-12-06: 4.2.3 and 4.3.0-pre have every
+   name; 4.2.2 lacks `takeScreenshot` (no pictures in the save lists);
+   4.2.0 lacks `gamepadSelection`, `allSettings` and
+   `EJS_disableAutoLang`.
 3. Core table: added or removed cores and each system's **default core**.
 4. Core-specific behaviour: PSP threads, threaded builds that do not run
    (`THREADS_BROKEN_CORES`), DOS support.

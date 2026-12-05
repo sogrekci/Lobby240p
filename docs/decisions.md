@@ -1860,3 +1860,24 @@ each player, in Chrome 158 and Safari 27.2 on macOS.
   into Lobby240p.
   Letting the launcher follow a Joy-Con was rejected: it has no Select, so
   no pad could have opened the pause menu.
+
+## The EmulatorJS compatibility check (2026-12-06)
+
+Item 4a of the release gate's EmulatorJS work (maintainer: the plan as
+proposed).
+
+- **One list, kept honest by a test:** the names Lobby240p relies on live
+  in `system/data/emulatorjs-contract.json`, grouped by the runtime file
+  they appear in. The test reads the code (the `EJS_*` globals the player
+  sets, the members the adapter reaches) and fails both ways, so a new
+  dependency, such as the `controls` and `defaultControllers` of the player
+  2 fix, cannot be forgotten.
+- **Names only:** a minified file keeps member names but not behaviour, so
+  the tool answers "is everything still there", and the rest of the
+  adoption checklist covers behaviour.
+- **Installed first, CDN second, nothing written.**
+- **First results:** 4.2.3 and 4.3.0-pre have every name (4.3.0-pre's
+  notes still announce changes the names do not show: start detection,
+  save state reading, ES6 modules); 4.2.2 lacks `takeScreenshot` and 4.2.0
+  lacks `gamepadSelection`, `allSettings` and `EJS_disableAutoLang`, which
+  the adapter's feature detection already absorbs.

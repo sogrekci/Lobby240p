@@ -573,10 +573,11 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   EmulatorJS/EmulatorJS; a newer version joins the version list labelled
   UNTESTED, usable through the CDN at once (offline install stays MANUAL
   unless Lobby240p ships its manifest).
-- [ ] **EmulatorJS compatibility check** (`tools/`): given a version, look
+- [x] **EmulatorJS compatibility check** (`tools/`): given a version, look
   in its `emulator.min.js` / `src/emulator.js` for every name Lobby240p
-  relies on and list what is missing (the list and the checklist for
-  adopting a version are in [emulatorjs.md](emulatorjs.md)).
+  relies on and list what is missing. Done 2026-12-06:
+  `tools/check-emulatorjs.js` (see [maintenance.md](maintenance.md); the
+  checklist for adopting a version is in [emulatorjs.md](emulatorjs.md)).
 - [ ] Make the offline install (INSTALL MY SYSTEMS) more visible: only it
   is SHA-256 verified, CDN mode is not.
 

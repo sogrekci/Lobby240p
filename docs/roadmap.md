@@ -458,30 +458,21 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   manifest on request; CDN mode cannot verify the cores EmulatorJS fetches
   itself.
 
-- **Integer scale.** Prototyped 2026-09-23 ("smart" snapping: the frame may
-  grow up to 6%, up to 8% hidden as overscan or an 8% border, otherwise
-  today's scaling) and not implemented: no visible difference on a Retina
-  display, and it helps least on 1080p where it would matter. Revisit on
-  reports of shimmer or uneven scanlines on 1080p TVs, or for classic
-  integer scaling in GAME fullscreen. The study, measurements, algorithm and
-  test list are in [lessons-and-studies.md](lessons-and-studies.md).
+- **Integer scale.** Prototyped 2026-09-23 around the console frames
+  (since removed, 7.9) and not implemented: no visible difference on a
+  Retina display, and it helps least on 1080p where it would matter.
+  Revisit on reports of shimmer or uneven scanlines on 1080p TVs; a new
+  study would start from today's plain player (the page or fullscreen).
+  The old study, measurements, algorithm and test list are in
+  [lessons-and-studies.md](lessons-and-studies.md).
 
-- **Live shader switching in the pause menu.** A SHADER row in the pause
-  menu that changes the shader while the game runs, so the user sees the
-  real effect on their own game (the settings screen shows fixed previews,
-  see `tools/shader-previews.js`). Needs an EmulatorJS internal to change
-  a setting at run time: a new adapter capability **(verify)**. Idea from
-  2026-09-26; decide in 7.3 or later.
-
-- **Console frame pack source.** The pictures are downloaded from a pinned
-  commit of `CkauNui/ckau-book-addons-Colorful-4K-Images` on GitHub
-  (`system/data/frames.json`). New commits there do not matter, and SHA-256
-  checks reject changed files, but if the repository or the commit
-  disappears, new installs fail with HTTP 404 (installed pictures keep
-  working). Options discussed 2026-09-23, none chosen yet: a `mirrors` list
-  of forks with the same commit, a README note on copying the files into
-  `runtime/frames/ckau/` by hand, or a separate CC BY-NC-SA mirror of our
-  own. User decision: revisit only if needed.
+- **Live shader switching in the pause menu (v1.x).** A SHADER row in
+  Lobby240p's pause menu that changes the shader while the game runs, so
+  the user sees the real effect on their own game (the settings screen
+  shows fixed previews, see `tools/shader-previews.js`). EmulatorJS's own
+  menu already does this, and the adapter reads the shader in use (7.8's
+  performance readout); setting it is a new adapter capability
+  **(verify)**. Idea from 2026-09-26.
 
 ---
 

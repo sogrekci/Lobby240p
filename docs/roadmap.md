@@ -196,17 +196,27 @@ Forgotten. Details:
 
 **Next, in this order (maintainer, 2026-12-05):**
 
-1. **Faster moves in large grids.**
-2. **A gamepad session:** one local test page (not in the repository) that
+1. **Type and gradients (a mockup first).** From a design review on
+   2026-12-05: Press Start 2P is drawn on an 8-pixel grid and is sharp only
+   at 8, 16 and 24 px, but the interface uses it at 7, 9, 10, 11 and 13 px
+   (blurred, uneven letters; long uppercase labels cut short: "SUPER
+   NINT…"); pixel and plain type mix in the same panel; magenta-to-violet
+   gradients, glows and blurs stack up into a template look. The direction
+   to try: the pixel font only for headings and game names at sharp sizes,
+   a clean typeface for descriptions, settings and the help bar, flat
+   colours with one accent, a selection that stands out. The maintainer
+   chooses from a local mockup (`system/mockups/`) before any change.
+2. **Faster moves in large grids.**
+3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes
    which player; then the clone Pro Controller fix and the same-computer
    multiplayer round below.
-3. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
+4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
    compatibility check, a more visible offline install (see the
    [release gate](#v100-release-gate)).
-4. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on
+5. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on
    Windows).
-5. The README rewrite (with a note on the macOS Share button), the known
+6. The README rewrite (with a note on the macOS Share button), the known
    limitations, `v1.0.0`.
 
 Dropped: frames around the launcher's video preview (maintainer,
@@ -510,6 +520,17 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   (d) a gamelist's own genre, matched by keyword, where the data has none.
   About the size of 7.2. The maintainer's library (11 gamelists, about
   21,500 games) is a local test bed only: nothing from it is published.
+
+- **Themes (v1.x, maintainer 2026-12-05).** An `interface.theme` setting
+  that changes only colours: Lobby240p (today's palette, the default), Dark
+  and Light, perhaps "follow the system" (`prefers-color-scheme`). First
+  every colour becomes a CSS variable (about 150 fixed colours in `es.css`
+  and 50 in `player.html` today); each theme is then one set of values.
+  Light needs care: the system logos are white (drawn for dark
+  backgrounds) and need a CSS filter there, and the status colours (the
+  yellow warning) need their own values per theme. The splash picture and
+  the game's black stay in every theme. A separate font choice (pixel or
+  clean) may follow if the v1 type work leaves a need.
 
 ---
 

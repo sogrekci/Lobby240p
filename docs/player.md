@@ -35,7 +35,7 @@ validated again:
 | `keep` | manual save states kept (`saves.keepStates`) |
 | `state` | start from this save state (CONTINUE, the SAVES list) |
 | `demo` | `1`: a game of the demo library; no EmulatorJS (below) |
-| `stick` | `dpad`: the system has no analog stick, so the sticks press the D-pad too |
+| `stick` | `dpad`: the system has no analog stick (or, the PlayStation, starts with the digital pad), so the sticks press the D-pad too |
 | `threads` | `1` / `0`: `EJS_threads` (`emulatorjs.threads` ON / OFF; absent for AUTO); PSP gets threads either way |
 | `perf` | `1`: the performance readout (`player.showPerformance`) |
 | `autosave` | `1`: popup only, the popup's EXIT saves the autosave slot first (`player.autosaveOnExit`) |
@@ -108,7 +108,8 @@ Other things `player.js` sets up:
   game starts (after EmulatorJS has loaded the game's saved settings) the
   adapter gives each of players 2-4 without a pad mapping a copy of player
   1's default pad buttons (`sharePadControls`): the keyboard stays player
-  1's, and a mapping set in EmulatorJS's controls menu is kept. Verified
+  1's, and a mapping set in EmulatorJS's controls menu is kept. The menu,
+  drawn before the copy, is redrawn so it shows it. Verified
   with a simulated pad on player 2 in Mario Bros.: its buttons reached the
   core as player 2's; then by the maintainer with two real pads in Chrome
   and Safari: both play, a pad connected during the game joins, and a pad
@@ -131,8 +132,10 @@ Other things `player.js` sets up:
   (NES, SNES …) ignore. On a system without an analog stick the launcher
   sends `stick=dpad` and the adapter makes both sticks press the D-pad as
   well (`stickAsDpad`, Phase 7.5d), so an arcade stick moves in its DP, LS
-  and RS positions; N64, PlayStation, PSP, Saturn and 3DS keep their
-  sticks analog (`ANALOG_STICK_SYSTEMS` in `launcher.js`).
+  and RS positions; N64, PSP, Saturn and 3DS keep their sticks analog
+  (`ANALOG_STICK_SYSTEMS` in `launcher.js`). The PlayStation's sticks press
+  the D-pad too (2026-12-05): its core starts with the digital pad, where
+  the sticks do nothing (Tekken 3 moved only with the D-pad).
 - Events for the host: `started` (from `EJS_onGameStart`), `press-start`,
   `press-start-skipped`, `audio-unlocked`, through a direct same-origin call
   (`parent.LobbyPlayerHost.onPlayerEvent`).

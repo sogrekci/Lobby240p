@@ -151,8 +151,11 @@ test('players 2-4 get player 1\'s pad buttons, not its keys; a mapping of their 
       3: { 0: { value: 90 } },
     },
   };
+  let redrawn = 0;
+  emulator.checkGamepadInputs = () => { redrawn++; };
   const adapter = EmulatorAdapter.create(() => emulator);
   assert.equal(adapter.sharePadControls(), 2, 'players 2 and 4');
+  assert.equal(redrawn, 1, 'the controls menu shows the copy');
   const copy = { 0: { value2: 'BUTTON_2' }, 4: { value2: 'DPAD_UP' } };
   assert.deepEqual(JSON.parse(JSON.stringify(emulator.controls[1])), copy, 'the pad buttons only: the keyboard stays player 1\'s');
   assert.deepEqual(JSON.parse(JSON.stringify(emulator.controls[3])), copy, 'a player with keys only has no pad mapping');
@@ -163,6 +166,7 @@ test('players 2-4 get player 1\'s pad buttons, not its keys; a mapping of their 
   }
   emulator.controls[1] = copy;
   assert.equal(adapter.sharePadControls(), 0, 'once is enough');
+  assert.equal(redrawn, 1, 'nothing to redraw');
   assert.equal(EmulatorAdapter.create(() => ({})).sharePadControls(), 0);
   assert.equal(EmulatorAdapter.create(() => ({ controls: {}, defaultControllers: {} })).sharePadControls(), 0);
 });

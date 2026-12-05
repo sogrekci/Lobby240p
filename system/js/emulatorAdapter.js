@@ -215,7 +215,8 @@
     // player 1's. A player with a pad mapping of its own (set in EmulatorJS's
     // menu) keeps it. The defaults get the copy too, so the menu's Reset
     // keeps it. Run when the game starts: EmulatorJS has loaded the game's
-    // saved settings by then. Returns how many players got the copy.
+    // saved settings by then, and drawn its controls menu, which is redrawn
+    // so it shows the copy. Returns how many players got the copy.
     function sharePadControls() {
       try {
         const ejs = emulator();
@@ -237,6 +238,7 @@
           ejs.controls[player] = padOnly();
           shared++;
         }
+        if (shared && isFunction(ejs.checkGamepadInputs)) ejs.checkGamepadInputs();
         return shared;
       } catch (error) {
         return 0;

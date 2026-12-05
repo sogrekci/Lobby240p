@@ -5,7 +5,10 @@
 // EmulatorJS systems whose pads have an analog stick: there the sticks stay
 // analog; on every other system they press the D-pad too (player.js).
 // PlayStation counts (the DualShock), though the first pad had none.
-const ANALOG_STICK_SYSTEMS = new Set(['n64', 'psx', 'psp', 'segaSaturn', '3ds']);
+// Systems whose sticks stay analog alone. Not the PlayStation: its core
+// starts with the digital pad, where the sticks do nothing, so they press
+// the D-pad there too (Tekken 3, the maintainer's round, 2026-12-05).
+const ANALOG_STICK_SYSTEMS = new Set(['n64', 'psp', 'segaSaturn', '3ds']);
 
 function clearPlayerPoll() {
   if (state.playerPollId !== null) clearInterval(state.playerPollId);

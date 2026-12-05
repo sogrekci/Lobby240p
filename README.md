@@ -549,8 +549,8 @@ Lobby240p uses the browser Gamepad API and the lowest-index connected pad with
   Browsers do not let a gamepad switch to fullscreen; press Enter, click,
   or use the browser's fullscreen (F11, or Ctrl+Cmd+F on macOS).
 - In a game, the pad works whether the game was started with it or not; on
-  systems without an analog stick (NES, SNES, Mega Drive …) both sticks
-  steer like the D-pad, so an arcade stick works in its DP, LS and RS
+  systems without an analog stick (NES, SNES, Mega Drive …) and on the
+  PlayStation both sticks steer like the D-pad, so an arcade stick works in its DP, LS and RS
   positions. Pressing **Select + Start** together opens the pause menu (if
   a quick press does not open it, hold both a moment; see Browser notes), which the D-pad or either
   stick walks.

@@ -132,6 +132,11 @@
 
 ### Fixed
 
+- A second, third or fourth gamepad now plays: EmulatorJS gave it a player
+  but no buttons. Players 2-4 get player 1's pad buttons (the keyboard
+  stays player 1's), and EmulatorJS's controls menu shows them.
+- On the PlayStation both sticks steer like the D-pad: its core starts with
+  the digital pad, where the sticks did nothing.
 - A white frame no longer appears around the game list when it has the
   focus (with a gamepad, or back from a game); the selected row shows it.
 - A long grid (e.g. SNES with artwork) could go blank while moving down it,

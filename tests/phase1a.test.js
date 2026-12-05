@@ -2879,15 +2879,19 @@ test('during a game the host reads the pad as the player page sees it', async ()
   harness.api.closeInlinePlayer();
 });
 
-test('a system without an analog stick asks the player to let the sticks press the D-pad', async () => {
+test('a system without an analog stick, and the PlayStation, ask the player to let the sticks press the D-pad', async () => {
   const nes = await inlinePlayerHarness();
   nes.elements.get('es-play-btn').click();
   assert.equal(new URLSearchParams(playerIframe(nes).src.split('?')[1]).get('stick'), 'dpad');
   nes.api.closeInlinePlayer();
   const psx = await inlinePlayerHarness({ infoFor: (id) => ({ label: id, core: 'psx', bios: null }) });
   psx.elements.get('es-play-btn').click();
-  assert.equal(new URLSearchParams(playerIframe(psx).src.split('?')[1]).get('stick'), null, 'the PlayStation keeps its analog sticks');
+  assert.equal(new URLSearchParams(playerIframe(psx).src.split('?')[1]).get('stick'), 'dpad', 'its core starts with the digital pad');
   psx.api.closeInlinePlayer();
+  const psp = await inlinePlayerHarness({ infoFor: (id) => ({ label: id, core: 'psp', bios: null }) });
+  psp.elements.get('es-play-btn').click();
+  assert.equal(new URLSearchParams(playerIframe(psp).src.split('?')[1]).get('stick'), null, 'the PSP keeps its analog stick');
+  psp.api.closeInlinePlayer();
 });
 
 test('play time is added only after the game started and ran long enough', async () => {

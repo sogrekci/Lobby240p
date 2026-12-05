@@ -325,9 +325,12 @@ been tried with more than one pad. Not a new feature: a test round, and
 fixes for what fails. To try, in Chrome and Safari, in the page and in the
 popup:
 
-- [ ] Which pad becomes which player: pads connected before the launcher
+- [x] Which pad becomes which player: pads connected before the launcher
   opens, before the game starts, during the game; a pad that disconnects
-  and comes back (does it keep its player?).
+  and comes back (does it keep its player?). Done 2026-12-05 in Chrome and
+  Safari with Mario Bros. (NES), after the player 2 fix: two pads connected
+  before the game play together, a pad connected during the game joins,
+  and a pad that disconnects and comes back gets its player again.
 - [ ] A two-player game per system type (arcade, a 16-bit console, PSX) with
   two pads, and with one pad plus the keyboard.
 - [ ] Player 2 cannot drive the launcher (maintainer, 2026-12-05: player 1

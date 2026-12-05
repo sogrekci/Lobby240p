@@ -110,7 +110,9 @@ Other things `player.js` sets up:
   1's default pad buttons (`sharePadControls`): the keyboard stays player
   1's, and a mapping set in EmulatorJS's controls menu is kept. Verified
   with a simulated pad on player 2 in Mario Bros.: its buttons reached the
-  core as player 2's.
+  core as player 2's; then by the maintainer with two real pads in Chrome
+  and Safari: both play, a pad connected during the game joins, and a pad
+  that comes back gets its player again.
 - **Playlists (Phase 7.6a):** EmulatorJS downloads only the game's own
   file, so an `.m3u` reached the core without its discs and no PSX game
   of the maintainer's started. For an `.m3u` the player first reads the

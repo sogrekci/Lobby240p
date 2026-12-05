@@ -231,7 +231,33 @@ Forgotten. Details:
        the docs). LIBRARY HEALTH (H) is new in the strip; LIST, STATISTICS
        and LIBRARY HEALTH have no gamepad key and show for the keyboard only.
      - Details: [decisions.md](decisions.md#the-help-bar-in-pages-2026-12-05).
-2. **Faster moves in large grids.**
+2. **Faster moves in large grids (and lists): hold to jump.** From the
+   second test round (2026-10-30: "with many games the grid is not fast
+   enough; holding ↓ could scroll much faster; jumping letter by letter
+   could be considered"). Today a held ↓ moves one row every 0.115 s after
+   0.36 s (gamepad), about 8.7 rows a second: ALL GAMES (21,489 games,
+   7,163 rows of 3) takes some 14 minutes to its end. A grid has no paging
+   (L1/R1 change the system; the triggers are CONTINUE and SEARCH), and the
+   gamepad's letter jump takes R2, JUMP and a letter. Plan (maintainer,
+   2026-12-05):
+   - **Hold ↑ / ↓:** the first 1.2 s move a row (a game in a list) as today;
+     after that each step jumps to the next group, 4 jumps a second, until
+     the key is released. ↑ goes to the start of the current group, then
+     of the previous one. A list and a grid, the keyboard and the gamepad
+     (D-pad and sticks) alike; the mouse keeps its wheel and scrollbar.
+   - **Groups follow the sort:** NAME and LIST ORDER the first letter
+     (digits and others as `#`); YEAR the year; RATING, LAST PLAYED, PLAY
+     COUNT, PLAY TIME, and LIST ORDER on the history cards (Last Played,
+     Most Played, Forgotten), 1 % of the list. A jump moves at least one
+     screen of games, so a list in no particular order (a gamelist sorted
+     badly) does not slow it down. About 7 s to the end of ALL GAMES.
+   - **A large label** in the middle of the list while jumping: the letter,
+     the year or the percentage, in the pixel font at 64 px, somewhat faint
+     (maintainer); it goes 0.6 s after the last jump.
+   - **The help bar** hint reads "GAME · HOLD A-Z"; **Home / End** (keyboard)
+     select the first / last game.
+   - The preview waits for the selection to rest as today, so jumping does
+     not start videos and sounds.
 3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes
    which player; then the clone Pro Controller fix and the same-computer

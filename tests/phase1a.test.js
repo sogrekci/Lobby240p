@@ -4710,6 +4710,30 @@ test('a long grid\'s spacers span its columns, so a tile measured beside one kee
   assert.match(css, /\.es-sidebar-list\.is-grid \.es-list-spacer\s*\{[^}]*grid-column:\s*1 \/ -1/);
 });
 
+test('grid tile texts use the pixel font at 8 px, the size it is drawn sharp at', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  for (const selector of ['es-game-tile-name', 'es-game-tile-tag']) {
+    assert.match(css, new RegExp(`\\.${selector}\\{ font-size: 8px;`), selector);
+  }
+  assert.match(css, /\.es-game-tile-placeholder\{[^}]*font-size: 8px;/);
+});
+
+test('PLAY names the pixel font (a button does not inherit the page font)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-play-btn\{[^}]*font-family: 'Press Start 2P', var\(--body-font\); font-weight: 400;/);
+  assert.match(css, /\.es-play-btn\{ padding: 12px 4px; font-size: 16px;/);
+});
+
+test('every accent gradient is mostly the darker red, turning to the accent over the last 30 %', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  const player = fs.readFileSync(path.join(__dirname, '..', 'system', 'player.html'), 'utf8');
+  assert.match(css, /--accent-gradient: linear-gradient\(90deg, var\(--card-red\) 0%, var\(--card-red\) 70%, var\(--accent-glow\) 100%\);/);
+  assert.equal(css.match(/linear-gradient\(90deg/g).length, 1, 'the variable is the only 90deg gradient in es.css');
+  assert.equal(css.match(/background: var\(--accent-gradient\)/g).length, 4);
+  assert.match(player, /linear-gradient\(90deg, #c0266f 0%, #c0266f 70%, #e879f9 100%\)/);
+  assert.doesNotMatch(player, /linear-gradient\(90deg, #c0266f, #e879f9\)/);
+});
+
 // ---------- the demo library (Phase 7.4b) ----------
 
 // /api/systems lists `own` and, while the demo is installed, a demo nes; the

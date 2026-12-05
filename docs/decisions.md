@@ -1718,3 +1718,32 @@ Planned with the maintainer after the Phase 8 discussion; the plans are in
 - **Local scraping** captures screenshots and videos from the user's own
   games (no web search, no licence questions); metadata comes from
   libretro-database; descriptions are left open.
+
+## Type and gradients (2026-12-05)
+
+The first item before v1.0.0. A design review found Press Start 2P used at
+sizes it is not drawn for (sharp only at 8, 16 and 24 px), pixel and plain
+type in the same panel, and strong gradients and glows. The maintainer
+compared variants in a local mockup (`system/mockups/`) on the real
+launcher.
+
+- **Declined:** the pixel font everywhere at sharp sizes (small text drops
+  to 8 px, long names are still cut), the pixel font only for headings with
+  a clean typeface for the rest, and flat colours without gradients. The
+  interface keeps its look.
+- **Grid tiles:** the game name, the system tag and the no-picture
+  placeholder in the pixel font at 8 px, where it is sharp; this is the one
+  place the sharp variant read better. The list view is unchanged.
+- **PLAY in the pixel font,** 16 px, like CONTINUE beside it. A button does
+  not inherit the page font, so PLAY had been in the system font by
+  accident.
+- **The accent gradient keeps its two colours but mostly the darker one:**
+  `--card-red` (#c0266f) alone over the first 70 %, then into the accent
+  (#e879f9); on average 85 % red instead of the even 50/50 blend. It is the
+  `--accent-gradient` variable in `es.css` (PLAY, the fullscreen prompt,
+  the active search key, the selected player-dialog button) and the same
+  stops in `player.html`'s in-game menu. A variant weighted towards the
+  lighter colour was tried first and declined: the maintainer wanted the
+  colour not to get lighter.
+- **Glows stay as they are;** a smaller, fainter set was tried and not
+  chosen.

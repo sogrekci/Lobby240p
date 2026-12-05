@@ -21,6 +21,9 @@
   --panel-bg: rgba(25, 10, 45, 0.85);
   --panel-bg-soft: rgba(18, 7, 35, 0.75);
   --accent-glow: #e879f9;
+  /* The accent gradient: mostly the darker red, turning to the accent over
+     the last 30 % (chosen 2026-12-05 over an even red-to-accent blend). */
+  --accent-gradient: linear-gradient(90deg, var(--card-red) 0%, var(--card-red) 70%, var(--accent-glow) 100%);
 }
 
 .es-body{
@@ -57,7 +60,7 @@
 .fs-btn{
   width: 100%; border: none; cursor: pointer; border-radius: 8px;
   font-family: 'Press Start 2P', var(--body-font); text-transform: uppercase;
-  color: white; background: linear-gradient(90deg, var(--card-red), var(--accent-glow));
+  color: white; background: var(--accent-gradient);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .fs-btn:hover{ transform: translateY(-3px); box-shadow: 0 10px 30px rgba(232, 121, 249, 0.5); }
@@ -219,9 +222,12 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-game-tile-art{ object-fit: contain; }
 .es-game-tile-placeholder{
   display: flex; align-items: center; justify-content: center; padding: 8px; text-align: center;
-  font-size: 9px; white-space: normal; overflow: hidden;
+  font-size: 8px; white-space: normal; overflow: hidden;
 }
-.es-game-tile-name{ font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Grid tiles: the pixel font at 8 px, the size it is drawn for, so tile
+   names stay sharp. */
+.es-game-tile{ -webkit-font-smoothing: antialiased; }
+.es-game-tile-name{ font-size: 8px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .es-game-tile-tag{ font-size: 8px; letter-spacing: 0.5px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes es-tile-in{ from{ opacity: 0; transform: scale(0.97); } to{ opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce){ .es-game-tile{ animation: none; } }
@@ -412,7 +418,7 @@ span.es-screen-level{ cursor: default; }
   font-family: 'Press Start 2P', var(--body-font); font-size: 11px; color: var(--card-ink); background: rgba(255, 255, 255, 0.04);
 }
 .es-search-key:hover{ background: rgba(232, 121, 249, 0.16); }
-.es-search-key.active{ color: #fff; border-color: var(--accent-glow); background: linear-gradient(90deg, var(--card-red), var(--accent-glow)); }
+.es-search-key.active{ color: #fff; border-color: var(--accent-glow); background: var(--accent-gradient); }
 .es-save-picker-title{ font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .es-save-picker-count{ margin-left: auto; white-space: nowrap; }
 .es-save-picker-keys{ padding: 0 18px 14px; }
@@ -546,8 +552,10 @@ span.es-screen-level{ cursor: default; }
 .es-game-actions{ flex-shrink: 0; display: flex; gap: 8px; }
 .es-play-btn{
   flex: 1 1 auto; min-width: 0; text-align: center;
-  font-weight: 700; letter-spacing: 1.5px;
-  background: linear-gradient(90deg, #c0266f, #e879f9); color: white; border: none;
+  /* A button does not inherit the page font: name the pixel font. */
+  font-family: 'Press Start 2P', var(--body-font); font-weight: 400; letter-spacing: 1px; line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  background: var(--accent-gradient); color: white; border: none;
   padding: 16px; font-size: 13px; cursor: pointer; border-radius: 6px;
   transition: all 0.3s;
 }
@@ -565,7 +573,7 @@ span.es-screen-level{ cursor: default; }
 /* PLAY alone, or PLAY and CONTINUE ▼ side by side: together they are as wide
    as the picture column. */
 .es-game-actions > .es-play-btn, .es-continue{ flex: 1 1 0; min-width: 0; }
-.es-play-btn{ padding: 12px 4px; font-size: 11px; white-space: nowrap; }
+.es-play-btn{ padding: 12px 4px; font-size: 16px; white-space: nowrap; }
 .es-continue{ position: relative; display: flex; }
 /* Holding Space / L2 on CONTINUE opens the save picker: a line fills. */
 .es-continue-hold{ position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: #ffd166; pointer-events: none; }
@@ -680,7 +688,7 @@ span.es-screen-level{ cursor: default; }
 }
 .es-player-dialog-button[hidden]{ display: none; }
 .es-player-dialog-button.selected, .es-player-dialog-button:focus-visible{
-  border-color: #fff; background: linear-gradient(90deg, var(--card-red), var(--accent-glow)); outline: none;
+  border-color: #fff; background: var(--accent-gradient); outline: none;
 }
 .es-player-dialog-help{
   min-height: 3.2em; margin: 6px 0 0; font-family: var(--body-font); font-size: 13px; line-height: 1.5;

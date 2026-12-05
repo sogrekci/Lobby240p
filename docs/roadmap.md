@@ -196,16 +196,12 @@ Forgotten. Details:
 
 **Next, in this order (maintainer, 2026-12-05):**
 
-1. **Type and gradients (a mockup first).** From a design review on
-   2026-12-05: Press Start 2P is drawn on an 8-pixel grid and is sharp only
-   at 8, 16 and 24 px, but the interface uses it at 7, 9, 10, 11 and 13 px
-   (blurred, uneven letters; long uppercase labels cut short: "SUPER
-   NINT…"); pixel and plain type mix in the same panel; magenta-to-violet
-   gradients, glows and blurs stack up into a template look. The direction
-   to try: the pixel font only for headings and game names at sharp sizes,
-   a clean typeface for descriptions, settings and the help bar, flat
-   colours with one accent, a selection that stands out. The maintainer
-   chooses from a local mockup (`system/mockups/`) before any change.
+1. **Type and gradients — done (2026-12-05, branch `type-and-gradients`).**
+   Chosen by the maintainer from a local mockup: grid tile texts in the
+   pixel font at a sharp 8 px, PLAY in the pixel font, the accent gradient
+   mostly the darker red. Everything else (the list, the other screens, the
+   glows) stays as it was. Details:
+   [decisions.md](decisions.md#type-and-gradients-2026-12-05).
 2. **Faster moves in large grids.**
 3. **A gamepad session:** one local test page (not in the repository) that
    logs the clone Pro Controller's buttons and axes and which pad becomes
@@ -580,7 +576,8 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   backgrounds) and need a CSS filter there, and the status colours (the
   yellow warning) need their own values per theme. The splash picture and
   the game's black stay in every theme. A separate font choice (pixel or
-  clean) may follow if the v1 type work leaves a need.
+  clean) may follow if the need returns (the v1 type work kept the pixel
+  font almost everywhere).
 
 ---
 

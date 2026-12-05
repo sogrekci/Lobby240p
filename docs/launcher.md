@@ -474,6 +474,12 @@ CRTFilterWebGL (MIT, `system/js/vendor/`) over the preview video:
   layers.
 - The pixel font is Press Start 2P (`system/fonts/`), with `--body-font`
   as fallback.
+  It is drawn on an 8-pixel grid and is sharp at 8, 16 and 24 px; grid
+  tiles use 8 px. Buttons do not inherit the page font, so a button in the
+  pixel font names it (PLAY, CONTINUE).
+- The accent gradient is `--accent-gradient` in `es.css`: the darker red
+  over 70 %, then into the accent. `player.html` repeats its stops for the
+  in-game menu.
 - Elements are hidden with the `hidden` attribute. A class rule that sets
   `display` beats the browser's own `[hidden]` rule, so each such element
   also gets an explicit `…[hidden] { display: none; }` rule (see

@@ -282,21 +282,26 @@ n/a.
 
 1. A directory junction under `games/roms/` is not scanned or served.
    Lobby240p only reads real folders inside the project, so a junction
-   (a folder that points elsewhere) must be skipped. In a Command Prompt
-   (`cmd`, not PowerShell; no administrator needed for a junction):
+   (a folder that points elsewhere) must be skipped, both inside a system
+   folder and as a system folder. In a Command Prompt (`cmd`, not
+   PowerShell; a junction needs no administrator), with `<project>` the
+   project folder and two copies of a game outside it:
 
    ```bat
-   mkdir C:\junction-test\nes
-   copy "<project>\games\roms\nes\<a game>.nes" C:\junction-test\nes\
-   mklink /J "<project>\games\roms\nes-link" C:\junction-test\nes
+   mkdir C:\junction-test\inside C:\junction-test\n64
+   copy "<project>\games\roms\nes\<a game>.nes" C:\junction-test\inside\test.nes
+   copy "<an N64 game>.z64" C:\junction-test\n64\
+   mklink /J "<project>\games\roms\nes\linked" C:\junction-test\inside
+   mklink /J "<project>\games\roms\n64" C:\junction-test\n64
    ```
 
-   Start Lobby240p: no system or games appear from `nes-link` (LIBRARY
-   HEALTH does not list it as a system with games), and
-   `http://127.0.0.1:8080/games/roms/nes-link/<a game>.nes` answers 404,
-   not the file. Then remove the link with `rmdir
-   "<project>\games\roms\nes-link"` (this removes only the link, not
-   `C:\junction-test`).
+   (Any system without a folder of its own does instead of `n64`.) Start
+   Lobby240p: the NES list has no `test` game, no N64 system appears, and
+   `http://127.0.0.1:8080/games/roms/nes/linked/test.nes` answers 404.
+   Then stop Lobby240p and remove the two links with `rmdir
+   "<project>\games\roms\nes\linked"` and `rmdir
+   "<project>\games\roms\n64"` (`rmdir` without `/s` removes only the
+   link, never `C:\junction-test`).
 2. The project folder can be renamed and still starts: stop Lobby240p,
    rename the folder (for example `Lobby240p` → `Lobby 240p test`), start
    `start.bat` again: the launcher, settings, Favorites and saves are all

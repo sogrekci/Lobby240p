@@ -605,8 +605,14 @@ EmulatorJS menus use Lobby240p's interface language (English).
 
 ### Installing a runtime
 
-In **SETTINGS**, the install rows download the selected EmulatorJS version
-into `runtime/emulatorjs/<version>/`:
+**SETTINGS → EMULATORJS** starts with **OFFLINE AND VERIFIED**: how many of
+your systems start from this computer, from files Lobby240p verified (for
+example 10 OF 14 SYSTEMS, with a bar). The others load EmulatorJS from the
+internet, unverified, and need a connection. Enter on the row downloads and
+verifies what is missing, the same as the install rows below.
+
+The install rows download the selected EmulatorJS version into
+`runtime/emulatorjs/<version>/`:
 
 - **INSTALL MY SYSTEMS** — the shared files plus the core each of your systems
   and games uses (the cores you chose included, all their variants),

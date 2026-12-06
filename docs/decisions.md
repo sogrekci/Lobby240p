@@ -1902,3 +1902,23 @@ proposed).
 - **The GitHub API without a token:** 60 requests an hour per address is
   plenty for a button; a failure (no network, rate limit) is shown and the
   last answer kept. The User-Agent is the generic `Lobby240p`.
+
+## A more visible offline install (2026-12-06)
+
+Item 4c of the release gate's EmulatorJS work. Only an installed runtime
+is verified file by file (SHA-256); CDN play is not, and until now nothing
+in AUTO said which one a game used. A mockup
+(`system/mockups/offline.html`, local) showed three ways: (a) a source
+badge on every game, (b) a summary row in SETTINGS, (c) a one-time
+question after a game from the CDN.
+
+- **Only (b)** (maintainer): **OFFLINE AND VERIFIED** · *n* OF *m*
+  SYSTEMS, the first row of SETTINGS → EMULATORJS, with a bar; ENTER
+  installs what is missing.
+- **No badge:** badges stay for errors and warnings (BIOS MISSING, CORE
+  NOT INSTALLED); one on every game would wear that signal down. A
+  setting to hide it was considered and dropped for the same reason.
+- **No question:** it would interrupt; the row is where the user looks for
+  installs anyway.
+- **One count:** the row and LIBRARY HEALTH share `offlineReadiness()`, so
+  they never disagree.

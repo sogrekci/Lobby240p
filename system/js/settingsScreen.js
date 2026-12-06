@@ -36,7 +36,8 @@ const LIBRARY_DATA_ROWS = Object.freeze([
   },
 ]);
 
-// Sections in order. Setting rows come from the schema by category; actions
+// Sections in order. Setting rows come from the schema by category, after
+// the `lead` rows (EMULATORJS's OFFLINE AND VERIFIED); actions
 // are added per section and level.
 const SETTINGS_SECTIONS = Object.freeze([
   { id: 'previews', label: 'PREVIEWS' },
@@ -46,6 +47,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   {
     id: 'emulatorjs',
     label: 'EMULATORJS',
+    lead: (level) => offlineSummaryRows(level),
     actions: (level, context) => [
       ...runtimeInstallRows(level, context),
       ...(level === 'global' && state.runtime.loaded ? [releaseCheckRow()] : []),
@@ -69,7 +71,7 @@ function settingsSectionRows(section, level, context) {
   const rows = LobbySettingsSchema.DEFINITIONS
     .filter((definition) => definition.category === section.id && definition.levels.includes(level))
     .map((definition) => ({ type: 'setting', definition }));
-  return [...rows, ...(section.actions?.(level, context) || [])];
+  return [...(section.lead?.(level, context) || []), ...rows, ...(section.actions?.(level, context) || [])];
 }
 
 function visibleSettingsSections(level, context) {

@@ -137,7 +137,19 @@ from 4.2.2.
 
 ## Installing a runtime
 
-SETTINGS rows (for the selected version):
+The first global row of SETTINGS → EMULATORJS is **OFFLINE AND VERIFIED**
+(`offlineSummaryRows`, Phase 4c): *n* OF *m* SYSTEMS with a bar, counted
+by `offlineReadiness()` exactly as LIBRARY HEALTH counts OFFLINE READY
+(each system with the version and core it runs; demo systems and systems
+without a core left out). Its help says how many start from verified files
+and how many load from the CDN unverified, the size still to download,
+and how many systems no install can fix (no core in their version). ENTER
+runs the first global install row that is not done (INSTALL MY SYSTEMS,
+then INSTALL <version> FOR MY GAMES; a MANUAL row explains itself), or
+says that everything is ready or what LIBRARY HEALTH shows. The row is
+hidden while an install runs and when there is no system to count.
+
+The other SETTINGS rows (for the selected version):
 
 - global: **INSTALL MY SYSTEMS** (the cores the library runs with the
   global version: each system's, the chosen cores included, and each game's

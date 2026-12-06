@@ -368,6 +368,7 @@ Forgotten. Details:
        no install can fix (no core in their version), it says so;
      - hidden while an install runs (the INSTALLING row shows the
        progress) and with no systems to count.
+     Done 2026-12-06.
    - Network requests while building them (maintainer's approval): GitHub's
      release list and 4.3.0-pre's files from the CDN.
 5. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on
@@ -597,8 +598,9 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   relies on and list what is missing. Done 2026-12-06:
   `tools/check-emulatorjs.js` (see [maintenance.md](maintenance.md); the
   checklist for adopting a version is in [emulatorjs.md](emulatorjs.md)).
-- [ ] Make the offline install (INSTALL MY SYSTEMS) more visible: only it
-  is SHA-256 verified, CDN mode is not.
+- [x] Make the offline install (INSTALL MY SYSTEMS) more visible: only it
+  is SHA-256 verified, CDN mode is not. Done 2026-12-06: the OFFLINE AND
+  VERIFIED row (see [emulatorjs.md](emulatorjs.md#installing-a-runtime)).
 
 **Tests and release:**
 

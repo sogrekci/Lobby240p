@@ -292,6 +292,8 @@ function runtimeInstallRows(level, context) {
     return {
       type: 'action',
       label,
+      version: target,
+      systems,
       value: upToDate ? 'INSTALLED' : formatMegabytes(bytes),
       help: upToDate ? `Everything this needs from EmulatorJS ${target} is installed and verified.` : help,
       run: upToDate
@@ -339,6 +341,72 @@ function versionHint(version) {
   if (installed) parts.push(`${formatMegabytes(installed.bytes)} on disk, ${installed.cores.length} cores`);
   else if (!state.runtime.downloadable.some((entry) => entry.version === version)) parts.push('manual install only');
   return parts.join(' · ');
+}
+
+// ---------- OFFLINE AND VERIFIED (SETTINGS → EMULATORJS, Phase 4c) ----------
+
+// Which of the library's systems start from an installed, verified runtime
+// (the version and core each runs), as LIBRARY HEALTH counts OFFLINE READY.
+// status: ready, missing (an install would fix it), no-core or
+// no-chosen-core (the version has no such core: no install fixes it).
+function offlineReadiness() {
+  const systems = [];
+  for (const system of librarySystems()) {
+    const info = getSystemInfo(system.id);
+    if (!info.core || isDemoSystem(system.id)) continue;
+    const launch = launchCoreFor(system.id);
+    const { core } = launch;
+    const installed = installedRuntime(launch.version);
+    let status = 'missing';
+    if (core === null) status = launch.chosen ? 'no-chosen-core' : 'no-core';
+    else if (installed?.sharedComplete && (core === undefined || installed.cores.includes(core))) status = 'ready';
+    systems.push({ id: system.id, info, launch, status });
+  }
+  const ready = systems.filter((entry) => entry.status === 'ready').length;
+  return { ready, counted: systems.length, systems };
+}
+
+// The first row of SETTINGS → EMULATORJS at the global level: how much of
+// the library plays offline from verified files; ENTER installs the rest.
+function offlineSummaryRows(level) {
+  if (level !== 'global' || !state.runtime.loaded || runtimeJobActive()) return [];
+  const { ready, counted, systems } = offlineReadiness();
+  if (counted === 0) return [];
+  const noun = counted === 1 ? 'SYSTEM' : 'SYSTEMS';
+  const installRows = runtimeInstallRows('global', null);
+  const pending = installRows.filter((row) => row.label !== 'INSTALL ALL CORES' && row.value !== 'INSTALLED');
+  const downloadable = pending.filter((row) => row.value !== 'MANUAL');
+  const online = systems.filter((entry) => entry.status === 'missing').length;
+  const unfixable = counted - ready - online;
+
+  const bytes = downloadable.reduce((sum, row) => sum + (remainingInstallBytes(row.version, row.systems) || 0), 0);
+  let help;
+  if (ready === counted) {
+    help = `${counted === 1 ? 'Your library\'s system starts' : `All ${counted} systems of your library start`} from this computer, from EmulatorJS files Lobby240p verified one by one (SHA-256). No internet connection is needed.`;
+    // Games with a core or version of their own may still miss theirs.
+    if (downloadable.length) help += ` Games with a core or version of their own still need ${formatMegabytes(bytes)}: ENTER downloads and verifies it.`;
+  } else {
+    help = `${ready} of ${counted} ${noun.toLowerCase()} ${ready === 1 || counted === 1 ? 'starts' : 'start'} from this computer, from EmulatorJS files Lobby240p verified one by one (SHA-256).`;
+    if (online) help += ` ${online} ${online === 1 ? 'loads' : 'load'} EmulatorJS from the internet (the CDN), which Lobby240p cannot verify, and ${online === 1 ? 'needs' : 'need'} a connection.`;
+    if (pending.length) {
+      help += downloadable.length
+        ? ` ENTER downloads and verifies what is missing (${formatMegabytes(bytes)}), like the install rows below.`
+        : ' ENTER explains how to install it by hand.';
+    }
+    if (unfixable) help += ` ${unfixable} ${unfixable === 1 ? 'system has' : 'systems have'} no core in ${unfixable === 1 ? 'its' : 'their'} EmulatorJS version: see LIBRARY HEALTH.`;
+  }
+  return [{
+    type: 'action',
+    label: 'OFFLINE AND VERIFIED',
+    value: `${ready} OF ${counted} ${noun}`,
+    progress: ready / counted,
+    help,
+    run: () => {
+      if (pending.length) return pending[0].run();
+      if (ready === counted) return showStatus('EVERY SYSTEM OF YOUR LIBRARY PLAYS OFFLINE FROM VERIFIED FILES.', { scope: 'settings', transient: true });
+      return showStatus(`${unfixable} ${unfixable === 1 ? 'SYSTEM HAS' : 'SYSTEMS HAVE'} NO CORE IN ${unfixable === 1 ? 'ITS' : 'THEIR'} EMULATORJS VERSION — SEE LIBRARY HEALTH.`, { scope: 'settings' });
+    },
+  }];
 }
 
 // ---------- CHECK FOR NEW VERSIONS (SETTINGS → EMULATORJS) ----------
@@ -475,20 +543,12 @@ function appendRuntimeDiagnostics(root) {
   }
 
   if (state.runtime.loaded) {
-    let ready = 0;
-    let counted = 0;
-    for (const system of librarySystems()) {
-      const info = getSystemInfo(system.id);
-      if (!info.core || isDemoSystem(system.id)) continue;
-      counted++;
-      const launch = launchCoreFor(system.id);
+    const { ready, counted, systems } = offlineReadiness();
+    for (const { info, launch, status } of systems) {
       const systemVersion = launch.version;
-      const { core } = launch;
-      const installed = installedRuntime(systemVersion);
-      if (core === null && launch.chosen) details.push(toned(`${info.label}: NO ${launch.chosen.toUpperCase()} CORE IN EMULATORJS ${systemVersion}`, 'error'));
-      else if (core === null) details.push(toned(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`, 'error'));
-      else if (installed?.sharedComplete && (core === undefined || installed.cores.includes(core))) ready++;
-      else details.push(toned(`${info.label}: ${core || 'CORE'} NOT INSTALLED (EMULATORJS ${systemVersion})`, 'hint'));
+      if (status === 'no-chosen-core') details.push(toned(`${info.label}: NO ${launch.chosen.toUpperCase()} CORE IN EMULATORJS ${systemVersion}`, 'error'));
+      else if (status === 'no-core') details.push(toned(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`, 'error'));
+      else if (status === 'missing') details.push(toned(`${info.label}: ${launch.core || 'CORE'} NOT INSTALLED (EMULATORJS ${systemVersion})`, 'hint'));
     }
     lines.push(toned(`OFFLINE READY: ${ready} OF ${counted} SYSTEMS`, ready === counted ? 'ok' : 'hint'));
   }

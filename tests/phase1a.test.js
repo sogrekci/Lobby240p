@@ -2646,6 +2646,76 @@ test('CHECK FOR NEW VERSIONS is a global row only', async () => {
   assert.ok(!screenRowTexts(harness).some((row) => row.startsWith('CHECK FOR NEW VERSIONS')));
 });
 
+test('OFFLINE AND VERIFIED leads SETTINGS → EMULATORJS and installs what is missing', async () => {
+  const info = runtimeInfo({ installed: [] });
+  info.downloadable = [{ version: '4.2.3', totalBytes: 9e6, sharedBytes: 1048576, coreBytes: { fceumm: 2097152, ppsspp: 4194304 } }];
+  const harness = await runtimeHarness({ info });
+  await openSettings(harness, 'emulatorjs');
+  let rows = screenRowTexts(harness);
+  assert.equal(rows[0], 'OFFLINE AND VERIFIED 0 OF 1 SYSTEM', rows.join(' | '));
+  selectScreenRow(harness, /^OFFLINE AND VERIFIED/);
+  const detail = screenDetailText(harness);
+  assert.match(detail, /0 of 1 system starts from this computer, from EmulatorJS files Lobby240p verified one by one \(SHA-256\)/);
+  assert.match(detail, /1 loads EmulatorJS from the internet \(the CDN\), which Lobby240p cannot verify, and needs a connection/);
+  assert.match(detail, /ENTER downloads and verifies what is missing \(3\.0 MB\)/);
+  const fills = findNodes(harness.elements.get('es-screen'), hasClass('es-screen-progress-fill'));
+  assert.equal(fills.length, 1, 'a bar on the row');
+  assert.equal(fills[0].style.width, '0%');
+
+  // ENTER runs INSTALL MY SYSTEMS; while it runs, the row gives way to it.
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.deepEqual(harness.runtimeServer.posts, [{ version: '4.2.3', scope: 'mine', systems: ['fceumm'] }]);
+  rows = screenRowTexts(harness);
+  assert.ok(!rows.some((row) => row.startsWith('OFFLINE AND VERIFIED')), rows.join(' | '));
+
+  harness.runtimeServer.job = { ...harness.runtimeServer.job, status: 'done', doneFiles: 10, doneBytes: 1000 };
+  harness.runtimeServer.info = runtimeInfo({ installed: [INSTALLED_423_NES] });
+  harness.runtimeServer.info.downloadable = info.downloadable;
+  await harness.api.pollRuntimeInstall();
+  rows = screenRowTexts(harness);
+  assert.equal(rows[0], 'OFFLINE AND VERIFIED 1 OF 1 SYSTEM', rows.join(' | '));
+  selectScreenRow(harness, /^OFFLINE AND VERIFIED/);
+  assert.match(screenDetailText(harness), /Your library's system starts from this computer.*No internet connection is needed\./);
+  pressKey(harness, 'Enter');
+  assert.match(harness.elements.get('es-status-text').textContent, /EVERY SYSTEM OF YOUR LIBRARY PLAYS OFFLINE FROM VERIFIED FILES/);
+  assert.equal(harness.runtimeServer.posts.length, 1);
+
+  // Only at the global level.
+  harness.api.selectSettingsLevel('system');
+  await flushAsync();
+  assert.ok(!screenRowTexts(harness).some((row) => row.startsWith('OFFLINE AND VERIFIED')));
+});
+
+test('OFFLINE AND VERIFIED counts as LIBRARY HEALTH does and names what no install fixes', async () => {
+  const cores = { nes: 'nes', psp: 'psp', dos: 'dos' };
+  const info = runtimeInfo({ installed: [INSTALLED_423_NES], tables: { '4.2.3': RUNTIME_TABLE } });
+  info.downloadable = [{ version: '4.2.3', totalBytes: 9e6, sharedBytes: 1048576, coreBytes: { fceumm: 2097152, ppsspp: 4194304 } }];
+  const harness = createHarness({ runtimeInfo: info, infoFor: (id) => ({ label: id.toUpperCase(), core: cores[id], bios: null }) });
+  await harness.api.loadRuntimeInfo();
+  harness.api.state.systems = Object.keys(cores).map((id) => ({ id, hasGamelist: true, hasGames: true }));
+  harness.api.state.detectedSystems = [];
+  await openSettings(harness, 'emulatorjs');
+  assert.equal(screenRowTexts(harness)[0], 'OFFLINE AND VERIFIED 1 OF 3 SYSTEMS');
+  selectScreenRow(harness, /^OFFLINE AND VERIFIED/);
+  const detail = screenDetailText(harness);
+  assert.match(detail, /1 of 3 systems starts from this computer/);
+  assert.match(detail, /1 loads EmulatorJS from the internet/);
+  assert.match(detail, /ENTER downloads and verifies what is missing \(4\.0 MB\)/);
+  assert.match(detail, /1 system has no core in its EmulatorJS version: see LIBRARY HEALTH\./);
+
+  // With PSP installed too, only DOS is left, and no install fixes it.
+  harness.runtimeServer.info = runtimeInfo({ installed: [{ ...INSTALLED_423_NES, cores: ['fceumm', 'ppsspp'] }], tables: { '4.2.3': RUNTIME_TABLE } });
+  harness.runtimeServer.info.downloadable = info.downloadable;
+  await harness.api.loadRuntimeInfo();
+  harness.api.refreshActiveScreen();
+  assert.equal(screenRowTexts(harness)[0], 'OFFLINE AND VERIFIED 2 OF 3 SYSTEMS');
+  selectScreenRow(harness, /^OFFLINE AND VERIFIED/);
+  pressKey(harness, 'Enter');
+  assert.match(harness.elements.get('es-status-text').textContent, /1 SYSTEM HAS NO CORE IN ITS EMULATORJS VERSION — SEE LIBRARY HEALTH/);
+  assert.deepEqual(harness.runtimeServer.posts, []);
+});
+
 test('LIBRARY HEALTH reports runtimes and which systems are ready for offline play', async () => {
   const cores = { nes: 'nes', psp: 'psp', dos: 'dos' };
   const tables = { '4.2.3': RUNTIME_TABLE };

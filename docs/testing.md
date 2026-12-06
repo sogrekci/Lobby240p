@@ -231,6 +231,11 @@ n/a.
     (UNTESTED in the hint, INSTALL … MANUAL); with the network off it shows
     COULD NOT CHECK… and keeps the last answer; after a restart the row
     shows the last answer without asking.
+21. OFFLINE AND VERIFIED (SETTINGS → EMULATORJS, global, first row): the
+    count matches LIBRARY HEALTH's OFFLINE READY; Enter (keyboard, click,
+    gamepad A) starts the install, the row gives way to INSTALLING and
+    comes back with the new count; with everything installed Enter only
+    says so; at THIS SYSTEM / THIS GAME there is no such row.
 
 ### Fresh install
 

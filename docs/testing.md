@@ -285,19 +285,26 @@ n/a.
    (a folder that points elsewhere) must be skipped, both inside a system
    folder and as a system folder. In a Command Prompt (`cmd`, not
    PowerShell; a junction needs no administrator), with `<project>` the
-   project folder and two copies of a game outside it:
+   project folder and two copies of a game outside it. Paste the commands
+   **one at a time** (pasted together they can run as one `mkdir`), keep
+   the game's extension in the copy's name, and make sure `linked` and
+   `n64` do not exist yet (`mklink` answers "Cannot create a file when
+   that file already exists"):
 
    ```bat
-   mkdir C:\junction-test\inside C:\junction-test\n64
-   copy "<project>\games\roms\nes\<a game>.nes" C:\junction-test\inside\test.nes
+   mkdir C:\junction-test\inside
+   mkdir C:\junction-test\n64
+   copy "<project>\games\roms\nes\<a game>.zip" C:\junction-test\inside\test.zip
    copy "<an N64 game>.z64" C:\junction-test\n64\
    mklink /J "<project>\games\roms\nes\linked" C:\junction-test\inside
    mklink /J "<project>\games\roms\n64" C:\junction-test\n64
    ```
 
+   `dir "<project>\games\roms\nes"` then lists `linked` as `<JUNCTION>`.
+
    (Any system without a folder of its own does instead of `n64`.) Start
    Lobby240p: the NES list has no `test` game, no N64 system appears, and
-   `http://127.0.0.1:8080/games/roms/nes/linked/test.nes` answers 404.
+   `http://127.0.0.1:8080/games/roms/nes/linked/test.zip` answers 404.
    Then stop Lobby240p and remove the two links with `rmdir
    "<project>\games\roms\nes\linked"` and `rmdir
    "<project>\games\roms\n64"` (`rmdir` without `/s` removes only the

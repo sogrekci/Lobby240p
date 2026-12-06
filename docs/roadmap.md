@@ -388,6 +388,14 @@ Forgotten. Details:
      VERIFIED, CHECK FOR NEW VERSIONS) in Chrome and Edge;
    - memory over repeated launches (testing.md, launcher item 11);
    - Firefox: not tested; the README says so.
+   Results (2026-12-06): on Windows 7.6b, everything after 2026-10-21 and
+   the renamed folder passed (the copy ran as `Lobby240p-main`). Found and
+   fixed: PlayStation games of several discs stayed black (Metal Gear
+   Solid, Parasite Eve II: EmulatorJS reinserted disc 1 while the console
+   started) and the system name flashed before its logo. Still open: the
+   junction check (the first two tries made no junction), Metal Gear Solid
+   again after the fix (picture and disc change, Chrome and Safari),
+   memory over repeated launches.
 6. The README rewrite (with a note on the macOS Share button), the known
    limitations, `v1.0.0`.
 

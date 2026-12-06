@@ -49,7 +49,9 @@ define(['megadrive', 'genesis', 'segamd'], 'segaMD', 'segaMd', 'megadrive');
 `systemMap.js` builds `getSystemInfo(id)` on top: the display label (from
 `system/themes/default/systems_data/metadata/<id>.xml`, `<systemName>`),
 the core, the aliases and the BIOS entry loaded from `bios.json`. System
-logos are `systems_data/logo/<id>.svg`; a missing logo falls back to text.
+logos are `systems_data/logo/<id>.svg`; a missing logo falls back to text,
+shown only once the logo is known to be missing (it never flashes before
+a logo that loads).
 
 The server's `/api/systems` lists every folder; the launcher shows those
 with `hasGames` and remembers the others for Library Health. An installed

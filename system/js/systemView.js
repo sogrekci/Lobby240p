@@ -221,12 +221,13 @@ function renderSystem(index, options = {}) {
   state.activeLoadSource = null;
   state.activeEmptyMessage = 'No games found for this system.';
 
-  // Reset to placeholders; overwritten if the logo loads.
+  // The panel stays empty until the logo loads; the name shows only when
+  // there is no logo, so it never flashes before one (2026-12-06).
   el.systemLogo.style.backgroundImage = '';
   el.systemLogo.classList.remove('visible');
   el.systemLogo.setAttribute('aria-label', info.label);
   el.systemLogoFallback.textContent = info.label;
-  el.systemLogoFallback.classList.remove('hidden');
+  el.systemLogoFallback.classList.add('hidden');
 
   el.sidebarTitle.textContent = 'LOADING';
   el.sidebarList.setAttribute('role', 'listbox');
@@ -432,7 +433,7 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
 el.searchInput.addEventListener('input', (e) => applySearch(e.target.value));
 
 // Uses themes/default/systems_data/logo/<systemId>.svg when present;
-// otherwise (404) the system name stays as plain text.
+// otherwise (404) the system name shows as plain text.
 function applyThemeAssets(systemId, info, generation) {
   const stillCurrent = () => ownsSystemGeneration(generation, systemId);
 
@@ -445,6 +446,9 @@ function applyThemeAssets(systemId, info, generation) {
     el.systemLogoFallback.classList.add('hidden');
     el.systemLogo.style.backgroundImage = `url("${logo.src}")`;
     el.systemLogo.classList.add('visible');
+  };
+  logo.onerror = () => {
+    if (stillCurrent()) el.systemLogoFallback.classList.remove('hidden');
   };
   logo.src = `${THEME_DATA_BASE}/logo/${systemId}.svg`;
 }

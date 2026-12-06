@@ -148,6 +148,8 @@
 
 ### Fixed
 
+- Moving between systems no longer flashes the system's name before its
+  logo.
 - PlayStation games of several discs (Metal Gear Solid, Parasite Eve II)
   start: they stayed on a black screen, because EmulatorJS put the first
   disc in again while the console started.

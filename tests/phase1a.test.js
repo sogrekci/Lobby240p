@@ -2716,6 +2716,30 @@ test('OFFLINE AND VERIFIED counts as LIBRARY HEALTH does and names what no insta
   assert.deepEqual(harness.runtimeServer.posts, []);
 });
 
+test('the system name shows only when there is no logo, never before one', async () => {
+  const harness = createHarness({ infoFor: (id) => ({ label: id.toUpperCase(), core: id, bios: null }) });
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }, { id: 'snes', hasGamelist: true, hasGames: true }];
+  const fallback = harness.elements.get('es-system-logo-fallback');
+  const logo = harness.elements.get('es-system-logo');
+  const logoImage = (id) => harness.images.filter((image) => image.src.endsWith(`/logo/${id}.svg`)).at(-1);
+
+  harness.api.renderSystem(0);
+  assert.equal(fallback.classList.contains('hidden'), true, 'nothing while the logo loads');
+  assert.equal(logo.classList.contains('visible'), false);
+  logoImage('nes').load();
+  assert.equal(logo.classList.contains('visible'), true);
+  assert.equal(fallback.classList.contains('hidden'), true);
+
+  harness.api.renderSystem(1);
+  assert.equal(fallback.classList.contains('hidden'), true);
+  assert.equal(logo.classList.contains('visible'), false);
+  logoImage('nes').fail(); // a late answer for the system before changes nothing
+  assert.equal(fallback.classList.contains('hidden'), true);
+  logoImage('snes').fail();
+  assert.equal(fallback.classList.contains('hidden'), false, 'no logo: the name');
+  assert.equal(fallback.textContent, 'SNES');
+});
+
 test('LIBRARY HEALTH reports runtimes and which systems are ready for offline play', async () => {
   const cores = { nes: 'nes', psp: 'psp', dos: 'dos' };
   const tables = { '4.2.3': RUNTIME_TABLE };

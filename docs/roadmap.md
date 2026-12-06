@@ -352,7 +352,22 @@ Forgotten. Details:
      NOT CHECKED / NONE NEWER / *n* NEW; the first real check found none
      newer than 4.2.3 (4.3.0-pre left out).
    - **4c. A more visible offline install:** from a mockup of today's
-     screens.
+     screens (`system/mockups/offline.html`: (a) a source badge on every
+     game, (b) a summary row in SETTINGS, (c) a one-time question after a
+     game from the CDN). Maintainer (2026-12-06): **only (b)**; no badge,
+     since badges stay for errors and warnings. Plan:
+     - the first row of SETTINGS → EMULATORJS (global level):
+       **OFFLINE AND VERIFIED** · *n* OF *m* SYSTEMS with a bar, counted as
+       LIBRARY HEALTH counts OFFLINE READY (one shared function);
+     - its help says what the difference is (verified file by file with
+       SHA-256 and no internet needed, or loaded from the CDN unverified)
+       and what ENTER downloads;
+     - ENTER runs the first global install row that is not done yet
+       (INSTALL MY SYSTEMS, then INSTALL <version> FOR MY GAMES; a MANUAL
+       row explains itself); with everything ready, or only systems that
+       no install can fix (no core in their version), it says so;
+     - hidden while an install runs (the INSTALLING row shows the
+       progress) and with no systems to count.
    - Network requests while building them (maintainer's approval): GitHub's
      release list and 4.3.0-pre's files from the CDN.
 5. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on

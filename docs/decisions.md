@@ -1954,3 +1954,7 @@ question after a game from the CDN.
   the name was shown first and hidden when the logo loaded.
 - 7.6b (the grid on Windows) and everything after 2026-10-21 passed on
   Windows; the renamed folder too (the copy ran as `Lobby240p-main`).
+- **The round is done (2026-12-06):** the Windows junction check passed
+  (third try, after leftovers of the first were removed), Metal Gear
+  Solid starts after the disc fix, and 10 launches and exits in a row
+  (Mega Drive) showed no problem.

@@ -388,14 +388,14 @@ Forgotten. Details:
      VERIFIED, CHECK FOR NEW VERSIONS) in Chrome and Edge;
    - memory over repeated launches (testing.md, launcher item 11);
    - Firefox: not tested; the README says so.
-   Results (2026-12-06): on Windows 7.6b, everything after 2026-10-21 and
-   the renamed folder passed (the copy ran as `Lobby240p-main`). Found and
-   fixed: PlayStation games of several discs stayed black (Metal Gear
-   Solid, Parasite Eve II: EmulatorJS reinserted disc 1 while the console
-   started) and the system name flashed before its logo. Still open: the
-   junction check (the first two tries made no junction), Metal Gear Solid
-   again after the fix (picture and disc change, Chrome and Safari),
-   memory over repeated launches.
+   Results (2026-12-06), all passed: on Windows 7.6b, everything after
+   2026-10-21, the directory junction and the renamed folder (the copy ran
+   as `Lobby240p-main`); 10 launches and exits in a row (Mega Drive)
+   without a problem. Found and fixed during the round: PlayStation games
+   of several discs stayed black (Metal Gear Solid, Parasite Eve II:
+   EmulatorJS reinserted disc 1 while the console started; Metal Gear
+   Solid starts after the fix) and the system name flashed before its
+   logo. Done.
 6. The README rewrite (with a note on the macOS Share button), the known
    limitations, `v1.0.0`.
 
@@ -627,10 +627,11 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
 
 **Tests and release:**
 
-- [ ] Comprehensive browser test with [testing.md](testing.md): launcher
+- [x] Comprehensive browser test with [testing.md](testing.md): launcher
   checklist, gamepad, and the browser matrix (current Chrome, Edge,
   Firefox, Safari). Two rounds done; the short last round is item 5 of
-  the plan above; Firefox is not tested (maintainer, 2026-12-06). The maintainer runs it (decided 2026-10-02): every
+  the plan above, done 2026-12-06; Firefox is not tested (maintainer,
+  2026-12-06). The maintainer runs it (decided 2026-10-02): every
   feature in every browser with the keyboard and with a gamepad, also with
   a large ROM archive.
 - [x] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
@@ -638,9 +639,12 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   Filled 2026-12-06 from the maintainer's play (see
   [testing.md](testing.md#core-matrix-emulatorjs-423)); Sega CD, N64 and
   Lynx are not in their library.
-- [ ] Memory over repeated launches; Select+Start with a real pad; Safari
-  PRESS START in the real launcher.
-- [ ] Windows: directory junctions under `games/`, renamed project folder.
+- [x] Memory over repeated launches; Select+Start with a real pad; Safari
+  PRESS START in the real launcher. Done: 10 launches in a row
+  (2026-12-06, Mega Drive), Select+Start with real pads (2026-12-05),
+  Safari's PRESS START (Phase 5, a known limitation in the README).
+- [x] Windows: directory junctions under `games/`, renamed project folder.
+  Passed 2026-12-06.
 - [x] Demo media: **kept as they are** (decision 2026-09-22, after
   reviewing open-licensed homebrew alternatives that did not look right).
   Known limitation to record: in Safari the MP3-audio demo videos

@@ -740,10 +740,10 @@ you, and an installed runtime keeps its license files.
 - **Current Chromium/Chrome** is the primary tested path. Current Edge uses the
   same browser engine and is expected to be compatible, but should be
   smoke-tested with the intended EmulatorJS cores.
-- **Firefox and Safari** implement the main web APIs used here, but popup rules,
-  WebGL/video behavior, SharedArrayBuffer support and individual EmulatorJS
-  cores may differ. Treat them as best-effort until the desired cores are smoke
-  tested there.
+- **Safari** is tested on macOS (best-effort: popup rules, WebGL/video
+  behavior and individual EmulatorJS cores may differ from Chrome).
+- **Firefox has not been tested** with this version. It implements the main
+  web APIs used here, so it may well work, but nothing is promised.
 - **Safari and a gamepad alone:** Safari starts a game's sound only after a
   click or a key press inside the game, and the game waits for its sound,
   so each game needs one click or key on its PRESS START screen. The rest,

@@ -371,8 +371,23 @@ Forgotten. Details:
      Done 2026-12-06.
    - Network requests while building them (maintainer's approval): GitHub's
      release list and 4.3.0-pre's files from the CDN.
-5. The release gate tests, once (with 7.6a's two discs and 7.6b's grid on
-   Windows).
+5. The release gate tests. Two full rounds are done (2026-10-03 on a Mac in
+   Chrome and Safari with an 85 GB archive; 2026-10-21 on a Mac and on
+   Windows in Chrome, Edge and Safari) and every feature since was tried
+   live, so the maintainer decided (2026-12-06) on a short round instead
+   of a third full one:
+   - the core matrix in [testing.md](testing.md#core-matrix-emulatorjs-423)
+     filled from the maintainer's play (every system of the library);
+   - 7.6a: Metal Gear Solid's two discs and the disc change (Chrome,
+     Safari);
+   - on Windows, from a copy of the project without `games/`: 7.6b (the
+     grid), the directory junction and the renamed folder
+     ([testing.md](testing.md#filesystem-windows)), and what came after
+     the 2026-10-21 round (7.7's type and help bar, 7.8's THREADS and
+     performance readout, hold to jump, the gamepad fixes, OFFLINE AND
+     VERIFIED, CHECK FOR NEW VERSIONS) in Chrome and Edge;
+   - memory over repeated launches (testing.md, launcher item 11);
+   - Firefox: not tested; the README says so.
 6. The README rewrite (with a note on the macOS Share button), the known
    limitations, `v1.0.0`.
 
@@ -606,11 +621,15 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
 
 - [ ] Comprehensive browser test with [testing.md](testing.md): launcher
   checklist, gamepad, and the browser matrix (current Chrome, Edge,
-  Firefox, Safari). The maintainer runs it (decided 2026-10-02): every
+  Firefox, Safari). Two rounds done; the short last round is item 5 of
+  the plan above; Firefox is not tested (maintainer, 2026-12-06). The maintainer runs it (decided 2026-10-02): every
   feature in every browser with the keyboard and with a gamepad, also with
   a large ROM archive.
-- [ ] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
+- [x] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
   runtime, including a threaded core (PSP) and BIOS-dependent systems.
+  Filled 2026-12-06 from the maintainer's play (see
+  [testing.md](testing.md#core-matrix-emulatorjs-423)); Sega CD, N64 and
+  Lynx are not in their library.
 - [ ] Memory over repeated launches; Select+Start with a real pad; Safari
   PRESS START in the real launcher.
 - [ ] Windows: directory junctions under `games/`, renamed project folder.

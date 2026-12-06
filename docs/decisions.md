@@ -1922,3 +1922,16 @@ question after a game from the CDN.
   installs anyway.
 - **One count:** the row and LIBRARY HEALTH share `offlineReadiness()`, so
   they never disagree.
+
+## The last test round (2026-12-06)
+
+- **A short round, not a third full one** (maintainer): the release-gate
+  checklist was run twice (2026-10-03, 2026-10-21) and each later feature
+  was tried live as it was built. What is left: 7.6a and 7.6b after their
+  fixes, Windows for what came after 2026-10-21 (with the junction and
+  renamed-folder checks), memory over repeated launches.
+- **The core matrix from play:** the maintainer has played every system of
+  their library; the table marks the source AUTO used, and Sega CD, N64
+  and Lynx stay empty (not in the library).
+- **Firefox is not tested** for v1.0.0 and the README says so, instead of
+  a "best-effort" label that implied a test.

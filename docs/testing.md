@@ -281,7 +281,26 @@ n/a.
 ### Filesystem (Windows)
 
 1. A directory junction under `games/roms/` is not scanned or served.
-2. The project folder can be renamed and still starts.
+   Lobby240p only reads real folders inside the project, so a junction
+   (a folder that points elsewhere) must be skipped. In a Command Prompt
+   (`cmd`, not PowerShell; no administrator needed for a junction):
+
+   ```bat
+   mkdir C:\junction-test\nes
+   copy "<project>\games\roms\nes\<a game>.nes" C:\junction-test\nes\
+   mklink /J "<project>\games\roms\nes-link" C:\junction-test\nes
+   ```
+
+   Start Lobby240p: no system or games appear from `nes-link` (LIBRARY
+   HEALTH does not list it as a system with games), and
+   `http://127.0.0.1:8080/games/roms/nes-link/<a game>.nes` answers 404,
+   not the file. Then remove the link with `rmdir
+   "<project>\games\roms\nes-link"` (this removes only the link, not
+   `C:\junction-test`).
+2. The project folder can be renamed and still starts: stop Lobby240p,
+   rename the folder (for example `Lobby240p` → `Lobby 240p test`), start
+   `start.bat` again: the launcher, settings, Favorites and saves are all
+   there.
 
 ## Browser matrix
 
@@ -289,7 +308,7 @@ n/a.
 |---|---|---|---|---|---|---|---|
 | | Chrome | | | | | | |
 | | Edge | | | | | | |
-| | Firefox | | | | | | |
+| | Firefox | | not tested for v1.0.0 (maintainer, 2026-12-06) | | | | |
 | | Safari | | | | | | |
 
 ## Core matrix (EmulatorJS 4.2.3)
@@ -297,22 +316,29 @@ n/a.
 Test one legal game per core, through the CDN and through a local runtime.
 "Boots" means the game reaches its title screen; note BIOS used, if any.
 
+Filled on 2026-12-06: the maintainer has played games of every system of
+their library (Chrome and Safari on macOS, source AUTO) up to 2026-12-05.
+✅ is in the column of the source AUTO uses for that system, by what was
+installed on 2026-12-06 (the local runtime when its core is installed,
+otherwise the CDN); – is a source not run separately. Both sources serve
+the same files (the CDN spot check in [emulatorjs.md](emulatorjs.md#trust)).
+
 | System | Core | BIOS | CDN | Local | Browser | Date | Notes |
 |---|---|---|---|---|---|---|---|
-| nes | fceumm | — | | | | | |
-| snes | snes9x | — | | | | | |
-| gb / gbc | gambatte | optional | | | | | |
-| gba | mgba | optional | | | | | |
-| megadrive | genesis_plus_gx | optional | | | | | |
-| mastersystem | smsplus | optional | | | | | |
-| gamegear | genesis_plus_gx | optional | | | | | |
-| segacd | genesis_plus_gx | required | | | | | |
-| psx | pcsx_rearmed | required | | | | | |
-| n64 | mupen64plus_next | — | | | | | |
-| nds | melonds | required | | | | | |
-| nds | desmume, desmume2015 (`emulatorjs.core`) | required | | | | | |
-| psp | ppsspp (threads) | — | | | | | |
-| arcade | fbneo | — | | | | | |
-| atari2600 | stella2014 | — | | | | | |
-| atari5200 | a5200 | — | | | | | |
-| lynx | handy | required | | | | | |
+| nes | fceumm | — | ✅ | ✅ | Chrome, Safari | 2026-09-21 – 12-05 | CDN and local both in the Phase 4 probe |
+| snes | snes9x | — | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| gb / gbc | gambatte | optional | ✅ | – | Chrome, Safari | to 2026-12-05 | |
+| gba | mgba | optional | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| megadrive | genesis_plus_gx | optional | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| mastersystem | smsplus | optional | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| gamegear | genesis_plus_gx | optional | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| segacd | genesis_plus_gx | required | | | | | not in the maintainer's library |
+| psx | pcsx_rearmed | required | – | ✅ | Chrome, Safari | 2026-12-05 | Tekken 3, two players with the sticks; Metal Gear Solid's two discs: 7.6a, still to test |
+| n64 | mupen64plus_next | — | | | | | not in the maintainer's library |
+| nds | melonds | required | ✅ | – | Chrome, Safari | to 2026-12-05 | |
+| nds | desmume, desmume2015 (`emulatorjs.core`) | required | | | Chrome | 2026-11 | DeSmuME chosen for one game (7.6c); source not recorded |
+| psp | ppsspp (threads) | — | – | ✅ | Chrome, Safari | 2026-09-21 – 12-05 | threaded build, intro video in the Phase 4 probe |
+| arcade | fbneo | — | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| atari2600 | stella2014 | — | ✅ | – | Chrome, Safari | to 2026-12-05 | |
+| atari5200 | a5200 | — | – | ✅ | Chrome, Safari | to 2026-12-05 | |
+| lynx | handy | required | | | | | not in the maintainer's library |

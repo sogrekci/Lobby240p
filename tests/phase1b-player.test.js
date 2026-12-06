@@ -342,7 +342,8 @@ test('a gamepad connected before the game starts gets player 1', () => {
 });
 
 test('a playlist hands EmulatorJS its discs from its own folder, read before EmulatorJS loads', async () => {
-  const emulator = {};
+  const diskChoices = [];
+  const emulator = { gameManager: { getCurrentDisk: () => 0 }, handleSpecialOptions: (name, value) => diskChoices.push([name, value]) };
   const harness = createPlayerHarness('', {
     search: '?rom=%2Fgames%2Froms%2Fpsx%2FMGS%20(USA).m3u&core=psx&name=MGS&gameId=7&runtime=local',
     emulator,
@@ -366,9 +367,13 @@ test('a playlist hands EmulatorJS its discs from its own folder, read before Emu
     '/games/roms/psx/Missing.chd',
   ], 'nothing outside the playlist\'s folder');
 
-  // A game of several discs starts despite EmulatorJS 4.2.3's disk menu.
+  // A game of several discs starts despite EmulatorJS 4.2.3's disk menu:
+  // its settings exist, and choosing the disc already in does nothing.
   harness.window.EJS_ready();
   assert.deepEqual(emulator.allSettings, {});
+  emulator.handleSpecialOptions('disk', '0');
+  emulator.handleSpecialOptions('disk', '1');
+  assert.deepEqual(diskChoices, [['disk', '1']]);
 });
 
 test('a playlist that cannot be read still starts EmulatorJS; other games load at once without one', async () => {

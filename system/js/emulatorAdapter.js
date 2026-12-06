@@ -280,6 +280,34 @@
       return true;
     }
 
+    // EmulatorJS 4.2.3 picks the disc its disk menu shows as soon as it
+    // builds the menu, right after the game starts (and again from its saved
+    // settings): it calls setCurrentDisk even for the disc already in, which
+    // opens and closes the tray while the PlayStation starts, and a game of
+    // several discs stays on a black screen (Metal Gear Solid, Parasite Eve
+    // II; 2026-12-06). Made on "ready", choosing the disc already in does
+    // nothing; another disc still changes. Returns whether it was installed.
+    const diskKeepers = new WeakSet();
+    function keepCurrentDisk() {
+      const ejs = emulator();
+      if (!ejs || !isFunction(ejs.handleSpecialOptions) || diskKeepers.has(ejs.handleSpecialOptions)) return false;
+      const original = ejs.handleSpecialOptions;
+      const choose = function chooseOption(name, value) {
+        if (name === 'disk') {
+          try {
+            const current = manager()?.getCurrentDisk?.();
+            if (current !== undefined && current !== null && String(current) === String(value)) return undefined;
+          } catch (error) {
+            // Unknown: change it as EmulatorJS would.
+          }
+        }
+        return original.call(this, name, value);
+      };
+      diskKeepers.add(choose);
+      ejs.handleSpecialOptions = choose;
+      return true;
+    }
+
     // The threads, renderer and shader the game runs with, as EmulatorJS
     // decides them: a choice saved in its own menu, else the page's options
     // (4.2.3 reads "ejs_threads" this way before it loads the core, and needs
@@ -328,7 +356,7 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, runningOptions, saveFileName, importSaveFile });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile });
   }
 
   return Object.freeze({ create });

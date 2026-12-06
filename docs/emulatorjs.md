@@ -283,6 +283,7 @@ or reports that it is unavailable, instead of breaking.
 | `controls` | `controls`, `defaultControllers` | players 2-4 get player 1's pad buttons: 4.2.x maps none for them (`sharePadControls`; see [player.md](player.md#the-player-page)) |
 | `running` | `preGetSetting()`, `config`, `supportsWebgl2`, `webgl2Enabled` | the threads, build and shader the performance readout shows (`runningOptions`, Phase 7.8a) |
 | `disks` | `allSettings` | a game of several discs starts: 4.2.3 builds its disk menu before its settings menu and the first disc choice writes to `allSettings`, which only the settings menu creates ("Failed to start game"); `prepareDisksMenu` makes it on `EJS_ready`, before the game loads |
+| `disks` | `handleSpecialOptions()`, `gameManager.getCurrentDisk()` | a game of several discs does not stop on a black screen: building the disk menu right after the start, 4.2.3 chooses the disc already in, and `setCurrentDisk` opens and closes the tray while the PlayStation starts (Metal Gear Solid, Parasite Eve II: a black 640×480 screen); `keepCurrentDisk` wraps `handleSpecialOptions` on `EJS_ready` so choosing the disc already in does nothing (another disc still changes) |
 
 ## Adopting a new EmulatorJS version
 

@@ -21,7 +21,7 @@
       "names": [
         "allSettings", "analyzePath", "capture", "checkGamepadInputs", "config", "controls",
         "defaultControllers", "defaultOptions", "FS", "gameManager", "gamepad", "gamepads",
-        "gamepadSelection", "getCore", "getFrameNum", "getGamepads", "getSaveFilePath", "getState",
+        "gamepadSelection", "getCore", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
         "listeners", "loadSaveFiles", "loadState", "mkdir", "pause", "photo", "play", "preGetSetting",
         "shader", "started", "supportsWebgl2", "takeScreenshot", "threads", "unlink", "updateGamepadLabels",
         "webgl2Enabled", "writeFile"

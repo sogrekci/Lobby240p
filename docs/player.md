@@ -133,7 +133,9 @@ Other things `player.js` sets up:
   gamelist names. The discs live in memory while the game runs (Metal Gear
   Solid's two: about 780 MB). A game of several discs changes discs in
   EmulatorJS's own menu (Disks); the adapter's `prepareDisksMenu` lets
-  such a game start at all (see [emulatorjs.md](emulatorjs.md#the-adapter)).
+  such a game start at all, and `keepCurrentDisk` keeps it from stopping
+  on a black screen (EmulatorJS reinserts the first disc while the
+  PlayStation starts; see [emulatorjs.md](emulatorjs.md#the-adapter)).
   A playlist of `.cue` files does not bring their `.bin` tracks: use
   single-file discs (`.chd`, `.pbp`, `.iso`) in a playlist.
 - In a game, EmulatorJS's default mapping takes the directions from the

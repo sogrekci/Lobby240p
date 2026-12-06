@@ -148,6 +148,9 @@
 
 ### Fixed
 
+- PlayStation games of several discs (Metal Gear Solid, Parasite Eve II)
+  start: they stayed on a black screen, because EmulatorJS put the first
+  disc in again while the console started.
 - A second, third or fourth gamepad now plays: EmulatorJS gave it a player
   but no buttons. Players 2-4 get player 1's pad buttons (the keyboard
   stays player 1's), and EmulatorJS's controls menu shows them. Pads that

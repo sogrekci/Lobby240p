@@ -1533,6 +1533,9 @@ will run together with the next steps.
     the Disks menu. Its picture was not seen in the background browser pane
     (about 11 frames a second, black as long as disc 1 opened directly):
     for the maintainer's round, with Safari's memory.
+  - Correction (2026-12-06): the black picture was a fault, not the slow
+    pane. The maintainer's round found Metal Gear Solid and Parasite Eve II
+    on a black screen; see "The last test round".
 - [x] **7.6b The grid going blank** (reported on Windows, Chrome and Edge,
   NES and SNES; scaling 100 %, the list view fine; leaving and re-entering
   the grid view fixed it). Reproduced on a Mac with the Arcade card: a
@@ -1935,3 +1938,19 @@ question after a game from the CDN.
   and Lynx stay empty (not in the library).
 - **Firefox is not tested** for v1.0.0 and the README says so, instead of
   a "best-effort" label that implied a test.
+
+**Found in the round (2026-12-06):**
+
+- **PlayStation games of several discs stayed black** (Metal Gear Solid,
+  Parasite Eve II; one-disc games started). Reproduced in the browser pane
+  with its frame loop unthrottled: from the `.m3u` a black 640×480 screen
+  after 4,400 frames, disc 1 opened alone the opening. Cause: 4.2.3 builds
+  the Disks menu right after `callMain` and chooses the disc already in,
+  and `setCurrentDisk` opens and closes the tray while the BIOS starts.
+  Fix: the adapter's `keepCurrentDisk` (on `EJS_ready`) makes choosing the
+  disc already in do nothing; both games then start, and changing to disc
+  2 still works. 7.6a had read the black picture as the slow pane.
+- **The system name flashed before the logo** when moving between systems:
+  the name was shown first and hidden when the logo loaded.
+- 7.6b (the grid on Windows) and everything after 2026-10-21 passed on
+  Windows; the renamed folder too (the copy ran as `Lobby240p-main`).

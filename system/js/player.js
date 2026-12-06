@@ -131,7 +131,10 @@ if (demo) {
   // covers the cases its own listener misses (see emulatorAdapter.js).
   window.addEventListener('gamepadconnected', () => setTimeout(adoptGamepads, 50));
   // "ready" comes before the game loads.
-  window.EJS_ready = () => emulatorAdapter?.prepareDisksMenu?.();
+  window.EJS_ready = () => {
+    emulatorAdapter?.prepareDisksMenu?.();
+    emulatorAdapter?.keepCurrentDisk?.();
+  };
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
   if (systemId && window.LobbyPlayerSaves) {

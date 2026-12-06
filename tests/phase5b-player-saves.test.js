@@ -221,6 +221,35 @@ test('the adapter makes the settings a game of several discs writes to before Em
   assert.equal(EmulatorAdapter.create(() => null).prepareDisksMenu(), false);
 });
 
+test('choosing the disc already in does nothing: a game of several discs starts', () => {
+  const changes = [];
+  let current = 0;
+  const emulator = {
+    gameManager: { getCurrentDisk: () => current },
+    handleSpecialOptions(name, value) { changes.push([name, value, this === emulator]); if (name === 'disk') current = Number(value); },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.keepCurrentDisk(), true);
+  assert.equal(adapter.keepCurrentDisk(), false, 'once');
+
+  // What EmulatorJS 4.2.3 does when it builds the disk menu: disc 0, already in.
+  emulator.handleSpecialOptions('disk', '0');
+  assert.deepEqual(changes, []);
+  // Another disc, from its menu, still changes; other options pass through.
+  emulator.handleSpecialOptions('disk', '1');
+  emulator.handleSpecialOptions('shader', 'crt');
+  assert.deepEqual(changes, [['disk', '1', true], ['shader', 'crt', true]]);
+  assert.equal(current, 1);
+
+  // Without the game manager the choice goes through as before.
+  delete emulator.gameManager;
+  emulator.handleSpecialOptions('disk', '1');
+  assert.deepEqual(changes.at(-1), ['disk', '1', true]);
+
+  assert.equal(EmulatorAdapter.create(() => ({})).keepCurrentDisk(), false);
+  assert.equal(EmulatorAdapter.create(() => null).keepCurrentDisk(), false);
+});
+
 test('the adapter reports the threads and shader EmulatorJS runs with, its own menu first', () => {
   const saved = {};
   const emulator = { config: { threads: false, defaultOptions: { shader: 'crt-geom.glslp' } }, preGetSetting: (name) => saved[name] };

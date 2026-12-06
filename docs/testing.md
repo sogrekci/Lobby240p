@@ -225,6 +225,12 @@ n/a.
     gamepad, mouse), INSTALL / REMOVE in LIBRARY DATA (both settings
     answers), PLAY on a demo game in the in-page player and in a popup
     (video with sound, the pause menu, EXIT), STATISTICS fill in.
+20. CHECK FOR NEW VERSIONS (SETTINGS → EMULATORJS, with the keyboard, the
+    mouse and a gamepad): NOT CHECKED until chosen; online it shows NONE
+    NEWER or *n* NEW and the found versions appear in EMULATORJS VERSION
+    (UNTESTED in the hint, INSTALL … MANUAL); with the network off it shows
+    COULD NOT CHECK… and keeps the last answer; after a restart the row
+    shows the last answer without asking.
 
 ### Fresh install
 

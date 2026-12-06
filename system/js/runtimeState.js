@@ -22,8 +22,22 @@ function applyRuntimeInfo(payload) {
     installed: payload.installed.filter((entry) => LobbyEmulatorJsRuntime.isValidVersion(entry?.version)),
     coreTables: payload.coreTables,
     job: payload.job || null,
+    releases: cleanReleases(payload.releases),
   };
   if (runtimeJobActive()) scheduleRuntimePoll();
+}
+
+// The releases CHECK FOR NEW VERSIONS found ({ checkedAt, versions }).
+function cleanReleases(releases) {
+  const versions = Array.isArray(releases?.versions)
+    ? releases.versions.filter((entry) => LobbyEmulatorJsRuntime.isValidVersion(entry?.version))
+      .map((entry) => ({ version: entry.version, publishedAt: typeof entry.publishedAt === 'string' ? entry.publishedAt : null }))
+    : [];
+  return { checkedAt: typeof releases?.checkedAt === 'string' ? releases.checkedAt : null, versions };
+}
+
+function foundRelease(version) {
+  return state.runtime.releases.versions.find((entry) => entry.version === version) || null;
 }
 
 // Never throws; without runtime information launches use the CDN (auto).
@@ -98,6 +112,7 @@ function versionChoices() {
   const versions = new Set([state.runtime.reference || LobbyEmulatorJsRuntime.REFERENCE_VERSION]);
   for (const entry of state.runtime.downloadable) versions.add(entry.version);
   for (const entry of state.runtime.installed) versions.add(entry.version);
+  for (const entry of state.runtime.releases.versions) versions.add(entry.version);
   return [...versions].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 }
 
@@ -317,11 +332,65 @@ function runtimeInstallRows(level, context) {
 function versionHint(version) {
   const installed = installedRuntime(version);
   const parts = [`${version}: ${versionTag(version)}`];
+  const release = foundRelease(version);
   if (version === state.runtime.reference) parts.push('tested with Lobby240p');
+  else if (release && !installed) parts.push(`UNTESTED new release${release.publishedAt ? ` of ${release.publishedAt.slice(0, 10)}` : ''}, plays from the CDN`);
   else parts.push('not tested with Lobby240p');
   if (installed) parts.push(`${formatMegabytes(installed.bytes)} on disk, ${installed.cores.length} cores`);
   else if (!state.runtime.downloadable.some((entry) => entry.version === version)) parts.push('manual install only');
   return parts.join(' · ');
+}
+
+// ---------- CHECK FOR NEW VERSIONS (SETTINGS → EMULATORJS) ----------
+
+let releaseCheckRunning = false;
+
+// The global row: asks GitHub, through the server, for stable EmulatorJS
+// releases newer than the reference. Only when chosen: Lobby240p never
+// checks in the background.
+function releaseCheckRow() {
+  const { checkedAt, versions } = state.runtime.releases;
+  const reference = state.runtime.reference;
+  let value = 'NOT CHECKED';
+  if (releaseCheckRunning) value = 'CHECKING…';
+  else if (checkedAt && versions.length) value = `${versions.length} NEW`;
+  else if (checkedAt) value = 'NONE NEWER';
+  let found = '';
+  if (checkedAt) {
+    found = versions.length
+      ? ` Last checked ${checkedAt.slice(0, 10)}: ${versions.map((entry) => entry.version).join(', ')}.`
+      : ` Last checked ${checkedAt.slice(0, 10)}: none newer.`;
+  }
+  return {
+    type: 'action',
+    label: 'CHECK FOR NEW VERSIONS',
+    value,
+    help: `Ask GitHub for EmulatorJS releases newer than ${reference}, the version Lobby240p is tested with. Lobby240p goes online for this only when you ask. New versions join the choices of VERSION, untested: they play from the CDN, and their offline install is manual.${found}`,
+    run: checkForNewVersions,
+  };
+}
+
+async function checkForNewVersions() {
+  if (releaseCheckRunning) return;
+  releaseCheckRunning = true;
+  refreshRuntimeViews();
+  try {
+    const response = await fetch('/api/runtime/releases', { method: 'POST' });
+    let payload = null;
+    try { payload = await response.json(); } catch (error) { /* reported below */ }
+    if (payload?.releases) state.runtime.releases = cleanReleases(payload.releases);
+    if (!response.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+    const versions = state.runtime.releases.versions.map((entry) => entry.version);
+    showStatus(versions.length
+      ? `NEW EMULATORJS ${versions.length === 1 ? 'VERSION' : 'VERSIONS'}: ${versions.join(', ')} — UNTESTED, CHOOSE IN VERSION.`
+      : `NO EMULATORJS RELEASE IS NEWER THAN ${state.runtime.reference}.`, { scope: 'settings', transient: true });
+  } catch (error) {
+    console.warn('Release check failed.', error);
+    showStatus(`COULD NOT CHECK FOR NEW VERSIONS — ${String(error.message || 'unknown error').toUpperCase()}.`, { scope: 'settings' });
+  } finally {
+    releaseCheckRunning = false;
+    refreshRuntimeViews();
+  }
 }
 
 async function startRuntimeInstall(version, scope, systems) {

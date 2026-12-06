@@ -372,6 +372,11 @@ function createHarness(options = {}) {
     info: options.runtimeInfo || { reference: '4.2.3', downloadable: [], installed: [], coreTables: {} },
     job: null,
     posts: [],
+    // CHECK FOR NEW VERSIONS: what the next POST /api/runtime/releases
+    // answers (GitHub's versions, or { status, error } for a failure).
+    releases: { checkedAt: null, versions: [] },
+    releaseAnswer: { versions: [] },
+    releaseChecks: 0,
   };
 
   // In-memory /api/library-state for the real libraryState module.
@@ -457,8 +462,17 @@ function createHarness(options = {}) {
     if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/demo') return demoServer.handle(request);
     if (url === '/api/runtime') {
-      const payload = { ...runtimeServer.info, job: runtimeServer.job };
+      const payload = { ...runtimeServer.info, job: runtimeServer.job, releases: runtimeServer.releases };
       return { ok: true, status: 200, json: async () => payload };
+    }
+    if (url === '/api/runtime/releases' && request.method === 'POST') {
+      runtimeServer.releaseChecks++;
+      const answer = runtimeServer.releaseAnswer;
+      if (answer.status) {
+        return { ok: false, status: answer.status, json: async () => ({ error: answer.error, releases: runtimeServer.releases }) };
+      }
+      runtimeServer.releases = { checkedAt: '2026-12-06T12:00:00.000Z', versions: answer.versions };
+      return { ok: true, status: 200, json: async () => ({ releases: runtimeServer.releases }) };
     }
     if (url === '/api/runtime/install') {
       const method = request.method || 'GET';
@@ -546,7 +560,7 @@ function createHarness(options = {}) {
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
-    pollRuntimeInstall, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
+    pollRuntimeInstall, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
@@ -2573,6 +2587,63 @@ test('a version Lobby240p cannot download points to a manual install', async () 
   pressKey(harness, 'Enter');
   assert.match(harness.elements.get('es-status-text').textContent, /RUNTIME\/EMULATORJS\/4\.3\.0-PRE\//);
   assert.deepEqual(harness.runtimeServer.posts, []);
+});
+
+test('CHECK FOR NEW VERSIONS asks only when chosen, and a new version joins VERSION untested', async () => {
+  const harness = await runtimeHarness();
+  await openSettings(harness, 'emulatorjs');
+  assert.ok(screenRowTexts(harness).includes('CHECK FOR NEW VERSIONS NOT CHECKED'), screenRowTexts(harness).join(' | '));
+  assert.equal(harness.runtimeServer.releaseChecks, 0, 'nothing is asked before the row is chosen');
+
+  // None newer.
+  selectScreenRow(harness, /^CHECK FOR NEW VERSIONS/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.equal(harness.runtimeServer.releaseChecks, 1);
+  assert.match(harness.elements.get('es-status-text').textContent, /NO EMULATORJS RELEASE IS NEWER THAN 4\.2\.3/);
+  assert.ok(screenRowTexts(harness).includes('CHECK FOR NEW VERSIONS NONE NEWER'));
+  assert.match(screenDetailText(harness), /Last checked 2026-12-06: none newer\./);
+
+  // GitHub cannot be read: the reason is shown, the last answer stays.
+  harness.runtimeServer.releaseAnswer = { status: 502, error: 'could not reach GitHub' };
+  selectScreenRow(harness, /^CHECK FOR NEW VERSIONS/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(harness.elements.get('es-status-text').textContent, /COULD NOT CHECK FOR NEW VERSIONS — COULD NOT REACH GITHUB/);
+  assert.ok(screenRowTexts(harness).includes('CHECK FOR NEW VERSIONS NONE NEWER'));
+
+  // A newer release.
+  harness.runtimeServer.releaseAnswer = { versions: [{ version: '4.2.4', publishedAt: '2026-11-01T10:00:00Z' }] };
+  selectScreenRow(harness, /^CHECK FOR NEW VERSIONS/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(harness.elements.get('es-status-text').textContent, /NEW EMULATORJS VERSION: 4\.2\.4 — UNTESTED, CHOOSE IN VERSION/);
+  assert.ok(screenRowTexts(harness).includes('CHECK FOR NEW VERSIONS 1 NEW'));
+  assert.deepEqual([...harness.api.versionChoices()], ['4.2.4', '4.2.3', '4.2.1']);
+
+  const versionRow = selectScreenRow(harness, /^EMULATORJS VERSION/);
+  pressKey(harness, 'ArrowLeft'); // newest first: 4.2.4 comes before 4.2.3
+  await harness.api.state.settingsSaveChain;
+  assert.match(screenRowTexts(harness)[versionRow], /◀ 4\.2\.4 ▶/);
+  assert.match(screenDetailText(harness), /4\.2\.4: NOT INSTALLED · UNTESTED new release of 2026-11-01, plays from the CDN · manual install only/);
+  assert.match(harness.settingsServer.text, /^global\.emulatorjs\.version=4\.2\.4$/m);
+  // It plays from the CDN (no manifest, so no core table) and installs by hand.
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+  assert.ok(screenRowTexts(harness).includes('INSTALL 4.2.4 MANUAL'));
+
+  // Known at the next start: GET /api/runtime carries the kept answer.
+  await harness.api.loadRuntimeInfo();
+  assert.deepEqual([...harness.api.versionChoices()], ['4.2.4', '4.2.3', '4.2.1']);
+});
+
+test('CHECK FOR NEW VERSIONS is a global row only', async () => {
+  const harness = await runtimeHarness();
+  await openSettings(harness, 'emulatorjs');
+  assert.ok(screenRowTexts(harness).some((row) => row.startsWith('CHECK FOR NEW VERSIONS')));
+  harness.api.selectSettingsLevel('system');
+  await flushAsync();
+  assert.ok(screenRowTexts(harness).includes('INSTALL THIS SYSTEM INSTALLED') || screenRowTexts(harness).some((row) => row.startsWith('INSTALL THIS SYSTEM')), screenRowTexts(harness).join(' | '));
+  assert.ok(!screenRowTexts(harness).some((row) => row.startsWith('CHECK FOR NEW VERSIONS')));
 });
 
 test('LIBRARY HEALTH reports runtimes and which systems are ready for offline play', async () => {

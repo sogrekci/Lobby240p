@@ -174,3 +174,47 @@ test('the install API validates requests without starting a download', async () 
 test('the console frame pack is gone: /api/frames does not exist', async () => {
   assert.equal((await get('/api/frames')).status, 404);
 });
+
+test('CHECK FOR NEW VERSIONS: POST asks GitHub, keeps the answer in runtime/ and GET /api/runtime reports it', async (t) => {
+  const before = await (await get('/api/runtime')).json();
+  assert.deepEqual(before.releases, { checkedAt: null, versions: [] });
+
+  // GitHub is replaced for this test; requests to the test server pass through.
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  let answer = () => new Response(JSON.stringify([
+    { tag_name: 'v4.3.0-pre', prerelease: true, draft: false, published_at: '2026-05-17T10:00:00Z' },
+    { tag_name: 'v4.2.4', prerelease: false, draft: false, published_at: '2026-11-01T10:00:00Z' },
+    { tag_name: 'v4.2.3', prerelease: false, draft: false, published_at: '2025-07-05T10:00:00Z' },
+  ]), { status: 200 });
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith('https://api.github.com/')) {
+      asked.push({ url: String(url), headers: options.headers });
+      return answer();
+    }
+    return realFetch(url, options);
+  };
+  t.after(() => { globalThis.fetch = realFetch; });
+
+  const response = await get('/api/runtime/releases', { method: 'POST' });
+  assert.equal(response.status, 200);
+  const { releases } = await response.json();
+  assert.deepEqual(releases.versions, [{ version: '4.2.4', publishedAt: '2026-11-01T10:00:00Z' }]);
+  assert.match(releases.checkedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].url, 'https://api.github.com/repos/EmulatorJS/EmulatorJS/releases?per_page=30');
+  assert.equal(asked[0].headers['User-Agent'], 'Lobby240p');
+  assert.ok(fs.existsSync(path.join(ARCHIVE, 'runtime', 'emulatorjs-releases.json')));
+
+  assert.deepEqual((await (await get('/api/runtime')).json()).releases, releases);
+  assert.deepEqual((await (await get('/api/runtime/releases')).json()).releases, releases);
+
+  // A failed check answers 502 with the reason and keeps the last answer.
+  answer = () => new Response('rate limited', { status: 403 });
+  const failed = await get('/api/runtime/releases', { method: 'POST' });
+  assert.equal(failed.status, 502);
+  const failure = await failed.json();
+  assert.equal(failure.error, 'GitHub answered HTTP 403');
+  assert.deepEqual(failure.releases, releases);
+  assert.equal((await get('/api/runtime/releases', { method: 'PUT' })).status, 405);
+});

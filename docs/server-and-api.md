@@ -3,7 +3,7 @@
 **Covers:** `system/server.js` and the modules it wires together
 (`pathSafety.js`, `dataStore.js`, `romPolicy.js`, `saveStore.js`,
 `biosCheck.js`, `zipReader.js`, `runtimeInventory.js`,
-`runtimeInstaller.js`, `demoLibrary.js`).
+`runtimeInstaller.js`, `emulatorjsReleases.js`, `demoLibrary.js`).
 **Related:** [security.md](security.md) for the reasons behind the checks.
 
 ## Overview
@@ -101,7 +101,9 @@ Format and semantics: [settings.md](settings.md), [library.md](library.md).
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/runtime` | `{ reference, downloadable: [{ version, totalBytes, sharedBytes, coreBytes }], installed: [ … inventory entries … ], coreTables: { version: { system: [cores] } }, job }`. |
+| `GET /api/runtime` | `{ reference, downloadable: [{ version, totalBytes, sharedBytes, coreBytes }], installed: [ … inventory entries … ], coreTables: { version: { system: [cores] } }, job, releases }`. |
+| `GET /api/runtime/releases` | `{ releases: { checkedAt, versions: [{ version, publishedAt }] } }`: what the last CHECK FOR NEW VERSIONS found (`checkedAt` null before the first). |
+| `POST /api/runtime/releases` | Asks GitHub now (the only request Lobby240p makes to GitHub). 200 with `releases`; 502 with `error` (the reason) and the last `releases` when GitHub cannot be read. |
 | `GET /api/runtime/install` | The current install job, or `null`. |
 | `POST /api/runtime/install` | Body `{ version, scope: "mine" \| "all", systems: [EmulatorJS system ids or core names] }` (16 KB). Starts a job and answers 202; 409 while another job runs, 404 for a version without a manifest. |
 | `DELETE /api/runtime/install` | Cancels the running job. |
@@ -144,6 +146,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | `saveStore.js` | Save states and save files (see [saves.md](saves.md)). |
 | `biosCheck.js`, `zipReader.js` | BIOS verification (see [bios.md](bios.md)). |
 | `runtimeInventory.js`, `runtimeInstaller.js` | Installed EmulatorJS versions and the installer (see [emulatorjs.md](emulatorjs.md)). |
+| `emulatorjsReleases.js` | CHECK FOR NEW VERSIONS: GitHub's release list, on request (see [emulatorjs.md](emulatorjs.md#check-for-new-versions)). |
 | `demoLibrary.js` | The demo library: the pool, the random plan, the generated gamelists, install and remove (see [library.md](library.md#the-demo-library)). |
 
 ## Adding an endpoint

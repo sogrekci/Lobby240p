@@ -43,7 +43,14 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'player', label: 'PLAYER' },
   { id: 'shaders', label: 'SHADERS' },
   { id: 'saves', label: 'SAVES' },
-  { id: 'emulatorjs', label: 'EMULATORJS', actions: (level, context) => runtimeInstallRows(level, context) },
+  {
+    id: 'emulatorjs',
+    label: 'EMULATORJS',
+    actions: (level, context) => [
+      ...runtimeInstallRows(level, context),
+      ...(level === 'global' && state.runtime.loaded ? [releaseCheckRow()] : []),
+    ],
+  },
   { id: 'interface', label: 'INTERFACE' },
   { id: 'list', label: 'LIST' },
   { id: 'collections', label: 'COLLECTIONS' },

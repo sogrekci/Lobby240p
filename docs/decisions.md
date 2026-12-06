@@ -1881,3 +1881,24 @@ proposed).
   save state reading, ES6 modules); 4.2.2 lacks `takeScreenshot` and 4.2.0
   lacks `gamepadSelection`, `allSettings` and `EJS_disableAutoLang`, which
   the adapter's feature detection already absorbs.
+
+## CHECK FOR NEW VERSIONS (2026-12-06)
+
+Item 4b of the release gate's EmulatorJS work (maintainer: the plan as
+proposed).
+
+- **On request only:** one SETTINGS row asks GitHub through the server;
+  nothing checks at start or in the background, in keeping with
+  local-first. The answer is kept in `runtime/` (Lobby240p's own data) so
+  a found version stays choosable after a restart without asking again.
+- **Stable releases only, newer than the reference:** pre-releases such as
+  4.3.0-pre announce changes likely to break Lobby240p; drafts are not
+  releases. A user who wants a pre-release can still install it by hand.
+- **Untested, CDN at once, manual offline install:** a found version has
+  no manifest, so Lobby240p cannot verify a download of it; it plays from
+  the versioned CDN (still never `stable`), its hint says UNTESTED, and
+  adopting it for real stays the maintainer's checklist
+  ([emulatorjs.md](emulatorjs.md#adopting-a-new-emulatorjs-version)).
+- **The GitHub API without a token:** 60 requests an hour per address is
+  plenty for a button; a failure (no network, rate limit) is shown and the
+  last answer kept. The User-Agent is the generic `Lobby240p`.

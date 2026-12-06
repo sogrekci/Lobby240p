@@ -74,6 +74,11 @@
 - Holding Up/Down in a list of more than 250 games jumps letter by letter
   after 1.2 s (by year when sorted by year), with the letter large over a
   dimmed list; Home/End select the first and last game.
+- CHECK FOR NEW VERSIONS (SETTINGS → EMULATORJS): asks GitHub, only when
+  chosen, for stable EmulatorJS releases newer than 4.2.3; one it finds
+  can be chosen as VERSION, marked untested, and plays from the CDN.
+- `node tools/check-emulatorjs.js <version>` (maintainers): does a version
+  still have every EmulatorJS name Lobby240p relies on.
 
 ### Changed
 

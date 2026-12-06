@@ -30,6 +30,7 @@ const { createDemoLibrary } = require('./demoLibrary');
 const emulatorJsRuntime = require('./js/emulatorjsRuntime');
 const { createRuntimeInventory } = require('./runtimeInventory');
 const { createRuntimeInstaller } = require('./runtimeInstaller');
+const { createReleaseChecker, ReleaseCheckError } = require('./emulatorjsReleases');
 const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 
@@ -74,6 +75,8 @@ const runtimeInventory = createRuntimeInventory({
   dataStore,
 });
 const runtimeInstaller = createRuntimeInstaller({ inventory: runtimeInventory, dataStore });
+// CHECK FOR NEW VERSIONS: GitHub's release list, read on request only.
+const releaseChecker = createReleaseChecker({ dataStore, fetchImpl: (...args) => globalThis.fetch(...args) });
 const MAX_INSTALL_BODY_BYTES = 16 * 1024;
 
 // The frontend currently checks ROMs in chunks of 300. These limits leave
@@ -864,7 +867,20 @@ function getRuntime(req, res) {
     installed,
     coreTables,
     job: runtimeInstaller.status(),
+    releases: releaseChecker.stored(),
   });
+}
+
+// CHECK FOR NEW VERSIONS: asks GitHub now. Answers 200 with
+// { releases: { checkedAt, versions: [{ version, publishedAt }] } }, or 502
+// with the reason when GitHub cannot be read (the last answer is kept).
+async function checkRuntimeReleases(req, res) {
+  try {
+    sendJson(res, 200, { releases: await releaseChecker.check() });
+  } catch (error) {
+    if (!(error instanceof ReleaseCheckError)) console.error('Release check error:', error);
+    sendJson(res, 502, { error: error instanceof ReleaseCheckError ? error.message : 'release check failed', releases: releaseChecker.stored() });
+  }
 }
 
 // Body: { version, scope: "mine" | "all", systems: [EmulatorJS system ids] }.
@@ -1186,6 +1202,12 @@ const server = http.createServer((req, res) => {
       if (req.method === 'POST') return startRuntimeInstall(req, res);
       if (req.method === 'DELETE') return sendJson(res, 200, { cancelled: runtimeInstaller.cancel(), job: runtimeInstaller.status() });
       return methodNotAllowed(res, ['GET', 'POST', 'DELETE']);
+    }
+
+    if (requestPath === '/api/runtime/releases') {
+      if (req.method === 'GET') return sendJson(res, 200, { releases: releaseChecker.stored() });
+      if (req.method === 'POST') return checkRuntimeReleases(req, res);
+      return methodNotAllowed(res, ['GET', 'POST']);
     }
 
     if (requestPath === '/api/runtime') {

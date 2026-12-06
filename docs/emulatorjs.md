@@ -2,6 +2,7 @@
 
 **Covers:** `system/js/emulatorjsRuntime.js`, `system/js/runtimeState.js`,
 `system/runtimeInventory.js`, `system/runtimeInstaller.js`,
+`system/emulatorjsReleases.js`,
 `system/data/emulatorjs/<version>.json`,
 `tools/build-emulatorjs-manifest.js`, the loader in `system/js/player.js`,
 `system/js/emulatorAdapter.js`.
@@ -33,9 +34,9 @@ isolated in one feature-detected adapter (below).
   a test. Accepted versions match `4.x.y` with an optional pre-release
   suffix.
 - `emulatorjs.version` (global, per system or per game) selects another version: the
-  reference, any version with a shipped manifest (4.2.0–4.2.3), or an
-  installed one. Versions other than the reference are labelled "not tested
-  with Lobby240p".
+  reference, any version with a shipped manifest (4.2.0–4.2.3), an
+  installed one, or one CHECK FOR NEW VERSIONS found (below). Versions
+  other than the reference are labelled "not tested with Lobby240p".
 - EmulatorJS 4.2.3 asks `stable/data/version.json` for updates whenever the
   page runs on localhost; `player.js` answers that request locally (404),
   in every mode, so it never reaches the network.
@@ -185,6 +186,30 @@ later listings only re-hash changed files.
 A version may hold only some cores; a core counts as installed when every
 file of it is present and valid. Library Health shows the source, version,
 installed runtimes and offline readiness per system.
+
+## CHECK FOR NEW VERSIONS
+
+The last global row of SETTINGS → EMULATORJS. On request only (never in
+the background), `system/emulatorjsReleases.js` (`POST
+/api/runtime/releases`) reads
+`api.github.com/repos/EmulatorJS/EmulatorJS/releases?per_page=30`
+(15 s timeout, no token, a generic `User-Agent: Lobby240p`):
+
+- drafts and pre-releases are left out; tags lose their `v` (`v4.2.3`) and
+  must be valid `4.x.y` versions newer than the reference;
+- the answer, `{ checkedAt, versions: [{ version, publishedAt }] }`, is kept
+  in `runtime/emulatorjs-releases.json` and reported by `GET /api/runtime`
+  as `releases`, so it is known at the next start; a failed check (no
+  network, HTTP 403 rate limit) keeps the last answer and shows the
+  reason;
+- one check at a time; a second request shares it.
+
+The row's value is NOT CHECKED, CHECKING…, NONE NEWER or *n* NEW. A found
+version joins the choices of `emulatorjs.version`; its hint reads
+"UNTESTED new release of <date>, plays from the CDN · manual install
+only". With no manifest its core table is unknown, so PLAY is allowed and
+EmulatorJS picks the core; INSTALL shows MANUAL. Adopting it for real is
+the checklist below.
 
 ## Trust
 

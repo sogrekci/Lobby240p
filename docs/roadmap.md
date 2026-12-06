@@ -347,7 +347,10 @@ Forgotten. Details:
      request only, the server reads GitHub's release list and keeps it in
      `runtime/`; stable releases newer than the reference join the version
      list as UNTESTED, playable from the CDN (offline install MANUAL: no
-     manifest). Pre-releases are left out.
+     manifest). Pre-releases are left out. Done 2026-12-06:
+     `system/emulatorjsReleases.js`, `POST /api/runtime/releases`, the row
+     NOT CHECKED / NONE NEWER / *n* NEW; the first real check found none
+     newer than 4.2.3 (4.3.0-pre left out).
    - **4c. A more visible offline install:** from a mockup of today's
      screens.
    - Network requests while building them (maintainer's approval): GitHub's
@@ -568,11 +571,12 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   CONTINUE pick the newest compatible one. Older entries without the
   fields count as the reference version. File format change, so before the
   v1.0.0 format freeze. SRAM (`.sav`) files are portable and need nothing.
-- [ ] **CHECK FOR NEW VERSIONS** row in SETTINGS: on request only (no
+- [x] **CHECK FOR NEW VERSIONS** row in SETTINGS: on request only (no
   background network access), read the GitHub releases of
   EmulatorJS/EmulatorJS; a newer version joins the version list labelled
   UNTESTED, usable through the CDN at once (offline install stays MANUAL
-  unless Lobby240p ships its manifest).
+  unless Lobby240p ships its manifest). Done 2026-12-06 (see
+  [emulatorjs.md](emulatorjs.md#check-for-new-versions)).
 - [x] **EmulatorJS compatibility check** (`tools/`): given a version, look
   in its `emulator.min.js` / `src/emulator.js` for every name Lobby240p
   relies on and list what is missing. Done 2026-12-06:

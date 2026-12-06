@@ -628,6 +628,21 @@ Installing is also the **verified** way to play: an installed runtime is
 checked file by file, while in AUTO or ONLINE mode EmulatorJS loads its
 cores from the CDN, which Lobby240p cannot check.
 
+### Newer EmulatorJS versions
+
+**SETTINGS → EMULATORJS → CHECK FOR NEW VERSIONS** asks GitHub for stable
+EmulatorJS releases newer than 4.2.3. This is the only time Lobby240p goes
+online for it; it never checks on its own. The row shows **NOT CHECKED**,
+**NONE NEWER** or how many it found, and the answer is kept in
+`runtime/emulatorjs-releases.json`. Pre-releases (such as 4.3.0-pre) are
+left out.
+
+A version it finds joins the choices of **EMULATORJS VERSION**, marked
+**UNTESTED**: Lobby240p has not been tried with it, so games may not start
+or save properly. It plays from the versioned CDN at once; its offline
+install is manual (**INSTALL <version> MANUAL**), because Lobby240p has no
+manifest to verify it against. To go back, choose 4.2.3 again.
+
 ### EmulatorJS's own menu
 
 The EmulatorJS menu in the game (shader, volume, controls, core options)

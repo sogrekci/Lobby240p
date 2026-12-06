@@ -90,6 +90,9 @@ const state = {
     installed: [],
     coreTables: {},
     job: null, // current install job (GET /api/runtime/install)
+    // CHECK FOR NEW VERSIONS: stable releases newer than the reference,
+    // [{ version, publishedAt }], and when GitHub was last asked.
+    releases: { checkedAt: null, versions: [] },
   },
 };
 

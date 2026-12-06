@@ -25,7 +25,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
    only; browser files are served exactly as written.
 2. **Local-first, single user.** The server binds to `127.0.0.1` only.
    Network access happens only for EmulatorJS from its CDN (unless an offline
-   runtime is installed) and for downloads the user starts.
+   runtime is installed), for downloads the user starts and for CHECK FOR
+   NEW VERSIONS (GitHub's release list, when the user asks).
 3. **The filesystem is the source of truth for the library.** ROMs,
    gamelists, media and BIOS files are read, never written, moved or deleted.
 4. **Writes only in the data areas** `settings/`, `saves/` and `runtime/`,
@@ -64,6 +65,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── biosCheck.js, zipReader.js,          BIOS verification and assembly
 │   │   zipWriter.js
 │   ├── runtimeInventory.js, runtimeInstaller.js   EmulatorJS installs
+│   ├── emulatorjsReleases.js    CHECK FOR NEW VERSIONS (GitHub releases)
 │   ├── demoLibrary.js           the demo library: install and remove
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
@@ -191,7 +193,7 @@ the order in `index.html`.
 |---|---|---|
 | `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections) | no |
 | `saves/` | save states, screenshots and save files per game | no (only through `/api/saves`) |
-| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), the demo library (`demo/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
+| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), what CHECK FOR NEW VERSIONS found (`emulatorjs-releases.json`), the demo library (`demo/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
 
 All writes go through `system/dataStore.js`: paths are relative, contained
 and symlink-free, files are written to a temporary file, fsynced and renamed

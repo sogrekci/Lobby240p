@@ -2112,4 +2112,8 @@ question after a game from the CDN.
   answer's `backup`. Two more known limits (low; library.md): a queued
   collections save after a failed one, and the demo removal from a page
   another browser has saved over.
+  Part 2 closed after the third re-review (Codex: nothing of medium or
+  higher). Its one low finding was left: the demo removal's RESET MY
+  SETTINGS names a `.bak` file even if `lobby240p.conf` was deleted by
+  hand while the question was open.
 

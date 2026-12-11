@@ -469,10 +469,10 @@ Forgotten. Details:
      paste are in [code-review.md](code-review.md) (2026-12-11).
      Part 1 (security): closed 2026-12-11 after four rounds of fixes on
      branch `review-1-security` (see decisions.md). Part 2 (data
-     integrity): three rounds fixed on branch `review-2-data` (one active
-     launcher tab and server revisions, `=` in game paths, truthful import
-     messages; the rest known limits, see decisions.md); a re-review
-     pending.
+     integrity): closed 2026-12-11 after three rounds of fixes on branch
+     `review-2-data` (one active launcher tab and server revisions, `=` in
+     game paths, truthful import and reset messages; the rest known
+     limits, see decisions.md). Part 3 (the EmulatorJS adapter) next.
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag:
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub

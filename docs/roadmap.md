@@ -397,7 +397,32 @@ Forgotten. Details:
    Solid starts after the fix) and the system name flashed before its
    logo. Done.
 6. The README rewrite (with a note on the macOS Share button), the known
-   limitations, `v1.0.0`.
+   limitations, `v1.0.0`. Plan (maintainer, 2026-12-06):
+   - **Three layers.** `README.md` is for users: what Lobby240p is,
+     screenshots, a quick start (install, put games in, start, play), the
+     basic features in a few sentences each, links. A new `guide/` folder
+     is the user guide: every feature the README has today gets a page
+     written for users (library layout, gamelists and media, BIOS,
+     controls, settings, saves, collections, EmulatorJS and the offline
+     install, browser notes, troubleshooting, known limitations). `docs/`
+     stays the technical documentation, linked from the README once.
+   - **Screenshots wherever they help** (maintainer: not a dull README),
+     taken by Claude in the browser pane from the maintainer's own
+     library: its media come from ScreenScraper like the demo's, under the
+     same CC BY-NC-SA notice, credited in the README and
+     `docs/legal/`. Frames of commercial games playing are used too
+     (maintainer: Lobby240p competes with no rights holder). Playing for a
+     screenshot writes play history, so `settings/library-state.json` is
+     backed up first and put back afterwards.
+   - **Known limitations** in `guide/` and in the 1.0.0 entry of
+     `CHANGELOG.md`, replacing the outdated 0.9.0 list.
+   - **Then** `CHANGELOG.md` dated 1.0.0 and the `v1.0.0` tag. Nothing is
+     pushed before the release (maintainer).
+   - **An independent code review** (Codex, Antigravity) comes last,
+     before the release, in parts by risk: security (server, paths, data
+     store, API input), data integrity (saves, settings, library state),
+     the EmulatorJS adapter, the launcher scripts. Claude checks every
+     finding, fixes the real ones on branches with tests.
 
 Dropped: frames around the launcher's video preview (maintainer,
 2026-12-05: no frames anywhere from now on). Genre collections went to

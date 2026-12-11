@@ -455,7 +455,10 @@ Forgotten. Details:
      at the release. Done 2026-12-11: the social preview's source is
      `tools/social-preview.html`, the picture `docs/brand/social-preview.png`.
    - **Known limitations** in `guide/` and in the 1.0.0 entry of
-     `CHANGELOG.md`, replacing the outdated 0.9.0 list.
+     `CHANGELOG.md`, replacing the outdated 0.9.0 list. Done 2026-12-11
+     (branch `changelog-1.0`): the *Unreleased* entry rewritten as the
+     1.0.0 notes, grouped by topic, with a short limitations list that
+     points to guide/limitations.md; it stays *Unreleased* until the tag.
    - **Then** `CHANGELOG.md` dated 1.0.0 and the `v1.0.0` tag. Nothing is
      pushed before the release (maintainer).
    - **An independent code review** (Codex, Antigravity) comes last,

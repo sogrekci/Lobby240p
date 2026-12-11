@@ -117,6 +117,17 @@ listed below.
   and several game-title names. They are recognizable cultural references in
   project-created art, not separately licensed assets or claims of affiliation.
 
+## Lobby240p icon and social preview (project-created)
+
+- **Bundled files:** `system/img/icons/*` (the icon in every size),
+  `docs/brand/social-preview.png`.
+- **Origin:** the icon is a pixel drawing made for Lobby240p in
+  `tools/icons.js` (2026-12-11). The social preview combines it with the
+  Press Start 2P font (SIL Open Font License 1.1, see above) and the
+  user guide's grid screenshot, whose box art and logos come from
+  ScreenScraper and Canvas-ES as described under "User guide screenshots".
+- **Classification:** Lobby240p project assets.
+
 ## Lobby240p shader previews (project-created)
 
 - **Bundled files:** `system/img/shaders/*.webp` (ten pictures, one per

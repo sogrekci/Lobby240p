@@ -1996,6 +1996,15 @@ question after a game from the CDN.
   covered only the game and hid the menu; EmulatorJS's fullscreen button
   went for the same reason. The popup got the page's hint and ✕ (a mouse
   alone could not reach its menu).
+- **The icon is the CRT television** (maintainer's choice of three
+  drafts, 2026-12-11): the clearest "retro games" picture from 32 pixels
+  up, with a simpler drawing for 16. Drawn as a pixel map in
+  `tools/icons.js` so it can change and be regenerated without an image
+  program; no SVG favicon (a browser blurs the 32-pixel drawing at 16).
+  No icons for the start scripts: a `.bat` has none, a `.command`'s is
+  lost in git and ZIP, and an `.app` or `.exe` wrapper means signing
+  warnings or a build step. A web app manifest gives an icon where it
+  matters, when Lobby240p is installed as an app.
 - **The README's first picture is the grid** (maintainer), and its first
   point says that a library nobody scraped is listed well too: games by
   file name, junk files left out, disc tracks hidden, 1G1R from the file

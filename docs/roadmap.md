@@ -435,6 +435,25 @@ Forgotten. Details:
      and a fullscreen exit simulated in the page, since neither the test
      browser nor headless Chrome grants fullscreen). The maintainer tries
      it in Safari and Chrome, in the page and in a popup.
+   - **An icon, a manifest and a social preview** (maintainer, 2026-12-11;
+     branch `icons`). Lobby240p had no icon at all (a blank tab icon, a
+     404 for `/favicon.ico`). Three pixel drafts (a CRT television with a
+     synthwave sunset, an "L" monogram, a sunset over a grid); the
+     maintainer chose the television. Drawn as a 32×32 pixel map in
+     `tools/icons.js` (zero dependencies: it writes the SVG, PNG and ICO
+     files itself), with a simpler 16×16 drawing for the smallest favicon.
+     Files in `system/img/icons/` (no SVG favicon: a browser would draw
+     the 32-pixel picture at 16 and blur it): `favicon.ico` (16, 32,
+     48), the 180 px Apple touch icon, 192 and 512 px icons and a maskable
+     512 for the web app manifest (`system/manifest.webmanifest`), so the
+     browser can install Lobby240p as an app with its own window and icon
+     (the server must be running). `/favicon.ico` is served too. A start
+     script cannot carry an icon (a `.bat` has none of its own, a
+     `.command`'s is lost in git and ZIP, and an `.app` or `.exe` wrapper
+     means signing warnings or a build step). The GitHub social preview
+     (1280×640) is uploaded by the maintainer in the repository settings
+     at the release. Done 2026-12-11: the social preview's source is
+     `tools/social-preview.html`, the picture `docs/brand/social-preview.png`.
    - **Known limitations** in `guide/` and in the 1.0.0 entry of
      `CHANGELOG.md`, replacing the outdated 0.9.0 list.
    - **Then** `CHANGELOG.md` dated 1.0.0 and the `v1.0.0` tag. Nothing is
@@ -707,6 +726,28 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
 ---
 
 ## Unscheduled future work
+
+- **A computer player (after v1.0.0, maintainer 2026-12-11).** A second
+  player driven by the game's memory, like the maintainer's Python project
+  for RetroArch: it inserts a coin and joins, then plays from a per-game
+  profile (where the game keeps positions, health, the game state, and
+  what to press in which situation). In Lobby240p it would run inside the
+  player page, beside EmulatorJS: read the RAM every frame, decide, and
+  press player 2's buttons through `simulateInput` (several at once, e.g.
+  A+B specials; no network between them). Profiles are data (JSON:
+  addresses, conditions, button sequences), never code that runs. The
+  profiles come from the other project, ready by then.
+  - [ ] **A probe first (research, no production code):** whether the
+    EmulatorJS 4.2.3 cores expose their RAM to the page (libretro's
+    `retro_get_memory_data` among the core's exports, read from the
+    module's heap); then, for one arcade game (FBNeo) and one console
+    game, whether the addresses the other project found in RetroArch show
+    the same values here (RetroArch reads through the core's memory map,
+    this would read the system RAM). Write access already exists (cheats).
+  - [ ] Then the plan: the profile format, where profiles live (`settings/`
+    or beside the games), how a game is matched to its profile, the coin
+    and join sequence for arcade games, the performance cost per frame.
+  - Order against Phase 8 is open; it needs none of Phase 8's network.
 
 - **Safari and a gamepad alone (research, v1.x).** Safari starts sound in
   the player page only after a click or key there, and the cores wait for

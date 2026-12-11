@@ -1,0 +1,16 @@
+{
+  "id": "/system/",
+  "name": "Lobby240p",
+  "short_name": "Lobby240p",
+  "description": "Your retro game collection, in a browser, on your own computer.",
+  "start_url": "/system/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#140a22",
+  "theme_color": "#140a22",
+  "icons": [
+    { "src": "img/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -52,6 +52,22 @@ Opening its HTML files directly (`file://…`) does not work.
 - Popups need to be allowed for `127.0.0.1` only if you choose the POPUP
   WINDOW player.
 
+## Lobby240p as an app
+
+Lobby240p can have a window and an icon of its own, like an installed
+program:
+
+- **Chrome and Edge:** the install button at the right of the address
+  bar, or the browser's menu → *Install Lobby240p*.
+- **Safari on macOS:** File → *Add to Dock*.
+
+The app opens `http://127.0.0.1:8080/`, so Lobby240p must be running
+(start it as usual first); otherwise the window says it cannot connect.
+Removing the app removes the window and the icon. Your games, settings
+and saves are files on your disk and stay; if the browser offers to clear
+the site's data as well, that only resets the settings made in
+EmulatorJS's own menu.
+
 ## Speed
 
 Most systems run at full speed on any recent computer. **PSP** games can

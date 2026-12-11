@@ -71,11 +71,12 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)
+│   ├── manifest.webmanifest     the web app manifest (install as an app)
 │   ├── css/style.css, css/es.css
 │   ├── js/                      browser scripts (see launcher.md)
 │   ├── data/                    manifests: bios.json,
 │   │                            emulatorjs/<version>.json
-│   ├── img/                     splash, shader previews
+│   ├── img/                     splash, shader previews, icons/ (tools/icons.js)
 │   ├── fonts/                   Press Start 2P
 │   └── themes/default/systems_data/   system logos and metadata
 ├── games/                       the user's library (served at /games/)

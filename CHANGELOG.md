@@ -4,6 +4,11 @@
 
 ### Added
 
+- An icon: a CRT television showing a sunset, in the browser tab and when
+  Lobby240p is installed as an app. A web app manifest lets Chrome and
+  Edge install it, and Safari add it to the Dock, in a window of its own
+  (Lobby240p must be running). `tools/icons.js` draws every size.
+
 - A performance readout (SETTINGS → PLAYER): the game's and the screen's
   frame rate, the core, threads, the core's build and the shader in a
   corner of the game.

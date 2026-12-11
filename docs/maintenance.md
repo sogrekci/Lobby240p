@@ -110,6 +110,47 @@ Rerun it when EmulatorJS's shaders change (see the checklist in
 [emulatorjs.md](emulatorjs.md)); `tests/shader-previews.test.js` checks
 that every `player.shader` value has a picture.
 
+### `tools/icons.js`
+
+Draws Lobby240p's icon, a CRT television showing a synthwave sunset
+(chosen by the maintainer on 2026-12-11), and writes every size the
+browser needs to `system/img/icons/`.
+
+```sh
+node tools/icons.js            # write the files
+node tools/icons.js --check    # exit 1 if a committed file differs
+```
+
+- The icon is a pixel map in the tool: a 32×32 drawing and a simpler
+  16×16 one for the smallest favicon (the large one, halved, blurs).
+  Colours are named once at the top. The tool writes PNG and ICO itself
+  with Node's `zlib`, so no image program is needed.
+- Files: `favicon.ico` (16 and 48 from the small drawing, 32 from the
+  large one), `apple-touch-icon.png` (180, square on the icon's
+  background: iOS rounds it), `icon-192.png` and `icon-512.png` (rounded
+  corners), `icon-maskable-512.png` (full background, the drawing inside
+  the central circle of 80 % that launchers may cut to).
+- `tests/icons.test.js` fails when a committed file is not what the tool
+  draws, when a size is wrong or when the maskable drawing leaves its safe
+  zone. Change the drawing, run the tool, commit the files.
+
+### `tools/social-preview.html`
+
+The picture GitHub shows for a link to the repository (1280×640): the
+icon, the name, the tagline and the grid screenshot. Render it with a
+headless Chrome allowed to read local files, and save the screenshot as
+`docs/brand/social-preview.png`:
+
+```sh
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+  --user-data-dir="$(mktemp -d)" --allow-file-access-from-files \
+  --window-size=1280,640 --hide-scrollbars \
+  --screenshot=docs/brand/social-preview.png "file://$PWD/tools/social-preview.html"
+```
+
+GitHub does not read it from the repository: upload it in the
+repository's Settings → General → Social preview (a release step).
+
 ### `tools/large-library.js`
 
 Builds a large fake library for measuring the launcher with thousands of
@@ -154,6 +195,8 @@ Making a release:
 4. All tests pass; the working tree is clean.
 5. Fast-forward `main`, tag `vX.Y.Z` (annotated), push when the maintainer
    decides.
+6. After the first push: upload `docs/brand/social-preview.png` in the
+   repository's Settings → Social preview (again whenever it changes).
 
 ## What belongs where
 

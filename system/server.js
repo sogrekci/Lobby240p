@@ -115,6 +115,8 @@ const MIME = {
   '.gif': 'image/gif',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.wasm': 'application/wasm',
@@ -1282,6 +1284,8 @@ const server = http.createServer((req, res) => {
 
     let staticRequestPath = requestPath;
     if (staticRequestPath.endsWith('/')) staticRequestPath += 'index.html';
+    // Browsers ask for /favicon.ico on pages that name no icon.
+    if (staticRequestPath === '/favicon.ico') staticRequestPath = '/system/img/icons/favicon.ico';
 
     const filePath = resolveStaticPath(staticRequestPath);
     if (!filePath) {

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!--
+  Maintainer tool: the picture GitHub shows when the repository is linked
+  (Settings → Social preview, 1280×640). Open this file in Chrome at exactly
+  1280×640 and take a screenshot; see docs/maintenance.md for the command.
+  The result is docs/brand/social-preview.png.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Lobby240p — social preview</title>
+<style>
+  @font-face { font-family: 'Press Start 2P'; src: url('../system/fonts/PressStart2P-Regular.ttf') format('truetype'); }
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    position: relative; box-sizing: border-box; padding: 0 64px;
+    display: flex; align-items: center; gap: 56px;
+    font-family: 'Press Start 2P', monospace; color: #f8e4ff;
+    background: radial-gradient(ellipse at 25% 50%, #2b0d52 0%, #140a22 60%, #0a0414 100%);
+  }
+  /* CRT scanlines over everything. */
+  body::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px);
+  }
+  /* The left column is exactly as tall as the screenshot and centred in
+     its own width, so both halves share their top and bottom edges. */
+  .left {
+    flex: 1; height: 383px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    text-align: center;
+  }
+  /* 32 × 5 px: every pixel of the icon's grid is 5 × 5 here. */
+  .icon { width: 160px; height: 160px; image-rendering: pixelated; display: block; }
+  h1 {
+    margin: 0; font-size: 40px; font-weight: normal; letter-spacing: 2px;
+    background: linear-gradient(180deg, #fff0fb 0%, #ffb3ec 45%, #e0389f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 12px rgba(232, 121, 249, 0.55));
+  }
+  .rule { height: 4px; width: 100%; background: #e879f9; box-shadow: 0 0 12px #e879f9; }
+  p { margin: 0; font-size: 13px; line-height: 2; }
+  .tags { font-size: 10px; line-height: 2; color: #ffd166; }
+  .shot {
+    flex: none; width: 680px; height: 383px; box-sizing: border-box;
+    border: 3px solid #e879f9; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 0 40px rgba(232, 121, 249, 0.45);
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <img class="icon" src="../system/img/icons/icon-512.png" alt="">
+    <h1>LOBBY240P</h1>
+    <div class="rule"></div>
+    <p>Your retro game collection,<br>in a browser,<br>on your own computer.</p>
+    <div class="tags">MOUSE · KEYBOARD · GAMEPAD<br>OFFLINE · NO ACCOUNT · NO CLOUD</div>
+  </div>
+  <div class="shot"><img src="../guide/img/grid.webp" alt=""></div>
+</body>
+</html>

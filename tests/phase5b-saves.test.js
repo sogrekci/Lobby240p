@@ -157,6 +157,13 @@ test('deleting a state removes its entry and files', async () => {
   assert.equal(again.status, 404);
 });
 
+test('a manual state without keep= keeps the default ten, not one (code review 2026-12-11)', async () => {
+  const other = { rom: '/games/roms/nes/Other.nes' };
+  for (let i = 0; i < 3; i++) assert.equal((await postState(other, Buffer.from(`other-${i}`))).status, 200);
+  const { body } = await getJson('/api/saves', other);
+  assert.equal(body.states.filter((item) => item.kind === 'manual').length, 3);
+});
+
 test('exported save files keep the newest five and the newest is served', async () => {
   const saved = [];
   for (let i = 0; i < 7; i++) {

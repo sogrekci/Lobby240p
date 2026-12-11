@@ -18,6 +18,46 @@ const runtimeApi = require('./js/emulatorjsRuntime');
 
 const CONCURRENCY = 4;
 const RETRIES = 3;
+// A CDN file that does not finish in this time is tried again.
+const DOWNLOAD_TIMEOUT_MS = 120000;
+
+// The job's signal, also aborted after ms (AbortSignal.any is missing
+// before Node 20.3).
+function withTimeout(signal, ms) {
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  timer.unref?.();
+  if (signal.aborted) controller.abort();
+  else signal.addEventListener('abort', () => controller.abort(), { once: true });
+  return controller.signal;
+}
+
+// Reads a response body, giving up as soon as it passes maxBytes: a wrong or
+// endless answer is never held in memory whole.
+async function readLimited(response, maxBytes) {
+  const declared = Number(response.headers?.get?.('content-length'));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new Error(`size ${declared}, at most ${maxBytes} expected`);
+  if (typeof response.body?.getReader !== 'function') {
+    const data = Buffer.from(await response.arrayBuffer());
+    if (data.length > maxBytes) throw new Error(`size ${data.length}, at most ${maxBytes} expected`);
+    return data;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      reader.cancel().catch(() => {});
+      throw new Error(`more than ${maxBytes} bytes`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
 
 class InstallError extends Error {
   constructor(code, message) {
@@ -74,9 +114,9 @@ function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.f
   async function downloadVerified(url, file, signal) {
     for (let attempt = 1; ; attempt++) {
       try {
-        const response = await fetchImpl(url, { signal });
+        const response = await fetchImpl(url, { signal: withTimeout(signal, DOWNLOAD_TIMEOUT_MS) });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = Buffer.from(await response.arrayBuffer());
+        const data = await readLimited(response, file.size);
         if (data.length !== file.size) throw new Error(`size ${data.length}, expected ${file.size}`);
         const sha256 = crypto.createHash('sha256').update(data).digest('hex');
         if (sha256 !== file.sha256) throw new Error('SHA-256 mismatch');
@@ -175,4 +215,4 @@ function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.f
   return Object.freeze({ plan, start, cancel, status: publicJob, whenIdle, defaultCore });
 }
 
-module.exports = { InstallError, createRuntimeInstaller };
+module.exports = { InstallError, createRuntimeInstaller, readLimited };

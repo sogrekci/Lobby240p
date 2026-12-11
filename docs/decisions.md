@@ -2009,3 +2009,20 @@ question after a game from the CDN.
   point says that a library nobody scraped is listed well too: games by
   file name, junk files left out, disc tracks hidden, 1G1R from the file
   names; pictures named after a game file are still found.
+- **Code review, part 1 (security), 2026-12-11** (Codex; Claude checked
+  every finding against the code). Fixed: links at the roots (`games/`,
+  `games/roms/`, `games/bios/`, `runtime/` themselves); simple
+  cross-site requests (a `text/plain` POST could reset settings or rotate
+  save states away) and DNS rebinding, by a Host check and an
+  Origin / `Sec-Fetch-Site` check rather than tokens (the launcher's pages
+  are the only clients; tokens belong to the LAN work); library HTML and
+  SVG served sandboxed; a playlist read through a link named with `\`;
+  PUT over a damaged library state; ZIP and download limits; the CRC on
+  Node 18; `keep` missing meaning 1; AUTO falling back to local files that
+  are not ready; `start.bat` after a failed `cd`. Not changed, with the
+  reason: a file swapped for a link between check and read, and in-memory
+  totals of concurrent save uploads (both need another program running as
+  the user, or this browser's own pages, which the threat model trusts);
+  case-sensitive folders on Windows (the check and the open use the same
+  path string, so they reach the same file); publishing an install in one
+  step (AUTO no longer falls back to an install that is not complete).

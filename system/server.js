@@ -67,6 +67,14 @@ const DEMO_LIBRARY_ROOTS = Object.freeze([
   [path.join(GAMES_DIR, 'demo', 'roms'), DEMO_ROMS_DIR],
 ]);
 const demoLibrary = createDemoLibrary({ dataStore, packDir: DEMO_PACK_DIR });
+
+// Symlink checks start at the archive root, not at a served or scanned root:
+// games/, games/roms/, games/bios/ or runtime/ that is itself a link (or a
+// Windows junction) is refused like a link further down.
+const LIBRARY_STATIC_ROOTS = new Set([GAMES_DIR, DEMO_MEDIA_DIR, DEMO_ROMS_DIR]);
+function trustAnchorFor(root) {
+  return isPathContained(DATA_ARCHIVE_ROOT, root) ? DATA_ARCHIVE_ROOT : ARCHIVE_ROOT;
+}
 // Manifests of the EmulatorJS versions Lobby240p can install and verify.
 const EMULATORJS_MANIFEST_DIR = path.join(SYSTEM_DIR, 'data', 'emulatorjs');
 const runtimeInventory = createRuntimeInventory({
@@ -92,7 +100,7 @@ const MAX_SETTINGS_CHANGES = 100;
 
 const saveStore = createSaveStore({ dataStore });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
-const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, manifest: loadBiosManifest(BIOS_MANIFEST_PATH) });
+const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, trustRoot: DATA_ARCHIVE_ROOT, manifest: loadBiosManifest(BIOS_MANIFEST_PATH) });
 // A raw PSP state is ~40 MB; it is gzip-compressed before it is written.
 const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
@@ -163,7 +171,9 @@ function discoverRomFiles(systemId, systemDir, maxDepth = 4, readErrors = null) 
   const files = findLibraryFiles(systemDir, maxDepth, readErrors);
   return classifyRomFiles(systemId, files, (relativePath) => {
     const playlistPath = safeJoinRaw(systemDir, relativePath);
-    if (!playlistPath) throw new Error('invalid playlist path');
+    // relativePath is normalized (a "\\" in a file name became "/"), so it
+    // may name another file than the one found: the link check is repeated.
+    if (!playlistPath || !isPathSymlinkFree(systemDir, playlistPath)) throw new Error('invalid playlist path');
     const stats = fs.statSync(playlistPath);
     if (!stats.isFile() || stats.size > 256 * 1024) throw new Error('playlist could not be read');
     return fs.readFileSync(playlistPath, 'utf8');
@@ -220,7 +230,7 @@ function scanFolder(req, res, systemId) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: 'system folder could not be read' }));
   }
-  if (directoryStats.isSymbolicLink() || !isPathSymlinkFree(ROMS_DIR, systemDir)) {
+  if (directoryStats.isSymbolicLink() || !isPathSymlinkFree(DATA_ARCHIVE_ROOT, systemDir)) {
     res.writeHead(403, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: 'system folder is outside the allowed boundary' }));
   }
@@ -283,6 +293,14 @@ function scanFolder(req, res, systemId) {
 }
 
 function listSystems(req, res) {
+  if (!isPathSymlinkFree(DATA_ARCHIVE_ROOT, ROMS_DIR)) {
+    let missing = false;
+    try { fs.lstatSync(ROMS_DIR); } catch (error) { missing = error?.code === 'ENOENT'; }
+    if (!missing) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'games/roms is a link; Lobby240p follows no links' }));
+    }
+  }
   fs.readdir(ROMS_DIR, { withFileTypes: true }, (err, entries) => {
     if (res.destroyed) return;
     if (err) {
@@ -438,7 +456,7 @@ function isOfflinePlayerRequest(url) {
 }
 
 function serveStatic(req, res, filePath, staticRoot) {
-  if (!isPathSymlinkFree(staticRoot, filePath)) {
+  if (!isPathSymlinkFree(trustAnchorFor(staticRoot), filePath)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('404 Not Found');
   }
@@ -476,6 +494,15 @@ function serveStatic(req, res, filePath, staticRoot) {
       // blocks every request that would leave this machine.
       if (isPlayerPage && isOfflinePlayerRequest(req.url)) {
         crossOriginHeaders['Content-Security-Policy'] = OFFLINE_PLAYER_CSP;
+      }
+      // Library files (games/ and the demo) are never Lobby240p's code: an
+      // HTML or SVG file opened from there runs sandboxed, without this
+      // origin, so a script in it cannot reach /api/. (Pictures and videos
+      // shown by the launcher are not documents; the header does not touch
+      // them.)
+      if (LIBRARY_STATIC_ROOTS.has(staticRoot)) {
+        crossOriginHeaders['Content-Security-Policy'] = 'sandbox';
+        crossOriginHeaders['X-Content-Type-Options'] = 'nosniff';
       }
       const staticHeaders = {
         'Content-Type': mime,
@@ -573,7 +600,7 @@ function createLibraryFileCheck() {
     const { root, filePath } = location;
     if (hasHiddenPathSegment(root, filePath)) return false;
     const folder = path.dirname(filePath);
-    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(root, folder));
+    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(trustAnchorFor(root), folder));
     if (!folders.get(folder)) return false;
     try {
       const stats = fs.lstatSync(filePath);
@@ -937,6 +964,14 @@ function putLibraryState(req, res) {
     const state = libraryState.normalizeStoredState(payload);
     if (!state) return sendJson(res, 400, { error: 'invalid library state' });
     try {
+      // A damaged file is reported (GET's readError), never overwritten, as
+      // with collections: it may still hold Favorites and history to recover.
+      const current = dataStore.readText('settings', LIBRARY_STATE_FILE);
+      if (current !== null) {
+        let usable = null;
+        try { usable = libraryState.normalizeStoredState(JSON.parse(current)); } catch (error) { usable = null; }
+        if (!usable) return sendJson(res, 409, { error: 'the library state file is damaged; fix or remove it first' });
+      }
       dataStore.writeText('settings', LIBRARY_STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
     } catch (error) {
       console.error('Library state write error:', error);
@@ -1174,9 +1209,40 @@ function methodNotAllowed(res, allowedMethods) {
   res.end('405 Method Not Allowed');
 }
 
+// The server answers only to its own name and its own pages (security.md):
+// - Host must be 127.0.0.1 or localhost, so a web page whose own domain is
+//   made to point at 127.0.0.1 (DNS rebinding) is refused;
+// - an /api/ request, and any request that is not GET or HEAD, must come from
+//   a page of this server: a browser marks one from another site with
+//   Sec-Fetch-Site or an Origin of that site (other programs send neither).
+const LOCAL_HOSTNAMES = new Set(['127.0.0.1', 'localhost']);
+
+function hostAllowed(req) {
+  const match = /^([^:]+)(?::\d+)?$/.exec(String(req.headers.host || ''));
+  return !!match && LOCAL_HOSTNAMES.has(match[1].toLowerCase());
+}
+
+function fromOtherSite(req) {
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin' && site !== 'none') return true;
+  const origin = req.headers.origin;
+  return origin !== undefined && origin.toLowerCase() !== `http://${String(req.headers.host).toLowerCase()}`;
+}
+
 const server = http.createServer((req, res) => {
   try {
     const requestPath = (req.url || '').split('?')[0];
+
+    if (!hostAllowed(req)) {
+      res.writeHead(421, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('421 Misdirected Request: open Lobby240p at http://127.0.0.1');
+    }
+    const writes = req.method !== 'GET' && req.method !== 'HEAD';
+    if ((writes || requestPath.startsWith('/api/')) && fromOtherSite(req)) {
+      req.resume();
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('403 Forbidden: requests from other sites are refused');
+    }
 
     if (requestPath === '/' || requestPath === '') {
       if (req.method !== 'GET' && req.method !== 'HEAD') {

@@ -84,6 +84,7 @@ function validateId(id) {
 }
 
 function clampKeep(value) {
+  if (value === null || value === undefined || value === '') return DEFAULT_KEEP_STATES;
   const number = Number(value);
   if (!Number.isInteger(number)) return DEFAULT_KEEP_STATES;
   return Math.min(MAX_KEEP_STATES, Math.max(1, number));

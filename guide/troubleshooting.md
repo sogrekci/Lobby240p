@@ -15,6 +15,9 @@ names most problems with your library and says what to do.
   uses port 8080. Close it, or start on another port (see [Getting
   started](getting-started.md#start-lobby240p)).
 - **The browser did not open:** open `http://127.0.0.1:8080/` yourself.
+- **"421 Misdirected Request":** Lobby240p answers only at
+  `http://127.0.0.1:8080/` or `http://localhost:8080/`, not under another
+  name for your computer.
 
 ## The library
 
@@ -22,6 +25,10 @@ names most problems with your library and says what to do.
   `games/roms/` (`games/roms/snes/`, not `games/roms/Nintendo/snes/`), with
   a [known name](library.md#system-folder-names), and hold game files or a
   gamelist whose files exist. Reload the page after adding games.
+- **"Library request failed (HTTP 403)":** `games/` or `games/roms/` is a
+  link (a symbolic link, an alias or a Windows junction) to another
+  folder; Lobby240p follows no links. Move the folders themselves into
+  place.
 - **A system shows a gamelist error:** its `gamelist.xml` is damaged. Use
   **SCAN FOLDER** to see its files for now, and repair or rescrape the
   gamelist.

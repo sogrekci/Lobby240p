@@ -164,6 +164,26 @@ lists what changed since then. What Lobby240p is and how to use it: the
 - Moving between systems no longer flashes the system's name before its
   logo.
 
+### Security
+
+From the independent code review before the release:
+
+- Another web site open in the same browser can no longer change or read
+  anything through Lobby240p: the server answers only to `127.0.0.1` and
+  `localhost` and refuses API requests and writes from other sites. (A
+  page could reset settings or push save states out of the rotation.)
+- HTML and SVG files in `games/` open sandboxed, without access to
+  Lobby240p.
+- `games/`, `games/roms/` or `games/bios/` that is itself a link is no
+  longer followed, like links inside them.
+- BIOS ZIPs and EmulatorJS downloads are read within limits (a "zip bomb"
+  or an oversized download is stopped), and BIOS member checksums are
+  checked on Node.js 18 too.
+- A damaged `settings/library-state.json` is never overwritten; a save
+  state sent without its `keep` count no longer removes older ones; AUTO
+  never falls back to an incomplete local EmulatorJS; `start.bat` stops if
+  its `system` folder is missing.
+
 ### Known limitations
 
 The full list, with explanations: [guide/limitations.md](guide/limitations.md).

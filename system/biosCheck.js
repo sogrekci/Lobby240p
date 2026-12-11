@@ -27,6 +27,7 @@ const fs = require('fs');
 const path = require('path');
 const { listZip, readZipMember, hashZipMember, hashFile, ZipError } = require('./zipReader');
 const { createStoredZip } = require('./zipWriter');
+const { isPathSymlinkFree } = require('./pathSafety');
 
 const MAX_HASH_BYTES = 64 * 1024 * 1024;
 const MAX_PACK_BYTES = 256 * 1024 * 1024;
@@ -38,7 +39,7 @@ function loadBiosManifest(manifestPath) {
   return manifest;
 }
 
-function plainEntries(dir) {
+function listPlainEntries(dir) {
   try {
     return fs.readdirSync(dir, { withFileTypes: true })
       .filter((entry) => !entry.name.startsWith('.') && !entry.isSymbolicLink());
@@ -51,9 +52,12 @@ function memberNames(member) {
   return [member.name, ...(member.aliases || [])];
 }
 
-function createBiosChecker({ gamesDir, manifest }) {
+function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesDir) }) {
   const biosDir = path.join(gamesDir, 'bios');
   const romsDir = path.join(gamesDir, 'roms');
+  // A folder is listed only when no link leads to it from the archive root
+  // (games/bios/ itself may not be a link either).
+  const plainEntries = (dir) => (isPathSymlinkFree(trustRoot, dir) ? listPlainEntries(dir) : []);
   const cache = new Map(); // key → { stamp, value }
   const plans = new Map(); // BIOS file → how to build it, for assembled ones
   const packs = new Map(); // BIOS file → { stamp, data } of the last pack
@@ -160,11 +164,19 @@ function createBiosChecker({ gamesDir, manifest }) {
   // A source of a pack entry: a ZIP member or a file, read when the pack is
   // built.
   function zipSource(zip, zipMember) {
-    return { path: zip.filePath, read: () => readZipMember(zip.filePath, zipMember, { maxBytes: MAX_PACK_BYTES }) };
+    return { path: zip.filePath, read: () => readZipMember(zip.filePath, zipMember, { maxBytes: MAX_HASH_BYTES }) };
   }
 
+  // A pack's sources are read only up to the size Lobby240p checks at all
+  // (MAX_HASH_BYTES); BIOS files are far smaller.
   function fileSource(filePath) {
-    return { path: filePath, read: () => fs.readFileSync(filePath) };
+    return {
+      path: filePath,
+      read: () => {
+        if (fs.statSync(filePath).size > MAX_HASH_BYTES) throw new ZipError('too-large', 'BIOS file too large');
+        return fs.readFileSync(filePath);
+      },
+    };
   }
 
   // Completes a ZIP BIOS (inspected: checkZip's result, or every member
@@ -444,6 +456,12 @@ function createBiosChecker({ gamesDir, manifest }) {
       });
       data = createStoredZip(entries);
     }
+    // The kept packs stay within one pack's limit in all.
+    let cachedBytes = data.length;
+    for (const [name, entry] of packs) {
+      if (name !== fileName) cachedBytes += entry.data.length;
+    }
+    if (cachedBytes > MAX_PACK_BYTES) packs.clear();
     packs.set(fileName, { stamp, data });
     return data;
   }

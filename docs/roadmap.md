@@ -467,6 +467,8 @@ Forgotten. Details:
      the EmulatorJS adapter, the launcher scripts. Claude checks every
      finding, fixes the real ones on branches with tests. The briefs to
      paste are in [code-review.md](code-review.md) (2026-12-11).
+     Part 1 (security): first round fixed on branch `review-1-security`
+     (see decisions.md), re-review pending.
 
 Dropped: frames around the launcher's video preview (maintainer,
 2026-12-05: no frames anywhere from now on). Genre collections went to

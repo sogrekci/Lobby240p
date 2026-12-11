@@ -113,7 +113,8 @@ test('launch scripts delegate browser opening until the server listen callback',
     assert.ok(fs.statSync(path.join(ROOT, script)).mode & 0o111, `${script} is executable`);
   }
   assert.match(batch, /where node/);
-  assert.match(batch, /set "LOBBY240P_OPEN_BROWSER=1"[\s\S]*node server\.js/);
+  assert.match(batch, /set "LOBBY240P_OPEN_BROWSER=1"[\s\S]*node "%~dp0system\\server\.js"/);
+  assert.match(batch, /cd \/d "%~dp0system" \|\| \(/, 'a missing system folder stops the script');
   assert.doesNotMatch(shell, /xdg-open|\bopen "\$URL"/);
   assert.doesNotMatch(batch, /start "" http/);
   assert.ok(server.indexOf('server.listen(PORT, HOST') < server.indexOf('openBrowser(url);'));

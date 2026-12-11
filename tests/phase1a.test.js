@@ -2455,14 +2455,18 @@ function launchQuery(harness) {
   return call ? new URLSearchParams(call.url.split('?')[1]) : null;
 }
 
-test('auto uses an installed runtime that has the core, else the CDN, always with fallback', async () => {
+test('auto uses an installed runtime that has the core (with the CDN to fall back on), else the CDN alone', async () => {
   let harness = await runtimeHarness({ info: runtimeInfo({ installed: [INSTALLED_423_NES] }) });
   let query = launchQuery(harness);
   assert.deepEqual([query.get('ejs'), query.get('runtime'), query.get('fallback')], ['4.2.3', 'local', '1']);
 
+  // Local files without the core, or partial, are never fallen back on.
   harness = await runtimeHarness({ info: runtimeInfo({ installed: [INSTALLED_423_NES] }), systemId: 'psp', core: 'psp' });
   query = launchQuery(harness);
-  assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', '1']);
+  assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', null]);
+  harness = await runtimeHarness({ info: runtimeInfo({ installed: [{ ...INSTALLED_423_NES, label: 'incomplete', sharedComplete: false }] }) });
+  query = launchQuery(harness);
+  assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', null]);
 });
 
 test('online always uses the CDN without fallback', async () => {

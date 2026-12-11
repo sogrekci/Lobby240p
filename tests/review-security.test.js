@@ -1,0 +1,229 @@
+'use strict';
+
+// The security findings of the code review before 1.0.0 (2026-12-11,
+// docs/code-review.md part 1): links at the roots, other sites and other
+// host names, library documents, playlists read through a link, a damaged
+// library state, ZIP limits and download limits.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const zlib = require('node:zlib');
+
+const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby240p-review-security-'));
+const ARCHIVE = path.join(TEMP_ROOT, 'archive');
+const OUTSIDE = path.join(TEMP_ROOT, 'outside');
+// games/ itself is a link to a folder outside the archive.
+fs.mkdirSync(path.join(OUTSIDE, 'games', 'roms', 'nes'), { recursive: true });
+fs.writeFileSync(path.join(OUTSIDE, 'games', 'roms', 'nes', 'Game.nes'), 'OUTSIDE ROM');
+fs.mkdirSync(ARCHIVE, { recursive: true });
+let symlinksAvailable = true;
+try {
+  fs.symlinkSync(path.join(OUTSIDE, 'games'), path.join(ARCHIVE, 'games'), process.platform === 'win32' ? 'junction' : 'dir');
+} catch (error) {
+  if (!['EPERM', 'EACCES', 'ENOSYS'].includes(error.code)) throw error;
+  symlinksAvailable = false;
+  fs.mkdirSync(path.join(ARCHIVE, 'games', 'roms'), { recursive: true });
+}
+process.env.LOBBY240P_TEST_ARCHIVE_ROOT = ARCHIVE;
+
+const { server, HOST } = require('../system/server');
+const { createBiosChecker, loadBiosManifest } = require('../system/biosCheck');
+const { discoverRomFiles } = require('../system/server');
+const { listZip, readZipMember, ZipError } = require('../system/zipReader');
+const { createStoredZip } = require('../system/zipWriter');
+const { readLimited } = require('../system/runtimeInstaller');
+
+let port;
+test.before(async () => {
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, HOST, resolve);
+  });
+  port = server.address().port;
+});
+
+test.after(async () => {
+  await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
+});
+
+// http.request, so the Host header can be anything.
+function request(urlPath, { method = 'GET', headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: HOST, port, path: urlPath, method, headers: { Host: `${HOST}:${port}`, ...headers } }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text: Buffer.concat(chunks).toString('utf8') }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+// ---------- links at the roots ----------
+
+test('a games/ folder that is itself a link is neither served nor listed', async (t) => {
+  if (!symlinksAvailable) return t.skip('symlinks are not available');
+  assert.equal((await request('/games/roms/nes/Game.nes')).status, 404);
+  assert.equal((await request('/api/systems')).status, 403);
+  const exists = await request('/api/exists', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths: ['/games/roms/nes/Game.nes'] }),
+  });
+  assert.deepEqual(JSON.parse(exists.text), { '/games/roms/nes/Game.nes': false });
+  assert.equal((await request('/api/scan-folder?system=nes')).status, 403);
+});
+
+test('a games/bios/ folder that is a link is not read for BIOS files', (t) => {
+  const library = path.join(TEMP_ROOT, 'bios-link');
+  const outsideBios = path.join(TEMP_ROOT, 'bios-outside');
+  fs.mkdirSync(path.join(library, 'games'), { recursive: true });
+  fs.mkdirSync(outsideBios, { recursive: true });
+  fs.writeFileSync(path.join(outsideBios, 'scph5501.bin'), 'OUTSIDE BIOS');
+  try {
+    fs.symlinkSync(outsideBios, path.join(library, 'games', 'bios'), process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    return t.skip('symlinks are not available');
+  }
+  const manifest = loadBiosManifest(path.join(__dirname, '..', 'system', 'data', 'bios.json'));
+  const report = createBiosChecker({ gamesDir: path.join(library, 'games'), manifest }).check();
+  assert.ok(report.files.every((file) => !file.present), 'nothing found through the link');
+});
+
+// ---------- other host names and other sites ----------
+
+test('a request for another host name is refused (DNS rebinding)', async () => {
+  assert.equal((await request('/api/systems', { headers: { Host: `attacker.example:${port}` } })).status, 421);
+  assert.equal((await request('/system/index.html', { headers: { Host: 'attacker.example' } })).status, 421);
+  assert.notEqual((await request('/system/index.html', { headers: { Host: `localhost:${port}` } })).status, 421);
+});
+
+test('writes and API reads from another site are refused; the app itself and other programs pass', async () => {
+  const reset = (headers) => request('/api/settings/reset', {
+    method: 'POST', headers: { 'Content-Type': 'text/plain', ...headers }, body: JSON.stringify({ level: 'game' }),
+  });
+  assert.equal((await reset({ Origin: 'http://attacker.example' })).status, 403, 'a simple cross-site POST');
+  assert.equal((await reset({ Origin: `http://localhost:${port + 1}` })).status, 403, 'another local server is another site');
+  assert.equal((await reset({ Origin: 'null' })).status, 403, 'a sandboxed document');
+  assert.equal((await reset({ 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  assert.notEqual((await reset({ Origin: `http://${HOST}:${port}`, 'Sec-Fetch-Site': 'same-origin' })).status, 403);
+  assert.notEqual((await reset({})).status, 403, 'a program without Origin (curl, the tests)');
+
+  assert.equal((await request('/api/demo', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+  assert.equal((await request('/api/demo', { headers: { 'Sec-Fetch-Site': 'same-site' } })).status, 403, 'localhost:3000 is same-site');
+  assert.notEqual((await request('/api/demo', { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 403);
+  // Static files can still be linked from anywhere (a bookmark, a typed address).
+  assert.equal((await request('/system/index.html', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200);
+});
+
+// ---------- library files are documents without this origin ----------
+
+test('library files are served sandboxed; Lobby240p\'s own pages are not', async () => {
+  const demoMedia = fs.readdirSync(path.join(__dirname, '..', 'system', 'demo', 'media'), { recursive: true })
+    .find((name) => /\.(png|jpg|webp)$/i.test(name));
+  const library = await request(`/games/demo/media/${demoMedia.split(path.sep).map(encodeURIComponent).join('/')}`);
+  assert.equal(library.status, 200);
+  assert.equal(library.headers['content-security-policy'], 'sandbox');
+  assert.equal(library.headers['x-content-type-options'], 'nosniff');
+  const page = await request('/system/index.html');
+  assert.equal(page.status, 200);
+  assert.notEqual(page.headers['content-security-policy'], 'sandbox');
+});
+
+// ---------- a playlist name with a backslash ----------
+
+test('a playlist whose name holds "\\" is not read through a link of that name', (t) => {
+  if (process.platform === 'win32') return t.skip('"\\" is a separator on Windows');
+  const systemDir = path.join(TEMP_ROOT, 'psx-library', 'psx');
+  const outsideDir = path.join(TEMP_ROOT, 'psx-outside');
+  fs.mkdirSync(systemDir, { recursive: true });
+  fs.mkdirSync(outsideDir, { recursive: true });
+  fs.writeFileSync(path.join(systemDir, 'Game (Disc 1).cue'), 'FILE "x.bin" BINARY');
+  fs.writeFileSync(path.join(systemDir, 'disc\\Game.m3u'), 'inside playlist names nothing\n');
+  fs.writeFileSync(path.join(outsideDir, 'Game.m3u'), '../Game (Disc 1).cue\n');
+  try {
+    fs.symlinkSync(outsideDir, path.join(systemDir, 'disc'), 'dir');
+  } catch (error) {
+    return t.skip('symlinks are not available');
+  }
+  const { romFiles } = discoverRomFiles('psx', systemDir);
+  assert.ok(romFiles.includes('Game (Disc 1).cue'), 'the outside playlist did not hide the disc');
+});
+
+// ---------- a damaged library state ----------
+
+test('a damaged library state file is not overwritten by a PUT', async () => {
+  const settings = path.join(ARCHIVE, 'settings');
+  fs.mkdirSync(settings, { recursive: true });
+  const file = path.join(settings, 'library-state.json');
+  fs.writeFileSync(file, '{ "version": 4, "favorites": [ broken');
+  const valid = { version: 4, favorites: [], history: {}, selection: null };
+  const response = await request('/api/library-state', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(valid),
+  });
+  assert.equal(response.status, 409);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{ "version": 4, "favorites": [ broken');
+  fs.rmSync(file);
+});
+
+// ---------- ZIP limits ----------
+
+function withZip(buffer, fn) {
+  const file = path.join(TEMP_ROOT, `zip-${Math.random().toString(16).slice(2)}.zip`);
+  fs.writeFileSync(file, buffer);
+  try { return fn(file); } finally { fs.rmSync(file); }
+}
+
+test('a member whose CRC does not match is refused on every Node version', () => {
+  const zip = createStoredZip([{ name: 'bios.bin', data: Buffer.from('BIOS BYTES') }]);
+  const central = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  zip.writeUInt32LE(0x12345678, central + 16);
+  withZip(zip, (file) => {
+    const [member] = listZip(file);
+    assert.throws(() => readZipMember(file, member), (error) => error instanceof ZipError && error.code === 'corrupt');
+  });
+});
+
+test('a deflated member is never inflated beyond its stated size', () => {
+  const data = Buffer.alloc(1024 * 1024, 0x41);
+  const deflated = zlib.deflateRawSync(data);
+  const zip = createStoredZip([{ name: 'bomb.bin', data: deflated }]);
+  const local = 0;
+  const central = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  for (const offset of [local + 8, central + 10]) zip.writeUInt16LE(8, offset); // method: deflate
+  zip.writeUInt32LE(16, central + 24); // stated size: 16 bytes
+  withZip(zip, (file) => {
+    const [member] = listZip(file);
+    assert.throws(() => readZipMember(file, member), (error) => error instanceof ZipError && error.code === 'corrupt');
+  });
+});
+
+test('a central directory record that runs past the directory is damaged', () => {
+  const zip = createStoredZip([{ name: 'bios.bin', data: Buffer.from('x') }]);
+  const central = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  zip.writeUInt16LE(0xffff, central + 28); // name length
+  withZip(zip, (file) => {
+    assert.throws(() => listZip(file), (error) => error instanceof ZipError && error.code === 'corrupt');
+  });
+});
+
+// ---------- download limits ----------
+
+test('a download larger than expected stops while it streams', async () => {
+  let pulled = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pulled++;
+      controller.enqueue(new Uint8Array(64 * 1024));
+    },
+  });
+  await assert.rejects(readLimited(new Response(endless), 100 * 1024), /more than/);
+  assert.ok(pulled < 10, 'stopped after the limit, not at the end');
+  await assert.rejects(readLimited(new Response('x', { headers: { 'Content-Length': '999999' } }), 10), /at most/);
+  assert.equal((await readLimited(new Response('hello'), 5)).toString(), 'hello');
+});

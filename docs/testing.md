@@ -84,6 +84,7 @@ extend the older files where the behaviour belongs.
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 | `icons.test.js` | the icon files against `tools/icons.js`, their sizes and the maskable safe zone; the manifest; the icon links; `/favicon.ico` and the manifest's type |
+| `review-security.test.js` | the security fixes of the code review (2026-12-11): links at the roots, Host and other-site checks, sandboxed library files, playlists through a link, a damaged library state, ZIP and download limits |
 | `docs-links.test.js` | the links of the README, the user guide (`guide/`) and `docs/`: files, headings and screenshots exist; every guide page is in its index |
 
 ### Fixtures

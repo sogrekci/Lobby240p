@@ -9,6 +9,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const zlib = require('zlib');
+const { crc32 } = require('./zipWriter');
 
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
@@ -17,6 +18,9 @@ const EOCD_MIN_SIZE = 22;
 const MAX_COMMENT = 0xffff;
 const METHOD_STORED = 0;
 const METHOD_DEFLATE = 8;
+// A BIOS ZIP lists a few members; a central directory larger than this is
+// not one (and is not read into memory).
+const MAX_CENTRAL_DIRECTORY_BYTES = 1024 * 1024;
 
 class ZipError extends Error {
   constructor(code, message) {
@@ -74,6 +78,7 @@ function listZip(filePath) {
       throw new ZipError('unsupported', 'ZIP64 archive');
     }
     if (eocd.offset + eocd.size > fileSize) throw new ZipError('corrupt', 'Central directory outside the file');
+    if (eocd.size > MAX_CENTRAL_DIRECTORY_BYTES) throw new ZipError('too-large', 'Central directory too large');
     const directory = readAt(fd, eocd.offset, eocd.size);
     const members = [];
     let pos = 0;
@@ -90,6 +95,9 @@ function listZip(filePath) {
       const extraLength = directory.readUInt16LE(pos + 30);
       const commentLength = directory.readUInt16LE(pos + 32);
       const localOffset = directory.readUInt32LE(pos + 42);
+      if (pos + 46 + nameLength + extraLength + commentLength > directory.length) {
+        throw new ZipError('corrupt', 'Damaged central directory');
+      }
       const rawName = directory.subarray(pos + 46, pos + 46 + nameLength);
       // Bit 11: UTF-8 names; otherwise CP437, read as latin1 (BIOS names are ASCII).
       const name = rawName.toString(flags & 0x800 ? 'utf8' : 'latin1').replace(/\\/g, '/');
@@ -132,12 +140,14 @@ function readZipMember(filePath, member, { maxBytes = Infinity } = {}) {
     if (compressed.length !== member.compressedSize) throw new ZipError('corrupt', 'Truncated member');
     let data;
     try {
-      data = member.method === METHOD_STORED ? compressed : zlib.inflateRawSync(compressed);
+      // Never more than the member's stated size: a "zip bomb" stops there.
+      data = member.method === METHOD_STORED ? compressed
+        : zlib.inflateRawSync(compressed, { maxOutputLength: Math.max(1, member.size) });
     } catch (error) {
       throw new ZipError('corrupt', 'Member could not be decompressed');
     }
     if (data.length !== member.size) throw new ZipError('corrupt', 'Member size mismatch');
-    if (zlib.crc32 && zlib.crc32(data) >>> 0 !== member.crc32 >>> 0) {
+    if (crc32(data) !== member.crc32 >>> 0) {
       throw new ZipError('corrupt', 'Member CRC mismatch');
     }
     return data;

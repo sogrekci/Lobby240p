@@ -61,8 +61,11 @@ default browser once the server listens.
 - JSON in and out (`Content-Type: application/json`), except the binary
   save endpoints.
 - Errors: `{ "error": "…" }` (sometimes with a `code`), with 400 (invalid
-  request), 404, 405 (with an `Allow` header), 409 (the target file is unsafe
-  or damaged and will not be overwritten), 413 (too large) or 500.
+  request), 403 (a request from another site, see
+  [security.md](security.md#other-sites-host-and-origin-checks)), 404, 405
+  (with an `Allow` header), 409 (the target file is unsafe or damaged and
+  will not be overwritten), 413 (too large) or 500. A request for another
+  host name than `127.0.0.1` or `localhost` answers 421.
 - Bodies are size-limited before parsing (`readJsonBody` / `readBinaryBody`).
 - Library paths in requests are **raw** root-relative paths such as
   `/games/roms/snes/Game 100%.zip`: not URL-encoded (see
@@ -91,7 +94,7 @@ default browser once the server listens.
 | `PUT /api/settings` | Body `{ changes: [{ level, systemId?, gamePath?, key, value }] }` (1–100 changes, 64 KB); `value: null` removes the line (back to inheriting). All changes are validated before anything is written; the file is created from the default template on the first change. Returns the new state. 409 when the file is unsafe or unreadable. |
 | `POST /api/settings/reset` | Body `{ level: "global" }` rewrites the file with the defaults and keeps the old one as `lobby240p.conf.bak` (response `backup`); `{ level: "system", systemId }` replaces that system's lines with the default file's ones; `{ level: "game", systemId, gamePath }` removes the game's lines. |
 | `GET /api/library-state` | `{ exists, state, readError }` from `settings/library-state.json`. An unreadable or unsupported file gives `state: null` and a `readError`; it is never overwritten by the client. |
-| `PUT /api/library-state` | Body: a complete library state of any supported version (4 MB); normalized to the current schema and written atomically. |
+| `PUT /api/library-state` | Body: a complete library state of any supported version (4 MB); normalized to the current schema and written atomically. 409 while the existing file is damaged (it is never overwritten). |
 | `GET /api/collections` | `{ exists, collections, readError }` from `settings/collections.json` (the custom collections). A damaged file or an unknown version gives `collections: null` and a `readError`. |
 | `PUT /api/collections` | Body: the whole collections document (4 MB), validated by `customCollections.js` (invalid collections and games are dropped); written atomically. 400 when it is not a document, 409 while the existing file is damaged (it is never overwritten). |
 
@@ -126,7 +129,7 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/saves` | `{ folder, states: [{ id, kind, savedAt, bytes, screenshot }], savs: [{ id, savedAt, bytes, fileName }] }`, newest first. |
-| `POST /api/saves/state?kind=manual\|autosave&keep=&name=` | Body: optional screenshot bytes (length in `X-Screenshot-Bytes`, type in `X-Screenshot-Type`) followed by the raw state (96 MB + 4 MB). Stored gzip-compressed; manual states beyond `keep` are removed oldest first. The game must exist. Returns `{ entry, states }`. |
+| `POST /api/saves/state?kind=manual\|autosave&keep=&name=` | Body: optional screenshot bytes (length in `X-Screenshot-Bytes`, type in `X-Screenshot-Type`) followed by the raw state (96 MB + 4 MB). Stored gzip-compressed; manual states beyond `keep` (default 10 when it is missing) are removed oldest first. The game must exist. Returns `{ entry, states }`. |
 | `GET /api/saves/state?id=` | The raw state bytes. |
 | `DELETE /api/saves/state?id=` | Deletes one state; returns `{ states }`. |
 | `GET /api/saves/screenshot?id=` | The state's screenshot. |

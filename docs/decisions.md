@@ -2107,4 +2107,9 @@ question after a game from the CDN.
   (low): a waiting change sent without keepalive at a handover, an import
   over the collection limits said IMPORTED, a state neither `settings/`
   nor the browser takes reported as kept in the browser.
+  Second re-review: RESET ALL SETTINGS named a `.bak` file even when there
+  was no settings file to keep (first run); the message now follows the
+  answer's `backup`. Two more known limits (low; library.md): a queued
+  collections save after a failed one, and the demo removal from a page
+  another browser has saved over.
 

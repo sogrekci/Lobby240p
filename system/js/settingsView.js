@@ -121,6 +121,8 @@ const SETTINGS_RESET_ROWS = {
     label: 'RESET ALL SETTINGS',
     help: 'Rewrite settings/lobby240p.conf with the defaults, the handheld shaders included; the old file is kept as settings/lobby240p.conf.bak. Favorites, play history, saves and downloads are not touched.',
     done: 'ALL SETTINGS ARE BACK TO THE DEFAULTS — THE OLD FILE IS settings/lobby240p.conf.bak.',
+    // Without a file before, nothing was kept (the server answers backup: null).
+    doneWithoutBackup: 'ALL SETTINGS ARE BACK TO THE DEFAULTS.',
   },
   system: {
     label: 'RESET THIS SYSTEM',
@@ -177,8 +179,9 @@ function resetSettingsLevel(level) {
   // After any setting still being saved.
   state.settingsSaveChain = state.settingsSaveChain.then(async () => {
     try {
-      await requestSettingsReset(body);
-      showStatus(SETTINGS_RESET_ROWS[level].done, { scope: 'settings', transient: true });
+      const answer = await requestSettingsReset(body);
+      const row = SETTINGS_RESET_ROWS[level];
+      showStatus(row.doneWithoutBackup && !answer?.backup ? row.doneWithoutBackup : row.done, { scope: 'settings', transient: true });
     } catch (error) {
       console.error('Settings could not be reset:', error);
       showStatus('SETTINGS COULD NOT BE RESET — CHECK THE settings/ FOLDER.', { scope: 'settings' });
@@ -191,14 +194,17 @@ function resetSettingsLevel(level) {
 }
 
 // POST /api/settings/reset (body { level, systemId?, gamePath? }); the
-// launcher reacts as after any change. Throws when it fails.
+// launcher reacts as after any change. Returns the answer (its `backup` names
+// the kept file, or is null); throws when it fails.
 async function requestSettingsReset(body) {
   const response = await fetch('/api/settings/reset', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  applySettingsPayload(await readJsonResponse(response, 'Settings reset'));
+  const answer = await readJsonResponse(response, 'Settings reset');
+  applySettingsPayload(answer);
+  return answer;
 }
 
 // Values the menu can cycle through. Non-global levels start with null, which

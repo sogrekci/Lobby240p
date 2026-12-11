@@ -469,7 +469,7 @@ Forgotten. Details:
      paste are in [code-review.md](code-review.md) (2026-12-11).
      Part 1 (security): closed 2026-12-11 after four rounds of fixes on
      branch `review-1-security` (see decisions.md). Part 2 (data
-     integrity): two rounds fixed on branch `review-2-data` (one active
+     integrity): three rounds fixed on branch `review-2-data` (one active
      launcher tab and server revisions, `=` in game paths, truthful import
      messages; the rest known limits, see decisions.md); a re-review
      pending.

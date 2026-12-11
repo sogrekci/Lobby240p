@@ -280,6 +280,14 @@ cases (see [code-review.md](code-review.md)):
 - When neither `settings/` nor the browser's storage takes the state (a
   merged state over 4 MB and a full browser storage), the message still
   says it is kept in the browser; it is kept only until the page reloads.
+- A collections save that fails reloads the file; a second change queued
+  before that failure is then sent with the reloaded revision, and may
+  replace what another browser saved meanwhile (it needs a failed write
+  first).
+- Removing the demo from a page another browser has saved over since:
+  the demo files go, but the page stops (OPEN IN ANOTHER TAB OR BROWSER)
+  before forgetting the demo games, so their records stay in the library
+  state and collections, pointing at games that no longer exist.
 
 ## Collection cards
 

@@ -484,8 +484,10 @@ function createHarness(options = {}) {
     if (url === '/api/settings/reset') {
       const body = JSON.parse(request.body);
       settingsServer.resets.push(body);
+      // Like the server: the old file is kept only when there was one.
+      const backup = body.level === 'global' && settingsServer.text !== null ? 'settings/lobby240p.conf.bak' : null;
       if (body.level === 'global') settingsServer.text = SettingsSchema.createDefaultConfText();
-      const payload = settingsServer.payload();
+      const payload = { ...settingsServer.payload(), backup };
       return { ok: true, status: 200, json: async () => payload };
     }
     if (url === '/api/settings') return settingsServer.handle(request);
@@ -2526,6 +2528,18 @@ test('SETTINGS offers library data export and import at the global level only', 
   assert.equal(harness.api.currentSettingsSection().id, 'previews', 'a section the level lacks falls back to the first');
 });
 
+test('RESET ALL SETTINGS without a settings file names no backup', async () => {
+  const { harness } = await settingsHarness({});
+  await openSettings(harness, 'reset');
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  await harness.api.state.settingsSaveChain;
+  assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
+  const status = harness.elements.get('es-status-text').textContent;
+  assert.match(status, /BACK TO THE DEFAULTS/);
+  assert.doesNotMatch(status, /\.bak/);
+});
+
 test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', async () => {
   const { harness } = await settingsHarness({ settingsText: 'global.player.shader=crt-geom.glslp\n' });
   await openSettings(harness, 'reset');
@@ -2539,7 +2553,7 @@ test('RESET ALL SETTINGS asks for a second ENTER, then restores the defaults', a
   assert.deepEqual(harness.settingsServer.resets, [{ level: 'global' }]);
   assert.equal(harness.api.effectiveSetting('player.shader'), 'crt-zfast');
   assert.equal(harness.api.effectiveSetting('player.shader', 'nes'), 'crt-geom.glslp');
-  assert.match(harness.elements.get('es-status-text').textContent, /BACK TO THE DEFAULTS/);
+  assert.match(harness.elements.get('es-status-text').textContent, /BACK TO THE DEFAULTS — THE OLD FILE IS settings\/lobby240p\.conf\.bak/);
   assert.deepEqual(screenRowTexts(harness), ['RESET ALL SETTINGS ENTER']);
 
   // THIS SYSTEM resets only its own scope; the section stays.

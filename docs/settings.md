@@ -242,7 +242,7 @@ The last row resets the edited level; it needs a second Enter within 4 s
 
 | Row | Effect (`POST /api/settings/reset`) |
 |---|---|
-| RESET ALL SETTINGS | rewrites the file with the default text (including the system defaults); the previous file is kept as `settings/lobby240p.conf.bak` |
+| RESET ALL SETTINGS | rewrites the file with the default text (including the system defaults); the previous file is kept as `settings/lobby240p.conf.bak` (the answer's `backup`; `null`, and no mention of a backup in the message, when there was no file) |
 | RESET THIS SYSTEM | removes the system's lines and restores its default lines, if any; its games keep their own lines |
 | RESET THIS GAME | removes the game's lines; it follows its system again |
 

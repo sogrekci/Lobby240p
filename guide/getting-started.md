@@ -6,8 +6,8 @@
 
 - **Node.js 18 or newer** from [nodejs.org](https://nodejs.org/). Nothing
   else is installed: Lobby240p has no packages to download.
-- A current desktop browser. Chrome is the most tested; Edge and Safari
-  work too (see [Browser notes](browsers.md)).
+- A current desktop browser. Chrome is the most tested and Safari works
+  too; Edge should work as Chrome does (see [Browser notes](browsers.md)).
 - Your own legally obtained games (ROM files) and, for some systems, BIOS
   files.
 - An internet connection the first time you play a system, unless you

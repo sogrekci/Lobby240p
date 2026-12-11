@@ -385,7 +385,8 @@ Forgotten. Details:
      ([testing.md](testing.md#filesystem-windows)), and what came after
      the 2026-10-21 round (7.7's type and help bar, 7.8's THREADS and
      performance readout, hold to jump, the gamepad fixes, OFFLINE AND
-     VERIFIED, CHECK FOR NEW VERSIONS) in Chrome and Edge;
+     VERIFIED, CHECK FOR NEW VERSIONS) in Chrome (the maintainer, 2026-12-11: the
+     live tests on Windows were all in Chrome; Edge was not tested);
    - memory over repeated launches (testing.md, launcher item 11);
    - Firefox: not tested; the README says so.
    Results (2026-12-06), all passed: on Windows 7.6b, everything after

@@ -7,7 +7,7 @@ and CRT personality: preview videos, box art, collections and statistics,
 and the games themselves playing right inside it, as large as the window
 allows. It works with the mouse, the keyboard or a gamepad alone.
 
-![Lobby240p's main screen](guide/img/main-screen.webp)
+![Lobby240p's main screen: a system as a grid of box art](guide/img/grid.webp)
 
 It runs on your own computer: no account, no cloud, no telemetry. Nothing
 to install but Node.js, and no internet needed once the emulator is
@@ -18,10 +18,16 @@ installed for offline play.
 
 ## What it does
 
-- **Reads your library as it is.** One folder per system, with the
-  `gamelist.xml`, pictures and videos of EmulationStation, Batocera,
-  RetroPie or ES-DE. Thirty-odd systems, from the Atari 2600 to the
-  PlayStation, PSP and arcade. → [Your library](guide/library.md)
+- **Works with any folder of games, scraped or not.** Copy your game
+  files into one folder per system and they are listed, named after their
+  files, with no gamelist, picture or scraping needed. Documents, patches
+  and a disc's extra tracks are left out, a multi-disc game appears once,
+  and versions of a game across regions can share one row. Searching,
+  Favorites, collections, saves and statistics work just the same. A
+  library scraped for EmulationStation, Batocera, RetroPie or ES-DE brings
+  its `gamelist.xml`, box art and videos along. Thirty-odd systems, from
+  the Atari 2600 to the PlayStation, PSP and arcade. → [Your
+  library](guide/library.md)
 - **Shows it well.** Preview videos with a CRT effect, grids of box art,
   search, sorting and filters, one row per game across regions (1G1R).
   → [Browsing your games](guide/browsing.md)
@@ -42,7 +48,7 @@ installed for offline play.
 
 <table>
   <tr>
-    <td><img src="guide/img/grid.webp" alt="A system as a grid of box art"></td>
+    <td><img src="guide/img/main-screen.webp" alt="A system as a list"></td>
     <td><img src="guide/img/playing.webp" alt="A game playing"></td>
   </tr>
   <tr>
@@ -85,8 +91,8 @@ and each of its items can be clicked. Everything else is in
 ## Requirements
 
 - Node.js 18 or newer, on macOS, Windows or Linux.
-- A current desktop browser: Chrome, Edge or Safari (see [Browser
-  notes](guide/browsers.md)).
+- A current desktop browser: Chrome or Safari; Edge should work as
+  Chrome does (see [Browser notes](guide/browsers.md)).
 - An internet connection when a system is played the first time, unless
   you [install EmulatorJS](guide/emulatorjs.md#playing-offline) for offline
   play.

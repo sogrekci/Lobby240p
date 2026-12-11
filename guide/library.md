@@ -118,6 +118,13 @@ its `.bin`, `.img` or `.sub` tracks are not; a multi-disc game listed in an
 `.m3u` playlist appears once. [Library Health](library-health.md) counts
 the files it left out.
 
+Everything else works as with a gamelist: searching, sorting, Favorites,
+collections, saves, statistics and [one row per game](browsing.md#one-row-per-game-1g1r)
+from No-Intro style names such as `Hero (USA).sfc`. Pictures and videos
+are still shown if they are named after the game file:
+`media/images/Hero (USA).png` and `media/videos/Hero (USA).mp4` in the
+system folder.
+
 ## Pictures and videos
 
 For the selected game Lobby240p shows its preview video when it has one,

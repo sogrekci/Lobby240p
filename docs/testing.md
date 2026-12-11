@@ -319,10 +319,10 @@ n/a.
 
 | Date | Browser + version | OS | Launcher | Gamepad | In-page player | Popup launch | Notes |
 |---|---|---|---|---|---|---|---|
-| | Chrome | | | | | | |
-| | Edge | | | | | | |
+| 2026-12-06 | Chrome | macOS, Windows | ✅ | ✅ | ✅ | | the release rounds (roadmap.md, release gate tests) |
+| | Edge | | not tested for v1.0.0 (maintainer, 2026-12-11) | | | | |
 | | Firefox | | not tested for v1.0.0 (maintainer, 2026-12-06) | | | | |
-| | Safari | | | | | | |
+| 2026-12-06 | Safari | macOS | ✅ | ✅ | ✅ | | a click or key per game (PRESS START) |
 
 ## Core matrix (EmulatorJS 4.2.3)
 

@@ -4,8 +4,8 @@
 
 | Browser | Status |
 |---|---|
-| **Chrome** | The most tested browser. |
-| **Edge** | The same engine as Chrome; expected to work as Chrome does. |
+| **Chrome** | The most tested browser, on macOS and Windows. |
+| **Edge** | Not tested with Lobby240p 1.0. It uses Chrome's engine, so it is expected to work as Chrome does. |
 | **Safari** | Tested on macOS. Needs one click or key per game (below). |
 | **Firefox** | Not tested with Lobby240p 1.0. It supports what Lobby240p uses, so it may well work, but nothing is promised. |
 

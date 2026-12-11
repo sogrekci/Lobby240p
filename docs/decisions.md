@@ -1983,3 +1983,11 @@ question after a game from the CDN.
   link, heading anchor and picture of the README, `guide/` and `docs/`.
 - **The independent code review comes last**, before the release
   (maintainer).
+- **Browsers as tested:** the maintainer's live tests on Windows were all
+  in Chrome, so the guide says Edge was not tested (expected to work as
+  Chrome does) and that Linux was not tried on a desktop (maintainer,
+  2026-12-11).
+- **The README's first picture is the grid** (maintainer), and its first
+  point says that a library nobody scraped is listed well too: games by
+  file name, junk files left out, disc tracks hidden, 1G1R from the file
+  names; pictures named after a game file are still found.

@@ -1,12 +1,20 @@
 // The popup player's pause menu (Phase 7.9c). The in-page player's menu
 // belongs to the launcher (playerHost.js); a popup window had none, so a
-// gamepad alone could not leave it. Here a held Escape (0.8 s) or Select+Start
-// pressed together opens RESUME · SAVE & EXIT · EXIT over the game, paused
-// beneath: ↑↓, the D-pad or a stick choose, Enter / A confirm, Esc / B
-// resume. EXIT closes the window, first saving the autosave slot when
-// autosave on exit is on (autosave=1 from the launcher); SAVE & EXIT saves a
-// state first. A Select+Start still held when the menu closes cannot reopen
-// it.
+// gamepad alone could not leave it. Here a held Escape (0.8 s), Select+Start
+// pressed together, the ✕ button (shown with the hint when the mouse moves)
+// or leaving fullscreen while the game plays opens RESUME · SAVE & EXIT ·
+// EXIT · FULLSCREEN over the game, paused beneath: ↑↓, the D-pad or a stick
+// choose, Enter / A confirm, Esc / B resume. EXIT closes the window, first
+// saving the autosave slot when autosave on exit is on (autosave=1 from the
+// launcher); SAVE & EXIT saves a state first. A Select+Start still held when
+// the menu closes cannot reopen it.
+//
+// Fullscreen is the whole page's (fullscreen=1 from the launcher), so the
+// menu and the hint show in it. In fullscreen the browser takes the first
+// Escape to leave it and no page can stop that (Safari has no Keyboard
+// Lock), hence leaving fullscreen opens the menu. Fullscreen needs a click
+// or key in this window: refused when the game starts, it is asked for
+// again at the first one.
 (function exposePopupMenu(root, factory) {
   'use strict';
 
@@ -17,6 +25,9 @@
   'use strict';
 
   const EXIT_HOLD_MS = 800;
+  const HINT_MS = 4000;
+  const CONTROLS_MS = 2500;
+  const ESCAPE_GUARD_MS = 500;
   const SELECT = 8;
   const START = 9;
   const STICK = 0.5;
@@ -24,11 +35,12 @@
   // win: the player page's window; doc: its document. saves() is the save API
   // (playerSaves.js), demo() a demo game's player; closeWindow ends the popup.
   function install({
-    win, doc, autosave = false,
+    win, doc, autosave = false, fullscreen = false,
     saves = () => win.LobbyPlayerSaves || null,
     demo = () => win.LobbyDemoPlayer || null,
     closeWindow = () => win.close(),
     poll = true,
+    now = () => Date.now(),
   }) {
     const menu = doc.getElementById('popup-menu');
     if (!menu) return null;
@@ -37,8 +49,14 @@
       resume: doc.getElementById('popup-menu-resume'),
       save: doc.getElementById('popup-menu-save'),
       exit: doc.getElementById('popup-menu-exit'),
+      fullscreen: doc.getElementById('popup-menu-fullscreen'),
     };
-    const state = { open: false, busy: false, failed: false, row: 0, escapeTimer: null, previous: [], previousDirections: {}, held: false };
+    const hint = doc.getElementById('popup-hint');
+    const button = doc.getElementById('popup-menu-button');
+    const state = {
+      open: false, busy: false, failed: false, row: 0, escapeTimer: null, previous: [], previousDirections: {}, held: false,
+      started: false, wantFullscreen: false, leavingFullscreen: false, escapeGuardUntil: 0, hintTimer: null, controlsTimer: null,
+    };
 
     const adapter = () => saves()?.adapter || null;
     const canSave = () => !!saves()?.saveState && !!adapter()?.capabilities?.().state;
@@ -48,13 +66,86 @@
     function visibleItems() {
       // With autosave on exit, EXIT saves already: no second save item.
       items.save.hidden = !canSave() || autosave || state.failed;
-      return [items.resume, items.save, items.exit].filter((item) => !item.hidden);
+      if (items.fullscreen) {
+        items.fullscreen.hidden = state.failed || doc.fullscreenEnabled === false || typeof doc.documentElement?.requestFullscreen !== 'function';
+        items.fullscreen.textContent = doc.fullscreenElement ? 'LEAVE FULLSCREEN' : 'FULLSCREEN';
+      }
+      return [items.resume, items.save, items.exit, items.fullscreen].filter((item) => item && !item.hidden);
+    }
+
+    // ---------- the hint, the ✕ button and fullscreen ----------
+
+    function showHint(ms = HINT_MS) {
+      if (!hint) return;
+      hint.classList.add('visible');
+      win.clearTimeout(state.hintTimer);
+      state.hintTimer = win.setTimeout(() => hint.classList.remove('visible'), ms);
+    }
+
+    function showControls() {
+      if (!button || state.open) return;
+      button.classList.add('visible');
+      win.clearTimeout(state.controlsTimer);
+      state.controlsTimer = win.setTimeout(() => button.classList.remove('visible'), CONTROLS_MS);
+      showHint(CONTROLS_MS);
+    }
+
+    function enterFullscreen() {
+      const page = doc.documentElement;
+      if (doc.fullscreenElement || typeof page?.requestFullscreen !== 'function') return;
+      state.wantFullscreen = false;
+      Promise.resolve()
+        .then(() => page.requestFullscreen())
+        .catch(() => {
+          // No click or key in this window yet: ask again at the first one.
+          state.wantFullscreen = true;
+        });
+    }
+
+    function leaveFullscreen() {
+      if (!doc.fullscreenElement) return;
+      state.leavingFullscreen = true;
+      Promise.resolve()
+        .then(() => doc.exitFullscreen())
+        .catch(() => { state.leavingFullscreen = false; });
+    }
+
+    function onFullscreenChange() {
+      if (doc.fullscreenElement) {
+        if (state.started && !state.open) showHint();
+        return;
+      }
+      if (state.leavingFullscreen) {
+        state.leavingFullscreen = false;
+        return;
+      }
+      if (!state.started || state.open) return;
+      // The Escape that left fullscreen may reach the page too: it must not
+      // close the menu it opened.
+      state.escapeGuardUntil = now() + ESCAPE_GUARD_MS;
+      open();
+    }
+
+    // The first click or key in the window may give the fullscreen the
+    // launcher asked for (fullscreen=1).
+    function onActivation(event) {
+      if (!state.wantFullscreen || state.open || event?.key === 'Escape') return;
+      enterFullscreen();
+    }
+
+    // The game (or a demo game's video) runs: the hint says how to reach the
+    // menu, and fullscreen is asked for.
+    function gameStarted() {
+      if (state.started) return;
+      state.started = true;
+      showHint();
+      if (fullscreen) enterFullscreen();
     }
 
     function render() {
       const list = visibleItems();
       state.row = Math.max(0, Math.min(state.row, list.length - 1));
-      for (const item of Object.values(items)) item.classList.toggle('selected', item === list[state.row]);
+      for (const item of Object.values(items)) item?.classList.toggle('selected', item === list[state.row]);
     }
 
     function open() {
@@ -63,6 +154,8 @@
       state.failed = false;
       state.row = 0;
       text.textContent = '';
+      button?.classList.remove('visible');
+      hint?.classList.remove('visible');
       menu.classList.add('open');
       pauseTarget()?.pause();
       render();
@@ -117,11 +210,22 @@
     items.resume.addEventListener('click', () => close());
     items.save.addEventListener('click', () => leave('manual'));
     items.exit.addEventListener('click', () => leave(autosave && canSave() && !state.failed ? 'autosave' : null));
+    // FULLSCREEN: closes the menu, then switches fullscreen.
+    items.fullscreen?.addEventListener('click', () => {
+      if (state.busy) return;
+      const leaving = !!doc.fullscreenElement;
+      close();
+      if (leaving) leaveFullscreen();
+      else enterFullscreen();
+    });
+    button?.addEventListener('click', () => open());
 
     function onKeydown(event) {
+      onActivation(event);
       if (state.open) {
         // A held Escape that opened the menu must not close it by repeating.
-        if (event.repeat || state.busy) {
+        const leftFullscreen = event.key === 'Escape' && now() < state.escapeGuardUntil;
+        if (event.repeat || state.busy || leftFullscreen) {
           event.preventDefault?.();
           event.stopPropagation?.();
           return;
@@ -183,6 +287,9 @@
 
     win.addEventListener('keydown', onKeydown, true);
     win.addEventListener('keyup', onKeyup, true);
+    win.addEventListener('pointerdown', onActivation, true);
+    win.addEventListener('mousemove', () => { if (state.started) showControls(); }, true);
+    doc.addEventListener?.('fullscreenchange', onFullscreenChange);
     if (poll && typeof win.requestAnimationFrame === 'function' && typeof win.navigator?.getGamepads === 'function') {
       const tick = () => {
         pollPad(win.navigator.getGamepads());
@@ -191,7 +298,7 @@
       win.requestAnimationFrame(tick);
     }
 
-    return Object.freeze({ open, close, move, pollPad, isOpen: () => state.open });
+    return Object.freeze({ open, close, move, pollPad, gameStarted, isOpen: () => state.open });
   }
 
   return Object.freeze({ install, EXIT_HOLD_MS });

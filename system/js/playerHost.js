@@ -4,8 +4,9 @@
 // gone, they made the game small and cost frame rate).
 //
 // The pause menu: the ✕ button (shown on mouse movement), holding Escape for
-// EXIT_HOLD_MS (0.8 s since Phase 7.7a), or pressing Select+Start together on a standard gamepad (no
-// hold since Phase 7.5d: games rarely use the pair) opens it
+// EXIT_HOLD_MS (0.8 s since Phase 7.7a), pressing Select+Start together on a
+// standard gamepad (no hold since Phase 7.5d: games rarely use the pair), or
+// leaving fullscreen while the game plays opens it
 // (RESUME · SAVE & EXIT · EXIT · FULLSCREEN, which the menu stays inside);
 // exiting removes the iframe, which tears EmulatorJS down, and resumes the
 // launcher. Because the iframe is same-origin, the host listens to keys
@@ -37,6 +38,8 @@ const playerSession = {
   name: '',
   controlsTimer: null,
   hintTimer: null,
+  leavingFullscreen: false,
+  escapeGuardUntil: 0,
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
@@ -118,19 +121,26 @@ function openInlinePlayer(url, { systemId, romPath, fullscreen = 'off' }) {
     padPreviousDirections: {},
     dialogOpen: false,
     dialogMode: null,
+    leavingFullscreen: false,
+    escapeGuardUntil: 0,
   });
 
   // The Fullscreen API works when PLAY was a click or key press; after a
   // gamepad press the player stays as it is, filling the window.
   if (fullscreen === 'on' || fullscreen === true) enterPlayerFullscreen();
 
-  // The help bar lists the exit keys already; the on-screen hint is for users
-  // who turned it off.
-  el.playerHint.classList.toggle('visible', !helpBarEnabled());
-  clearTimeout(playerSession.hintTimer);
-  playerSession.hintTimer = setTimeout(() => el.playerHint.classList.remove('visible'), PLAYER_HINT_MS);
+  // The help bar lists the pause menu's keys already; the on-screen hint is
+  // for users who turned it off, and for fullscreen, which hides the bar.
+  el.playerHint.classList.remove('visible');
+  if (!helpBarEnabled() || fullscreen === 'on' || fullscreen === true || document.fullscreenElement) flashPlayerHint();
   startPlayerPadPolling();
   focusPlayerFrame();
+}
+
+function flashPlayerHint() {
+  el.playerHint.classList.add('visible');
+  clearTimeout(playerSession.hintTimer);
+  playerSession.hintTimer = setTimeout(() => el.playerHint.classList.remove('visible'), PLAYER_HINT_MS);
 }
 
 function attachPlayerFrameListeners(iframe) {
@@ -402,7 +412,10 @@ function closePlayerDialog() {
 function handlePlayerDialogKey(event) {
   // Auto-repeat of a key held while the menu opened (the Escape hold that
   // opened it) must not act on it; nothing acts while saving.
-  if (event.repeat || playerSession.dialogMode === 'saving') {
+  // Nor may the Escape that left fullscreen and so opened it, where the
+  // browser passes that key on to the page.
+  const leftFullscreen = event.key === 'Escape' && Date.now() < playerSession.escapeGuardUntil;
+  if (event.repeat || leftFullscreen || playerSession.dialogMode === 'saving') {
     event.preventDefault?.();
     event.stopPropagation?.();
     return;
@@ -434,7 +447,31 @@ function enterPlayerFullscreen() {
 }
 
 function exitPlayerFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {});
+  if (!document.fullscreenElement) return;
+  playerSession.leavingFullscreen = true;
+  Promise.resolve(document.exitFullscreen?.()).catch(() => { playerSession.leavingFullscreen = false; });
+}
+
+// In fullscreen the browser takes the first Escape to leave it, and no page
+// can stop that (Chrome's Keyboard Lock is not in Safari), so a held Escape
+// could not reach the pause menu there. Leaving fullscreen while a game
+// plays therefore opens the menu, unless Lobby240p left it itself (LEAVE
+// FULLSCREEN, the ⛶ button, closing the player).
+const FULLSCREEN_ESCAPE_GUARD_MS = 500;
+
+function onPlayerFullscreenChange() {
+  if (document.fullscreenElement) {
+    // The help bar hides in fullscreen: the hint says the keys instead.
+    if (playerSession.active && !playerSession.dialogOpen) flashPlayerHint();
+    return;
+  }
+  if (playerSession.leavingFullscreen) {
+    playerSession.leavingFullscreen = false;
+    return;
+  }
+  if (!playerSession.active || playerSession.dialogOpen) return;
+  playerSession.escapeGuardUntil = Date.now() + FULLSCREEN_ESCAPE_GUARD_MS;
+  showPlayerDialog('menu');
 }
 
 function togglePlayerFullscreen() {
@@ -494,3 +531,4 @@ el.player.addEventListener('mousemove', showPlayerControls);
 // corner buttons) follow the same rules as keys inside the game.
 document.addEventListener('keydown', onPlayerKeydown, true);
 document.addEventListener('keyup', onPlayerKeyup, true);
+document.addEventListener('fullscreenchange', onPlayerFullscreenChange);

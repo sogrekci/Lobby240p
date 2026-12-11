@@ -76,7 +76,7 @@ const HELP_BAR_TEXT = Object.freeze({
       ['Y', 'SPACE', { action: 'favorite' }], ['B R2', 'DONE', { action: 'back' }]],
   },
   player: {
-    keyboard: [['ESC', 'HOLD TO EXIT GAME', { action: 'exit' }]],
+    keyboard: [['ESC', 'HOLD: PAUSE MENU', { action: 'exit' }]],
     gamepad: [['SELECT+START', 'PAUSE MENU', { action: 'exit' }]],
   },
   pause: {

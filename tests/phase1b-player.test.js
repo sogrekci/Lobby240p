@@ -44,7 +44,7 @@ function fakeClassList() {
 }
 
 // files: { url: body } served by fetch (anything else is a 404).
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null, files = null } = {}) {
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null, files = null, popupMenu = null } = {}) {
   const classes = new Set();
   const elements = new Map([
     ['demo-screen', { classList: fakeClassList() }],
@@ -123,6 +123,14 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
   }
   if (hostEvents) {
     window.parent = { LobbyPlayerHost: { onPlayerEvent: (event) => hostEvents.push(event) } };
+  }
+  if (popupMenu) {
+    window.LobbyPopupMenu = {
+      install: (options) => {
+        popupMenu.push({ install: options });
+        return { gameStarted: () => popupMenu.push('started') };
+      },
+    };
   }
   const quietConsole = { log() {}, warn() {}, error() {} };
 
@@ -259,11 +267,18 @@ test('EmulatorJS menus use the interface language instead of the OS locale', () 
 });
 
 test('presentation parameters map to documented EmulatorJS options', () => {
-  let harness = createPlayerHarness('&runtime=cdn&shader=crt-geom.glslp&volume=70&host=popup&fullscreen=1');
+  const popupMenu = [];
+  let harness = createPlayerHarness('&runtime=cdn&shader=crt-geom.glslp&volume=70&host=popup&fullscreen=1', { popupMenu });
   assert.deepEqual({ ...harness.window.EJS_defaultOptions }, { shader: 'crt-geom.glslp' });
   assert.equal(harness.window.EJS_volume, 0.7);
-  assert.equal(harness.window.EJS_fullscreenOnLoaded, true);
-  assert.deepEqual({ ...harness.window.EJS_Buttons }, { exitEmulation: false });
+  // The popup's fullscreen is its own, on the whole page, so its pause menu
+  // shows in it; EmulatorJS's fullscreen (and its button) covered the game
+  // only and hid the menu.
+  assert.equal(harness.window.EJS_fullscreenOnLoaded, undefined);
+  assert.equal(popupMenu[0].install.fullscreen, true);
+  assert.deepEqual({ ...harness.window.EJS_Buttons }, { exitEmulation: false, fullscreen: false });
+  harness.window.EJS_onGameStart();
+  assert.equal(popupMenu.at(-1), 'started', 'the popup shows its hint and asks for fullscreen once the game runs');
 
   // Inline fullscreen belongs to the launcher; "none" and odd shaders are ignored.
   harness = createPlayerHarness('&runtime=cdn&shader=none&host=inline&fullscreen=1');

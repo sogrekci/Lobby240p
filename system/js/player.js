@@ -34,7 +34,8 @@ const allowFallback = params.get('fallback') === '1';
 //   host=inline|popup   inline: inside the launcher's iframe
 //   shader=<name>       EmulatorJS shader (EJS_defaultOptions.shader)
 //   volume=0..100       starting volume
-//   fullscreen=1        popup only; inline fullscreen is done by the launcher
+//   fullscreen=1        popup only, done by popupMenu.js; inline fullscreen is
+//                       done by the launcher
 //   threads=1|0         EmulatorJS's threaded core build (emulatorjs.threads);
 //                       without it only PSP gets threads, which it needs
 //   perf=1              the performance readout (player.showPerformance)
@@ -83,6 +84,13 @@ function installNetworkGuard() {
   };
 }
 
+// A popup has no launcher around it: its pause menu, hints and fullscreen
+// are the page's own (popupMenu.js, Phase 7.9c). Installed before the game
+// starts, since a demo game may start at once.
+const popupMenu = host === 'popup'
+  ? window.LobbyPopupMenu?.install({ win: window, doc: document, autosave: params.get('autosave') === '1', fullscreen }) || null
+  : null;
+
 if (demo) {
   startDemo();
 } else if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
@@ -114,11 +122,12 @@ if (demo) {
   if (Number.isFinite(volume) && volume >= 0 && volume <= 100 && params.has('volume')) {
     window.EJS_volume = volume / 100;
   }
-  if (host === 'popup' && fullscreen) window.EJS_fullscreenOnLoaded = true;
   // EmulatorJS's own Exit button ends in an "EmulatorJS has exited" page;
   // Lobby240p provides its own exit (the ✕ button, held Escape, Select+Start).
+  // Its fullscreen button made only the game fullscreen, which hid the pause
+  // menu; Lobby240p's fullscreen (the pause menu's FULLSCREEN) covers both.
   // (4.2.3 rejects custom toolbar buttons, so no "back" button is added.)
-  window.EJS_Buttons = { exitEmulation: false };
+  window.EJS_Buttons = { exitEmulation: false, fullscreen: false };
   window.EJS_onGameStart = () => {
     notifyHost('started');
     // Players 2-4 get player 1's pad buttons (EmulatorJS maps none for them).
@@ -157,12 +166,6 @@ if (demo) {
 
   if (/\.m3u$/i.test(rom)) loadPlaylistDiscs().then(loadEmulatorJS);
   else loadEmulatorJS();
-}
-
-// A popup has no launcher around it: its pause menu is the page's own
-// (popupMenu.js, Phase 7.9c).
-if (host === 'popup') {
-  window.LobbyPopupMenu?.install({ win: window, doc: document, autosave: params.get('autosave') === '1' });
 }
 
 // EmulatorJS 4.2.3 downloads only EJS_gameUrl, so a playlist (.m3u: a disc
@@ -270,6 +273,7 @@ function offerDemoSound(video) {
 // Tells the launcher (inline host) about player events. Same origin, so a
 // direct call is fine; a popup has no host.
 function notifyHost(event, detail = null) {
+  if (event === 'started') popupMenu?.gameStarted();
   if (host !== 'inline') return;
   try {
     window.parent?.LobbyPlayerHost?.onPlayerEvent?.(event, detail);

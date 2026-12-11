@@ -1987,6 +1987,15 @@ question after a game from the CDN.
   in Chrome, so the guide says Edge was not tested (expected to work as
   Chrome does) and that Linux was not tried on a desktop (maintainer,
   2026-12-11).
+- **Leaving fullscreen opens the pause menu** (maintainer's report and
+  approval, 2026-12-11). Safari gives the page no way to keep Escape in
+  fullscreen, so instead of a held Escape that could not work there, the
+  exit from fullscreen itself pauses. Chrome's Keyboard Lock was not used:
+  it would make Chrome and Safari behave differently. The popup's
+  fullscreen became Lobby240p's own (the whole page) because EmulatorJS's
+  covered only the game and hid the menu; EmulatorJS's fullscreen button
+  went for the same reason. The popup got the page's hint and ✕ (a mouse
+  alone could not reach its menu).
 - **The README's first picture is the grid** (maintainer), and its first
   point says that a library nobody scraped is listed well too: games by
   file name, junk files left out, disc tracks hidden, 1G1R from the file

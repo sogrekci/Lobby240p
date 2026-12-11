@@ -19,9 +19,13 @@ The first time you play a system, EmulatorJS downloads its emulator core
 
 To pause or leave a game:
 
-- keyboard: hold **Escape** for a moment;
+- keyboard: hold **Escape** for a moment (in fullscreen, one press
+  leaves fullscreen and opens the menu);
 - gamepad: press **Select + Start** together;
 - mouse: move it and click **✕** in the corner.
+
+A hint at the bottom of the screen says so when a game starts in
+fullscreen or in a popup window, or when the help bar is off.
 
 The pause menu appears over the paused game:
 
@@ -42,6 +46,11 @@ mouse), switch fullscreen. SETTINGS → PLAYER → **Fullscreen on launch**
 starts every game fullscreen. Browsers allow fullscreen only after a mouse
 click or a key press, so a game started with a gamepad fills the window
 instead.
+
+In fullscreen the browser keeps Escape for itself: the first press leaves
+fullscreen, whatever the page does. Lobby240p takes that as a pause, so
+leaving fullscreen while you play opens the pause menu; its FULLSCREEN
+goes back.
 
 ## How a game looks and sounds
 
@@ -91,5 +100,8 @@ EmulatorJS menu. Clearing the browser's site data resets them.
 
 SETTINGS → PLAYER → **Player window** → POPUP WINDOW plays in a separate
 window instead, for example on a second monitor. The browser must allow
-popups for `127.0.0.1`. Its pause menu has RESUME, SAVE & EXIT and EXIT
-(which closes the window).
+popups for `127.0.0.1`. It has the same pause menu (hold Escape, Select +
+Start, or move the mouse and click ✕), with RESUME, SAVE & EXIT, EXIT
+(which closes the window) and FULLSCREEN. A popup window is a new window,
+so a browser may only go fullscreen there after your first click or key
+press in it.

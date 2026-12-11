@@ -8,7 +8,7 @@
       "kind": "name",
       "names": [
         "EJS_Buttons", "EJS_biosUrl", "EJS_core", "EJS_defaultOptions", "EJS_disableAutoLang",
-        "EJS_emulator", "EJS_externalFiles", "EJS_fullscreenOnLoaded", "EJS_gameID", "EJS_gameName",
+        "EJS_emulator", "EJS_externalFiles", "EJS_gameID", "EJS_gameName",
         "EJS_gameUrl", "EJS_language", "EJS_onGameStart", "EJS_onLoadSave",
         "EJS_onLoadState", "EJS_onSaveSave", "EJS_onSaveState", "EJS_pathtodata", "EJS_player",
         "EJS_ready", "EJS_startOnLoaded", "EJS_threads", "EJS_volume"

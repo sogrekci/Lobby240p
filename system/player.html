@@ -60,6 +60,21 @@
   .popup-menu-card button[hidden] { display: none; }
   .popup-menu-card button.selected, .popup-menu-card button:focus-visible { border-color: #fff; background: linear-gradient(90deg, #c0266f 0%, #c0266f 70%, #e879f9 100%); outline: none; }
   .popup-menu-help { margin: 4px 0 0; font-size: 7px; line-height: 1.8; color: #cdb8e0; }
+  /* The popup's hint and ✕ (js/popupMenu.js): when the game starts and when
+     the mouse moves. Above PRESS START, below the menu. */
+  #popup-hint {
+    position: fixed; left: 0; right: 0; bottom: 10px; z-index: 15; margin: 0; text-align: center; pointer-events: none;
+    font: 8px 'Press Start 2P', monospace; color: #cdb8e0; opacity: 0; transition: opacity 0.6s;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+  }
+  #popup-hint.visible { opacity: 0.85; }
+  #popup-menu-button {
+    position: fixed; top: 10px; right: 10px; z-index: 15; width: 34px; height: 34px; border-radius: 6px; cursor: pointer;
+    border: 1px solid rgba(232, 121, 249, 0.5); background: rgba(10, 5, 18, 0.8); color: #fff; font-size: 15px; line-height: 1;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  #popup-menu-button.visible, #popup-menu-button:focus-visible { opacity: 1; pointer-events: auto; }
+  #popup-menu-button:hover, #popup-menu-button:focus-visible { border-color: #e879f9; outline: 2px solid #e879f9; outline-offset: 1px; }
   #states-overlay {
     position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
     background: rgba(5, 2, 10, 0.8); font-family: 'Press Start 2P', monospace; color: #f8e4ff; outline: none;
@@ -123,6 +138,8 @@
   </div>
   <div id="player-toast" role="status" aria-live="polite"></div>
   <div id="perf-readout" hidden aria-hidden="true"></div>
+  <p id="popup-hint" aria-hidden="true">HOLD ESC OR PRESS SELECT+START FOR THE PAUSE MENU</p>
+  <button id="popup-menu-button" type="button" tabindex="-1" aria-label="Pause menu" title="Pause menu (or hold Esc / press Select+Start)">✕</button>
   <div id="popup-menu" role="dialog" aria-modal="true" aria-labelledby="popup-menu-title">
     <div class="popup-menu-card">
       <h2 id="popup-menu-title">PAUSED</h2>
@@ -130,6 +147,7 @@
       <button id="popup-menu-resume" type="button" tabindex="-1">RESUME</button>
       <button id="popup-menu-save" type="button" tabindex="-1" hidden>SAVE &amp; EXIT</button>
       <button id="popup-menu-exit" type="button" tabindex="-1">EXIT</button>
+      <button id="popup-menu-fullscreen" type="button" tabindex="-1" hidden>FULLSCREEN</button>
       <p class="popup-menu-help">↑↓ / D-PAD CHOOSE · ENTER / A CONFIRM · ESC / B RESUME</p>
     </div>
   </div>

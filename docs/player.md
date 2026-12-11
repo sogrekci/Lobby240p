@@ -31,7 +31,7 @@ validated again:
 | `host` | `inline` (in the launcher's iframe) or `popup` |
 | `shader` | `EJS_defaultOptions.shader` (`none` sends nothing) |
 | `volume` | 0–100 → `EJS_volume` |
-| `fullscreen` | `1`: popup only, `EJS_fullscreenOnLoaded`; in-page fullscreen is done by the host |
+| `fullscreen` | `1`: popup only, the popup's own fullscreen (`popupMenu.js`, below); in-page fullscreen is done by the host |
 | `keep` | manual save states kept (`saves.keepStates`) |
 | `state` | start from this save state (CONTINUE, the SAVES list) |
 | `demo` | `1`: a game of the demo library; no EmulatorJS (below) |
@@ -201,7 +201,7 @@ launcher is hidden and suspended while a game runs.
 
 | Action | Keyboard | Gamepad | Mouse |
 |---|---|---|---|
-| Pause menu | hold Esc 0.8 s (1.5 s until Phase 7.7a) | Select + Start together (no hold since Phase 7.5d; both must be down at the same time) | ✕ |
+| Pause menu | hold Esc 0.8 s (1.5 s until Phase 7.7a); in fullscreen, Esc (it leaves fullscreen) | Select + Start together (no hold since Phase 7.5d; both must be down at the same time) | ✕ |
 | Fullscreen | pause menu | pause menu | ⛶ |
 | Pause menu: items / confirm / resume | ↑ ↓ / Enter / Esc | D-pad or either stick / A / B | click |
 
@@ -213,13 +213,16 @@ launcher is hidden and suspended while a game runs.
 - The gamepad is polled by the host itself (`requestAnimationFrame`, first
   standard pad). A Select + Start still held when the menu closes cannot
   reopen it.
-- A hint shows the exit keys for 4 s when the help bar is off.
+- A hint ("HOLD ESC OR PRESS SELECT+START FOR THE PAUSE MENU"; "TO EXIT"
+  before 2026-12-11, though it opened the same menu) shows for 4 s when
+  the help bar is off and when the player goes fullscreen, which hides the
+  bar.
 
 ## The pause menu
 
-Holding Esc, pressing Select + Start together, or ✕ opens the pause menu
-in the middle of the game. The game is paused beneath it when the adapter
-allows it.
+Holding Esc, pressing Select + Start together, ✕, or leaving fullscreen
+opens the pause menu in the middle of the game. The game is paused beneath
+it when the adapter allows it.
 
 - **menu:** PAUSED and the game's name, then RESUME · SAVE & EXIT (only
   when save states work for this core and `player.autosaveOnExit` is off,
@@ -238,12 +241,16 @@ leaves fullscreen as it is.
 
 **The popup** (Phase 7.9c) has a pause menu of its own in the player page
 (`popupMenu.js`), since the launcher's is not around it: a held Escape
-(0.8 s) or Select + Start opens RESUME · SAVE & EXIT · EXIT over the game,
-paused beneath; ↑ ↓, the D-pad or either stick choose, Enter / A confirm,
-Esc / B resume. EXIT closes the window (saving the autosave slot first
-with `autosave=1`, sent when `player.autosaveOnExit` is on), and the
-launcher restores itself as when the window is closed by hand. Before it a
-gamepad alone could not leave a popup.
+(0.8 s), Select + Start, its ✕ or leaving fullscreen opens RESUME · SAVE &
+EXIT · EXIT · FULLSCREEN over the game, paused beneath; ↑ ↓, the D-pad or
+either stick choose, Enter / A confirm, Esc / B resume. EXIT closes the
+window (saving the autosave slot first with `autosave=1`, sent when
+`player.autosaveOnExit` is on), and the launcher restores itself as when
+the window is closed by hand. Before it a gamepad alone could not leave a
+popup. Since 2026-12-11 the popup also shows the hint when the game starts
+and when the mouse moves, with a ✕ in the top right corner that opens the
+menu: before, nothing in a popup said how to reach it, and a mouse alone
+could not.
 
 The menu replaced the exit dialog in Phase 7.0d; `player.confirmExit` and
 its DON'T ASK AGAIN toggle went with it (the menu is not a question). A
@@ -264,6 +271,22 @@ resumes.
   fullscreen: ⛶ then leaves it. A gamepad press is no user activation for
   the Fullscreen API, so after one the player stays as it is, filling the
   window.
+- **Leaving fullscreen opens the pause menu** (2026-12-11). In fullscreen
+  the browser takes the first Escape to leave it; no page can stop that
+  (Chrome's and Edge's Keyboard Lock could, Safari has nothing like it), so
+  in Safari a held Escape never reached the menu. Now leaving fullscreen
+  while a game plays opens the menu, in the page and in the popup, unless
+  Lobby240p left it itself (LEAVE FULLSCREEN, ⛶, closing the player). An
+  Escape within 0.5 s of that is ignored by the menu, in case the browser
+  passed the key that left fullscreen on to the page.
+- **The popup's fullscreen is its own** (2026-12-11): the whole player
+  page, so its pause menu, hint and ✕ show in it. It used EmulatorJS's
+  (`EJS_fullscreenOnLoaded`), which made only the game fullscreen and so
+  hid the menu. It is asked for when the game starts; a browser that
+  refuses it there (no click or key in the window yet) is asked again at
+  the first click or key that is not Escape. EmulatorJS's own fullscreen
+  button is hidden (`EJS_Buttons.fullscreen: false`) for the same reason,
+  in the page and in the popup.
 
 ## Known limits
 

@@ -415,6 +415,26 @@ Forgotten. Details:
      (maintainer: Lobby240p competes with no rights holder). Playing for a
      screenshot writes play history, so `settings/library-state.json` is
      backed up first and put back afterwards.
+   - **The pause menu and fullscreen** (maintainer's report and plan,
+     2026-12-11; branch `pause-menu-fullscreen`). In Safari a fullscreen
+     popup game could not open its pause menu: the first Escape leaves
+     fullscreen, a browser rule the page cannot change; and nothing in a
+     popup said how to reach the menu. (a) Leaving fullscreen while a game
+     plays (Escape or any other way not started from Lobby240p's menu)
+     opens the pause menu, in the page and in the popup; the popup's menu
+     gets FULLSCREEN too. The popup's fullscreen becomes Lobby240p's own,
+     on the whole page, so the menu and hints show in it (EmulatorJS's
+     fullscreen covered only the game); a browser that refuses it at the
+     start (no click or key yet) gets it at the first click or key.
+     EmulatorJS's own fullscreen button is hidden, since it hid the pause
+     menu. (b) The popup shows "HOLD ESC OR PRESS SELECT+START FOR THE
+     PAUSE MENU" when the game starts and when the mouse moves, with a ✕
+     that opens the menu (a mouse alone could not). (c) The page's hint
+     said "TO EXIT" for the same menu: now "FOR THE PAUSE MENU". Done
+     2026-12-11 (tests; in a real browser the popup's hint, ✕ and menu,
+     and a fullscreen exit simulated in the page, since neither the test
+     browser nor headless Chrome grants fullscreen). The maintainer tries
+     it in Safari and Chrome, in the page and in a popup.
    - **Known limitations** in `guide/` and in the 1.0.0 entry of
      `CHANGELOG.md`, replacing the outdated 0.9.0 list.
    - **Then** `CHANGELOG.md` dated 1.0.0 and the `v1.0.0` tag. Nothing is

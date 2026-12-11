@@ -2876,6 +2876,49 @@ test('the pause menu\'s FULLSCREEN closes the menu and switches fullscreen; the 
   assert.equal(harness.api.isInlinePlayerActive(), true);
 });
 
+test('leaving fullscreen while the game plays opens the pause menu, unless Lobby240p left it', async () => {
+  const harness = await inlinePlayerHarness();
+  const player = harness.elements.get('es-player');
+  const dialog = harness.elements.get('es-player-dialog');
+  const fullscreenChange = () => { for (const listener of harness.documentListeners.fullscreenchange) listener({}); };
+  player.requestFullscreen = () => { harness.document.fullscreenElement = player; fullscreenChange(); return Promise.resolve(); };
+  harness.document.exitFullscreen = () => { harness.document.fullscreenElement = null; fullscreenChange(); return Promise.resolve(); };
+  const escape = () => {
+    const event = { key: 'Escape', repeat: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {} };
+    for (const listener of harness.documentListeners.keydown) listener(event);
+    return event;
+  };
+
+  harness.document.fullscreenElement = { id: 'html' }; // GO FULLSCREEN on the start screen
+  harness.document.fullscreenElement = null;
+  fullscreenChange();
+  assert.equal(dialog.classList.contains('open'), false, 'no game: nothing');
+
+  harness.elements.get('es-play-btn').click();
+  harness.api.togglePlayerFullscreen();
+  assert.equal(harness.document.fullscreenElement, player);
+  assert.equal(harness.elements.get('es-player-hint').classList.contains('visible'), true, 'the help bar hides in fullscreen: the hint says the keys');
+
+  harness.document.fullscreenElement = null; // the browser took the Escape (Safari: always)
+  fullscreenChange();
+  assert.equal(dialog.classList.contains('open'), true);
+  assert.equal(escape().prevented, true);
+  assert.equal(dialog.classList.contains('open'), true, 'the Escape that left fullscreen, passed on to the page, does not close it');
+  harness.api.playerSession.escapeGuardUntil = 0; // later
+  escape();
+  assert.equal(dialog.classList.contains('open'), false, 'a later Escape resumes');
+
+  harness.api.togglePlayerFullscreen();
+  harness.api.togglePlayerFullscreen(); // the ⛶ button
+  assert.equal(harness.document.fullscreenElement, null);
+  assert.equal(dialog.classList.contains('open'), false, 'left by Lobby240p: the game goes on');
+  harness.api.togglePlayerFullscreen();
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-fullscreen').click(); // LEAVE FULLSCREEN
+  assert.equal(dialog.classList.contains('open'), false);
+  harness.api.closeInlinePlayer();
+});
+
 test('pause menu keys navigate and confirm while the game keeps every other key', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();

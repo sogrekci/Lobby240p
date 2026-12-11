@@ -23,9 +23,13 @@ function fakeElement() {
 }
 
 // saves: { state: true|false, fail: true|false } or null (no adapter).
-function harness({ autosave = false, saves = { state: true } } = {}) {
-  const elements = new Map(['popup-menu', 'popup-menu-text', 'popup-menu-resume', 'popup-menu-save', 'popup-menu-exit']
+// fullscreenApi: the page can go fullscreen; allowFullscreen() says whether
+// the browser grants a request now (a click or key came first).
+function harness({ autosave = false, saves = { state: true }, fullscreen = false, fullscreenApi = false, allowFullscreen = () => true } = {}) {
+  const elements = new Map(['popup-menu', 'popup-menu-text', 'popup-menu-resume', 'popup-menu-save', 'popup-menu-exit',
+    'popup-menu-fullscreen', 'popup-hint', 'popup-menu-button']
     .map((id) => [id, fakeElement()]));
+  elements.get('popup-menu-fullscreen').hidden = true;
   const listeners = {};
   const timers = [];
   const calls = [];
@@ -46,10 +50,40 @@ function harness({ autosave = false, saves = { state: true } } = {}) {
       if (saves.fail) throw new Error('disk full');
     },
   } : null;
+  const docListeners = {};
+  const clock = { now: 1000 };
+  const doc = {
+    getElementById: (id) => elements.get(id) || null,
+    addEventListener(type, listener) { (docListeners[type] ||= []).push(listener); },
+    fullscreenElement: null,
+  };
+  const fullscreenRequests = [];
+  const changeFullscreen = (element) => {
+    doc.fullscreenElement = element;
+    for (const listener of docListeners.fullscreenchange || []) listener({});
+  };
+  if (fullscreenApi) {
+    doc.fullscreenEnabled = true;
+    doc.documentElement = {
+      requestFullscreen() {
+        fullscreenRequests.push(clock.now);
+        if (!allowFullscreen()) return Promise.reject(new Error('needs a click or key'));
+        changeFullscreen(doc.documentElement);
+        return Promise.resolve();
+      },
+    };
+    doc.exitFullscreen = () => {
+      calls.push('exit-fullscreen');
+      changeFullscreen(null);
+      return Promise.resolve();
+    };
+  }
   const menu = PopupMenu.install({
     win,
-    doc: { getElementById: (id) => elements.get(id) || null },
+    doc,
     autosave,
+    fullscreen,
+    now: () => clock.now,
     saves: () => api,
     demo: () => null,
     closeWindow: () => calls.push('close'),
@@ -60,8 +94,9 @@ function harness({ autosave = false, saves = { state: true } } = {}) {
     for (const listener of listeners[type] || []) listener(event);
     return event;
   };
-  const selected = () => ['resume', 'save', 'exit'].find((name) => elements.get(`popup-menu-${name}`).classList.contains('selected'));
-  return { menu, elements, timers, calls, key, selected };
+  const selected = () => ['resume', 'save', 'exit', 'fullscreen'].find((name) => elements.get(`popup-menu-${name}`).classList.contains('selected'));
+  const fire = (type, event = {}) => { for (const listener of listeners[type] || []) listener(event); };
+  return { menu, elements, timers, calls, key, selected, doc, clock, fire, fullscreenRequests, changeFullscreen };
 }
 
 const pad = (pressed = [], axes = [0, 0, 0, 0]) => ({
@@ -160,4 +195,93 @@ test('Select+Start opens the popup menu, the pad drives it, and a held pair does
   h.menu.pollPad([pad([])]);
   h.menu.pollPad([pad([8, 9])]);
   assert.equal(h.menu.isOpen(), true, 'a fresh press opens it');
+});
+
+test('the popup says how to reach its menu when the game starts; the mouse shows it again with a ✕ that opens the menu', () => {
+  const h = harness();
+  const hint = h.elements.get('popup-hint');
+  const button = h.elements.get('popup-menu-button');
+  h.fire('mousemove');
+  assert.equal(button.classList.contains('visible'), false, 'nothing before the game runs');
+  h.menu.gameStarted();
+  assert.equal(hint.classList.contains('visible'), true);
+  h.timers.find((timer) => timer.ms === 4000).callback();
+  assert.equal(hint.classList.contains('visible'), false, 'it fades after a few seconds');
+  h.fire('mousemove');
+  assert.equal(hint.classList.contains('visible'), true);
+  assert.equal(button.classList.contains('visible'), true);
+  button.click();
+  assert.equal(h.menu.isOpen(), true, 'a mouse alone reaches the menu');
+  assert.equal(button.classList.contains('visible'), false);
+  assert.equal(hint.classList.contains('visible'), false);
+});
+
+test('fullscreen=1: the popup asks for fullscreen when the game starts, or at the first click or key if refused', async () => {
+  let granted = false;
+  const h = harness({ fullscreen: true, fullscreenApi: true, allowFullscreen: () => granted });
+  h.menu.gameStarted();
+  await flush();
+  assert.equal(h.fullscreenRequests.length, 1);
+  assert.equal(h.doc.fullscreenElement, null, 'no click or key in the window yet');
+  h.key('keydown', 'Escape');
+  await flush();
+  assert.equal(h.fullscreenRequests.length, 1, 'Escape does not ask for fullscreen');
+  h.key('keyup', 'Escape');
+  granted = true;
+  h.fire('pointerdown', {});
+  await flush();
+  assert.equal(h.doc.fullscreenElement, h.doc.documentElement, 'the whole page, so the menu and hint show in it');
+  h.key('keydown', 'x');
+  await flush();
+  assert.equal(h.fullscreenRequests.length, 2, 'asked for once more only');
+
+  const off = harness({ fullscreenApi: true });
+  off.menu.gameStarted();
+  await flush();
+  assert.equal(off.fullscreenRequests.length, 0, 'without fullscreen=1 the popup stays a window');
+});
+
+test('leaving fullscreen while the popup game plays opens the pause menu; the Escape that left it does not close it', async () => {
+  const h = harness({ fullscreen: true, fullscreenApi: true });
+  h.changeFullscreen(null);
+  assert.equal(h.menu.isOpen(), false, 'before the game starts: nothing');
+  h.menu.gameStarted();
+  await flush();
+  assert.ok(h.doc.fullscreenElement);
+
+  h.changeFullscreen(null); // the browser took the Escape
+  assert.equal(h.menu.isOpen(), true);
+  assert.deepEqual(h.calls, ['pause']);
+  assert.equal(h.key('keydown', 'Escape').prevented, true);
+  assert.equal(h.menu.isOpen(), true, 'the same Escape, passed on to the page, is ignored');
+  h.key('keyup', 'Escape');
+  h.clock.now += 600;
+  h.key('keydown', 'Escape');
+  assert.equal(h.menu.isOpen(), false, 'a later Escape resumes');
+});
+
+test('the popup menu\'s FULLSCREEN switches fullscreen; leaving it from the menu does not reopen the menu', async () => {
+  const h = harness({ fullscreenApi: true });
+  h.menu.gameStarted();
+  h.menu.open();
+  const item = h.elements.get('popup-menu-fullscreen');
+  assert.equal(item.hidden, false);
+  assert.equal(item.textContent, 'FULLSCREEN');
+  h.key('keydown', 'ArrowUp'); // wraps to FULLSCREEN
+  assert.equal(h.selected(), 'fullscreen');
+  h.key('keydown', 'Enter');
+  await flush();
+  assert.equal(h.menu.isOpen(), false);
+  assert.equal(h.doc.fullscreenElement, h.doc.documentElement);
+
+  h.menu.open();
+  assert.equal(item.textContent, 'LEAVE FULLSCREEN');
+  item.click();
+  await flush();
+  assert.equal(h.doc.fullscreenElement, null);
+  assert.equal(h.menu.isOpen(), false, 'left on purpose: the game goes on');
+
+  const none = harness();
+  none.menu.open();
+  assert.equal(none.elements.get('popup-menu-fullscreen').hidden, true, 'no fullscreen in this browser: no item');
 });

@@ -154,6 +154,15 @@
 
 ### Fixed
 
+- The pause menu can be reached in fullscreen: the browser keeps Escape
+  to leave fullscreen (in Safari a held Escape never reached the menu), so
+  leaving fullscreen while a game plays now opens the pause menu. The
+  popup window says how to reach its menu when a game starts and when the
+  mouse moves, has a ✕ for the mouse and FULLSCREEN in its menu, and its
+  fullscreen now covers the menu too; a browser that refuses fullscreen
+  when the game starts gets it at the first click or key. EmulatorJS's own
+  fullscreen button, which hid the pause menu, is gone. The in-game hint
+  and help bar say PAUSE MENU instead of EXIT.
 - Moving between systems no longer flashes the system's name before its
   logo.
 - PlayStation games of several discs (Metal Gear Solid, Parasite Eve II)

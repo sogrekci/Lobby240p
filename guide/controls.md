@@ -61,7 +61,7 @@ With the mouse, click a row, ◀ or ▶, or a section's name.
 
 | Action | Keyboard | Gamepad | Mouse |
 |---|---|---|---|
-| Pause menu | hold Escape for a moment | Select + Start together | move the mouse, click ✕ |
+| Pause menu | hold Escape for a moment (in fullscreen: press it once) | Select + Start together | move the mouse, click ✕ |
 | Fullscreen | the pause menu's FULLSCREEN | the pause menu's FULLSCREEN | move the mouse, click ⛶ |
 
 The game's own buttons are EmulatorJS's: its controls menu (in the bar at

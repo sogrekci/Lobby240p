@@ -13,7 +13,11 @@
 3. The answer is given to Claude, which checks every finding against the
    code, says which are real, and fixes those on a branch with tests (one
    commit per fix). False findings are answered with the reason.
-4. Then the next part.
+4. Re-review: Claude writes a short follow-up for the same tool (the
+   fixes with their commits, the findings it rejected and why); the tool
+   checks the fixes and looks again. Steps 3–4 repeat until a round finds
+   nothing new.
+5. Then the next part.
 
 ## Common part (paste before every brief)
 

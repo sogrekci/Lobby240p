@@ -2061,3 +2061,13 @@ question after a game from the CDN.
   macOS's `ditto`/Compress, `zip`, `zip -fd` and a pipe all read, and the
   maintainer's BIOS report is unchanged. Known limit: browsers without
   Fetch Metadata (Safari before 16.4).
+  Part 1 closed after the fourth re-review (Codex: nothing of medium or
+  higher under the threat model). Its two low findings were left: an
+  unsigned ZIP data descriptor whose CRC happens to equal the descriptor
+  signature (one in four billion), and the old-browser limit, whose text
+  now also names API GETs opened as pages.
+- **Code review severity** (maintainer, 2026-12-11): from part 1's fourth
+  round on, severity is rated against the threat model; edge cases
+  (another program changing files, old browsers, files built to
+  misbehave, unlikely coincidences) are at most low and become known
+  limits instead of fixes. The rule is in code-review.md for parts 2–4.

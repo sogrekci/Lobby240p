@@ -19,6 +19,11 @@
    nothing new.
 5. Then the next part.
 
+A part is closed when a round finds nothing of medium severity or higher.
+Low findings are edge cases: they are written down as known limits (or
+not at all) rather than fixed, unless a fix is needed to keep the
+documentation true (maintainer, 2026-12-11).
+
 ## Common part (paste before every brief)
 
 ```text
@@ -44,6 +49,10 @@ Rules for this review:
 - Things the docs already record as known limitations or decisions
   (docs/decisions.md, guide/limitations.md, docs/security.md) are not
   findings, unless you show they are worse than written.
+- Rate severity against the threat model in docs/security.md (one user,
+  one computer). Scenarios that need files changed on disk by another
+  program, an old browser, a library or file built to misbehave, or an
+  unlikely coincidence are at most "low".
 
 For each finding give:
 1. Title (one line).

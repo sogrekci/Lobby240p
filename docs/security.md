@@ -159,9 +159,10 @@ something the threat model trusts or a library built to misbehave:
   another site is refused. The files there are ones Lobby240p verified
   when it installed them, or ones the user put there.
 - **Browsers without Fetch Metadata** (Safari before 16.4, March 2023): a
-  link from another site that opens `player.html` carries neither
-  `Sec-Fetch-Site` nor `Origin`, so it cannot be told from a bookmark.
-  API requests and writes are still refused (they carry `Origin`).
+  link from another site that opens `player.html`, or an API address
+  opened as a page (a GET such as `/api/runtime`, which only reads and
+  checks), carries neither `Sec-Fetch-Site` nor `Origin`, so it cannot be
+  told from a bookmark. Writes are still refused (they carry `Origin`).
 - **Windows short names (8.3):** on a volume that keeps them, a file in
   `games/` whose name starts with a dot may be served under its short name
   (`SECRET~1`), which has none. Nothing outside `games/` is reachable this

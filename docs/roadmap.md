@@ -467,8 +467,9 @@ Forgotten. Details:
      the EmulatorJS adapter, the launcher scripts. Claude checks every
      finding, fixes the real ones on branches with tests. The briefs to
      paste are in [code-review.md](code-review.md) (2026-12-11).
-     Part 1 (security): four rounds fixed on branch `review-1-security`
-     (see decisions.md); a last re-review pending.
+     Part 1 (security): closed 2026-12-11 after four rounds of fixes on
+     branch `review-1-security` (see decisions.md). Part 2 (data
+     integrity) next; it starts with the autosave finding carried over.
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag:
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub

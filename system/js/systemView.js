@@ -84,10 +84,12 @@ async function init() {
     }
 
     // Theme metadata is optional; loadSystemLabels silently falls back to the
-    // default label on its own.
+    // default label on its own. The collection cards name themselves: the
+    // theme has no file for some (Most Played, Forgotten), and asking for
+    // them only logged 404s.
     registerCollectionCardLabels();
     await Promise.all([
-      loadSystemLabels([...COLLECTION_CARDS.map((card) => card.id), ...systems.map((system) => system.id)]),
+      loadSystemLabels(systems.map((system) => system.id)),
       loadBiosManifest(),
     ]);
     await settingsReady;

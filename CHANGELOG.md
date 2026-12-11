@@ -159,6 +159,9 @@
 
 ### Fixed
 
+- The launcher no longer logs two "404 Not Found" errors at every start:
+  it asked the theme for the Most Played and Forgotten cards' names,
+  which it does not have. The cards name themselves.
 - The pause menu can be reached in fullscreen: the browser keeps Escape
   to leave fullscreen (in Safari a held Escape never reached the menu), so
   leaving fullscreen while a game plays now opens the pause menu. The

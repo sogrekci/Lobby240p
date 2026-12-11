@@ -524,7 +524,7 @@ function createHarness(options = {}) {
     Promise,
     fetch: fetchImpl,
     getSystemInfo: infoFor,
-    loadSystemLabels: async () => {},
+    loadSystemLabels: options.loadSystemLabels || (async () => {}),
     setFallbackSystemLabel: () => {},
     loadBiosManifest: async () => {},
     parseGamelist: options.parseGamelist || ((text, base) => [{ name: text, romPath: `${base}/${text}.zip` }]),
@@ -5544,6 +5544,18 @@ test('fullscreen on launch: ON asks for fullscreen; old true, tv and game read a
   const popup = await inlinePlayerHarness({ settingsText: 'global.player.mode=popup\nglobal.player.fullscreenOnLaunch=game\n' });
   popup.elements.get('es-play-btn').click();
   assert.equal(new URLSearchParams(popup.openCalls[0].url.split('?')[1]).get('fullscreen'), '1');
+});
+
+test('theme metadata is asked for the systems only: the collection cards name themselves', async () => {
+  const asked = [];
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    currentCardDefaults: true,
+    settingsText: 'global.collections.show.forgotten=true\nglobal.collections.show.neverplayed=true\n',
+    loadSystemLabels: async (ids) => { asked.push(...ids); },
+  });
+  assert.deepEqual(asked, ['A', 'B'], 'no auto-… file: the theme has none for Most Played and Forgotten (404s before)');
+  assert.ok(harness.api.state.systems.some((system) => system.id === 'auto-allgames'), 'the cards are still there');
 });
 
 test('the collection cards come after the systems by default; Never Played and Forgotten are off', async () => {

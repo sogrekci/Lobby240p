@@ -279,9 +279,12 @@ cards from the library state; nothing extra is stored:
 - Each row names the game's system (its folder id, e.g. `SNES`), and
   everything about the selected game follows that system (see
   [launcher.md](launcher.md#the-selected-games-system)).
-- Labels come from the theme's metadata (`auto-*.xml`); Most Played and
-  Forgotten have none and use a built-in label (`setFallbackSystemLabel`).
-  Their logos were composed for Lobby240p from the other card logos'
+- Labels are built in (`COLLECTION_CARDS` in `collectionCards.js`,
+  through `setFallbackSystemLabel`); the theme's metadata is asked for the
+  systems only. Until 2026-12-11 the cards' `auto-*.xml` were asked for
+  too, and the two the theme lacks (Most Played, Forgotten) logged a 404
+  on every start; the others named the cards as the built-in labels do.
+  The logos of Most Played and Forgotten were composed for Lobby240p from the other card logos'
   letters (Phase 7.10c; see
   [legal/third-party-notices.md](legal/third-party-notices.md)).
 - **Reserved names:** a `games/roms/` folder named `auto-…` or `custom-…`

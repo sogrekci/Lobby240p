@@ -52,8 +52,8 @@ function collectionCardFor(cardId) {
   return COLLECTION_CARDS.find((card) => card.id === cardId) || null;
 }
 
-// The theme's metadata names the cards where it has a file; the built-in
-// label covers the others.
+// The cards' names are their own; the theme's metadata is not asked for
+// them (it has no file for Most Played and Forgotten).
 function registerCollectionCardLabels() {
   for (const card of COLLECTION_CARDS) setFallbackSystemLabel(card.id, card.label);
 }

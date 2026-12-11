@@ -18,16 +18,10 @@ installed for offline play.
 
 ## What it does
 
-- **Works with any folder of games, scraped or not.** Copy your game
-  files into one folder per system and they are listed, named after their
-  files, with no gamelist, picture or scraping needed. Documents, patches
-  and a disc's extra tracks are left out, a multi-disc game appears once,
-  and versions of a game across regions can share one row. Searching,
-  Favorites, collections, saves and statistics work just the same. A
-  library scraped for EmulationStation, Batocera, RetroPie or ES-DE brings
-  its `gamelist.xml`, box art and videos along. Thirty-odd systems, from
-  the Atari 2600 to the PlayStation, PSP and arcade. → [Your
-  library](guide/library.md)
+- **Works with any folder of games, scraped or not.** Drop game files
+  into one folder per system and they are listed; a library scraped for
+  EmulationStation, Batocera or ES-DE brings its box art and videos too.
+  → [Your library](guide/library.md)
 - **Shows it well.** Preview videos with a CRT effect, grids of box art,
   search, sorting and filters, one row per game across regions (1G1R).
   → [Browsing your games](guide/browsing.md)

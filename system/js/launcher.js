@@ -199,7 +199,8 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- one active tab (tabGuard.js) ----------
 
-// Covers an older launcher tab once a newer one has opened: it saves
+// Covers an older launcher tab once a newer one has opened, or a page whose
+// save the server refused because another browser saved since: it saves
 // nothing any more, and USE HERE reloads it (it then becomes the newest
 // tab, with what the other tab saved). A game playing in this page is left
 // to finish first; the notice follows when the player closes.
@@ -213,12 +214,12 @@ function showOtherTabNotice() {
   notice.className = 'other-tab-notice';
   notice.setAttribute('role', 'dialog');
   notice.setAttribute('aria-modal', 'true');
-  notice.setAttribute('aria-label', 'Lobby240p is open in another tab');
+  notice.setAttribute('aria-label', 'Lobby240p is open in another tab or browser');
   const message = document.createElement('p');
-  message.textContent = 'LOBBY240P IS OPEN IN ANOTHER TAB.';
+  message.textContent = 'LOBBY240P IS OPEN IN ANOTHER TAB OR BROWSER.';
   const detail = document.createElement('p');
   detail.className = 'other-tab-detail';
-  detail.textContent = 'THIS TAB SAVES NOTHING NOW. USE HERE LOADS WHAT THE OTHER TAB SAVED.';
+  detail.textContent = 'THIS PAGE SAVES NOTHING NOW. USE HERE LOADS WHAT WAS SAVED THERE.';
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'fs-btn other-tab-button selected';

@@ -138,7 +138,7 @@ async function request(method, body) {
 
 test('GET without a file reports none; PUT validates and writes readable JSON', async () => {
   resetFile();
-  assert.deepEqual((await request('GET')).body, { exists: false, collections: null, readError: null });
+  assert.deepEqual((await request('GET')).body, { exists: false, collections: null, readError: null, revision: 'none' });
   assert.equal(fs.existsSync(SETTINGS_DIR), false, 'reading creates nothing');
 
   const result = await request('PUT', {
@@ -149,7 +149,15 @@ test('GET without a file reports none; PUT validates and writes readable JSON', 
   assert.deepEqual(result.body.collections.collections, [{ id: 'abc123', name: 'Shooters', games: [['nes', NES]] }]);
   const text = fs.readFileSync(FILE, 'utf8');
   assert.match(text, /^\{\n  "version": 1,/);
-  assert.deepEqual((await request('GET')).body, { exists: true, collections: result.body.collections, readError: null });
+  assert.deepEqual((await request('GET')).body, { exists: true, collections: result.body.collections, readError: null, revision: result.body.revision });
+  // A page that read the file before this save is refused.
+  const stale = await fetch(`${baseUrl}/api/collections`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'If-Match': '"none"' },
+    body: JSON.stringify({ version: 1, collections: [] }),
+  });
+  assert.equal(stale.status, 412);
+  assert.equal((await request('GET')).body.collections.collections.length, 1);
 
   for (const body of [{ version: 9, collections: [] }, [], '{broken']) {
     assert.equal((await request('PUT', body)).status, 400, JSON.stringify(body));

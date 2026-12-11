@@ -15,9 +15,10 @@ names most problems with your library and says what to do.
   uses port 8080. Close it, or start on another port (see [Getting
   started](getting-started.md#start-lobby240p)).
 - **The browser did not open:** open `http://127.0.0.1:8080/` yourself.
-- **"LOBBY240P IS OPEN IN ANOTHER TAB":** Lobby240p was opened in another
-  tab or window, which is the one in use now. Close this tab, or press
-  **USE HERE** (Enter, A or a click) to use this one instead.
+- **"LOBBY240P IS OPEN IN ANOTHER TAB OR BROWSER":** Lobby240p was
+  opened in another tab, window or browser, which is the one in use now.
+  Close this page, or press **USE HERE** (Enter, A or a click) to use this
+  one instead; it then shows what the other one saved.
 - **"421 Misdirected Request":** Lobby240p answers only at
   `http://127.0.0.1:8080/` or `http://localhost:8080/`, not under another
   name for your computer.

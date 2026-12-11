@@ -291,7 +291,7 @@ loads. Every older launcher tab then:
 - sends a library state save that was still waiting, and after that saves
   nothing: not the library state (not even the browser fallback, which
   the newer tab would merge back) and not the collections;
-- shows LOBBY240P IS OPEN IN ANOTHER TAB with USE HERE over everything
+- shows LOBBY240P IS OPEN IN ANOTHER TAB OR BROWSER with USE HERE over everything
   (`showOtherTabNotice` in `launcher.js`), stops the preview and blocks the
   launcher's input (`isLauncherInputBlocked`). The notice owns the keyboard
   in the capture phase: Enter or Space reloads; A or Start on a gamepad,
@@ -299,8 +299,18 @@ loads. Every older launcher tab then:
   saved.
 
 A game playing in that tab's page is not covered; the notice follows when
-the player closes (its play time is not saved). The player window, and a
-browser without `BroadcastChannel`, take no part.
+the player closes (its play time is not saved). The player window takes no
+part.
+
+A channel joins only the tabs of one browser and one address, so the
+server checks too: every save of either document names, in `If-Match`, the
+revision the page read or last saved (`libraryStateSync.revision`,
+`state.customCollections.revision`). When another browser (or the same
+one at `localhost` next to `127.0.0.1`) saved since, the server refuses
+with 412 and writes nothing; the page then stops exactly as above
+(`stopOnSaveConflict` → `tabGuard.release()`): its refused change is not
+saved, USE HERE loads what the other page saved. This also covers a new
+tab that read the file just before an older tab's last save landed.
 
 ## Selecting a game and the preview
 

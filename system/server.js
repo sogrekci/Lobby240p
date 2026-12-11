@@ -10,6 +10,7 @@
 // Then open: http://127.0.0.1:8080/
 
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -963,6 +964,28 @@ function startRuntimeInstall(req, res) {
   });
 }
 
+// ---------- whole documents saved by the launcher ----------
+
+// The library state and the collections are saved whole, so a launcher page
+// that read an older file (another tab or browser saved since) would write
+// its stale copy over the newer one. GET answers the file's revision (a
+// hash of its text, "none" when it does not exist); a PUT that names one in
+// If-Match is refused (412) when the file changed since. A PUT without
+// If-Match is accepted (tools, older pages).
+function documentRevision(text) {
+  return text === null ? 'none' : crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
+}
+
+function revisionConflict(req, currentText) {
+  const wanted = req.headers['if-match'];
+  if (typeof wanted !== 'string' || wanted === '') return false;
+  return wanted.replace(/^"|"$/g, '') !== documentRevision(currentText);
+}
+
+function sendRevisionConflict(res, what) {
+  sendJson(res, 412, { error: `${what} changed in another tab or browser`, conflict: true });
+}
+
 // ---------- library state (settings/library-state.json) ----------
 
 // Selection, play history and Favorites. The browser keeps a synchronous
@@ -975,7 +998,7 @@ function getLibraryState(req, res) {
     if (!['unsafe-path', 'too-large'].includes(error.code)) console.error('Library state read error:', error);
     return sendJson(res, 200, { exists: false, state: null, readError: 'Library state file could not be read' });
   }
-  if (text === null) return sendJson(res, 200, { exists: false, state: null, readError: null });
+  if (text === null) return sendJson(res, 200, { exists: false, state: null, readError: null, revision: documentRevision(null) });
 
   let parsed;
   try {
@@ -987,7 +1010,7 @@ function getLibraryState(req, res) {
   if (!state) {
     return sendJson(res, 200, { exists: true, state: null, readError: 'Library state file has an unsupported format' });
   }
-  sendJson(res, 200, { exists: true, state, readError: null });
+  sendJson(res, 200, { exists: true, state, readError: null, revision: documentRevision(text) });
 }
 
 // Body: a complete library state of any supported version. It is normalized
@@ -996,6 +1019,7 @@ function putLibraryState(req, res) {
   readJsonBody(req, res, MAX_LIBRARY_STATE_BODY_BYTES, '/api/library-state', (payload) => {
     const state = libraryState.normalizeStoredState(payload);
     if (!state) return sendJson(res, 400, { error: 'invalid library state' });
+    let text;
     try {
       // A damaged file is reported (GET's readError), never overwritten, as
       // with collections: it may still hold Favorites and history to recover.
@@ -1005,12 +1029,14 @@ function putLibraryState(req, res) {
         try { usable = libraryState.normalizeStoredState(JSON.parse(current)); } catch (error) { usable = null; }
         if (!usable) return sendJson(res, 409, { error: 'the library state file is damaged; fix or remove it first' });
       }
-      dataStore.writeText('settings', LIBRARY_STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
+      if (revisionConflict(req, current)) return sendRevisionConflict(res, 'the library state');
+      text = `${JSON.stringify(state, null, 2)}\n`;
+      dataStore.writeText('settings', LIBRARY_STATE_FILE, text);
     } catch (error) {
       console.error('Library state write error:', error);
       return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'library state could not be saved' });
     }
-    sendJson(res, 200, { exists: true, state, readError: null });
+    sendJson(res, 200, { exists: true, state, readError: null, revision: documentRevision(text) });
   });
 }
 
@@ -1045,7 +1071,7 @@ function getCollections(req, res) {
     if (!['unsafe-path', 'too-large'].includes(error.code)) console.error('Collections read error:', error);
     return sendJson(res, 200, { exists: false, collections: null, readError: 'Collections file could not be read' });
   }
-  if (text === null) return sendJson(res, 200, { exists: false, collections: null, readError: null });
+  if (text === null) return sendJson(res, 200, { exists: false, collections: null, readError: null, revision: documentRevision(null) });
   let doc = null;
   try {
     doc = customCollections.normalizeDocument(JSON.parse(text));
@@ -1053,13 +1079,14 @@ function getCollections(req, res) {
     doc = null;
   }
   if (!doc) return sendJson(res, 200, { exists: true, collections: null, readError: 'Collections file is damaged or of an unknown version' });
-  sendJson(res, 200, { exists: true, collections: doc, readError: null });
+  sendJson(res, 200, { exists: true, collections: doc, readError: null, revision: documentRevision(text) });
 }
 
 function putCollections(req, res) {
   readJsonBody(req, res, MAX_LIBRARY_STATE_BODY_BYTES, '/api/collections', (payload) => {
     const doc = customCollections.normalizeDocument(payload);
     if (!doc) return sendJson(res, 400, { error: 'invalid collections' });
+    let text;
     try {
       const current = dataStore.readText('settings', COLLECTIONS_FILE);
       if (current !== null) {
@@ -1067,12 +1094,14 @@ function putCollections(req, res) {
         try { usable = customCollections.normalizeDocument(JSON.parse(current)); } catch (error) { usable = null; }
         if (!usable) return sendJson(res, 409, { error: 'the collections file is damaged; fix or remove it first' });
       }
-      dataStore.writeText('settings', COLLECTIONS_FILE, `${JSON.stringify(doc, null, 2)}\n`);
+      if (revisionConflict(req, current)) return sendRevisionConflict(res, 'the collections');
+      text = `${JSON.stringify(doc, null, 2)}\n`;
+      dataStore.writeText('settings', COLLECTIONS_FILE, text);
     } catch (error) {
       console.error('Collections write error:', error);
       return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'collections could not be saved' });
     }
-    sendJson(res, 200, { exists: true, collections: doc, readError: null });
+    sendJson(res, 200, { exists: true, collections: doc, readError: null, revision: documentRevision(text) });
   });
 }
 

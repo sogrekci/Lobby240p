@@ -313,6 +313,7 @@ async function loadCustomCollections() {
   try {
     const payload = await readJsonResponse(await fetch('/api/collections'), 'Collections request');
     store.readError = typeof payload?.readError === 'string' && payload.readError ? payload.readError : null;
+    store.revision = typeof payload?.revision === 'string' ? payload.revision : null;
     store.doc = LobbyCustomCollections.normalizeDocument(payload?.collections) || LobbyCustomCollections.emptyDocument();
     if (store.readError) {
       showStatus('COLLECTIONS FILE IS DAMAGED — SEE LIBRARY HEALTH.', { scope: 'collections' });
@@ -339,10 +340,15 @@ function saveCustomCollections(doc) {
     try {
       const response = await fetch('/api/collections', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...revisionHeaders(store.revision) },
         body: JSON.stringify(doc),
       });
-      await readJsonResponse(response, 'Collections save');
+      if (response?.status === 412) {
+        stopOnSaveConflict('Collections save');
+        return false;
+      }
+      const saved = await readJsonResponse(response, 'Collections save');
+      if (typeof saved?.revision === 'string') store.revision = saved.revision;
       hideStatus('collections');
       return true;
     } catch (error) {

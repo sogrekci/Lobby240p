@@ -238,9 +238,10 @@ no gamelist:
   in the browser's old `localStorage` is merged in once.
 - **One active tab:** the whole state is sent on every save, so an older
   launcher tab would write its stale copy over a newer tab's changes.
-  Only the newest launcher tab saves (`tabGuard.js`, see
-  [launcher.md](launcher.md#one-active-tab)); the same holds for the
-  custom collections.
+  Only the newest launcher tab saves (`tabGuard.js`), and a save based on
+  an older revision of the file (another browser saved since) is refused
+  by the server (412); see [launcher.md](launcher.md#one-active-tab). The
+  same holds for the custom collections.
 - **Merge rule** (import, old browser data, failed-save fallback): per game
   the larger `playCount` and `playTime`, the newer `lastPlayed`, Favorite if
   either side has it; the primary selection wins.
@@ -271,6 +272,14 @@ cases (see [code-review.md](code-review.md)):
   differently (`./a/../Game.nes`) makes it a new game.
 - A play is counted when the player opens, so a game that then fails to
   load (no network for the CDN) counts as played.
+- A change still waiting when a newer tab opens is sent at once but not
+  as a `keepalive` request: closing the old tab in that instant may lose
+  it.
+- An import into 100 collections, or into a collection of 10,000 games,
+  leaves out what does not fit and still says IMPORTED.
+- When neither `settings/` nor the browser's storage takes the state (a
+  merged state over 4 MB and a full browser storage), the message still
+  says it is kept in the browser; it is kept only until the page reloads.
 
 ## Collection cards
 

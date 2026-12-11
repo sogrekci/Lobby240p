@@ -2096,3 +2096,15 @@ question after a game from the CDN.
   quick repeated setting presses (not written down: the local server
   answers in milliseconds). Rejected: upper-case `TRUE` from 0.9.0 (0.9.0
   was never published).
+  Re-review (Codex, the same day): a BroadcastChannel joins only the tabs
+  of one browser and one address, so Chrome next to Safari (or `localhost`
+  next to `127.0.0.1`) still overwrote each other, and a new tab could read
+  the file just before an older tab's last save. The server now answers a
+  revision (a hash of the file) and refuses a PUT whose If-Match names an
+  older one (412); the page then stops as for a newer tab, its refused
+  change unsaved. No re-applying of changes: the stale page reloads.
+  The splash's gamepad loop idles under the notice. Known limits added
+  (low): a waiting change sent without keepalive at a handover, an import
+  over the collection limits said IMPORTED, a state neither `settings/`
+  nor the browser takes reported as kept in the browser.
+

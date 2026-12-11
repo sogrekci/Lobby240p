@@ -4,6 +4,8 @@
 // BroadcastChannel when it loads; every older tab then stops saving and
 // shows "OPEN IN ANOTHER TAB" (launcher.js), until it is reloaded and so
 // becomes the newest tab itself. The player window does not take part.
+// Another browser (or 127.0.0.1 next to localhost) shares no channel: there
+// the server's revision check (If-Match, 412) stops the stale page instead.
 (function exposeTabGuard(root) {
   'use strict';
 
@@ -44,6 +46,10 @@
 
     return Object.freeze({
       isActive: () => active,
+      // The server refused a save because another tab or browser saved
+      // since this page read the file: this page stops as if a newer tab
+      // had opened.
+      release: deactivate,
       // Runs fn when a newer tab opens (at once if one already has).
       onInactive(fn) {
         if (typeof fn !== 'function') return;

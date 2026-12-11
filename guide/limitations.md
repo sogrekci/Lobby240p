@@ -17,10 +17,12 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
   Windows) and Safari (on macOS) are; Edge uses Chrome's engine and is
   expected to work as Chrome does. See [Browser notes](browsers.md).
 - **English only.**
-- **One launcher tab at a time.** Opening Lobby240p in a second tab covers
-  the first with LOBBY240P IS OPEN IN ANOTHER TAB: only the newest tab
-  saves Favorites, play history and collections. USE HERE (Enter, A or a
-  click) makes a tab the one in use again.
+- **One launcher page at a time.** Opening Lobby240p in a second tab
+  covers the first with LOBBY240P IS OPEN IN ANOTHER TAB OR BROWSER: only
+  the newest tab saves Favorites, play history and collections. With a
+  second browser open too, the notice appears in the older page when it
+  next saves, and that one change is not saved. USE HERE (Enter, A or a
+  click) makes a page the one in use again.
 
 ## Your library
 

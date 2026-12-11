@@ -67,6 +67,7 @@ const state = {
     loaded: false,
     doc: { version: 1, collections: [] },
     readError: null,
+    revision: null, // of settings/collections.json as last read or saved (If-Match)
     saving: Promise.resolve(),
   },
   activationSource: null,

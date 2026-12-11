@@ -115,7 +115,7 @@ test('GET without a file reports no state and creates nothing', async () => {
   resetFile();
   const result = await request('GET');
   assert.equal(result.status, 200);
-  assert.deepEqual(result.body, { exists: false, state: null, readError: null });
+  assert.deepEqual(result.body, { exists: false, state: null, readError: null, revision: 'none' });
   assert.equal(fs.existsSync(SETTINGS_DIR), false);
 });
 
@@ -134,7 +134,7 @@ test('PUT normalizes older versions to the current schema and writes readable JS
   const text = fs.readFileSync(STATE_PATH, 'utf8');
   assert.match(text, /^\{\n  "version": 4,/);
   assert.deepEqual(JSON.parse(text), result.body.state);
-  assert.deepEqual((await request('GET')).body, { exists: true, state: result.body.state, readError: null });
+  assert.deepEqual((await request('GET')).body, { exists: true, state: result.body.state, readError: null, revision: result.body.revision });
 });
 
 test('PUT rejects anything that is not a library state and keeps the existing file', async () => {
@@ -204,4 +204,30 @@ test('a selection on a collection card keeps the game\'s own system', () => {
   assert.deepEqual(normalize({ systemId: 'auto-favorites', romPath: null, gameSystemId: 'nes' }),
     { systemId: 'auto-favorites', romPath: null }, 'no game, no game system');
   assert.deepEqual(normalize({ systemId: 'nes', romPath: rom, gameSystemId: 5 }), { systemId: 'nes', romPath: rom });
+});
+
+test('a save naming an older revision is refused (412) and changes nothing; without If-Match it is accepted', async () => {
+  resetFile();
+  const first = await request('GET');
+  assert.equal(first.body.revision, 'none');
+  const put = (body, revision) => fetch(`${baseUrl}/api/library-state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(revision ? { 'If-Match': `"${revision}"` } : {}) },
+    body: JSON.stringify(body),
+  }).then(async (response) => ({ status: response.status, body: await response.json() }));
+  const chrome = await put({ version: 4, selection: { systemId: 'nes', romPath: null }, games: {} }, first.body.revision);
+  assert.equal(chrome.status, 200);
+  assert.match(chrome.body.revision, /^[0-9a-f]{16}$/);
+  assert.equal((await request('GET')).body.revision, chrome.body.revision);
+
+  // A page that read the file before Chrome saved.
+  const before = fs.readFileSync(STATE_PATH, 'utf8');
+  const stale = await put({ version: 4, selection: { systemId: 'snes', romPath: null }, games: {} }, first.body.revision);
+  assert.equal(stale.status, 412);
+  assert.equal(stale.body.conflict, true);
+  assert.equal(fs.readFileSync(STATE_PATH, 'utf8'), before);
+
+  // Its own revision chains; a tool without If-Match still writes.
+  assert.equal((await put({ version: 4, selection: null, games: {} }, chrome.body.revision)).status, 200);
+  assert.equal((await put({ version: 4, selection: null, games: {} })).status, 200);
 });

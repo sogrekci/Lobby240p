@@ -387,13 +387,28 @@ function createHarness(options = {}) {
     readError: options.libraryStateReadError || null,
     failPut: !!options.libraryStatePutFails,
     puts: [],
+    conflicts: 0,
+    revision: 1, // like the server's: If-Match must name it
+    // Another tab or browser saves the file.
+    writeElsewhere(state) { this.state = state; this.revision++; },
     handle(request) {
       if ((request.method || 'GET') === 'PUT') {
+        const wanted = request.headers?.['If-Match'];
+        if (wanted && wanted !== `"${this.revision}"`) {
+          this.conflicts++;
+          return { ok: false, status: 412, json: async () => ({ error: 'changed', conflict: true }) };
+        }
         this.puts.push(JSON.parse(request.body));
         if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
         this.state = JSON.parse(request.body);
+        this.revision++;
       }
-      const payload = { exists: this.state !== null || !!this.readError, state: this.readError ? null : this.state, readError: this.readError };
+      const payload = {
+        exists: this.state !== null || !!this.readError,
+        state: this.readError ? null : this.state,
+        readError: this.readError,
+        ...(this.readError ? {} : { revision: String(this.revision) }),
+      };
       return { ok: true, status: 200, json: async () => payload };
     },
   };
@@ -423,15 +438,29 @@ function createHarness(options = {}) {
     readError: options.collectionsReadError || null,
     failPut: !!options.collectionsPutFails,
     puts: [],
+    conflicts: 0,
+    revision: 1,
+    writeElsewhere(doc) { this.doc = doc; this.revision++; },
     handle(request) {
       if ((request.method || 'GET') === 'PUT') {
+        const wanted = request.headers?.['If-Match'];
+        if (wanted && wanted !== `"${this.revision}"`) {
+          this.conflicts++;
+          return { ok: false, status: 412, json: async () => ({ error: 'changed', conflict: true }) };
+        }
         this.puts.push(JSON.parse(request.body));
         if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
         const doc = CustomCollections.normalizeDocument(JSON.parse(request.body));
         if (!doc) return { ok: false, status: 400, json: async () => ({ error: 'invalid collections' }) };
         this.doc = doc;
+        this.revision++;
       }
-      const payload = { exists: this.doc !== null, collections: this.readError ? null : this.doc, readError: this.readError };
+      const payload = {
+        exists: this.doc !== null,
+        collections: this.readError ? null : this.doc,
+        readError: this.readError,
+        ...(this.readError ? {} : { revision: String(this.revision) }),
+      };
       return { ok: true, status: 200, json: async () => payload };
     },
   };
@@ -2319,7 +2348,7 @@ test('an older launcher tab stops saving and is covered once a newer tab opens',
   await new Promise((resolve) => setTimeout(resolve, 0));
   const notice = harness.document.body.children.find((child) => child.id === 'other-tab-notice');
   assert.ok(notice, 'OPEN IN ANOTHER TAB is shown');
-  assert.match(collectElementText(notice), /OPEN IN ANOTHER TAB[\s\S]*USE HERE/);
+  assert.match(collectElementText(notice), /OPEN IN ANOTHER TAB OR BROWSER[\s\S]*USE HERE/);
   assert.equal(harness.api.isLauncherInputBlocked(), true);
   let stopped = false;
   harness.api.otherTabNoticeKeydown({ key: 'ArrowDown', preventDefault() {}, stopImmediatePropagation() { stopped = true; } });
@@ -2330,6 +2359,51 @@ test('an older launcher tab stops saving and is covered once a newer tab opens',
   // The mouse: the button reloads too.
   notice.children.find((child) => child.tagName === 'BUTTON').click();
   assert.equal(harness.window.location.reloads, 2);
+});
+
+test('a save refused because another browser saved since stops this page (412), for both documents', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    collections: shmups([['A', '/games/roms/A/Zeta.zip']]),
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    serverLibraryState: stateWith({}),
+    console: QUIET_CONSOLE,
+  });
+  await harness.api.loadLibraryState();
+  const library = harness.api.LobbyLibraryState;
+
+  // This page's own saves follow each other.
+  library.toggleFavorite('nes', ROM_A);
+  assert.equal(await harness.api.flushLibraryState(), true);
+  library.toggleFavorite('snes', ROM_B);
+  assert.equal(await harness.api.flushLibraryState(), true);
+  assert.equal(harness.libraryStateServer.puts.length, 2);
+
+  // Safari saved in the meantime: this page's next save is refused.
+  const theirs = stateWith({ [gameKey('nes', ROM_B)]: { systemId: 'nes', romPath: ROM_B, favorite: true } });
+  harness.libraryStateServer.writeElsewhere(theirs);
+  library.toggleFavorite('nes', ROM_A);
+  assert.equal(await harness.api.flushLibraryState(), false);
+  assert.equal(harness.libraryStateServer.conflicts, 1);
+  assert.deepEqual(harness.libraryStateServer.state, theirs, 'the other browser\'s file stays');
+  assert.equal(harness.api.tabGuard.isActive(), false);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.match(collectElementText(harness.document.body.children.find((child) => child.id === 'other-tab-notice')),
+    /OPEN IN ANOTHER TAB OR BROWSER/);
+
+  // Collections: the same check.
+  const other = await collectionHarness({
+    games: collectionGames(),
+    collections: shmups([['A', '/games/roms/A/Zeta.zip']]),
+    console: QUIET_CONSOLE,
+  });
+  other.collectionsServer.writeElsewhere(shmups([['B', '/games/roms/B/Beta.zip']]));
+  const doc = other.api.state.customCollections.doc;
+  assert.equal(await other.api.saveCustomCollections({ ...doc, collections: [] }), false);
+  assert.equal(other.collectionsServer.conflicts, 1);
+  assert.equal(other.collectionsServer.doc.collections[0].games[0][0], 'B');
+  assert.equal(other.api.tabGuard.isActive(), false);
 });
 
 test('a newer tab waits for a game playing in this page before covering it', async () => {

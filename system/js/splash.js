@@ -196,6 +196,12 @@ document.addEventListener('keydown', (e) => {
   function poll() {
     const splash = document.getElementById('splash-screen');
     if (!splash) return;
+    // OPEN IN ANOTHER TAB OR BROWSER (launcher.js) owns the pad meanwhile.
+    if (document.getElementById('other-tab-notice')) {
+      previous = null;
+      requestAnimationFrame(poll);
+      return;
+    }
     const pad = [...(navigator.getGamepads() || [])].find((candidate) => candidate && candidate.mapping === 'standard');
     if (pad) {
       // The D-pad or either stick (an arcade stick on DP, LS or RS).

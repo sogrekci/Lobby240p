@@ -207,7 +207,22 @@ const libraryStateSync = {
   pendingBeforeLoad: false,
   failureReported: false,
   readError: null,     // set when settings/library-state.json exists but is unusable
+  revision: null,      // of the file as last read or saved (sent as If-Match)
 };
+
+// The server refused a save (412): another tab or browser saved the file
+// since this page read it. This page's copy is stale; it stops saving and
+// shows OPEN IN ANOTHER TAB OR BROWSER (tabGuard.release).
+function stopOnSaveConflict(label) {
+  console.warn(`${label}: the file changed in another tab or browser; this page stops saving.`);
+  clearTimeout(libraryStateSync.saveTimer);
+  libraryStateSync.saveTimer = null;
+  tabGuard.release();
+}
+
+function revisionHeaders(revision) {
+  return typeof revision === 'string' && revision ? { 'If-Match': `"${revision}"` } : {};
+}
 
 function browserLocalStorage() {
   try {
@@ -272,11 +287,16 @@ function flushLibraryState({ keepalive = false } = {}) {
     try {
       const response = await fetch('/api/library-state', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...revisionHeaders(libraryStateSync.revision) },
         body: text,
         keepalive,
       });
-      await readJsonResponse(response, 'Library state save');
+      if (response?.status === 412) {
+        stopOnSaveConflict('Library state save');
+        return false;
+      }
+      const saved = await readJsonResponse(response, 'Library state save');
+      if (typeof saved?.revision === 'string') libraryStateSync.revision = saved.revision;
       // Anything kept in the browser is now part of the server file.
       try { browserLocalStorage()?.removeItem(LobbyLibraryState.STORAGE_KEY); } catch (error) { /* cache only */ }
       if (libraryStateSync.failureReported) {
@@ -324,6 +344,7 @@ async function loadLibraryState() {
       });
     } else {
       libraryStateSync.readError = null;
+      libraryStateSync.revision = typeof payload.revision === 'string' ? payload.revision : null;
       serverState = payload.state ? LobbyLibraryState.normalizeStoredState(payload.state) : null;
       serverUsable = true;
     }

@@ -2470,6 +2470,24 @@ test('auto uses an installed runtime that has the core (with the CDN to fall bac
   assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', null]);
 });
 
+test('offline blocks PLAY while the installed runtime could not be checked (code review 2026-12-11)', async () => {
+  const selected = game('Game', { romPath: '/games/roms/nes/Game.bin' });
+  const harness = createHarness({
+    settingsText: 'global.emulatorjs.source=offline\n',
+    runtimeInfo: runtimeInfo({ installed: [INSTALLED_423_NES] }),
+    infoFor: (id) => ({ label: id, core: 'nes', bios: null }),
+  });
+  await harness.api.loadSettings();
+  // No loadRuntimeInfo(): /api/runtime did not answer.
+  harness.api.state.systems = [{ id: 'nes', hasGamelist: true, hasGames: true }];
+  harness.api.state.cache.nes = { games: [selected], source: 'gamelist', error: null };
+  harness.api.renderSystem(0);
+  await flushAsync();
+  assert.equal(harness.elements.get('es-play-btn').disabled, true);
+  assert.match(harness.elements.get('es-runtime-badge').textContent, /EMULATORJS NOT CHECKED/);
+  assert.equal(launchQuery(harness), null, 'nothing is launched');
+});
+
 test('online always uses the CDN without fallback', async () => {
   const harness = await runtimeHarness({
     settingsText: 'global.emulatorjs.source=online\n',

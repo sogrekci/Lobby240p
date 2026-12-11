@@ -16,7 +16,7 @@ SETTINGS → EMULATORJS → **EmulatorJS source**:
 |---|---|
 | **AUTO** (default) | Uses the installed EmulatorJS when it has the system's core, otherwise the internet; if one fails, it tries the other. |
 | **ONLINE** | Always the internet. |
-| **OFFLINE** | Only the installed EmulatorJS; nothing goes to the network. A system whose core is not installed shows **CORE NOT INSTALLED**. |
+| **OFFLINE** | Only the installed EmulatorJS; nothing goes to the network. A system whose core is not installed shows **CORE NOT INSTALLED**; if the installed files could not be checked, **EMULATORJS NOT CHECKED**. |
 
 ## Playing offline
 

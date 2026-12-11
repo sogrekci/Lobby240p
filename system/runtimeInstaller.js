@@ -46,10 +46,31 @@ function discardBody(response) {
   response.body?.cancel?.().catch(() => {});
 }
 
+// Fetches from a pinned HTTPS origin and follows a redirect only to the same
+// origin (at most 3): a redirect elsewhere, even to a service on the user's
+// network, is never requested.
+async function fetchPinned(fetchImpl, url, options = {}) {
+  const origin = new URL(url).origin;
+  let current = url;
+  for (let hop = 0; hop <= 3; hop++) {
+    const response = await fetchImpl(current, { ...options, redirect: 'manual' });
+    if (response.status < 300 || response.status > 399 || response.status === 304) return response;
+    discardBody(response);
+    const location = response.headers?.get?.('location');
+    const next = location ? new URL(location, current) : null;
+    if (!next || next.origin !== origin) throw new Error(`redirect to another address (HTTP ${response.status})`);
+    current = next.href;
+  }
+  throw new Error('too many redirects');
+}
+
 // Reads a response body, giving up as soon as it passes maxBytes: a wrong or
 // endless answer is never held in memory whole.
 async function readLimited(response, maxBytes) {
-  const declared = Number(response.headers?.get?.('content-length'));
+  // With Content-Encoding (gzip, br), Content-Length counts the compressed
+  // bytes and says nothing about the file; the decoded stream is counted.
+  const encoding = String(response.headers?.get?.('content-encoding') || 'identity').toLowerCase();
+  const declared = encoding === 'identity' ? Number(response.headers?.get?.('content-length')) : NaN;
   if (Number.isFinite(declared) && declared > maxBytes) {
     discardBody(response);
     throw new Error(`size ${declared}, at most ${maxBytes} expected`);
@@ -131,7 +152,7 @@ function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.f
     for (let attempt = 1; ; attempt++) {
       const current = attemptSignal(signal, DOWNLOAD_TIMEOUT_MS);
       try {
-        const response = await fetchImpl(url, { signal: current.signal });
+        const response = await fetchPinned(fetchImpl, url, { signal: current.signal });
         if (!response.ok) {
           discardBody(response);
           throw new Error(`HTTP ${response.status}`);
@@ -238,4 +259,4 @@ function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.f
   return Object.freeze({ plan, start, cancel, status: publicJob, whenIdle, defaultCore });
 }
 
-module.exports = { InstallError, createRuntimeInstaller, readLimited, discardBody };
+module.exports = { InstallError, createRuntimeInstaller, readLimited, discardBody, fetchPinned };

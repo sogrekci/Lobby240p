@@ -53,6 +53,10 @@ names most problems with your library and says what to do.
 - **CORE NOT INSTALLED:** the source is OFFLINE and this system's core is
   not installed: use INSTALL MY SYSTEMS (or INSTALL THIS SYSTEM), or choose
   AUTO.
+- **EMULATORJS NOT CHECKED:** the source is OFFLINE, but Lobby240p could not
+  check the installed EmulatorJS when the page loaded, so it runs none of
+  it. Reload the page; if it stays, LIBRARY HEALTH or the server window
+  says why, or choose AUTO.
 - **NO CORE IN EMULATORJS (version):** that EmulatorJS version has no core
   for this system; choose another version.
 - **A save does not load (⚠):** it was made by another EmulatorJS version

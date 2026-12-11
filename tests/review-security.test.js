@@ -35,7 +35,7 @@ const { createBiosChecker, loadBiosManifest } = require('../system/biosCheck');
 const { discoverRomFiles } = require('../system/server');
 const { listZip, readZipMember, ZipError } = require('../system/zipReader');
 const { createStoredZip } = require('../system/zipWriter');
-const { readLimited } = require('../system/runtimeInstaller');
+const { readLimited, fetchPinned } = require('../system/runtimeInstaller');
 const { createRuntimeInventory } = require('../system/runtimeInventory');
 const { createDataStore } = require('../system/dataStore');
 const { keepsRootSpelling } = require('../system/pathSafety');
@@ -277,4 +277,49 @@ test('a ZIP whose local header names another member is damaged', () => {
     assert.equal(member.name, 'bios.bin');
     assert.throws(() => readZipMember(file, member), /Local header/);
   });
+});
+
+// ---------- second re-review (2026-12-11) ----------
+
+test('another site cannot open the player; the launcher, a bookmark and the launcher\'s own frame can', async () => {
+  const player = '/system/player.html?rom=%2Fgames%2Froms%2Fnes%2Fx.nes&runtime=local&ejs=4.2.3';
+  assert.equal((await request(player, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+  assert.equal((await request(player, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200);
+  assert.equal((await request(player, { headers: { 'Sec-Fetch-Site': 'none' } })).status, 200);
+  assert.equal((await request('/system/index.html', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 200,
+    'a link to the launcher itself is fine');
+});
+
+test('a ZIP whose local header gives other sizes, CRC or encryption is damaged', () => {
+  for (const [offset, value] of [[14, 0], [18, 0], [22, 0], [6, 0x1]]) {
+    const zip = createStoredZip([{ name: 'bios.bin', data: Buffer.from('BIOS BYTES') }]);
+    if (offset === 6) zip.writeUInt16LE(zip.readUInt16LE(6) | value, 6);
+    else zip.writeUInt32LE(value, offset);
+    withZip(zip, (file) => {
+      const [member] = listZip(file);
+      assert.throws(() => readZipMember(file, member), /Local header/, `local field at ${offset}`);
+    });
+  }
+});
+
+test('a compressed download is judged by its decoded size, not by Content-Length', async () => {
+  const text = 'x'.repeat(10);
+  const response = new Response(text, { headers: { 'Content-Encoding': 'gzip', 'Content-Length': '40' } });
+  assert.equal((await readLimited(response, 10)).toString(), text);
+});
+
+test('a pinned download follows a redirect only to its own origin', async () => {
+  const calls = [];
+  const fake = (answers) => async (url, options) => {
+    calls.push([url, options.redirect]);
+    return answers.shift();
+  };
+  const redirect = (location) => new Response(null, { status: 302, headers: { Location: location } });
+  let fetchImpl = fake([redirect('/4.2.3/data/loader.js?v=2'), new Response('ok')]);
+  assert.equal(await (await fetchPinned(fetchImpl, 'https://cdn.example/4.2.3/data/loader.js')).text(), 'ok');
+  assert.deepEqual(calls.at(-1), ['https://cdn.example/4.2.3/data/loader.js?v=2', 'manual']);
+  fetchImpl = fake([redirect('http://192.168.1.1/admin')]);
+  await assert.rejects(fetchPinned(fetchImpl, 'https://cdn.example/x'), /another address/);
+  fetchImpl = fake([redirect('https://cdn.example/a'), redirect('https://cdn.example/b'), redirect('https://cdn.example/c'), redirect('https://cdn.example/d')]);
+  await assert.rejects(fetchPinned(fetchImpl, 'https://cdn.example/x'), /too many/);
 });

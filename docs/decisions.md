@@ -2037,6 +2037,15 @@ question after a game from the CDN.
   limits): a player address typed by hand, a BIOS ZIP built to be slow, a
   game file named with `\`. The autosave written over before its index
   (a full disk mid-save) belongs to part 2, data integrity.
+  Second re-review (Codex, the same day): fixed OFFLINE launching while the
+  inventory could not be read (PLAY is blocked: EMULATORJS NOT CHECKED),
+  links from other sites opening `player.html` (refused like other
+  cross-site requests), ZIP local headers with other sizes, CRC or
+  encryption, downloads following redirects to other addresses (only the
+  same HTTPS origin now), and a regression of the first round: a gzip
+  answer's `Content-Length` refused a valid small file. Known limit:
+  Windows 8.3 short names of dot files in `games/` (Codex found the other
+  limits acceptable for 1.0.0).
 - **Users download a release ZIP** (maintainer, 2026-12-11): a user
   package attached to the GitHub release, made with `git archive` from the
   tag, rather than only GitHub's "Source code" archives (they hold tests

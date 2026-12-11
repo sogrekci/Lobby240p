@@ -1254,7 +1254,11 @@ const server = http.createServer((req, res) => {
       return res.end('421 Misdirected Request: open Lobby240p at http://127.0.0.1');
     }
     const writes = req.method !== 'GET' && req.method !== 'HEAD';
-    if ((writes || requestPath.startsWith('/api/')) && fromOtherSite(req)) {
+    // The player is opened by the launcher only; a link on another site may
+    // not open it with parameters of its choosing. (A bookmark or a typed
+    // address is not "another site".)
+    const playerPage = requestPath === '/system/player.html';
+    if ((writes || playerPage || requestPath.startsWith('/api/')) && fromOtherSite(req)) {
       req.resume();
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('403 Forbidden: requests from other sites are refused');

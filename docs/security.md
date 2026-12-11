@@ -36,8 +36,9 @@ rotated save states away):
 - **Host:** every request must name `127.0.0.1` or `localhost` (any port);
   anything else answers 421. A page whose own domain is made to resolve to
   127.0.0.1 (DNS rebinding) therefore cannot reach the server.
-- **Origin:** every `/api/` request, and every request that is not GET or
-  HEAD, is refused (403) when the browser marks it as coming from another
+- **Origin:** every `/api/` request, every request for `player.html` (a
+  link on another site may not open the player with parameters of its
+  choosing), and every request that is not GET or HEAD, is refused (403) when the browser marks it as coming from another
   site: `Sec-Fetch-Site` other than `same-origin` or `none`, or an `Origin`
   that is not this server's own (another port of localhost is another
   origin; `null` is refused too). Programs other than browsers send
@@ -117,8 +118,11 @@ Downloads start only on the user's request, go to a temporary folder or
 temporary files, and are moved into place only after verification. A
 download is read as it streams and stopped as soon as it passes the
 expected size; one that does not finish in 2 minutes is tried again. The
-GitHub release check reads at most 8 MB. An answer refused for its size or
-status is closed before the next attempt. In AUTO, the player falls back to
+GitHub release check reads at most 8 MB. Size limits count the decoded
+bytes (a gzip answer's `Content-Length` counts the compressed ones). A
+redirect is followed only within the same HTTPS origin (at most 3), never
+to another address. An answer refused for its size or status is closed
+before the next attempt. In AUTO, the player falls back to
 the installed files only when the launcher knows them to be complete and
 verified for the game's core. See
 [emulatorjs.md](emulatorjs.md).
@@ -147,9 +151,15 @@ something the threat model trusts or a library built to misbehave:
   could read the files itself.
 - **A player address typed by hand:** the launcher decides whether the
   player may use the local EmulatorJS files (`runtime=local`,
-  `fallback=1`); `player.html` opened by hand with those parameters loads
-  whatever is in `runtime/emulatorjs/<version>/`, verified or not. Only the
-  user can do this, with files on their own disk.
+  `fallback=1`; OFFLINE is blocked while the inventory could not be read).
+  `player.html` typed or bookmarked with those parameters loads whatever
+  is in `runtime/emulatorjs/<version>/`, verified or not; a link from
+  another site is refused. The files there are ones Lobby240p verified
+  when it installed them, or ones the user put there.
+- **Windows short names (8.3):** on a volume that keeps them, a file in
+  `games/` whose name starts with a dot may be served under its short name
+  (`SECRET~1`), which has none. Nothing outside `games/` is reachable this
+  way.
 - **A BIOS ZIP built to be slow:** member sizes and the central directory
   are limited, but a ZIP with hundreds of large members that are not the
   expected BIOS makes the BIOS check hash them all (seconds to minutes,
@@ -167,8 +177,9 @@ something the threat model trusts or a library built to misbehave:
 - Request bodies are limited before they are parsed (see the limits in
   [server-and-api.md](server-and-api.md)).
 - BIOS ZIPs: a central directory over 1 MB is not read, a record that runs
-  past it is damaged, a local header must name the member and method of
-  its central record, a deflated member is never inflated beyond its
+  past it is damaged, a local header must agree with its central record
+  (name, method, encryption, and CRC and sizes unless a data descriptor
+  follows the data), a deflated member is never inflated beyond its
   stated size, and every member's CRC is checked on every Node version
   (Lobby240p's own CRC32). Files read into a BIOS pack are limited to
   64 MB each, the packs kept in memory to 256 MB in all.

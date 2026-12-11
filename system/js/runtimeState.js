@@ -40,7 +40,8 @@ function foundRelease(version) {
   return state.runtime.releases.versions.find((entry) => entry.version === version) || null;
 }
 
-// Never throws; without runtime information launches use the CDN (auto).
+// Never throws; without runtime information AUTO launches use the CDN and
+// OFFLINE launches are blocked (nothing local is known to be verified).
 async function loadRuntimeInfo() {
   try {
     applyRuntimeInfo(await readJsonResponse(await fetch('/api/runtime'), 'Runtime request'));
@@ -156,7 +157,15 @@ function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
   if (source === 'offline') {
     result.runtime = 'local';
     result.fallback = false;
-    if (state.runtime.loaded && !localReady) {
+    // Without the server's inventory nothing is known to be verified, so
+    // nothing local runs (code review 2026-12-11).
+    if (!state.runtime.loaded) {
+      result.blocked = {
+        code: 'not-checked',
+        badge: '⚠ EMULATORJS NOT CHECKED',
+        message: 'THE INSTALLED EMULATORJS COULD NOT BE CHECKED — RELOAD THE PAGE, SEE LIBRARY HEALTH, OR SWITCH THE SOURCE TO AUTO.',
+      };
+    } else if (!localReady) {
       result.blocked = {
         code: 'not-installed',
         badge: '⚠ CORE NOT INSTALLED',

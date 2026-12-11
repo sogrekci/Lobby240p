@@ -10,7 +10,7 @@
 
 const runtimeApi = require('./js/emulatorjsRuntime');
 const { compareVersions } = require('./runtimeInventory');
-const { readLimited, discardBody } = require('./runtimeInstaller');
+const { readLimited, discardBody, fetchPinned } = require('./runtimeInstaller');
 
 const MAX_RELEASES_BYTES = 8 * 1024 * 1024;
 const RELEASES_URL = 'https://api.github.com/repos/EmulatorJS/EmulatorJS/releases?per_page=30';
@@ -85,7 +85,7 @@ function createReleaseChecker({
   async function fetchReleases() {
     let response;
     try {
-      response = await fetchImpl(url, {
+      response = await fetchPinned(fetchImpl, url, {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Lobby240p' },
         signal: AbortSignal.timeout(timeoutMs),
       });

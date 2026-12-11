@@ -433,8 +433,8 @@ Forgotten. Details:
      said "TO EXIT" for the same menu: now "FOR THE PAUSE MENU". Done
      2026-12-11 (tests; in a real browser the popup's hint, ✕ and menu,
      and a fullscreen exit simulated in the page, since neither the test
-     browser nor headless Chrome grants fullscreen). The maintainer tries
-     it in Safari and Chrome, in the page and in a popup.
+     browser nor headless Chrome grants fullscreen). The maintainer tried
+     it in Safari and Chrome (2026-12-11): it works.
    - **An icon, a manifest and a social preview** (maintainer, 2026-12-11;
      branch `icons`). Lobby240p had no icon at all (a blank tab icon, a
      404 for `/favicon.ico`). Three pixel drafts (a CRT television with a

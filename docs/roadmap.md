@@ -469,6 +469,24 @@ Forgotten. Details:
      paste are in [code-review.md](code-review.md) (2026-12-11).
      Part 1 (security): two rounds fixed on branch `review-1-security`
      (see decisions.md); a second re-review pending.
+   - **How users get it** (maintainer, 2026-12-11), after the code review
+     and before the tag:
+     - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub
+       release: the contents of "A user package" in
+       [maintenance.md](maintenance.md#a-user-package), made from the tag
+       with one `git archive` command (no build step; nothing personal can
+       slip in). GitHub's own "Source code" archives stay, and `git clone`
+       for those who want the whole repository.
+     - The command and the upload (`gh release create`, with the
+       maintainer's OK on release day) are written in maintenance.md.
+     - The README's "Download Lobby240p" step links to the release page.
+     - The ZIP is tried before the release: unpacked with Finder on macOS
+       (`start.command` starts with a double-click, after the first-run
+       Gatekeeper question the guide describes) and with Explorer on
+       Windows (`start.bat` keeps its CRLF lines and starts).
+     - **Updating** gets a section in the user guide (none yet): unpack
+       the new version and move `games/`, `settings/`, `saves/` and
+       `runtime/` from the old folder into it.
 
 Dropped: frames around the launcher's video preview (maintainer,
 2026-12-05: no frames anywhere from now on). Genre collections went to

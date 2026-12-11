@@ -2037,3 +2037,8 @@ question after a game from the CDN.
   limits): a player address typed by hand, a BIOS ZIP built to be slow, a
   game file named with `\`. The autosave written over before its index
   (a full disk mid-save) belongs to part 2, data integrity.
+- **Users download a release ZIP** (maintainer, 2026-12-11): a user
+  package attached to the GitHub release, made with `git archive` from the
+  tag, rather than only GitHub's "Source code" archives (they hold tests
+  and tools, and their name puts off users who are not developers). The
+  user guide gets an "Updating" section. Plan in roadmap item 6.

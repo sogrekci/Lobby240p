@@ -188,14 +188,16 @@ Making a release:
 1. Finish the release-gate list in [roadmap.md](roadmap.md): the manual
    smoke test, the browser and core matrices ([testing.md](testing.md)),
    known limitations recorded.
-2. The README and the user guide in `guide/` are current (screenshots,
+2. The independent code review ([code-review.md](code-review.md)): every
+   part run, its real findings fixed.
+3. The README and the user guide in `guide/` are current (screenshots,
    controls, settings, troubleshooting, known limitations).
-3. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
+4. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
    grouped Added / Changed / Fixed / Known limitations.
-4. All tests pass; the working tree is clean.
-5. Fast-forward `main`, tag `vX.Y.Z` (annotated), push when the maintainer
+5. All tests pass; the working tree is clean.
+6. Fast-forward `main`, tag `vX.Y.Z` (annotated), push when the maintainer
    decides.
-6. After the first push: upload `docs/brand/social-preview.png` in the
+7. After the first push: upload `docs/brand/social-preview.png` in the
    repository's Settings → Social preview (again whenever it changes).
 
 ## What belongs where

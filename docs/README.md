@@ -37,6 +37,7 @@ the document is a bug.
 
 | Document | What it covers |
 |---|---|
+| [code-review.md](code-review.md) | The independent code review before a release: four briefs (security, data integrity, the EmulatorJS adapter, the launcher scripts) and how findings are handled. |
 | [testing.md](testing.md) | The automated test suite and its harness, the manual smoke test, the browser and core matrices. |
 | [maintenance.md](maintenance.md) | Maintainer tools (runtime manifests, frame measuring), making a release, the packaging boundary. |
 | [lessons-and-studies.md](lessons-and-studies.md) | Hard-won lessons (browser and EmulatorJS behaviour that cost time to find) and studies that were not implemented (integer scaling). |

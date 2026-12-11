@@ -166,9 +166,10 @@ function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
     return result;
   }
   if (localReady) result.runtime = 'local';
-  // AUTO falls back to the local files only when they are complete and
-  // verified: an install that is partial or changed is never run.
-  else if (state.runtime.loaded) result.fallback = false;
+  // AUTO falls back to the local files only when they are known to be
+  // complete and verified: an install that is partial or changed, or one
+  // that could not be checked, is never run.
+  else result.fallback = false;
   return result;
 }
 

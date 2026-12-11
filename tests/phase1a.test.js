@@ -2417,7 +2417,8 @@ test('PLAY passes the EmulatorJS version and runtime selection to the player', a
   const query = new URLSearchParams(harness.openCalls[0].url.split('?')[1]);
   assert.equal(query.get('ejs'), EmulatorJsRuntime.REFERENCE_VERSION);
   assert.equal(query.get('runtime'), 'cdn');
-  assert.equal(query.get('fallback'), '1');
+  // No installed runtime is known, so there is nothing to fall back on.
+  assert.equal(query.get('fallback'), null);
 });
 
 // ---------- Phase 4: runtime selection ----------

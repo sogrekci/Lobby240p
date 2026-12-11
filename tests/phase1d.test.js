@@ -252,3 +252,15 @@ test('/api/exists checks each folder once per request without letting a symlinke
   assert.equal(result['/games/roms/escape/secret.zip'], false, 'a symlinked system folder');
   assert.equal(result['/games/roms/nes/missing.nes'], false);
 });
+
+test('/api/systems does not count a linked gamelist.xml (code review 2026-12-11)', async (t) => {
+  if (!symlinksAvailable) return t.skip('symlink creation is unavailable on this platform');
+  fs.writeFileSync(path.join(OUTSIDE_DIR, 'gamelist.xml'), '<gameList></gameList>');
+  fs.mkdirSync(path.join(ROMS_DIR, 'linkedlist'));
+  t.after(() => fs.rmSync(path.join(ROMS_DIR, 'linkedlist'), { recursive: true, force: true }));
+  makeSymlink(path.join(OUTSIDE_DIR, 'gamelist.xml'), path.join(ROMS_DIR, 'linkedlist', 'gamelist.xml'), 'file');
+  const systems = await (await request('/api/systems')).json();
+  const linked = systems.find((system) => system.id === 'linkedlist');
+  assert.equal(linked?.hasGamelist, false, 'the outside gamelist is not reported');
+  assert.equal(linked?.hasGames, false);
+});

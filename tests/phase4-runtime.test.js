@@ -105,15 +105,20 @@ test('the offline player is served with a CSP that keeps requests on this machin
   assert.doesNotMatch(OFFLINE_PLAYER_CSP, /https?:|\*/);
   assert.match(OFFLINE_PLAYER_CSP, /connect-src 'self' blob: data:/);
 
+  // Other player pages only refuse frames from other sites (code review
+  // 2026-12-11); the launcher refuses every frame.
   for (const urlPath of [
     '/system/player.html?rom=x&runtime=local&fallback=1',
     '/system/player.html?rom=x&runtime=cdn',
     '/system/player.html',
-    '/system/index.html?runtime=local',
   ]) {
     const response = await get(urlPath);
-    assert.equal(response.headers.get('content-security-policy'), null, urlPath);
+    assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'self'", urlPath);
   }
+  assert.match(OFFLINE_PLAYER_CSP, /frame-ancestors 'self'/);
+  const launcher = await get('/system/index.html?runtime=local');
+  assert.equal(launcher.headers.get('content-security-policy'), "frame-ancestors 'none'");
+  assert.equal(launcher.headers.get('x-frame-options'), 'DENY');
 });
 
 test('the runtime helper builds only versioned 4.x URLs', () => {

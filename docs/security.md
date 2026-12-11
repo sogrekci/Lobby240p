@@ -43,10 +43,16 @@ rotated save states away):
   origin; `null` is refused too). Programs other than browsers send
   neither header and pass, as do Lobby240p's own pages.
 - **Library documents:** files served from `games/` (and the demo) carry
-  `Content-Security-Policy: sandbox` and `nosniff`. An HTML or SVG file in a
+  `Content-Security-Policy: sandbox`, `nosniff` and
+  `Cross-Origin-Resource-Policy: same-origin`. An HTML or SVG file in a
   game pack opened in the browser runs without this origin, so its script
-  cannot call `/api/`. Pictures and videos the launcher shows are not
-  affected.
+  cannot call `/api/`; another site cannot load a library picture (to learn
+  from its loading or failing which games are here). Pictures and videos
+  the launcher shows are not affected.
+- **Frames:** `index.html` may not be framed at all (`frame-ancestors
+  'none'`, `X-Frame-Options: DENY`), `player.html` only by this origin
+  (`'self'`, `SAMEORIGIN`), so another site cannot show the launcher in a
+  frame and make the user click in it unknowingly.
 
 The opt-in LAN work in [roadmap.md](roadmap.md) still needs real
 authentication: these checks only tell this browser's pages from others.
@@ -65,15 +71,16 @@ authentication: these checks only tell this browser's pages from others.
 - **Hidden segments** (starting with `.`) are rejected everywhere.
 - **Symlinks:** every existing component is checked with `lstat` from the
   archive root, so a served or scanned root that is itself a link
-  (`games/`, `games/roms/`, `games/bios/`, `runtime/`) counts too; any
-  symbolic link or junction rejects the path (static serving,
-  `/api/exists`, `/api/systems`, the fallback scan, playlists read by the
-  scan, BIOS checks, save files). The fallback scan also ignores symlinked
-  entries.
-- **Not covered:** another program running as the same user that swaps a
-  file for a link between the check and the read (it could read the files
-  itself), and case-sensitive folders on Windows (the check and the read
-  use the same path string).
+  (`games/`, `games/roms/`, `games/bios/`, `runtime/`,
+  `runtime/emulatorjs/`) counts too; any symbolic link or junction rejects
+  the path (static serving, `/api/exists`, `/api/systems` and its
+  gamelist check, the fallback scan, playlists read by the scan, BIOS
+  checks, the EmulatorJS inventory, save files). The fallback scan also
+  ignores symlinked entries.
+- **Case:** a joined path must also start with its root exactly as
+  written (`keepsRootSpelling`). Windows compares paths without case, but a
+  folder there can be made case-sensitive, and then `games` and `GAMES`
+  are two folders.
 - **`/api/exists`** answers true only for regular files under `/games/`.
 
 ## Writing: the data areas
@@ -110,9 +117,10 @@ Downloads start only on the user's request, go to a temporary folder or
 temporary files, and are moved into place only after verification. A
 download is read as it streams and stopped as soon as it passes the
 expected size; one that does not finish in 2 minutes is tried again. The
-GitHub release check reads at most 8 MB. In AUTO, the player falls back to
-the installed files only when they are complete and verified for the
-game's core. See
+GitHub release check reads at most 8 MB. An answer refused for its size or
+status is closed before the next attempt. In AUTO, the player falls back to
+the installed files only when the launcher knows them to be complete and
+verified for the game's core. See
 [emulatorjs.md](emulatorjs.md).
 
 ## The player page
@@ -129,6 +137,29 @@ game's core. See
 - The in-page player is a same-origin iframe; the launcher reads its keys
   (to exit and pause) but the game receives every other key.
 
+## Known limits
+
+Checked and left as they are (code review, 2026-12-11), because each needs
+something the threat model trusts or a library built to misbehave:
+
+- **Races with another program:** a program running as the same user that
+  swaps a file for a link between Lobby240p's check and its read. It
+  could read the files itself.
+- **A player address typed by hand:** the launcher decides whether the
+  player may use the local EmulatorJS files (`runtime=local`,
+  `fallback=1`); `player.html` opened by hand with those parameters loads
+  whatever is in `runtime/emulatorjs/<version>/`, verified or not. Only the
+  user can do this, with files on their own disk.
+- **A BIOS ZIP built to be slow:** member sizes and the central directory
+  are limited, but a ZIP with hundreds of large members that are not the
+  expected BIOS makes the BIOS check hash them all (seconds to minutes,
+  once per change of the file). Nothing is written and nothing leaves the
+  machine.
+- **A game file whose name holds `\` (Linux, macOS):** the scan reads it as
+  a folder path; such a game may not be listed or may not start.
+- **The memory of several large save uploads at once** is not bounded in
+  total; only Lobby240p's own pages can send them.
+
 ## Robustness
 
 - Request handlers run inside `try/catch`; an error answers 500 and the
@@ -136,7 +167,8 @@ game's core. See
 - Request bodies are limited before they are parsed (see the limits in
   [server-and-api.md](server-and-api.md)).
 - BIOS ZIPs: a central directory over 1 MB is not read, a record that runs
-  past it is damaged, a deflated member is never inflated beyond its
+  past it is damaged, a local header must name the member and method of
+  its central record, a deflated member is never inflated beyond its
   stated size, and every member's CRC is checked on every Node version
   (Lobby240p's own CRC32). Files read into a BIOS pack are limited to
   64 MB each, the packs kept in memory to 256 MB in all.

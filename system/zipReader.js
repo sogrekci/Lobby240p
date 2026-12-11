@@ -135,6 +135,16 @@ function readZipMember(filePath, member, { maxBytes = Infinity } = {}) {
     if (header.length < 30 || header.readUInt32LE(0) !== LOCAL_SIGNATURE) {
       throw new ZipError('corrupt', 'Damaged local header');
     }
+    // The local header must describe the same member as the central
+    // directory (EmulatorJS's own unzip reads the local one). Sizes and CRC
+    // are not compared: with a data descriptor (flag bit 3) they are zero.
+    const localFlags = header.readUInt16LE(6);
+    const localNameLength = header.readUInt16LE(26);
+    const localName = readAt(fd, member.localOffset + 30, localNameLength)
+      .toString(localFlags & 0x800 ? 'utf8' : 'latin1').replace(/\\/g, '/');
+    if (header.readUInt16LE(8) !== member.method || localName !== member.name) {
+      throw new ZipError('corrupt', 'Local header does not match the central directory');
+    }
     const dataOffset = member.localOffset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
     const compressed = readAt(fd, dataOffset, member.compressedSize);
     if (compressed.length !== member.compressedSize) throw new ZipError('corrupt', 'Truncated member');

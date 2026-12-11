@@ -21,23 +21,39 @@ const RETRIES = 3;
 // A CDN file that does not finish in this time is tried again.
 const DOWNLOAD_TIMEOUT_MS = 120000;
 
-// The job's signal, also aborted after ms (AbortSignal.any is missing
-// before Node 20.3).
-function withTimeout(signal, ms) {
-  if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+// One download attempt's signal: aborted by the job's signal or after ms.
+// done() ends the attempt: it closes a body left unread (a refused answer
+// is not kept open while the next attempt starts) and removes the timer and
+// the listener.
+function attemptSignal(signal, ms) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, ms);
   timer.unref?.();
-  if (signal.aborted) controller.abort();
-  else signal.addEventListener('abort', () => controller.abort(), { once: true });
-  return controller.signal;
+  if (signal.aborted) abort();
+  else signal.addEventListener('abort', abort, { once: true });
+  return {
+    signal: controller.signal,
+    done() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      abort();
+    },
+  };
+}
+
+function discardBody(response) {
+  response.body?.cancel?.().catch(() => {});
 }
 
 // Reads a response body, giving up as soon as it passes maxBytes: a wrong or
 // endless answer is never held in memory whole.
 async function readLimited(response, maxBytes) {
   const declared = Number(response.headers?.get?.('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) throw new Error(`size ${declared}, at most ${maxBytes} expected`);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    discardBody(response);
+    throw new Error(`size ${declared}, at most ${maxBytes} expected`);
+  }
   if (typeof response.body?.getReader !== 'function') {
     const data = Buffer.from(await response.arrayBuffer());
     if (data.length > maxBytes) throw new Error(`size ${data.length}, at most ${maxBytes} expected`);
@@ -113,18 +129,25 @@ function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.f
 
   async function downloadVerified(url, file, signal) {
     for (let attempt = 1; ; attempt++) {
+      const current = attemptSignal(signal, DOWNLOAD_TIMEOUT_MS);
       try {
-        const response = await fetchImpl(url, { signal: withTimeout(signal, DOWNLOAD_TIMEOUT_MS) });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const response = await fetchImpl(url, { signal: current.signal });
+        if (!response.ok) {
+          discardBody(response);
+          throw new Error(`HTTP ${response.status}`);
+        }
         const data = await readLimited(response, file.size);
         if (data.length !== file.size) throw new Error(`size ${data.length}, expected ${file.size}`);
         const sha256 = crypto.createHash('sha256').update(data).digest('hex');
         if (sha256 !== file.sha256) throw new Error('SHA-256 mismatch');
         return data;
       } catch (error) {
+        current.done();
         if (signal.aborted) throw new InstallError('cancelled', 'Installation cancelled');
         if (attempt >= RETRIES) throw new InstallError('download-failed', `${file.path}: ${error.message}`);
         await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      } finally {
+        current.done();
       }
     }
   }
@@ -215,4 +238,4 @@ function createRuntimeInstaller({ inventory, dataStore, fetchImpl = globalThis.f
   return Object.freeze({ plan, start, cancel, status: publicJob, whenIdle, defaultCore });
 }
 
-module.exports = { InstallError, createRuntimeInstaller, readLimited };
+module.exports = { InstallError, createRuntimeInstaller, readLimited, discardBody };

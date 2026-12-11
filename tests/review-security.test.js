@@ -36,6 +36,9 @@ const { discoverRomFiles } = require('../system/server');
 const { listZip, readZipMember, ZipError } = require('../system/zipReader');
 const { createStoredZip } = require('../system/zipWriter');
 const { readLimited } = require('../system/runtimeInstaller');
+const { createRuntimeInventory } = require('../system/runtimeInventory');
+const { createDataStore } = require('../system/dataStore');
+const { keepsRootSpelling } = require('../system/pathSafety');
 
 let port;
 test.before(async () => {
@@ -130,6 +133,7 @@ test('library files are served sandboxed; Lobby240p\'s own pages are not', async
   assert.equal(library.status, 200);
   assert.equal(library.headers['content-security-policy'], 'sandbox');
   assert.equal(library.headers['x-content-type-options'], 'nosniff');
+  assert.equal(library.headers['cross-origin-resource-policy'], 'same-origin', 'no other site can load it');
   const page = await request('/system/index.html');
   assert.equal(page.status, 200);
   assert.notEqual(page.headers['content-security-policy'], 'sandbox');
@@ -226,4 +230,51 @@ test('a download larger than expected stops while it streams', async () => {
   assert.ok(pulled < 10, 'stopped after the limit, not at the end');
   await assert.rejects(readLimited(new Response('x', { headers: { 'Content-Length': '999999' } }), 10), /at most/);
   assert.equal((await readLimited(new Response('hello'), 5)).toString(), 'hello');
+});
+
+// ---------- re-review (2026-12-11) ----------
+
+test('a runtime/emulatorjs folder that is a link lists no installed version', (t) => {
+  const root = path.join(TEMP_ROOT, 'runtime-link');
+  const outside = path.join(TEMP_ROOT, 'runtime-outside', '4.2.3');
+  fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
+  fs.mkdirSync(outside, { recursive: true });
+  fs.writeFileSync(path.join(outside, 'loader.js'), '// outside');
+  try {
+    fs.symlinkSync(path.dirname(outside), path.join(root, 'runtime', 'emulatorjs'), process.platform === 'win32' ? 'junction' : 'dir');
+  } catch (error) {
+    return t.skip('symlinks are not available');
+  }
+  const inventory = createRuntimeInventory({
+    runtimeDir: path.join(root, 'runtime'),
+    manifestDir: path.join(__dirname, '..', 'system', 'data', 'emulatorjs'),
+    dataStore: createDataStore(root),
+  });
+  assert.deepEqual(inventory.listInstalled(), []);
+});
+
+test('a joined path must keep the root exactly as written (case-sensitive folders on Windows)', () => {
+  const root = path.join(path.sep, 'archive', 'games');
+  assert.equal(keepsRootSpelling(root, path.join(root, 'roms', 'x.nes')), true);
+  assert.equal(keepsRootSpelling(root, root), true);
+  assert.equal(keepsRootSpelling(root, path.join(path.sep, 'archive', 'GAMES', 'x.nes')), false);
+  assert.equal(keepsRootSpelling(root, path.join(path.sep, 'archive', 'games2', 'x.nes')), false);
+});
+
+test('a download refused by its declared size is closed, not left open', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({ pull(controller) { controller.enqueue(new Uint8Array(1)); }, cancel() { cancelled = true; } });
+  await assert.rejects(readLimited(new Response(body, { headers: { 'Content-Length': '999999' } }), 10), /at most/);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(cancelled, true);
+});
+
+test('a ZIP whose local header names another member is damaged', () => {
+  const zip = createStoredZip([{ name: 'bios.bin', data: Buffer.from('BIOS BYTES') }]);
+  zip.write('x', 30, 'latin1'); // the local header's name: xios.bin
+  withZip(zip, (file) => {
+    const [member] = listZip(file);
+    assert.equal(member.name, 'bios.bin');
+    assert.throws(() => readZipMember(file, member), /Local header/);
+  });
 });

@@ -10,7 +10,7 @@
 
 const runtimeApi = require('./js/emulatorjsRuntime');
 const { compareVersions } = require('./runtimeInventory');
-const { readLimited } = require('./runtimeInstaller');
+const { readLimited, discardBody } = require('./runtimeInstaller');
 
 const MAX_RELEASES_BYTES = 8 * 1024 * 1024;
 const RELEASES_URL = 'https://api.github.com/repos/EmulatorJS/EmulatorJS/releases?per_page=30';
@@ -92,7 +92,10 @@ function createReleaseChecker({
     } catch (error) {
       throw new ReleaseCheckError(error?.name === 'TimeoutError' ? 'GitHub did not answer in time' : 'could not reach GitHub');
     }
-    if (!response.ok) throw new ReleaseCheckError(`GitHub answered HTTP ${response.status}`);
+    if (!response.ok) {
+      discardBody(response);
+      throw new ReleaseCheckError(`GitHub answered HTTP ${response.status}`);
+    }
     let list;
     try {
       // 30 releases with their notes are far below this.

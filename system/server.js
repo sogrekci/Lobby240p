@@ -79,6 +79,7 @@ function trustAnchorFor(root) {
 const EMULATORJS_MANIFEST_DIR = path.join(SYSTEM_DIR, 'data', 'emulatorjs');
 const runtimeInventory = createRuntimeInventory({
   runtimeDir: RUNTIME_DIR,
+  trustRoot: DATA_ARCHIVE_ROOT,
   manifestDir: EMULATORJS_MANIFEST_DIR,
   dataStore,
 });
@@ -313,7 +314,8 @@ function listSystems(req, res) {
         .map((e) => {
           const systemDir = path.join(ROMS_DIR, e.name);
           const gamelistPath = path.join(systemDir, 'gamelist.xml');
-          const hasGamelist = fs.existsSync(gamelistPath);
+          // A plain file, as static serving requires (a link is not one).
+          const hasGamelist = isPathSymlinkFree(DATA_ARCHIVE_ROOT, gamelistPath) && fs.lstatSync(gamelistPath).isFile();
           // Without a gamelist.xml, quickly check for at least one ROM file so
           // the system is shown with a file-name-derived list instead of
           // disappearing entirely.
@@ -441,6 +443,7 @@ function pipeFile(req, res, filePath, options = undefined) {
 // Its cores use WebAssembly and generated code, hence the eval allowances.
 const OFFLINE_PLAYER_CSP = [
   "default-src 'self' blob: data:",
+  "frame-ancestors 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
   "style-src 'self' 'unsafe-inline' blob:",
   "img-src 'self' blob: data:",
@@ -490,6 +493,16 @@ function serveStatic(req, res, filePath, staticRoot) {
       const crossOriginHeaders = (isPlayerPage || isIndexPage)
         ? { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }
         : {};
+      // No other site may show the launcher in a frame (to make the user
+      // click in it unknowingly); the player is framed by the launcher only.
+      if (isIndexPage) {
+        crossOriginHeaders['Content-Security-Policy'] = "frame-ancestors 'none'";
+        crossOriginHeaders['X-Frame-Options'] = 'DENY';
+      }
+      if (isPlayerPage) {
+        crossOriginHeaders['Content-Security-Policy'] = "frame-ancestors 'self'";
+        crossOriginHeaders['X-Frame-Options'] = 'SAMEORIGIN';
+      }
       // Offline mode (runtime=local without fallback): the browser itself then
       // blocks every request that would leave this machine.
       if (isPlayerPage && isOfflinePlayerRequest(req.url)) {
@@ -503,6 +516,9 @@ function serveStatic(req, res, filePath, staticRoot) {
       if (LIBRARY_STATIC_ROOTS.has(staticRoot)) {
         crossOriginHeaders['Content-Security-Policy'] = 'sandbox';
         crossOriginHeaders['X-Content-Type-Options'] = 'nosniff';
+        // Another site cannot load a library picture either (its loading or
+        // failing would tell which games are here).
+        crossOriginHeaders['Cross-Origin-Resource-Policy'] = 'same-origin';
       }
       const staticHeaders = {
         'Content-Type': mime,

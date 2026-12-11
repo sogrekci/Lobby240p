@@ -2026,3 +2026,14 @@ question after a game from the CDN.
   case-sensitive folders on Windows (the check and the open use the same
   path string, so they reach the same file); publishing an install in one
   step (AUTO no longer falls back to an install that is not complete).
+  Re-review (Codex, the same day): fixed the inventory and the gamelist
+  check following links, AUTO falling back when the inventory could not
+  be read, case-sensitive folders on Windows after all (a path may reach
+  a sibling root spelled with other capitals; now its root must keep its
+  exact spelling), launcher framing (`frame-ancestors`), library pictures
+  loadable by other sites (CORP), refused download bodies left open, and
+  ZIP local headers that contradict the central directory. Written as
+  known limits in security.md instead (maintainer: edge cases may be
+  limits): a player address typed by hand, a BIOS ZIP built to be slow, a
+  game file named with `\`. The autosave written over before its index
+  (a full disk mid-save) belongs to part 2, data integrity.

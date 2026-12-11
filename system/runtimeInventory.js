@@ -22,10 +22,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const runtimeApi = require('./js/emulatorjsRuntime');
+const { isPathSymlinkFree } = require('./pathSafety');
 
 const MANIFEST_FORMAT = 1;
 
-function createRuntimeInventory({ runtimeDir, manifestDir, dataStore }) {
+function createRuntimeInventory({ runtimeDir, manifestDir, dataStore, trustRoot = path.dirname(runtimeDir) }) {
   const emulatorJsDir = path.join(runtimeDir, 'emulatorjs');
   const manifestCache = new Map();
 
@@ -200,6 +201,9 @@ function createRuntimeInventory({ runtimeDir, manifestDir, dataStore }) {
 
   // Installed versions, newest first.
   function listInstalled() {
+    // runtime/ and runtime/emulatorjs/ that are links are not followed, as
+    // static serving refuses them (security.md).
+    if (!isPathSymlinkFree(trustRoot, emulatorJsDir)) return [];
     let entries = [];
     try {
       entries = fs.readdirSync(emulatorJsDir, { withFileTypes: true });

@@ -24,6 +24,14 @@ function isPathContained(root, target) {
   );
 }
 
+// path.relative ignores case on Windows, where a folder can still be made
+// case-sensitive: "games" and "GAMES" may then be two folders. A joined path
+// must therefore also start with the root exactly as written.
+function keepsRootSpelling(root, target) {
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  return target === root || target.startsWith(prefix);
+}
+
 function safeJoin(root, requestPath) {
   let decoded;
   try {
@@ -32,13 +40,13 @@ function safeJoin(root, requestPath) {
     return null; // malformed percent-encoding: answer 404, never crash
   }
   const target = path.normalize(path.join(root, decoded));
-  if (!isPathContained(root, target)) return null; // blocks path traversal
+  if (!isPathContained(root, target) || !keepsRootSpelling(root, target)) return null; // blocks path traversal
   return target;
 }
 
 function safeJoinRaw(root, rawPath) {
   const target = path.normalize(path.join(root, String(rawPath || '')));
-  if (!isPathContained(root, target)) return null; // blocks path traversal
+  if (!isPathContained(root, target) || !keepsRootSpelling(root, target)) return null; // blocks path traversal
   return target;
 }
 
@@ -85,4 +93,5 @@ module.exports = {
   safeJoinRaw,
   isPathSymlinkFree,
   hasHiddenPathSegment,
+  keepsRootSpelling,
 };

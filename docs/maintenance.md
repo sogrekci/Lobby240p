@@ -147,8 +147,8 @@ Making a release:
 1. Finish the release-gate list in [roadmap.md](roadmap.md): the manual
    smoke test, the browser and core matrices ([testing.md](testing.md)),
    known limitations recorded.
-2. The README user guide is current (screenshots, controls, settings,
-   troubleshooting).
+2. The README and the user guide in `guide/` are current (screenshots,
+   controls, settings, troubleshooting, known limitations).
 3. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
    grouped Added / Changed / Fixed / Known limitations.
 4. All tests pass; the working tree is clean.
@@ -161,7 +161,8 @@ Making a release:
 
 Tracked: the application (`system/`), start scripts, `tools/`, `tests/`
 with its fixtures, `docs/`, the demo pack (`system/demo/`: the pool, the
-media and the placeholder), README, `CHANGELOG.md`, `LICENSE`, the README
+media and the placeholder), README, the user guide (`guide/`, with its
+screenshots), `CHANGELOG.md`, `LICENSE`, the README
 files of `settings/`, `saves/` and `runtime/`, `games/bios/readme.txt` and
 `games/roms/readme.txt`. `games/roms/` holds nothing else in git: an
 installed demo lives in `runtime/demo/` (Phase 7.4b), so a tracked demo
@@ -183,7 +184,7 @@ lifecycle contracts. The fixtures are dummy text, never real games.
 
 A convenience ZIP for users may contain: `start.command`, `start.sh`, `start.bat`,
 `system/` (the demo pack included), `games/` (only its readme files),
-`settings/`, `saves/` and `runtime/` (each with only its README), `README.md`, `CHANGELOG.md`, `LICENSE` and
+`settings/`, `saves/` and `runtime/` (each with only its README), `README.md`, `guide/`, `CHANGELOG.md`, `LICENSE` and
 `docs/legal/`. It may omit `tests/`, `tools/` and the technical docs;
 ordinary GitHub source archives include them, which is expected.
 

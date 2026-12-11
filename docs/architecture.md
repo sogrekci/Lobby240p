@@ -55,6 +55,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── README.md, LICENSE, CHANGELOG.md
 ├── start.command, start.sh,    start the server (and open the browser):
 │   start.bat                   macOS (double-click), Linux, Windows
+├── guide/                       the user guide (and its screenshots)
 ├── docs/                        this documentation
 ├── system/                      the application (served at /system/)
 │   ├── server.js                HTTP server and API routes

@@ -3,7 +3,7 @@
 This folder is the technical documentation of Lobby240p: how it is built,
 why it is built that way, and how to change it safely. It is written for
 developers and advanced users. How to install and use the application is in
-the [main README](../README.md).
+the [main README](../README.md) and the [user guide](../guide/README.md).
 
 Start here, then follow the links. Each document opens with the source files
 it describes; when a document and the code disagree, the code is right and

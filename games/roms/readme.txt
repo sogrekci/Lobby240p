@@ -1,5 +1,5 @@
 Put your games here, one folder per system, named like the system's theme
-folder: nes, snes, megadrive, psx, gba, arcade ... (see the README).
+folder: nes, snes, megadrive, psx, gba, arcade ... (see guide/library.md).
 
 A folder may hold a gamelist.xml (EmulationStation / Batocera / ES-DE
 format) with names, descriptions and media; without one, Lobby240p lists

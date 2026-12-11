@@ -1,0 +1,149 @@
+# Your library
+
+[User guide](README.md) › Your library
+
+Lobby240p reads your games straight from folders. It never changes, moves
+or deletes anything in `games/`; what it writes goes to three folders of its
+own (see [Privacy and your files](privacy.md)).
+
+## The folders
+
+```text
+Lobby240p/                    # any name, anywhere
+├── games/
+│   ├── bios/                 # BIOS files (see BIOS files)
+│   └── roms/
+│       ├── snes/             # one folder per system
+│       │   ├── gamelist.xml  # optional
+│       │   ├── Game.sfc
+│       │   └── media/
+│       │       ├── images/
+│       │       └── videos/
+│       └── psx/
+│           ├── gamelist.xml
+│           └── discs/
+│               ├── Game.cue
+│               └── Game.bin
+├── settings/                 # written by Lobby240p
+├── saves/                    # written by Lobby240p
+├── runtime/                  # written by Lobby240p
+└── system/                   # the application; do not put games here
+```
+
+Every folder directly inside `games/roms/` is a system. Inside it, games
+may sit in subfolders, up to four levels deep. A library made for
+EmulationStation, Batocera, RetroPie or ES-DE can be copied in as it is.
+
+## System folder names
+
+The folder's name tells Lobby240p which system it is. Use one of these
+names; the names on one row are the same system.
+
+| System | Folder names |
+|---|---|
+| NES / Famicom | `nes`, `famicom`, `fds` (Famicom Disk System) |
+| SNES / Super Famicom | `snes`, `sfc` |
+| Game Boy, Game Boy Color | `gb`, `gbc` |
+| Game Boy Advance | `gba` |
+| Nintendo 64 | `n64` |
+| Nintendo DS | `nds` |
+| Virtual Boy | `virtualboy`, `vb` |
+| Mega Drive / Genesis | `megadrive`, `genesis`, `segamd` |
+| 32X | `sega32x`, `32x` |
+| Master System | `mastersystem`, `segams` |
+| Game Gear | `gamegear`, `segagg` |
+| Sega CD / Mega-CD | `segacd` |
+| Saturn | `segasaturn`, `saturn` |
+| Atari 2600, 5200, 7800 | `atari2600`, `atari5200` (or `a5200`), `atari7800` |
+| Atari Jaguar | `jaguar`, `atarijaguar` |
+| Atari Lynx | `lynx`, `atarilynx` |
+| ColecoVision | `coleco`, `colecovision` |
+| PC Engine / TurboGrafx-16 | `pcengine`, `pce` |
+| PC-FX | `pcfx` |
+| Neo Geo Pocket | `neogeopocket`, `ngp` |
+| WonderSwan | `wonderswan`, `wonderswancolor`, `ws` |
+| Commodore computers | `c64`, `c128`, `pet`, `plus4`, `vic20` |
+| Amiga | `amiga` |
+| PlayStation | `psx`, `ps1` |
+| 3DO, PSP, 3DS | `3do`, `psp`, `3ds` |
+| Arcade (FinalBurn Neo) | `arcade`, `fbneo` |
+| Arcade (MAME 2003) | `mame`, `mame2003` |
+| DOS | `dos` |
+
+A folder with another name is still shown, but its games cannot be played
+(PLAY is disabled, and [Library Health](library-health.md) says why). Keep
+your folder names; do not rename them after emulator cores.
+
+## Gamelists
+
+A `gamelist.xml` in a system's folder gives each game its name,
+description, pictures, video, year, rating, developer, publisher, genre and
+number of players. Scrapers such as [Skraper](https://www.skraper.net/)
+write it for you, together with the media. Lobby240p reads these fields:
+
+```xml
+<gameList>
+  <game>
+    <path>./Game.zip</path>
+    <name>Game</name>
+    <desc>...</desc>
+    <image>./media/images/Game.png</image>
+    <thumbnail>./media/thumbnails/Game.png</thumbnail>
+    <marquee>./media/marquees/Game.png</marquee>
+    <video>./media/videos/Game.mp4</video>
+    <rating>0.8</rating>
+    <releasedate>19900101T000000</releasedate>
+    <developer>...</developer>
+    <publisher>...</publisher>
+    <genre>...</genre>
+    <players>1-2</players>
+  </game>
+</gameList>
+```
+
+Paths are relative to the system's folder. A game is shown only when its
+file exists. Lobby240p never rewrites your gamelist.
+
+If a gamelist is damaged (not valid XML), the system shows an error with a
+**SCAN FOLDER** button, which lists the folder's files for this session
+instead. Repair the gamelist when convenient (rescraping it usually does).
+
+## Without a gamelist
+
+Without a gamelist, Lobby240p lists the game files it recognises for the
+system, named after the file. It leaves out what is not a game: documents,
+patches, checksums, and the parts of a disc that are not its entry point.
+For disc systems, a `.cue`, `.ccd`, `.chd` or `.m3u` file is the game and
+its `.bin`, `.img` or `.sub` tracks are not; a multi-disc game listed in an
+`.m3u` playlist appears once. [Library Health](library-health.md) counts
+the files it left out.
+
+## Pictures and videos
+
+For the selected game Lobby240p shows its preview video when it has one,
+otherwise its picture (`image`, then `thumbnail`, then `marquee`). The
+video plays with a CRT effect, silently unless you turn preview sound on
+(SETTINGS → PREVIEWS). A system whose games mostly have pictures is shown
+as a [grid of pictures](browsing.md#lists-and-grids).
+
+### Preview videos that are silent in Safari
+
+Preview videos are played by the browser, so the browser must support
+their format. MP4 with H.264 video and AAC sound plays everywhere. Some
+scraped videos store their sound as MP3 inside MP4: Chrome and Edge play
+that sound, Safari plays these videos silently. To fix such a video,
+convert only its sound with [FFmpeg](https://ffmpeg.org/) (the picture is
+copied, so this is quick and loses nothing):
+
+```bash
+ffmpeg -i Game.mp4 -c:v copy -c:a aac -b:a 128k Game-aac.mp4
+```
+
+Check the new file, then replace the original yourself.
+
+## Large libraries
+
+Lobby240p is built for large archives: lists of thousands of games scroll
+smoothly, and the [ALL GAMES card](browsing.md#collections) holds every game
+of every system. In a long list, holding Up or Down jumps letter by letter
+(see [Browsing](browsing.md#moving-through-a-long-list)).

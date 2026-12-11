@@ -83,6 +83,7 @@ extend the older files where the behaviour belongs.
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
+| `docs-links.test.js` | the links of the README, the user guide (`guide/`) and `docs/`: files, headings and screenshots exist; every guide page is in its index |
 
 ### Fixtures
 

@@ -85,6 +85,12 @@
 
 ### Changed
 
+- The README is now a short introduction for users, with screenshots, a
+  quick start and the basic controls. A new user guide in `guide/` explains
+  every feature, one page per topic, with troubleshooting and the known
+  limitations ([guide/limitations.md](guide/limitations.md)); the technical
+  documentation stays in `docs/`.
+
 - The game fills the window, as large as its shape allows, on black, and
   the pause menu sits over it: RESUME, SAVE & EXIT, EXIT and FULLSCREEN,
   one column. Fullscreen on launch is OFF or ON (an old `tv`, `game` or

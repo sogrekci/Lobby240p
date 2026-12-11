@@ -397,7 +397,7 @@ Forgotten. Details:
    Solid starts after the fix) and the system name flashed before its
    logo. Done.
 6. The README rewrite (with a note on the macOS Share button), the known
-   limitations, `v1.0.0`. Plan (maintainer, 2026-12-06):
+   limitations, `v1.0.0`. Plan (maintainer, 2026-12-11):
    - **Three layers.** `README.md` is for users: what Lobby240p is,
      screenshots, a quick start (install, put games in, start, play), the
      basic features in a few sentences each, links. A new `guide/` folder
@@ -675,8 +675,10 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   Known limitation to record: in Safari the MP3-audio demo videos
   (`1.mp4`, `4.mp4`, `5.mp4`) play silently.
 - [x] Frame review: done 2026-09-23 (see [decisions.md](decisions.md)).
-- [ ] README user guide: final rewrite with screenshots, matching the
-  Phase 7 interface.
+- [x] README user guide: final rewrite with screenshots, matching the
+  Phase 7 interface. Done 2026-12-11: a short README for users and the
+  user guide in `guide/` (15 pages, 17 screenshots from the maintainer's
+  library), checked by `tests/docs-links.test.js`.
 - [ ] Fix what is cheap; record the rest as known limitations in the README
   and `CHANGELOG.md`.
 - [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.

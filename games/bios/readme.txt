@@ -1,1 +1,2 @@
-Put bios files here, see the readme.md for instructions.
+Put BIOS files here, loose or in a ZIP; see guide/bios.md for the files
+each system needs.

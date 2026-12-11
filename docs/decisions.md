@@ -1958,3 +1958,28 @@ question after a game from the CDN.
   (third try, after leftovers of the first were removed), Metal Gear
   Solid starts after the disc fix, and 10 launches and exits in a row
   (Mega Drive) showed no problem.
+
+## The README and the user guide (2026-12-11)
+
+- **The README is for users** (maintainer): how to use Lobby240p and its
+  basic features, not how it is built. Every feature still has a page
+  written for users, in a new `guide/` folder linked from the README; the
+  technical documents stay in `docs/`, linked once. Today's `docs/*.md`
+  were written for developers, so the guide is new text, checked against
+  the code (several README details had gone stale: the default shader,
+  the gamepad buttons for the save list and LIBRARY HEALTH).
+- **Screenshots wherever they help, from the maintainer's own library**
+  (maintainer: why only the demo? its media come from ScreenScraper like
+  the demo's). Frames of a commercial game playing are used too
+  (maintainer: Lobby240p competes with no rights holder). Credited in the
+  README and in `docs/legal/third-party-notices.md`.
+- **How they were taken:** a headless Chrome with its own profile, driven
+  through the DevTools protocol at 1440×810, saved as WebP (1.8 MB for
+  17). Settings changes for a picture were made in the page's memory
+  only; `settings/` was backed up first and compared after (only
+  `library-state.json` had changed, and was put back), and the saves made
+  for the save pictures were removed.
+- **Links are tested:** `tests/docs-links.test.js` checks every relative
+  link, heading anchor and picture of the README, `guide/` and `docs/`.
+- **The independent code review comes last**, before the release
+  (maintainer).

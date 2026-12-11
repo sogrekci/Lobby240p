@@ -1,0 +1,32 @@
+# Library Health
+
+[User guide](README.md) › Library Health
+
+![LIBRARY HEALTH](img/library-health.webp)
+
+**LIBRARY HEALTH** (H, or the section in SETTINGS) is a report on your
+library: what Lobby240p found, and what is missing or wrong. It only reads;
+it never renames, moves, repairs or deletes a file. Problems come first.
+
+It reports:
+
+- **Systems:** which have playable games, which are empty, which cannot be
+  played (a folder name Lobby240p does not know, or no emulator core for
+  it).
+- **Games:** how many can be played; files left out because they are not
+  games (documents, patches, disc tracks); gamelist entries whose file is
+  missing.
+- **Media:** pictures and videos the gamelist names but that are missing,
+  and games without any.
+- **BIOS:** for the systems you have games for, problems first; then one
+  line for all systems (Enter, A or a click shows every BIOS file and its
+  contents), with hints for common mistakes. See [BIOS files](bios.md).
+- **EmulatorJS:** the installed versions, the disk space they use, and
+  which systems can play offline. See [EmulatorJS](emulatorjs.md).
+- **The demo library**, when installed, with a suggestion to remove it once
+  you have games of your own.
+- **Settings:** lines of `settings/lobby240p.conf` that were ignored, with
+  their line numbers, and problems with the library data files.
+
+A game that cannot start shows **LIBRARY HEALTH** in the help bar, which
+opens the report.

@@ -158,6 +158,25 @@ metadata created for Lobby240p; it is not factual ScreenScraper catalog data.
 `system/demo/placeholder.zip` contains only a tiny non-playable RAR-format
 placeholder header despite its `.zip` name. It is not a playable ROM.
 
+## User guide screenshots
+
+- **Purpose:** the WebP screenshots in `guide/img/` show Lobby240p in the
+  README and the user guide.
+- **Source:** taken by the project from the maintainer's own library
+  (2026-12-11). The box art, screenshots and preview videos visible in them
+  come from [ScreenScraper](https://www.screenscraper.fr/), under the same
+  published Creative Commons Attribution-NonCommercial-ShareAlike 4.0 notice
+  and qualification as the demo media above. The system logos are the
+  Canvas-ES / Art Book Next logos above.
+- **Game frames:** `playing.webp`, `pause-menu.webp`, `saves.webp` and
+  `game-menu.webp` show frames of a commercial arcade game (Cadillacs and
+  Dinosaurs) running in Lobby240p. The game, its pictures and its name
+  belong to their rights holders; they are shown to illustrate the
+  software, as is common for emulator front ends (maintainer's decision,
+  2026-12-11). A distributor needing clearance should omit or replace them.
+- **Game names and descriptions** in the screenshots come from the
+  maintainer's scraped gamelists.
+
 ## Names and trademarks
 
 Emulator, console, game, platform and company names or logos may be trademarks

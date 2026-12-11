@@ -1,0 +1,62 @@
+# Known limitations
+
+[User guide](README.md) › Known limitations
+
+What Lobby240p 1.0 does not do, or has not been tested to do.
+
+## Where it runs
+
+- **One computer, one person.** Lobby240p answers only the computer it runs
+  on: it cannot be opened from a phone, a TV or another computer on your
+  network. (Access from your network is planned after 1.0.)
+- **Desktop browsers with a mouse, keyboard or gamepad.** Touch screens and
+  mobile browsers are not supported.
+- **Tested on macOS and Windows.** Linux is expected to work (`start.sh`
+  is the same as on macOS) but was not tried on a Linux desktop for 1.0.
+- **Firefox has not been tested.** Chrome and Safari are; Edge uses
+  Chrome's engine. See [Browser notes](browsers.md).
+- **English only.**
+
+## Your library
+
+- **Links are not followed.** Games must be in real folders inside
+  `games/`. A symbolic link, a macOS alias or a Windows junction (to a
+  folder on another drive, for example) is ignored, for security: Lobby240p
+  never reads outside its own folder.
+- **No scraping or editing.** Lobby240p reads gamelists and media made by a
+  scraper (Skraper, ES-DE, Batocera …); it does not download metadata,
+  pictures or videos, and does not change your gamelists.
+- **Renaming or moving a game's file** makes it a new game: its play
+  history, Favorite, collection entries and saves stay with the old name.
+- **7z, RAR and encrypted ZIP BIOS files** cannot be read; use a plain ZIP
+  or loose files.
+
+## Playing
+
+- **Safari needs one click or key per game** (PRESS START) before a game
+  runs; a gamepad alone cannot start it there. Chrome and Edge do not.
+- **Safari plays MP3 sound in MP4 preview videos silently**, three of the
+  demo videos included ([a fix](library.md#preview-videos-that-are-silent-in-safari)).
+- **Fullscreen needs a mouse click or a key press:** browsers refuse it for
+  a gamepad. A game started with a gamepad fills the window instead.
+- **The POPUP WINDOW player** may ask for one key or mouse press on PLAY
+  when started with a gamepad (a browser rule for popups).
+- **PSP games** can run below full speed (40–60 frames a second in busy
+  scenes); the PSP emulator is heavy in a browser.
+- **Two pads of the same model** have not been tested together. Pads of
+  different models play as separate players.
+- **Only EmulatorJS 4.2.3 is tested.** Other versions can be chosen, and
+  newer ones found with CHECK FOR NEW VERSIONS, but they may not start or
+  save every game.
+- **Not every system was tried:** games were played on every system of the
+  maintainer's library for 1.0; Sega CD, Nintendo 64 and Atari Lynx were
+  not among them.
+- **Choices made in the EmulatorJS menu** (shader, controls, core options)
+  and **battery saves** are kept in the browser, per game, not in the
+  Lobby240p folder. Clearing the browser's data deletes them; export
+  battery saves to keep them (see [Saves](saves.md#battery-saves)).
+- **A save state made by one EmulatorJS version or core** may not load in
+  another (marked ⚠).
+- **Saves from Lobby240p before 0.9** (kept by EmulatorJS under a shared
+  ID) are not moved to the current per-game saves.
+- **No online play (netplay).** Two to four players play on one computer.

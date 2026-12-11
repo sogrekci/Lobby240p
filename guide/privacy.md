@@ -1,0 +1,34 @@
+# Privacy and your files
+
+[User guide](README.md) › Privacy and your files
+
+## What Lobby240p writes
+
+Lobby240p never writes to `games/`: your games, BIOS files, gamelists and
+media are only read. It writes only to three folders beside it:
+
+| Folder | What is in it |
+|---|---|
+| `settings/` | settings (`lobby240p.conf`), library data (Favorites, play history, the last selection), your collections |
+| `saves/` | save states and exported battery saves (see [Saves](saves.md)) |
+| `runtime/` | installed EmulatorJS versions and the [demo library](demo.md) |
+
+Every write is atomic: an interrupted write keeps the previous file. Back
+up `settings/` and `saves/` if they matter to you; they move with the
+Lobby240p folder. EmulatorJS's own choices made in its in-game menu, and its
+battery saves, are kept in the browser (see [Saves](saves.md#battery-saves)).
+
+## What goes over the network
+
+- Lobby240p answers only your own computer (`127.0.0.1`). Other devices on
+  your network cannot reach it.
+- It has no account, no analytics, no telemetry, no advertising and no
+  cloud sync.
+- In the AUTO and ONLINE modes, EmulatorJS and its cores load from the
+  EmulatorJS servers (`cdn.emulatorjs.org`), an ordinary download from a
+  third party. Installing EmulatorJS downloads from there too.
+- CHECK FOR NEW VERSIONS asks GitHub, only when you choose it.
+- In the **OFFLINE** mode nothing goes to the network: the player page is
+  not even allowed to reach anything but your computer.
+
+The full security model is in [docs/security.md](../docs/security.md).

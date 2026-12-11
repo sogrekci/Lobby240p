@@ -1,0 +1,75 @@
+# Troubleshooting
+
+[User guide](README.md) › Troubleshooting
+
+[Library Health](library-health.md) (H) is the first place to look: it
+names most problems with your library and says what to do.
+
+## Starting
+
+- **"Lobby240p needs Node.js 18 or newer":** install Node.js from
+  [nodejs.org](https://nodejs.org/) and start again.
+- **macOS refuses to open `start.command`:** right-click it, choose
+  **Open** and confirm, or allow it in System Settings → Privacy & Security.
+- **"port … is already in use":** another program (or another Lobby240p)
+  uses port 8080. Close it, or start on another port (see [Getting
+  started](getting-started.md#start-lobby240p)).
+- **The browser did not open:** open `http://127.0.0.1:8080/` yourself.
+
+## The library
+
+- **The library is empty:** each system must be a folder directly inside
+  `games/roms/` (`games/roms/snes/`, not `games/roms/Nintendo/snes/`), with
+  a [known name](library.md#system-folder-names), and hold game files or a
+  gamelist whose files exist. Reload the page after adding games.
+- **A system shows a gamelist error:** its `gamelist.xml` is damaged. Use
+  **SCAN FOLDER** to see its files for now, and repair or rescrape the
+  gamelist.
+- **"Settings lines were ignored":** Library Health → SETTINGS names the
+  lines; fix or delete them in `settings/lobby240p.conf`.
+- **"Library state file is damaged" / "Collections file is damaged":** fix
+  or remove `settings/library-state.json` or `settings/collections.json`. A
+  backup made with EXPORT LIBRARY DATA can be imported again. Until then
+  your changes are kept in the browser (collections cannot be changed).
+
+## Playing
+
+- **PLAY is disabled:** the system has no emulator core (Library Health
+  says why), or the BIOS check has not finished yet.
+- **The game does not start, or the screen stays black:** check the
+  system's BIOS badge and Library Health; some systems need a
+  [BIOS](bios.md). In Safari, click the game or press Enter once (PRESS
+  START).
+- **"EmulatorJS could not load":** check the internet connection, or
+  [install EmulatorJS](emulatorjs.md#playing-offline) and choose AUTO or
+  OFFLINE.
+- **CORE NOT INSTALLED:** the source is OFFLINE and this system's core is
+  not installed: use INSTALL MY SYSTEMS (or INSTALL THIS SYSTEM), or choose
+  AUTO.
+- **NO CORE IN EMULATORJS (version):** that EmulatorJS version has no core
+  for this system; choose another version.
+- **A save does not load (⚠):** it was made by another EmulatorJS version
+  or core. Choose that version or core for the game in its GAME MENU →
+  GAME SETTINGS.
+- **A setting has no effect on one game:** the game's choice in the
+  EmulatorJS menu wins over SETTINGS (see
+  [Playing](playing.md#the-emulatorjs-menu)); reset it there.
+- **The pause menu does not open with Select + Start:** hold both for a
+  moment (see [Browser notes](browsers.md#gamepads)).
+- **Popup blocked:** allow popups for `127.0.0.1`, or choose SETTINGS →
+  PLAYER → Player window → IN PAGE.
+
+## Previews
+
+- **The preview video is silent:** preview sound is off by default
+  (SETTINGS → PREVIEWS). With it on, the browser may still start the video
+  muted until you click or press a key ("CLICK FOR SOUND"). Silent only in
+  Safari: see [Your library](library.md#preview-videos-that-are-silent-in-safari).
+- **No CRT effect on the preview:** check SETTINGS → PREVIEWS → CRT preview
+  effect. Without WebGL in the browser the video plays without it.
+
+## The gamepad
+
+- **Nothing happens:** press a button while Lobby240p's page is in front;
+  browsers show a gamepad only after that. Then check [Browser
+  notes](browsers.md#gamepads) for your controller.

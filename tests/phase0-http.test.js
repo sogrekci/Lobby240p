@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 
 const FIXTURE_ARCHIVE = path.resolve(__dirname, 'fixtures', 'archive');
@@ -132,7 +133,23 @@ test('/api/exists validates JSON shape, count, item types, and body size', async
   assert.equal((await post(JSON.stringify({ paths: 'not-an-array' }))).status, 400);
   assert.equal((await post(JSON.stringify({ paths: ['/valid', 42] }))).status, 400);
   assert.equal((await post(JSON.stringify({ paths: Array(MAX_EXISTS_PATHS + 1).fill('/x') }))).status, 413);
-  assert.equal((await post(JSON.stringify({ paths: ['x'.repeat(MAX_EXISTS_BODY_BYTES)] }))).status, 413);
+
+  // An oversized body is refused from its declared length, before it is
+  // read, and the connection is closed. Sending the whole body with fetch
+  // raced that close (ECONNRESET or EPIPE about half the time), so only the
+  // header and one byte are sent here.
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request(`${baseUrl}/api/exists`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': MAX_EXISTS_BODY_BYTES + 1 },
+    }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    });
+    req.on('error', reject);
+    req.write('{');
+  });
+  assert.equal(status, 413);
 });
 
 test('single HTTP ranges return exact headers and byte counts', async () => {

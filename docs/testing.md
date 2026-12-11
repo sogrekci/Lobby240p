@@ -106,6 +106,12 @@ extend the older files where the behaviour belongs.
 - Test the rule, not the implementation: "a late answer for system A does
   not render over system B" rather than "variable X is 3".
 - Keep tests deterministic: fake time, fixed random functions, no network.
+- An oversized request body is refused (413) from its declared
+  `Content-Length` and the connection closed before the body is read:
+  test it with `http.request`, that length and one byte of body, not by
+  sending the whole body (the close resets a sender still writing).
+- Wait for a spawned process's `'close'` event, not `'exit'`, before
+  reading its output (its pipes may still hold data at `'exit'`).
 
 ## EmulatorJS reference version
 

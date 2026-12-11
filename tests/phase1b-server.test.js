@@ -91,11 +91,13 @@ test('occupied port produces a clear nonzero startup failure', { timeout: 10000 
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });
-  const [exitCode] = await once(child, 'exit');
+  // 'close', not 'exit': at 'exit' the child's output may not all be read
+  // yet (Node's child_process documentation).
+  const [exitCode] = await once(child, 'close');
   await new Promise((resolve) => blocker.close(resolve));
 
-  assert.notEqual(exitCode, 0);
-  assert.match(output, /already in use|EADDRINUSE/i);
+  assert.notEqual(exitCode, 0, `exit code; output: ${output}`);
+  assert.match(output, /already in use|EADDRINUSE/i, `output: ${output}`);
   assert.doesNotMatch(output, /server running/i);
 });
 

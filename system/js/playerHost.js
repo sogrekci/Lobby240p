@@ -518,6 +518,8 @@ function closeInlinePlayer() {
   state.playerOpen = false;
   resumeLauncher();
   focusLauncherList();
+  // A newer tab opened while the game was playing here.
+  if (!tabGuard.isActive()) showOtherTabNotice();
 }
 
 el.playerExit.addEventListener('click', () => requestPlayerExit());

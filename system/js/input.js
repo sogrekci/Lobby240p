@@ -4,7 +4,7 @@
 // among the launcher scripts because it also starts the application.
 
 function isLauncherInputBlocked() {
-  return isInlinePlayerActive() ||
+  return isInlinePlayerActive() || !tabGuard.isActive() ||
     !!(document.getElementById('splash-screen') || document.getElementById('fullscreen-prompt'));
 }
 

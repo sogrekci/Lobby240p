@@ -88,7 +88,8 @@ selected system and game, and your own collections are kept in
   another computer;
 - **IMPORT LIBRARY DATA** merges such a file in: nothing is removed, play
   counts and times keep the larger value, Favorites and collections are
-  combined.
+  combined. If something could not be written, the message says so
+  instead of IMPORTED.
 
 If the file cannot be written for a moment, changes are kept in the browser
 and written later. A damaged file is reported in Library Health and never

@@ -244,6 +244,7 @@ if (typeof LobbyLibraryState.setStorage === 'function') {
 }
 
 function scheduleLibraryStateSave() {
+  if (!tabGuard.isActive()) return;
   if (libraryStateSync.mode === 'loading') {
     libraryStateSync.pendingBeforeLoad = true;
     return;
@@ -252,15 +253,19 @@ function scheduleLibraryStateSave() {
   libraryStateSync.saveTimer = setTimeout(() => flushLibraryState(), LIBRARY_STATE_SAVE_DELAY_MS);
 }
 
-// Saves the current state now. Returns the serialized save chain.
+// Saves the current state now. Returns the serialized save chain; it
+// resolves to true only when this save reached settings/library-state.json.
 function flushLibraryState({ keepalive = false } = {}) {
   clearTimeout(libraryStateSync.saveTimer);
   libraryStateSync.saveTimer = null;
   const text = libraryStateSync.memory;
-  if (text === null || libraryStateSync.mode === 'loading') return libraryStateSync.saving;
+  // A newer tab owns the file now; this tab's copy is out of date (not even
+  // the browser fallback is written: the newer tab would merge it back).
+  if (!tabGuard.isActive()) return libraryStateSync.saving.then(() => false);
+  if (text === null || libraryStateSync.mode === 'loading') return libraryStateSync.saving.then(() => false);
   if (libraryStateSync.mode === 'local') {
     writeLibraryStateFallback(text);
-    return libraryStateSync.saving;
+    return libraryStateSync.saving.then(() => false);
   }
 
   libraryStateSync.saving = libraryStateSync.saving.then(async () => {
@@ -278,6 +283,7 @@ function flushLibraryState({ keepalive = false } = {}) {
         libraryStateSync.failureReported = false;
         hideStatus('library-state');
       }
+      return true;
     } catch (error) {
       writeLibraryStateFallback(text);
       if (!libraryStateSync.failureReported) {
@@ -285,6 +291,7 @@ function flushLibraryState({ keepalive = false } = {}) {
         console.error('Library state could not be saved:', error);
         showStatus('PLAY HISTORY COULD NOT BE SAVED — IT IS KEPT IN THIS BROWSER FOR NOW.', { scope: 'library-state' });
       }
+      return false;
     }
   });
   return libraryStateSync.saving;
@@ -344,6 +351,11 @@ async function loadLibraryState() {
 }
 
 // Unsaved changes are sent when the page goes away.
+// A change still waiting for its save is sent before a newer tab takes over.
+tabGuard.onInactive(() => {
+  if (libraryStateSync.saveTimer !== null) flushLibraryState();
+});
+
 window.addEventListener('pagehide', () => {
   if (libraryStateSync.saveTimer !== null) flushLibraryState({ keepalive: true });
 });

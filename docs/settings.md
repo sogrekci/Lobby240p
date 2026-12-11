@@ -27,8 +27,9 @@ snes["Chrono Trigger.sfc"].player.shader=none
 - The game path is the ROM path relative to the system folder; a gamelist
   entry pointing elsewhere under `games/` keeps its raw root-relative path
   (`gamePathFor`).
-- Everything after the first `=` is the value, trimmed. There are no inline
-  comments, so a value may contain `#`.
+- Everything after the first `=` outside the quoted game path is the
+  value, trimmed (a ROM may be called `Game=Extra.nes`). There are no
+  inline comments, so a value may contain `#`.
 - The same scope and key twice: the last line wins.
 - Why this format rather than JSON: it can be edited by hand, one line per
   decision, with comments, and a hand edit never has to be a valid

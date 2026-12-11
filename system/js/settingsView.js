@@ -413,10 +413,19 @@ async function importLibraryDataText(text) {
     showStatus('LIBRARY DATA COULD NOT BE IMPORTED.', { scope: 'settings' });
     return false;
   }
-  await flushLibraryState();
-  if (importedCollections?.collections.length && !state.customCollections.readError) {
-    await saveCustomCollections(LobbyCustomCollections.mergeDocuments(state.customCollections.doc, importedCollections));
+  // Success is said only for what reached the settings/ folder.
+  if (!(await flushLibraryState())) {
+    showStatus('LIBRARY DATA WAS NOT SAVED TO THE settings/ FOLDER — IT IS KEPT IN THIS BROWSER FOR NOW.', { scope: 'settings' });
+    return false;
+  }
+  if (importedCollections?.collections.length) {
+    const saved = !state.customCollections.readError &&
+      await saveCustomCollections(LobbyCustomCollections.mergeDocuments(state.customCollections.doc, importedCollections));
     afterCustomCollectionsChanged();
+    if (!saved) {
+      showStatus('PLAY HISTORY AND FAVORITES IMPORTED; THE COLLECTIONS COULD NOT BE SAVED — SEE LIBRARY HEALTH.', { scope: 'settings' });
+      return false;
+    }
   }
   const count = Object.keys(merged.games).length;
   showStatus(`LIBRARY DATA IMPORTED — ${count} ${count === 1 ? 'GAME' : 'GAMES'} NOW TRACKED.`, { scope: 'settings', transient: true });

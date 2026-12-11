@@ -32,6 +32,7 @@ const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
     source: index === LAUNCHER_SCRIPTS.length - 1 ? source.replace(/\ninit\(\);\s*$/, '\n') : source,
   };
 });
+const TabGuard = require('../system/js/tabGuard.js');
 const LIBRARY_STATE_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'libraryState.js'), 'utf8');
 const PARSER_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'gamelistParser.js'), 'utf8');
 const INDEX_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
@@ -291,6 +292,7 @@ function createHarness(options = {}) {
     },
     addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
     navigator: {},
+    location: { reloads: 0, reload() { this.reloads++; } },
   };
   const gamepadController = options.gamepad ? {
     startCount: 0,
@@ -519,6 +521,8 @@ function createHarness(options = {}) {
     LobbySettingsSchema: SettingsSchema,
     LobbyEmulatorJsRuntime: EmulatorJsRuntime,
     LobbySavesClient: SavesClient,
+    LobbyTabGuard: TabGuard,
+    ...(options.BroadcastChannel ? { BroadcastChannel: options.BroadcastChannel } : {}),
     Image: FakeImage,
     URLSearchParams,
     Promise,
@@ -561,7 +565,7 @@ function createHarness(options = {}) {
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
-    activeGameSystemId, settingsScreenContext, stampGameSystem,
+    activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
@@ -590,7 +594,20 @@ function createHarness(options = {}) {
     main,
     animationFrames,
     gamepadController,
+    window,
     get gamepadActions() { return gamepadActions; },
+  };
+}
+
+// BroadcastChannels of several tabs on one bus (delivered at once).
+function createChannelBus() {
+  const channels = new Set();
+  return class FakeBroadcastChannel {
+    constructor(name) { this.name = name; this.onmessage = null; channels.add(this); }
+    postMessage(data) {
+      for (const other of channels) if (other !== this && other.name === this.name) other.onmessage?.({ data });
+    }
+    close() { channels.delete(this); }
   };
 }
 
@@ -2268,6 +2285,63 @@ test('browser-only library data is merged into the server file once, then cleare
   assert.equal(harness.api.LobbyLibraryState.isFavorite('snes', ROM_B), true);
   // Objects created inside the vm context have a different prototype.
   assert.deepEqual(JSON.parse(JSON.stringify(harness.api.LobbyLibraryState.getSelection())), { systemId: 'nes', romPath: ROM_A });
+});
+
+test('an older launcher tab stops saving and is covered once a newer tab opens', async () => {
+  const BroadcastChannel = createChannelBus();
+  const localStorage = new FakeLocalStorage();
+  const harness = createHarness({
+    realLibraryState: true,
+    localStorage,
+    serverLibraryState: stateWith({}),
+    BroadcastChannel,
+  });
+  await harness.api.loadLibraryState();
+  const library = harness.api.LobbyLibraryState;
+  library.toggleFavorite('snes', ROM_B); // scheduled, not yet sent
+
+  // Another launcher tab loads.
+  const newer = TabGuard.createTabGuard({ BroadcastChannelImpl: BroadcastChannel });
+  assert.equal(newer.isActive(), true);
+  assert.equal(harness.api.tabGuard.isActive(), false);
+  await harness.api.libraryStateSync.saving;
+  assert.equal(harness.libraryStateServer.puts.length, 1, 'the waiting change is sent before handing over');
+
+  // Nothing this tab does afterwards reaches the server or the browser fallback.
+  library.toggleFavorite('nes', ROM_A);
+  await harness.api.flushLibraryState();
+  await harness.api.saveCustomCollections({ version: 1, collections: [] });
+  assert.equal(harness.libraryStateServer.puts.length, 1);
+  assert.equal(harness.collectionsServer.puts.length, 0);
+  assert.equal(localStorage.getItem(STATE_KEY), null);
+
+  // The notice covers the launcher and owns the keyboard; Enter reloads.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const notice = harness.document.body.children.find((child) => child.id === 'other-tab-notice');
+  assert.ok(notice, 'OPEN IN ANOTHER TAB is shown');
+  assert.match(collectElementText(notice), /OPEN IN ANOTHER TAB[\s\S]*USE HERE/);
+  assert.equal(harness.api.isLauncherInputBlocked(), true);
+  let stopped = false;
+  harness.api.otherTabNoticeKeydown({ key: 'ArrowDown', preventDefault() {}, stopImmediatePropagation() { stopped = true; } });
+  assert.equal(stopped, true);
+  assert.equal(harness.window.location.reloads, 0);
+  harness.api.otherTabNoticeKeydown({ key: 'Enter', preventDefault() {}, stopImmediatePropagation() {} });
+  assert.equal(harness.window.location.reloads, 1);
+  // The mouse: the button reloads too.
+  notice.children.find((child) => child.tagName === 'BUTTON').click();
+  assert.equal(harness.window.location.reloads, 2);
+});
+
+test('a newer tab waits for a game playing in this page before covering it', async () => {
+  const BroadcastChannel = createChannelBus();
+  const harness = createHarness({ BroadcastChannel, playerMode: 'inline' });
+  harness.api.playerSession.active = true;
+  TabGuard.createTabGuard({ BroadcastChannelImpl: BroadcastChannel });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const shown = () => harness.document.body.children.some((child) => child.id === 'other-tab-notice');
+  assert.equal(shown(), false, 'the game is not covered');
+  harness.api.closeInlinePlayer();
+  assert.equal(shown(), true);
 });
 
 test('loading writes nothing without browser data, and later changes are coalesced into one save', async () => {
@@ -4538,6 +4612,37 @@ test('exported library data carries the collections and an import merges them', 
   assert.deepEqual(harness.collectionsServer.doc.collections.map((collection) => [collection.name, collection.games.length]),
     [['SHMUPS', 2], ['PUZZLE', 1]]);
   assert.ok(harness.api.state.systems.some((system) => system.id === 'custom-ccc333'));
+});
+
+test('an import says IMPORTED only for what reached the settings folder', async () => {
+  // The library state file cannot be written.
+  const failing = createHarness({
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    serverLibraryState: stateWith({}),
+    libraryStatePutFails: true,
+    console: QUIET_CONSOLE,
+  });
+  await failing.api.loadLibraryState();
+  const exported = stateWith({ [gameKey('nes', ROM_A)]: { systemId: 'nes', romPath: ROM_A, favorite: true } });
+  assert.equal(await failing.api.importLibraryDataText(JSON.stringify(exported)), false);
+  assert.match(failing.elements.get('es-status-text').textContent, /NOT SAVED TO THE settings\/ FOLDER/);
+
+  // The library state is saved, its collections are not.
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    collections: shmups([['A', '/games/roms/A/Zeta.zip']]),
+    collectionsPutFails: true,
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    console: QUIET_CONSOLE,
+  });
+  const withCollections = {
+    version: 3, selection: null, games: {},
+    collections: { version: 1, collections: [{ id: 'ccc333', name: 'PUZZLE', games: [['A', '/games/roms/A/alpha.zip']] }] },
+  };
+  assert.equal(await harness.api.importLibraryDataText(JSON.stringify(withCollections)), false);
+  assert.match(harness.elements.get('es-status-text').textContent, /COLLECTIONS COULD NOT BE SAVED/);
 });
 
 // ---------- Phase 7.2c: 1G1R grouping ----------

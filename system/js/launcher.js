@@ -172,6 +172,7 @@ function suspendLauncher() {
 // When returning to the launcher (popup closed or tab visible again), rebuilds
 // the video + CRT shader from scratch if a game is still selected.
 function resumeLauncher() {
+  if (!tabGuard.isActive()) return; // covered by OPEN IN ANOTHER TAB
   state.gamepadNavigation?.resume();
   if (state.activeGame) selectGame(state.activeGame, state.systemGeneration);
 }
@@ -180,7 +181,7 @@ function resumeLauncher() {
 // completed. Re-selecting the current game is safe because selectGame validates
 // the active system generation before starting preview/CRT work.
 window.addEventListener('lobby:entered', () => {
-  if (!state.playerOpen && state.activeGame) {
+  if (!state.playerOpen && state.activeGame && tabGuard.isActive()) {
     selectGame(state.activeGame, state.systemGeneration);
   }
 });
@@ -194,6 +195,76 @@ document.addEventListener('visibilitychange', () => {
   } else if (!state.playerOpen) {
     resumeLauncher();
   }
+});
+
+// ---------- one active tab (tabGuard.js) ----------
+
+// Covers an older launcher tab once a newer one has opened: it saves
+// nothing any more, and USE HERE reloads it (it then becomes the newest
+// tab, with what the other tab saved). A game playing in this page is left
+// to finish first; the notice follows when the player closes.
+let otherTabNotice = null;
+
+function showOtherTabNotice() {
+  if (tabGuard.isActive() || isInlinePlayerActive() || otherTabNotice) return;
+  suspendLauncher();
+  const notice = document.createElement('div');
+  notice.id = 'other-tab-notice';
+  notice.className = 'other-tab-notice';
+  notice.setAttribute('role', 'dialog');
+  notice.setAttribute('aria-modal', 'true');
+  notice.setAttribute('aria-label', 'Lobby240p is open in another tab');
+  const message = document.createElement('p');
+  message.textContent = 'LOBBY240P IS OPEN IN ANOTHER TAB.';
+  const detail = document.createElement('p');
+  detail.className = 'other-tab-detail';
+  detail.textContent = 'THIS TAB SAVES NOTHING NOW. USE HERE LOADS WHAT THE OTHER TAB SAVED.';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'fs-btn other-tab-button selected';
+  button.textContent = 'USE HERE';
+  button.addEventListener('click', useThisTab);
+  notice.replaceChildren(message, detail, button);
+  document.body.appendChild(notice);
+  otherTabNotice = notice;
+  button.focus({ preventScroll: true });
+  window.addEventListener('keydown', otherTabNoticeKeydown, true);
+  requestAnimationFrame(pollOtherTabNoticePad);
+}
+
+function useThisTab() {
+  window.location.reload();
+}
+
+// The notice owns every key (capture phase, before the splash and the
+// launcher): Enter or Space reloads, the rest does nothing.
+function otherTabNoticeKeydown(event) {
+  if (!otherTabNotice) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.key === 'Enter' || event.key === ' ') useThisTab();
+}
+
+// Gamepad: A or Start reloads (a button already held does not count).
+let otherTabNoticePadPrevious = null;
+function pollOtherTabNoticePad() {
+  if (!otherTabNotice) return;
+  const pads = typeof navigator.getGamepads === 'function' ? [...(navigator.getGamepads() || [])] : [];
+  const pad = pads.find((candidate) => candidate && candidate.mapping === 'standard');
+  if (pad) {
+    const pressed = pad.buttons[0]?.pressed === true || pad.buttons[9]?.pressed === true;
+    if (otherTabNoticePadPrevious === false && pressed) {
+      useThisTab();
+      return;
+    }
+    otherTabNoticePadPrevious = pressed;
+  }
+  requestAnimationFrame(pollOtherTabNoticePad);
+}
+
+tabGuard.onInactive(() => {
+  // After the guard has switched off (the listener runs just before).
+  setTimeout(showOtherTabNotice, 0);
 });
 
 // Release resources (WebGL context, video) cleanly when the launcher tab or

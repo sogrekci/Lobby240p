@@ -326,11 +326,13 @@ async function loadCustomCollections() {
 
 // Applies a changed document at once (so quick changes build on each other)
 // and saves it in order; a failed save says so and loads the file again.
+// The returned chain resolves to true when this document was saved.
 function saveCustomCollections(doc) {
   const store = state.customCollections;
+  if (!tabGuard.isActive()) return store.saving.then(() => false); // a newer tab owns the file
   if (store.readError) {
     showStatus('COLLECTIONS CANNOT BE CHANGED — THE FILE IS DAMAGED OR UNREADABLE.', { scope: 'collections' });
-    return store.saving;
+    return store.saving.then(() => false);
   }
   store.doc = doc;
   store.saving = store.saving.then(async () => {
@@ -342,11 +344,13 @@ function saveCustomCollections(doc) {
       });
       await readJsonResponse(response, 'Collections save');
       hideStatus('collections');
+      return true;
     } catch (error) {
       console.error('Collections could not be saved:', error);
       showStatus('COLLECTIONS COULD NOT BE SAVED — CHECK THE settings/ FOLDER.', { scope: 'collections' });
       await loadCustomCollections();
       refreshActiveScreen();
+      return false;
     }
   });
   return store.saving;

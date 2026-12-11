@@ -163,6 +163,13 @@ lists what changed since then. What Lobby240p is and how to use it: the
   explain a missing Node.js.
 - Moving between systems no longer flashes the system's name before its
   logo.
+- Two launcher tabs no longer overwrite each other's Favorites, play
+  history and collections: only the newest tab saves, an older one shows
+  LOBBY240P IS OPEN IN ANOTHER TAB with USE HERE.
+- A game whose file name contains `=` keeps its GAME settings (they were
+  written but not read back).
+- IMPORT LIBRARY DATA says IMPORTED only when the data reached
+  `settings/`.
 
 ### Security
 
@@ -204,6 +211,7 @@ The full list, with explanations: [guide/limitations.md](guide/limitations.md).
   not followed; 7z, RAR and encrypted ZIP BIOS files cannot be read.
 - Renaming or moving a game's file makes it a new game (history,
   Favorite, collections and saves stay with the old name).
+- One launcher tab at a time: a second tab takes over saving.
 - Choices made in EmulatorJS's own menu and battery saves are kept in the
   browser, not in the Lobby240p folder; clearing the browser's data
   deletes them.

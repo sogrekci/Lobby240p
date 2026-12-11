@@ -2071,3 +2071,28 @@ question after a game from the CDN.
   (another program changing files, old browsers, files built to
   misbehave, unlikely coincidences) are at most low and become known
   limits instead of fixes. The rule is in code-review.md for parts 2–4.
+- **Code review part 2, data integrity** (2026-12-11, first round; Codex
+  on 528323a). Fixed on branch `review-2-data`:
+  - **One active launcher tab** (maintainer's choice of the two ways
+    offered): the launcher saves whole documents, so an older tab wrote
+    its stale library state or collections over a newer tab's Favorites,
+    history and collection edits. A tab announces itself on a
+    BroadcastChannel; older tabs send what was waiting, then save nothing
+    and show LOBBY240P IS OPEN IN ANOTHER TAB with USE HERE (a reload).
+    The other way, revisions checked by the server with changes re-applied
+    on a conflict, needs the client to keep every change as an operation:
+    far more code for the same result in a local app.
+  - A `=` in a game path ended the target when reading a settings line, so
+    GAME settings of `Game=Extra.nes` were written but never read.
+  - IMPORT LIBRARY DATA said IMPORTED when the library state or the
+    collections were not written (a failed write, a damaged collections
+    file, a merged state over the 4 MB limit).
+  Known limits (low under the threat model, written in library.md and
+  saves.md): an autosave whose screenshot or index write fails (a full
+  disk), `keepStates` changed during a game, a stale save list in a second
+  place, the 8-hex-digit save folder hash, a Favorite removed during a
+  failed write returning, a structurally damaged library state file, raw
+  path spellings as identity, a play counted for a game that fails to load,
+  quick repeated setting presses (not written down: the local server
+  answers in milliseconds). Rejected: upper-case `TRUE` from 0.9.0 (0.9.0
+  was never published).

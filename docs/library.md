@@ -236,6 +236,11 @@ no gamelist:
   saves the whole state with `PUT /api/library-state`, coalesced (300 ms)
   and serialized, with `keepalive` when the page closes. On load, data found
   in the browser's old `localStorage` is merged in once.
+- **One active tab:** the whole state is sent on every save, so an older
+  launcher tab would write its stale copy over a newer tab's changes.
+  Only the newest launcher tab saves (`tabGuard.js`, see
+  [launcher.md](launcher.md#one-active-tab)); the same holds for the
+  custom collections.
 - **Merge rule** (import, old browser data, failed-save fallback): per game
   the larger `playCount` and `playTime`, the newer `lastPlayed`, Favorite if
   either side has it; the primary selection wins.
@@ -244,10 +249,28 @@ no gamelist:
   and in Library Health, and never overwrites the file.
 - **Export / import** (global SETTINGS: EXPORT LIBRARY DATA, IMPORT LIBRARY
   DATA): export downloads the state as JSON; import merges a file with the
-  rule above (nothing is removed).
+  rule above (nothing is removed). IMPORTED is shown only when the state,
+  and the collections the file brings, reached `settings/`; otherwise the
+  message says what was not saved.
 - A play is recorded when the in-page player starts or a player window is
   created (`recordLaunch` in `launcher.js`); selecting, previewing, Surprise
   and blocked popups never count.
+
+### Known limits of the library state
+
+Checked in the code review (2026-12-11) and left as they are, being edge
+cases (see [code-review.md](code-review.md)):
+
+- A Favorite removed while `settings/` cannot be written comes back after
+  a reload: the browser copy and the file are merged, and a merge keeps a
+  Favorite either side has.
+- A file that is valid JSON with a supported version but a damaged
+  structure (`games` made a list by hand) reads as empty and is replaced
+  at the next save.
+- A game's identity is its raw path: a gamelist that spells the same file
+  differently (`./a/../Game.nes`) makes it a new game.
+- A play is counted when the player opens, so a game that then fails to
+  load (no network for the CDN) counts as played.
 
 ## Collection cards
 

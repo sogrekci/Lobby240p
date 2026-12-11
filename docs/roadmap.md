@@ -469,7 +469,9 @@ Forgotten. Details:
      paste are in [code-review.md](code-review.md) (2026-12-11).
      Part 1 (security): closed 2026-12-11 after four rounds of fixes on
      branch `review-1-security` (see decisions.md). Part 2 (data
-     integrity) next; it starts with the autosave finding carried over.
+     integrity): first round fixed on branch `review-2-data` (one active
+     launcher tab, `=` in game paths, truthful import messages; the
+     rest known limits, see decisions.md); a re-review pending.
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag:
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub

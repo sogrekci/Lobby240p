@@ -476,3 +476,19 @@ test('an enum reads an old spelling of a value as its new one', () => {
   assert.deepEqual(issues, [], 'the retired frame settings are no issue');
   assert.equal(entries[0].value, 'on');
 });
+
+test('a game path containing "=" is read back, so its settings apply and are replaced in place', () => {
+  const scope = conf.gameScope('nes', '/games/roms/nes/Game=Extra "Cut" = Two.nes');
+  const model = conf.parseConf('global.player.volume=80\n');
+  conf.setEntry(model, scope, 'player.volume', '30');
+  conf.setEntry(model, scope, 'player.volume', '40');
+  const text = conf.serializeConf(model);
+  const lines = conf.parseConf(text).lines.filter((line) => line.type !== 'blank');
+  assert.equal(lines.length, 2, text);
+  assert.equal(lines[1].type, 'entry');
+  assert.equal(lines[1].scope.gamePath, scope.gamePath);
+  assert.equal(lines[1].key, 'player.volume');
+  assert.equal(lines[1].value, '40');
+  // A value may still contain "=" after the separator.
+  assert.equal(conf.parseLine('global.ui.theme=a=b').value, 'a=b');
+});

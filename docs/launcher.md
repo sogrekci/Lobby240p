@@ -280,6 +280,28 @@ series of races where a late response rendered another system's data.
    `lobby:entered` event, sent when the splash has faded out.
 4. A failure shows NO SIGNAL with a RETRY action.
 
+## One active tab
+
+The launcher saves whole documents (library state, custom collections),
+so two launcher tabs would overwrite each other's changes. `tabGuard.js`
+(loaded before the launcher scripts; `tabGuard` in `appState.js`) opens a
+`BroadcastChannel` (`lobby240p-launcher`) and announces the tab when it
+loads. Every older launcher tab then:
+
+- sends a library state save that was still waiting, and after that saves
+  nothing: not the library state (not even the browser fallback, which
+  the newer tab would merge back) and not the collections;
+- shows LOBBY240P IS OPEN IN ANOTHER TAB with USE HERE over everything
+  (`showOtherTabNotice` in `launcher.js`), stops the preview and blocks the
+  launcher's input (`isLauncherInputBlocked`). The notice owns the keyboard
+  in the capture phase: Enter or Space reloads; A or Start on a gamepad,
+  or a click, too. Reloaded, the tab is the newest and reads what the other
+  saved.
+
+A game playing in that tab's page is not covered; the notice follows when
+the player closes (its play time is not saved). The player window, and a
+browser without `BroadcastChannel`, take no part.
+
 ## Selecting a game and the preview
 
 `selectGame` (in `gamePanel.js`) stores the selection, updates the panel

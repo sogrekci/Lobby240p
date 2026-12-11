@@ -122,12 +122,25 @@
     return { scope, key };
   }
 
+  // The "=" between target and value: the first one outside the quoted game
+  // path (a ROM may be called "Game=Extra.nes"). -1 when there is none.
+  function separatorIndex(raw) {
+    let quoted = false;
+    for (let index = 0; index < raw.length; index++) {
+      const char = raw[index];
+      if (quoted && char === '\\') index += 1;
+      else if (char === '"') quoted = !quoted;
+      else if (char === '=' && !quoted) return index;
+    }
+    return -1;
+  }
+
   function parseLine(raw) {
     const trimmed = raw.trim();
     if (trimmed === '') return { type: 'blank', raw };
     if (trimmed.startsWith('#') || trimmed.startsWith(';')) return { type: 'comment', raw };
 
-    const equals = raw.indexOf('=');
+    const equals = separatorIndex(raw);
     if (equals < 0) return { type: 'invalid', raw, reason: 'missing "="' };
     const target = parseTarget(raw.slice(0, equals).trim());
     if (!target) return { type: 'invalid', raw, reason: 'unrecognized scope or key' };

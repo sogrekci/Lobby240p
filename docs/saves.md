@@ -130,6 +130,24 @@ Safari frames only run after PRESS START. After 2 minutes without success
 the game simply starts from the beginning, with a message. Because the
 player does the loading, this works in popup mode too.
 
+### Known limits of rotation and the autosave
+
+Checked in the code review (2026-12-11) and left as they are, being edge
+cases (see [code-review.md](code-review.md)):
+
+- An autosave is written before its screenshot and the index: if one of
+  those writes fails (a full disk), the new state is in the slot but the
+  index still shows the previous one's time and version.
+- `saves.keepStates` is read when the game starts: lowered before and
+  raised during a game, the lower value still applies to that game's
+  saves.
+- The same game in two places (two tabs, or a tab and a popup) can show a
+  save list that another place has since changed; deleting the autosave
+  from an old list deletes the current one.
+- A game's save folder name ends in 8 hex digits of a hash of its path;
+  two games of one system with the same file name whose hashes share them
+  would share a folder.
+
 ## Compatibility of states
 
 A state is the memory image of one core build: a state made with another

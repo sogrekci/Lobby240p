@@ -96,6 +96,12 @@ const state = {
   },
 };
 
+// Only the newest launcher tab saves (tabGuard.js); an older one is covered
+// by "OPEN IN ANOTHER TAB" (launcher.js).
+const tabGuard = LobbyTabGuard.createTabGuard({
+  BroadcastChannelImpl: typeof BroadcastChannel === 'function' ? BroadcastChannel : null,
+});
+
 const el = {
   arrowLeft: document.getElementById('arrow-left'),
   arrowRight: document.getElementById('arrow-right'),

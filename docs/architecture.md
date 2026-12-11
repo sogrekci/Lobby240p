@@ -173,7 +173,7 @@ after another in the global scope, in the order of `index.html`:
    `gamelistParser.js`, `gameIdentity.js`, `libraryState.js`,
    `customCollections.js`, `libraryDiscovery.js`, `libraryStatistics.js`, `romNames.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
-   `savesClient.js`.
+   `savesClient.js`, `tabGuard.js` (one active launcher tab).
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
    `screenHost.js`, `demoView.js`, `settingsView.js`, `settingsScreen.js`,

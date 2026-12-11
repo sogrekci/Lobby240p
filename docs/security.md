@@ -36,9 +36,10 @@ rotated save states away):
 - **Host:** every request must name `127.0.0.1` or `localhost` (any port);
   anything else answers 421. A page whose own domain is made to resolve to
   127.0.0.1 (DNS rebinding) therefore cannot reach the server.
-- **Origin:** every `/api/` request, every request for `player.html` (a
-  link on another site may not open the player with parameters of its
-  choosing), and every request that is not GET or HEAD, is refused (403) when the browser marks it as coming from another
+- **Origin:** every `/api/` request, every request served by `player.html`
+  (judged by the file on disk, however the URL spells it: a link on
+  another site may not open the player with parameters of its choosing),
+  and every request that is not GET or HEAD, is refused (403) when the browser marks it as coming from another
   site: `Sec-Fetch-Site` other than `same-origin` or `none`, or an `Origin`
   that is not this server's own (another port of localhost is another
   origin; `null` is refused too). Programs other than browsers send
@@ -124,7 +125,8 @@ redirect is followed only within the same HTTPS origin (at most 3), never
 to another address. An answer refused for its size or status is closed
 before the next attempt. In AUTO, the player falls back to
 the installed files only when the launcher knows them to be complete and
-verified for the game's core. See
+verified for the game's core; a failed refresh of `/api/runtime` forgets
+the earlier answer (AUTO uses the CDN alone, OFFLINE blocks PLAY). See
 [emulatorjs.md](emulatorjs.md).
 
 ## The player page
@@ -156,6 +158,10 @@ something the threat model trusts or a library built to misbehave:
   is in `runtime/emulatorjs/<version>/`, verified or not; a link from
   another site is refused. The files there are ones Lobby240p verified
   when it installed them, or ones the user put there.
+- **Browsers without Fetch Metadata** (Safari before 16.4, March 2023): a
+  link from another site that opens `player.html` carries neither
+  `Sec-Fetch-Site` nor `Origin`, so it cannot be told from a bookmark.
+  API requests and writes are still refused (they carry `Origin`).
 - **Windows short names (8.3):** on a volume that keeps them, a file in
   `games/` whose name starts with a dot may be served under its short name
   (`SECRET~1`), which has none. Nothing outside `games/` is reachable this
@@ -178,8 +184,10 @@ something the threat model trusts or a library built to misbehave:
   [server-and-api.md](server-and-api.md)).
 - BIOS ZIPs: a central directory over 1 MB is not read, a record that runs
   past it is damaged, a local header must agree with its central record
-  (name, method, encryption, and CRC and sizes unless a data descriptor
-  follows the data), a deflated member is never inflated beyond its
+  (name, method, encryption, the data-descriptor flag, and CRC and sizes;
+  ZIP64 sizes in the local header, as Info-ZIP writes from a pipe, are
+  read), a data descriptor (signed or not, as macOS's Compress writes it)
+  must repeat the central CRC and sizes, a deflated member is never inflated beyond its
   stated size, and every member's CRC is checked on every Node version
   (Lobby240p's own CRC32). Files read into a BIOS pack are limited to
   64 MB each, the packs kept in memory to 256 MB in all.

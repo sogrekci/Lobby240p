@@ -2051,3 +2051,13 @@ question after a game from the CDN.
   tag, rather than only GitHub's "Source code" archives (they hold tests
   and tools, and their name puts off users who are not developers). The
   user guide gets an "Updating" section. Plan in roadmap item 6.
+  Third re-review (Codex, the same day): the player check compared the raw
+  URL, so `player%2Ehtml` or `PLAYER.html` (on a case-insensitive disk)
+  passed; it now judges the file served (realpath). A failed runtime
+  refresh no longer keeps the earlier inventory. ZIP data descriptors are
+  read and checked. Found while testing real archives: the previous
+  round's local-header check refused valid ZIPs written from a pipe
+  (ZIP64 sizes in the local header), a regression now fixed; ZIPs from
+  macOS's `ditto`/Compress, `zip`, `zip -fd` and a pipe all read, and the
+  maintainer's BIOS report is unchanged. Known limit: browsers without
+  Fetch Metadata (Safari before 16.4).

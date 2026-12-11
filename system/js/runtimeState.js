@@ -48,6 +48,9 @@ async function loadRuntimeInfo() {
     return true;
   } catch (error) {
     console.warn('Runtime information unavailable.', error);
+    // An earlier answer no longer says what is on disk: nothing installed
+    // counts as checked until a refresh succeeds.
+    state.runtime = { ...state.runtime, loaded: false, installed: [] };
     return false;
   }
 }

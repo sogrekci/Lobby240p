@@ -2488,6 +2488,24 @@ test('offline blocks PLAY while the installed runtime could not be checked (code
   assert.equal(launchQuery(harness), null, 'nothing is launched');
 });
 
+test('a failed runtime refresh forgets the earlier check: offline blocks, auto uses the CDN alone', async () => {
+  for (const [source, expectBlocked] of [['offline', true], ['auto', false]]) {
+    const harness = await runtimeHarness({
+      settingsText: `global.emulatorjs.source=${source}\n`,
+      info: runtimeInfo({ installed: [INSTALLED_423_NES] }),
+    });
+    harness.runtimeServer.info = null; // the next /api/runtime answer is unusable
+    assert.equal(await harness.api.loadRuntimeInfo(), false);
+    harness.api.renderSystem(0);
+    await flushAsync();
+    assert.equal(harness.elements.get('es-play-btn').disabled, expectBlocked, source);
+    if (!expectBlocked) {
+      const query = launchQuery(harness);
+      assert.deepEqual([query.get('runtime'), query.get('fallback')], ['cdn', null]);
+    }
+  }
+});
+
 test('online always uses the CDN without fallback', async () => {
   const harness = await runtimeHarness({
     settingsText: 'global.emulatorjs.source=online\n',

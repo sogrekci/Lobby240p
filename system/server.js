@@ -488,8 +488,25 @@ function serveStatic(req, res, filePath, staticRoot) {
       // had closed and restarted the preview video/CRT too early.
       // index.html loads no cross-origin resources, so adding COEP there is
       // safe and harmless.
-      const isPlayerPage = path.basename(filePath).toLowerCase() === 'player.html';
-      const isIndexPage = path.basename(filePath).toLowerCase() === 'index.html';
+      // Judged by the file served, not by how the URL spelled it
+      // (%-escapes, capitals on a case-insensitive disk, Windows short
+      // names): realpath gives the name on disk.
+      let realName;
+      try {
+        realName = path.basename(fs.realpathSync.native(filePath)).toLowerCase();
+      } catch (error) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('404 Not Found');
+      }
+      const isPlayerPage = realName === 'player.html';
+      const isIndexPage = realName === 'index.html';
+      // The player is opened by the launcher only; a link on another site
+      // may not open it with parameters of its choosing. (A bookmark or a
+      // typed address is not "another site".)
+      if (isPlayerPage && fromOtherSite(req)) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return res.end('403 Forbidden: the player opens from Lobby240p only');
+      }
       const crossOriginHeaders = (isPlayerPage || isIndexPage)
         ? { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' }
         : {};
@@ -1254,11 +1271,9 @@ const server = http.createServer((req, res) => {
       return res.end('421 Misdirected Request: open Lobby240p at http://127.0.0.1');
     }
     const writes = req.method !== 'GET' && req.method !== 'HEAD';
-    // The player is opened by the launcher only; a link on another site may
-    // not open it with parameters of its choosing. (A bookmark or a typed
-    // address is not "another site".)
-    const playerPage = requestPath === '/system/player.html';
-    if ((writes || playerPage || requestPath.startsWith('/api/')) && fromOtherSite(req)) {
+    // (player.html is checked the same way in serveStatic, by the file it
+    // resolves to.)
+    if ((writes || requestPath.startsWith('/api/')) && fromOtherSite(req)) {
       req.resume();
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('403 Forbidden: requests from other sites are refused');

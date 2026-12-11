@@ -323,3 +323,84 @@ test('a pinned download follows a redirect only to its own origin', async () => 
   fetchImpl = fake([redirect('https://cdn.example/a'), redirect('https://cdn.example/b'), redirect('https://cdn.example/c'), redirect('https://cdn.example/d')]);
   await assert.rejects(fetchPinned(fetchImpl, 'https://cdn.example/x'), /too many/);
 });
+
+// ---------- third re-review (2026-12-11) ----------
+
+test('the player is refused to other sites however its URL is spelled', async () => {
+  for (const spelling of ['/system/player%2Ehtml', '/system/%70layer.html', '/system/PLAYER.html', '/system/./player.html']) {
+    const response = await request(`${spelling}?rom=x&runtime=local`, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    assert.notEqual(response.status, 200, spelling);
+  }
+});
+
+// A one-member stored ZIP with a data descriptor, written by hand.
+function zipWithDescriptor({ data = Buffer.from('BIOS BYTES'), localFlags = 0x8, centralFlags = 0x8, descriptorCrc = null, signed = true } = {}) {
+  const { crc32 } = require('../system/zipWriter');
+  const name = Buffer.from('bios.bin');
+  const crc = crc32(data);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(localFlags, 6);
+  local.writeUInt16LE(name.length, 26);
+  const descriptor = Buffer.alloc(signed ? 16 : 12);
+  let at = 0;
+  if (signed) { descriptor.writeUInt32LE(0x08074b50, 0); at = 4; }
+  descriptor.writeUInt32LE(descriptorCrc ?? crc, at);
+  descriptor.writeUInt32LE(data.length, at + 4);
+  descriptor.writeUInt32LE(data.length, at + 8);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(centralFlags, 8);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const centralOffset = local.length + name.length + data.length + descriptor.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(centralOffset, 16);
+  return Buffer.concat([local, name, data, descriptor, central, name, end]);
+}
+
+test('a data descriptor, signed or not, must repeat the central CRC and sizes', () => {
+  for (const signed of [true, false]) {
+    withZip(zipWithDescriptor({ signed }), (file) => {
+      assert.equal(readZipMember(file, listZip(file)[0]).toString(), 'BIOS BYTES', `signed: ${signed}`);
+    });
+  }
+  withZip(zipWithDescriptor({ descriptorCrc: 1 }), (file) => {
+    assert.throws(() => readZipMember(file, listZip(file)[0]), /Data descriptor/);
+  });
+  withZip(zipWithDescriptor({ centralFlags: 0 }), (file) => {
+    assert.throws(() => readZipMember(file, listZip(file)[0]), /Local header/, 'only the local header says descriptor');
+  });
+});
+
+test('a local header with ZIP64 sizes (a ZIP written from a pipe) is read', () => {
+  const zip = createStoredZip([{ name: 'bios.bin', data: Buffer.from('BIOS BYTES') }]);
+  // Rebuild the local header with 0xFFFFFFFF sizes and a ZIP64 extra field.
+  const nameLength = zip.readUInt16LE(26);
+  const extra = Buffer.alloc(20);
+  extra.writeUInt16LE(0x0001, 0);
+  extra.writeUInt16LE(16, 2);
+  extra.writeBigUInt64LE(10n, 4);
+  extra.writeBigUInt64LE(10n, 12);
+  const header = Buffer.from(zip.subarray(0, 30));
+  header.writeUInt32LE(0xffffffff, 18);
+  header.writeUInt32LE(0xffffffff, 22);
+  header.writeUInt16LE(extra.length, 28);
+  const rest = zip.subarray(30 + nameLength);
+  const rebuilt = Buffer.concat([header, zip.subarray(30, 30 + nameLength), extra, rest]);
+  const centralAt = rebuilt.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  const endAt = rebuilt.indexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  rebuilt.writeUInt32LE(centralAt, endAt + 16);
+  withZip(rebuilt, (file) => {
+    assert.equal(readZipMember(file, listZip(file)[0]).toString(), 'BIOS BYTES');
+  });
+});

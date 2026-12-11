@@ -14,6 +14,7 @@ const { crc32 } = require('./zipWriter');
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
+const DESCRIPTOR_SIGNATURE = 0x08074b50;
 const EOCD_MIN_SIZE = 22;
 const MAX_COMMENT = 0xffff;
 const METHOD_STORED = 0;
@@ -110,6 +111,7 @@ function listZip(filePath) {
         crc32,
         localOffset,
         encrypted: (flags & 0x1) !== 0,
+        descriptor: (flags & 0x8) !== 0,
         directory: name.endsWith('/'),
       });
       pos += 46 + nameLength + extraLength + commentLength;
@@ -118,6 +120,34 @@ function listZip(filePath) {
   } finally {
     fs.closeSync(fd);
   }
+}
+
+// The sizes a local header gives. A writer that did not know them yet (Info-ZIP
+// writing from a pipe) puts 0xFFFFFFFF there and the real ones in a ZIP64
+// extra field (id 1: size, then compressed size, 8 bytes each).
+function localHeaderSizes(fd, member, header, nameLength) {
+  let compressedSize = header.readUInt32LE(18);
+  let size = header.readUInt32LE(22);
+  if (compressedSize !== 0xffffffff && size !== 0xffffffff) return { compressedSize, size };
+  const extra = readAt(fd, member.localOffset + 30 + nameLength, header.readUInt16LE(28));
+  for (let pos = 0; pos + 4 <= extra.length;) {
+    const id = extra.readUInt16LE(pos);
+    const length = extra.readUInt16LE(pos + 2);
+    if (id === 0x0001) {
+      let field = pos + 4;
+      const next = () => {
+        if (field + 8 > pos + 4 + length || field + 8 > extra.length) return null;
+        const value = Number(extra.readBigUInt64LE(field));
+        field += 8;
+        return value;
+      };
+      if (size === 0xffffffff) size = next();
+      if (compressedSize === 0xffffffff) compressedSize = next();
+      break;
+    }
+    pos += 4 + length;
+  }
+  return { compressedSize, size };
 }
 
 // One member's uncompressed bytes (checked against its size and CRC).
@@ -144,15 +174,26 @@ function readZipMember(filePath, member, { maxBytes = Infinity } = {}) {
     const localName = readAt(fd, member.localOffset + 30, localNameLength)
       .toString(localFlags & 0x800 ? 'utf8' : 'latin1').replace(/\\/g, '/');
     const descriptor = (localFlags & 0x8) !== 0;
+    const localSizes = localHeaderSizes(fd, member, header, localNameLength);
     const sameSizes = descriptor || (header.readUInt32LE(14) >>> 0 === member.crc32 >>> 0 &&
-      header.readUInt32LE(18) === member.compressedSize && header.readUInt32LE(22) === member.size);
+      localSizes.compressedSize === member.compressedSize && localSizes.size === member.size);
     if (header.readUInt16LE(8) !== member.method || localName !== member.name || !sameSizes ||
-        (localFlags & 0x1) !== (member.encrypted ? 1 : 0)) {
+        (localFlags & 0x1) !== (member.encrypted ? 1 : 0) || descriptor !== member.descriptor) {
       throw new ZipError('corrupt', 'Local header does not match the central directory');
     }
     const dataOffset = member.localOffset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
     const compressed = readAt(fd, dataOffset, member.compressedSize);
     if (compressed.length !== member.compressedSize) throw new ZipError('corrupt', 'Truncated member');
+    if (descriptor) {
+      // The data descriptor follows the data, with or without its signature
+      // (macOS's Compress writes one); it must repeat the central values.
+      const tail = readAt(fd, dataOffset + member.compressedSize, 16);
+      const start = tail.length >= 4 && tail.readUInt32LE(0) === DESCRIPTOR_SIGNATURE ? 4 : 0;
+      if (tail.length < start + 12 || tail.readUInt32LE(start) >>> 0 !== member.crc32 >>> 0 ||
+          tail.readUInt32LE(start + 4) !== member.compressedSize || tail.readUInt32LE(start + 8) !== member.size) {
+        throw new ZipError('corrupt', 'Data descriptor missing or does not match the central directory');
+      }
+    }
     let data;
     try {
       // Never more than the member's stated size: a "zip bomb" stops there.

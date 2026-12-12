@@ -8,8 +8,8 @@
 //
 // The overlay lists states newest first with screenshot, kind and time; it is
 // used with arrows/D-pad, Enter/A (load), Delete/X twice (delete) and
-// Escape/B (close). The game is paused while it is open. Works the same in
-// the launcher's iframe and in the popup window.
+// Escape/B or CLOSE (close). The game is paused while it is open. Works the
+// same in the launcher's iframe and in the popup window.
 (function initPlayerSaves(root) {
   'use strict';
 
@@ -20,6 +20,8 @@
   const adapter = root.LobbyEmulatorAdapter.create(() => root.EJS_emulator);
 
   let game = null; // { systemId, romPath, name, keep, ejsVersion }
+  let menuOpen = () => false; // the pause menu is open (over the list too)
+  let saving = 0; // saves on their way to the disk
   let toastTimer = null;
   const overlay = {
     open: false,
@@ -45,11 +47,16 @@
   // Saves the current game (or `state` bytes EmulatorJS already captured).
   async function saveState(kind = 'manual', state = null) {
     if (!game) throw new Error('No game');
-    const bytes = state || adapter.getState();
-    const screenshot = await adapter.screenshot();
-    return client.saveState(game, {
-      state: bytes, screenshot, kind, name: game.name, keep: game.keep, ejsVersion: game.ejsVersion, core: adapter.coreName(),
-    });
+    saving++;
+    try {
+      const bytes = state || adapter.getState();
+      const screenshot = await adapter.screenshot();
+      return await client.saveState(game, {
+        state: bytes, screenshot, kind, name: game.name, keep: game.keep, ejsVersion: game.ejsVersion, core: adapter.coreName(),
+      });
+    } finally {
+      saving--;
+    }
   }
 
   // ---------- LOAD STATE overlay ----------
@@ -161,6 +168,13 @@
   function pollOverlayPad() {
     overlay.padFrame = null;
     if (!overlay.open) return;
+    if (menuOpen()) {
+      // The pause menu over the list has the pad; what is held when it
+      // closes is only recorded (as when the list opens).
+      overlay.padPrevious = [];
+      overlay.padFrame = root.requestAnimationFrame(pollOverlayPad);
+      return;
+    }
     const pad = [...(root.navigator.getGamepads?.() || [])].find((candidate) => candidate?.mapping === 'standard');
     if (pad) {
       const pressed = pad.buttons.map((button) => button.pressed === true);
@@ -213,7 +227,7 @@
     root.removeEventListener('keyup', onOverlayKey, true);
     if (overlay.padFrame !== null) root.cancelAnimationFrame(overlay.padFrame);
     overlay.padFrame = null;
-    adapter.resume();
+    if (!menuOpen()) adapter.resume(); // else the pause menu does
     root.focus?.();
   }
 
@@ -268,8 +282,11 @@
 
   // ---------- EmulatorJS menu hooks ----------
 
-  function install({ systemId, romPath, name = '', keep = null, ejsVersion = null }) {
+  // isMenuOpen: whether the pause menu (the popup's or the launcher's) is open.
+  function install({ systemId, romPath, name = '', keep = null, ejsVersion = null, isMenuOpen = () => false }) {
     game = { systemId, romPath, name, keep, ejsVersion };
+    menuOpen = isMenuOpen;
+    el('states-close')?.addEventListener('click', closeStates);
 
     root.EJS_onSaveState = ({ state } = {}) => {
       if (!state) return;
@@ -322,5 +339,6 @@
     toast,
     adapter,
     isOverlayOpen: () => overlay.open,
+    isSaving: () => saving > 0,
   });
 }(typeof globalThis !== 'undefined' ? globalThis : this));

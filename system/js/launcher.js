@@ -15,6 +15,16 @@ function clearPlayerPoll() {
   state.playerPollId = null;
 }
 
+// PLAY reuses the popup's window, which would end a save on its way to the
+// disk (SAVE & EXIT, or Save State in EmulatorJS's menu).
+function isPopupSaving() {
+  try {
+    return !!state.playerWindow && !state.playerWindow.closed && !!state.playerWindow.LobbyPlayerSaves?.isSaving?.();
+  } catch (error) {
+    return false;
+  }
+}
+
 // stateId: start from this save state (CONTINUE / the SAVES list).
 function launchGame(game, info, systemGeneration = state.systemGeneration, { stateId = null } = {}) {
   const currentSystem = state.systems[state.currentIndex];
@@ -36,6 +46,11 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   const runtime = demo ? null : resolveLaunchRuntime(systemId, info.core, game.romPath);
   if (runtime?.blocked) {
     showStatus(runtime.blocked.message, { scope: 'system' });
+    return;
+  }
+
+  if (isPopupSaving()) {
+    showStatus('THE GAME IN THE PLAYER WINDOW IS BEING SAVED — TRY AGAIN IN A MOMENT.', { scope: 'popup' });
     return;
   }
 

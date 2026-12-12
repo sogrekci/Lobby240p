@@ -26,7 +26,7 @@ or the `settings/`, `saves/` and `runtime/` folders.
 
 | Kind | How | Examples |
 |---|---|---|
-| Pure modules | `require` the UMD module | `settingsConf`, `settingsSchema`, `libraryState`, `libraryDiscovery`, `libraryDiagnostics`, `emulatorAdapter`, `savesClient`, `romPolicy`, `pathSafety` |
+| Pure modules | `require` the UMD module | `settingsConf`, `settingsSchema`, `libraryState`, `libraryDiscovery`, `libraryDiagnostics`, `emulatorAdapter`, `savesClient`, `romPolicy`, `playlistReferences`, `pathSafety` |
 | Server in-process | `LOBBY240P_TEST_ARCHIVE_ROOT` points the server at a fixture or temporary archive; requests go over real HTTP to an ephemeral port | static serving, headers, ranges, every `/api/…` route |
 | Server as a process | `spawn(node system/server.js)` | stream errors, aborted requests, an occupied port |
 | Launcher scripts | the launcher harness (below) | generations, collection cards, input, SETTINGS, the in-page player |

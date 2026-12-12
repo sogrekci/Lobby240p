@@ -20,12 +20,18 @@
       "kind": "name",
       "names": [
         "allSettings", "analyzePath", "capture", "checkGamepadInputs", "config", "controls",
-        "defaultControllers", "defaultOptions", "FS", "gameManager", "gamepad", "gamepads",
-        "gamepadSelection", "getCore", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
+        "defaultControllers", "defaultOptions", "disconnected", "FS", "gameManager", "gamepad", "gamepads",
+        "gamepadIndex", "gamepadSelection", "getCore", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
         "listeners", "loadSaveFiles", "loadState", "mkdir", "pause", "photo", "play", "preGetSetting",
         "shader", "started", "supportsWebgl2", "takeScreenshot", "threads", "unlink", "updateGamepadLabels",
-        "webgl2Enabled", "writeFile"
+        "value2", "webgl2Enabled", "writeFile"
       ]
+    },
+    {
+      "file": "emulator.min.js",
+      "about": "buttons of EmulatorJS's bar player.js turns off (EJS_Buttons)",
+      "kind": "name",
+      "names": ["exitEmulation", "fullscreen"]
     },
     {
       "file": "emulator.min.js",

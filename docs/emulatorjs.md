@@ -56,10 +56,14 @@ isolated in one feature-detected adapter (below).
   every mode (`⚠ NO CORE IN EMULATORJS <version>`). The runtime badge opens
   SETTINGS.
 - The choice reaches the player as `ejs=<version>&runtime=local|cdn`
-  `[&fallback=1]`. `player.js` sets `EJS_pathtodata` and adds `loader.js` as
-  a script; a failure or no answer within 4 s moves to the next source in
-  the plan, and when none is left, a message says what failed and what to
-  do. (Only `loader.js` is timed: EmulatorJS fetches the core itself.)
+  `[&fallback=1]`. `player.js` sets `EJS_pathtodata`, downloads `loader.js`
+  and runs it once it is there (as a `blob:` script); a failure or no answer
+  within 4 s cancels the download and moves to the next source in the plan,
+  and when none is left, a message says what failed and what to do. (Only
+  `loader.js` is timed: EmulatorJS fetches the core itself.) A `<script>`
+  with its address could not be cancelled: the browser runs one that
+  arrives late even after it left the page, and EmulatorJS would start
+  twice (code review, 2026-12-12).
 - **Offline mode** (`runtime=local` without `fallback`) also gets a
   Content-Security-Policy from the server that allows only this origin plus
   `blob:` and `data:`, so the browser blocks any request leaving the
@@ -275,7 +279,7 @@ or reports that it is unavailable, instead of breaking.
 |---|---|---|
 | `state` | `gameManager.getState()`, `loadState(bytes)` | SAVE & EXIT, autosave, CONTINUE, the LOAD STATE overlay |
 | `screenshot` | `takeScreenshot(source, format, upscale)` | pictures in the save lists (4.2.3 gives `EJS_onSaveState` no screenshot) |
-| `pause` | `pause()`, `play()` | the game stands still under the dialog and overlay |
+| `pause` | `pause()`, `play()`, `started` | the game stands still under the dialog and overlay; nothing is called before the game has started (4.2.3's `play()` fails while it downloads) |
 | `frames` | `gameManager.getFrameNum()` | CONTINUE waits for 30 running frames |
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
 | `core` | `getCore()` | the core that runs, recorded with each save state |

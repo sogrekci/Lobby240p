@@ -43,6 +43,10 @@ function fakeClassList() {
   return { values, add: (name) => values.add(name), remove: (name) => values.delete(name), contains: (name) => values.has(name) };
 }
 
+async function settle5() {
+  for (let index = 0; index < 5; index++) await new Promise((resolve) => setImmediate(resolve));
+}
+
 // files: { url: body } served by fetch (anything else is a 404).
 function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null, files = null, popupMenu = null } = {}) {
   const classes = new Set();
@@ -69,6 +73,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
   const intervals = [];
   const clock = { now: 0 };
   const networkFetches = [];
+  const loaders = []; // loader.js downloads, answered by the test
 
   const document = {
     title: '',
@@ -92,7 +97,19 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
   const window = {
     location: { search: search ?? DEFAULT_SEARCH + extraQuery },
     LobbyEmulatorJsRuntime: RuntimeApi,
-    fetch: async (url) => {
+    LobbyPlaylistReferences: require('../system/js/playlistReferences'),
+    fetch: async (url, init = {}) => {
+      if (String(url).endsWith('/loader.js')) {
+        return new Promise((resolve, reject) => {
+          const settle = (action) => async () => { action(); await settle5(); };
+          loaders.push({
+            url, signal: init.signal,
+            answer: settle(() => resolve(new Response('/* loader */', { status: 200 }))),
+            refuse: settle(() => resolve(new Response('', { status: 404 }))),
+            fail: settle(() => reject(new TypeError('network'))),
+          });
+        });
+      }
       networkFetches.push(url);
       if (files) return url in files ? new Response(files[url], { status: 200 }) : new Response(null, { status: 404 });
       return new Response('{}', { status: 200 });
@@ -128,7 +145,7 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     window.LobbyPopupMenu = {
       install: (options) => {
         popupMenu.push({ install: options });
-        return { gameStarted: () => popupMenu.push('started') };
+        return { gameStarted: () => popupMenu.push('started'), isOpen: () => popupMenu.menuOpen === true };
       },
     };
   }
@@ -143,6 +160,8 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     Number,
     Promise,
     Response,
+    Blob,
+    AbortController,
     encodeURIComponent,
     setTimeout(callback) {
       const timer = { callback, cleared: false };
@@ -157,94 +176,96 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
 
   vm.runInContext(`${PLAYER_SOURCE}\n;globalThis.__phase1bPlayer = { loader, loadEmulatorJS };`, context);
   return {
-    loader: context.__phase1bPlayer.loader, elements, scripts, timers, intervals, clock, window, networkFetches, document,
+    loader: context.__phase1bPlayer.loader, elements, scripts, loaders, timers, intervals, clock, window, networkFetches, document,
     pressStartVisible: () => classes.has('visible'), windowListeners, audio,
   };
 }
 
-test('EmulatorJS loader accepts a successful CDN attempt as authoritative', () => {
+test('EmulatorJS loader accepts a successful CDN attempt as authoritative', async () => {
   const harness = createPlayerHarness();
   assert.equal(harness.loader.state, 'loading-cdn');
-  assert.equal(harness.scripts.length, 1);
-  assert.equal(harness.scripts[0].src, `${CDN_423}loader.js`);
+  assert.deepEqual(harness.loaders.map((request) => request.url), [`${CDN_423}loader.js`]);
   assert.equal(harness.window.EJS_pathtodata, CDN_423);
+  assert.equal(harness.scripts.length, 0, 'nothing runs before it has arrived');
 
-  harness.scripts[0].onload();
+  await harness.loaders[0].answer();
 
   assert.equal(harness.loader.state, 'loaded');
-  assert.equal(harness.loader.activeScript, null);
   assert.equal(harness.scripts.length, 1);
+  assert.match(harness.scripts[0].src, /^blob:/);
+  assert.equal(harness.timers[0].cleared, true);
+  assert.equal(harness.loaders.length, 1);
   assert.equal(harness.elements.get('load-error').style.display, 'none');
 });
 
-test('EmulatorJS loader falls back from CDN failure to one local attempt', () => {
-  const harness = createPlayerHarness();
-  harness.scripts[0].onerror();
-  assert.equal(harness.loader.state, 'loading-local');
-  assert.equal(harness.scripts.length, 2);
-  assert.equal(harness.window.EJS_pathtodata, LOCAL_423);
-  assert.equal(harness.scripts[1].src, `${LOCAL_423}loader.js`);
+test('EmulatorJS loader falls back from CDN failure to one local attempt', async () => {
+  for (const failure of ['fail', 'refuse']) {
+    const harness = createPlayerHarness();
+    await harness.loaders[0][failure]();
+    assert.equal(harness.loader.state, 'loading-local');
+    assert.deepEqual(harness.loaders.map((request) => request.url), [`${CDN_423}loader.js`, `${LOCAL_423}loader.js`]);
+    assert.equal(harness.window.EJS_pathtodata, LOCAL_423);
 
-  harness.scripts[1].onload();
-  assert.equal(harness.loader.state, 'loaded');
-  assert.equal(harness.scripts.length, 2);
+    await harness.loaders[1].answer();
+    assert.equal(harness.loader.state, 'loaded');
+    assert.equal(harness.scripts.length, 1);
+  }
 });
 
-test('both EmulatorJS loader failures produce a visible diagnostic', () => {
+test('both EmulatorJS loader failures produce a visible diagnostic', async () => {
   const harness = createPlayerHarness();
-  harness.scripts[0].onerror();
-  harness.scripts[1].onerror();
+  await harness.loaders[0].fail();
+  await harness.loaders[1].fail();
 
   assert.equal(harness.loader.state, 'failed');
+  assert.equal(harness.scripts.length, 0);
   assert.equal(harness.elements.get('load-error').style.display, 'flex');
   assert.match(harness.elements.get('load-error-title').textContent, /COULD NOT LOAD/);
   assert.match(harness.elements.get('load-error-detail').textContent, /CDN 4\.2\.3: request failed/);
   assert.match(harness.elements.get('load-error-detail').textContent, /LOCAL RUNTIME 4\.2\.3: request failed/);
 });
 
-test('late CDN completion after timeout cannot supersede the local loader', () => {
+test('a loader that timed out is cancelled and never runs, however late it arrives (code review part 3)', async () => {
   const harness = createPlayerHarness();
-  const lateCdnOnload = harness.scripts[0].onload;
-
   harness.timers[0].callback();
   assert.equal(harness.loader.state, 'loading-local');
-  assert.equal(harness.scripts.length, 2);
+  assert.equal(harness.loaders[0].signal.aborted, true);
+  assert.equal(harness.loaders.length, 2);
 
-  lateCdnOnload();
+  await harness.loaders[0].answer();
   assert.equal(harness.loader.state, 'loading-local');
-  assert.equal(harness.scripts.length, 2);
+  assert.equal(harness.scripts.length, 0, 'EmulatorJS would start twice');
 
-  harness.scripts[1].onload();
+  await harness.loaders[1].answer();
   assert.equal(harness.loader.state, 'loaded');
-  lateCdnOnload();
-  assert.equal(harness.loader.state, 'loaded');
-  assert.equal(harness.scripts.length, 2);
+  assert.equal(harness.scripts.length, 1);
+  assert.equal(harness.window.EJS_pathtodata, LOCAL_423);
 });
 
-test('offline mode loads only the local runtime of the chosen version and never falls back', () => {
+test('offline mode loads only the local runtime of the chosen version and never falls back', async () => {
   const harness = createPlayerHarness('&runtime=local&ejs=4.2.1');
-  assert.equal(harness.scripts[0].src, '/runtime/emulatorjs/4.2.1/loader.js');
-  harness.scripts[0].onerror();
+  assert.equal(harness.loaders[0].url, '/runtime/emulatorjs/4.2.1/loader.js');
+  await harness.loaders[0].refuse();
 
   assert.equal(harness.loader.state, 'failed');
-  assert.equal(harness.scripts.length, 1);
+  assert.equal(harness.loaders.length, 1);
   assert.match(harness.elements.get('load-error-detail').textContent, /LOCAL RUNTIME 4\.2\.1: request failed/);
   assert.match(harness.elements.get('load-error-detail').textContent, /INSTALL THIS EMULATORJS VERSION/);
   assert.doesNotMatch(harness.elements.get('load-error-detail').textContent, /CDN/);
 });
 
-test('without runtime parameters the player uses the reference version from the CDN only', () => {
+test('without runtime parameters the player uses the reference version from the CDN only', async () => {
   const harness = createPlayerHarness('');
-  assert.equal(harness.scripts[0].src, `${CDN_423}loader.js`);
-  harness.scripts[0].onerror();
+  assert.equal(harness.loaders[0].url, `${CDN_423}loader.js`);
+  await harness.loaders[0].fail();
   assert.equal(harness.loader.state, 'failed');
-  assert.equal(harness.scripts.length, 1);
+  assert.equal(harness.loaders.length, 1);
 });
 
 test('an unsupported EmulatorJS version is refused before any script loads', () => {
   for (const version of ['3.1.5', 'stable', '../../evil', '4.2']) {
     const harness = createPlayerHarness(`&ejs=${encodeURIComponent(version)}`);
-    assert.equal(harness.scripts.length, 0, version);
+    assert.equal(harness.loaders.length, 0, version);
     assert.match(harness.elements.get('load-error-title').textContent, /UNSUPPORTED EMULATORJS VERSION/, version);
   }
 });
@@ -363,14 +384,14 @@ test('a playlist hands EmulatorJS its discs from its own folder, read before Emu
     search: '?rom=%2Fgames%2Froms%2Fpsx%2FMGS%20(USA).m3u&core=psx&name=MGS&gameId=7&runtime=local',
     emulator,
     files: {
-      '/games/roms/psx/MGS%20(USA).m3u': '\uFEFF#EXTM3U\nMGS (Disc 1).chd\r\nCD/MGS (Disc 2).chd|Disc 2\n../Outside.chd\n/Absolute.chd\nhttp://example.com/Remote.chd\n\nMissing.chd\n',
+      '/games/roms/psx/MGS%20(USA).m3u': '\uFEFF#EXTM3U\n./MGS (Disc 1).chd\r\nCD/MGS (Disc 2).chd|Disc 2\n../Outside.chd\n/Absolute.chd\nhttp://example.com/Remote.chd\n\nMissing.chd\n',
       '/games/roms/psx/MGS%20(Disc%201).chd': 'disc one',
       '/games/roms/psx/CD/MGS%20(Disc%202).chd': 'disc two',
     },
   });
-  assert.equal(harness.scripts.length, 0, 'EmulatorJS waits for the discs');
-  for (let tick = 0; tick < 50 && !harness.scripts.length; tick++) await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(harness.scripts.length, 1);
+  assert.equal(harness.loaders.length, 0, 'EmulatorJS waits for the discs');
+  for (let tick = 0; tick < 50 && !harness.loaders.length; tick++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.loaders.length, 1);
   const discs = harness.window.EJS_externalFiles;
   assert.deepEqual(Object.keys(discs), ['/MGS (Disc 1).chd', '/CD/MGS (Disc 2).chd']);
   assert.equal(await discs['/MGS (Disc 1).chd'].text(), 'disc one');
@@ -396,11 +417,11 @@ test('a playlist that cannot be read still starts EmulatorJS; other games load a
     search: '?rom=%2Fgames%2Froms%2Fpsx%2FGone.m3u&core=psx&name=Gone&gameId=7&runtime=local',
     files: {},
   });
-  for (let tick = 0; tick < 50 && !harness.scripts.length; tick++) await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(harness.scripts.length, 1);
+  for (let tick = 0; tick < 50 && !harness.loaders.length; tick++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(harness.loaders.length, 1);
   assert.equal(harness.window.EJS_externalFiles, undefined);
   const plain = createPlayerHarness('&runtime=local');
-  assert.equal(plain.scripts.length, 1);
+  assert.equal(plain.loaders.length, 1);
   assert.equal(plain.window.EJS_externalFiles, undefined);
 });
 

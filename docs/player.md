@@ -127,7 +127,8 @@ Other things `player.js` sets up:
   file, so an `.m3u` reached the core without its discs and no PSX game
   of the maintainer's started. For an `.m3u` the player first reads the
   playlist and downloads each disc it lists (one per line, `file|label`
-  allowed; only files in the playlist's folder or below it), then hands
+  and `./file` allowed; only files in the playlist's folder or below it;
+  `playlistReferences.js`, the same reading as the scan's), then hands
   them to EmulatorJS as `EJS_externalFiles`, which writes them beside the
   playlist in the emulator's file system. This also covers a playlist a
   gamelist names. The discs live in memory while the game runs (Metal Gear
@@ -222,7 +223,10 @@ launcher is hidden and suspended while a game runs.
 
 Holding Esc, pressing Select + Start together, ✕, or leaving fullscreen
 opens the pause menu in the middle of the game. The game is paused beneath
-it when the adapter allows it.
+it when the adapter allows it; opened while the game loads, it pauses the
+game as it starts. Over the LOAD STATE list ([saves.md](saves.md#in-the-game))
+the menu alone gets the keys and the pad, and the list keeps the game paused
+when the menu closes.
 
 - **menu:** PAUSED and the game's name, then RESUME · SAVE & EXIT (only
   when save states work for this core and `player.autosaveOnExit` is off,
@@ -233,7 +237,8 @@ it when the adapter allows it.
   FULLSCREEN closes the menu and switches fullscreen.
 - **saving:** no items; the emulator is resumed first, because some cores
   (PSP) write states only between frames.
-- **failed:** SAVE FAILED, EXIT without saving · RESUME.
+- **failed:** SAVE FAILED, EXIT without saving · RESUME; the game is paused
+  again.
 
 With `player.autosaveOnExit` on, EXIT saves the autosave slot first (its
 explanation says so). The menu is inside the fullscreen player, so pausing
@@ -247,7 +252,9 @@ either stick choose, Enter / A confirm, Esc / B resume. EXIT closes the
 window (saving the autosave slot first with `autosave=1`, sent when
 `player.autosaveOnExit` is on), and the launcher restores itself as when
 the window is closed by hand. Before it a gamepad alone could not leave a
-popup. Since 2026-12-11 the popup also shows the hint when the game starts
+popup. PLAY in the launcher reuses the popup's window, but not while a save
+is on its way to the disk: it says so instead (`isSaving` in
+`playerSaves.js`). Since 2026-12-11 the popup also shows the hint when the game starts
 and when the mouse moves, with a ✕ in the top right corner that opens the
 menu: before, nothing in a popup said how to reach it, and a mouse alone
 could not.

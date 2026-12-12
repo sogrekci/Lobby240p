@@ -44,6 +44,11 @@ test('every EmulatorJS member the adapter uses is in the list, and every listed 
   assert.deepEqual([...listed].filter((name) => !new RegExp(`\\.${name}\\b`).test(code)), [], 'listed but no longer used');
 });
 
+test('the bar buttons the player turns off are the ones in the list', () => {
+  const buttons = /EJS_Buttons = \{([^}]*)\}/.exec(read('system/js/player.js'))[1];
+  assert.deepEqual([...buttons.matchAll(/(\w+):/g)].map((match) => match[1]), group('emulator.min.js', 'name', 'buttons').names);
+});
+
 test('the gamepad labels and the update check URL in the list are the ones the code uses', () => {
   const adapter = read('system/js/emulatorAdapter.js');
   for (const name of group('emulator.min.js', 'text', 'gamepad').names) {

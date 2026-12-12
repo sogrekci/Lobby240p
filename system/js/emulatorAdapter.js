@@ -89,12 +89,16 @@
       }
     }
 
+    // Nothing runs before the game has started: EmulatorJS 4.2.3 counts itself
+    // paused then, and its play() fails while the game still downloads.
+    const canPause = () => capabilities().pause && emulator().started !== false;
+
     function pause() {
-      if (capabilities().pause) emulator().pause();
+      if (canPause()) emulator().pause();
     }
 
     function resume() {
-      if (capabilities().pause) emulator().play();
+      if (canPause()) emulator().play();
     }
 
     // Frames the core has run, or null when unknown.
@@ -145,8 +149,19 @@
           const place = handler.gamepads.findIndex((pad) => pad && pad.index === event?.gamepadIndex);
           const translated = place >= 0 ? { ...event, gamepadIndex: place } : event;
           const result = original(translated);
-          if (name === 'axischanged' && stickAsDpad) stickToDpad(translated, originals);
+          if (name === 'axischanged' && stickAsDpad) stickToDpad(translated, event.gamepadIndex, originals);
           return result;
+        };
+      }
+      // The pad is still in EmulatorJS's list here: what its sticks hold is
+      // let go, or the direction stays pressed in the game.
+      const disconnected = handler.listeners.disconnected;
+      if (stickAsDpad && isFunction(disconnected)) {
+        handler.listeners.disconnected = (event) => {
+          const place = handler.gamepads.findIndex((pad) => pad && pad.index === event?.gamepadIndex);
+          if (place >= 0) holdDirections(place, event.gamepadIndex, {}, originals);
+          sticks.delete(event?.gamepadIndex);
+          return disconnected(event);
         };
       }
       aligned.add(handler);
@@ -161,23 +176,31 @@
       up: [12, 'DPAD_UP'], down: [13, 'DPAD_DOWN'], left: [14, 'DPAD_LEFT'], right: [15, 'DPAD_RIGHT'],
     });
     const STICK_THRESHOLD = 0.5;
-    const stickHeld = new Map(); // "place:axis" -> the D-pad direction it holds, or null
+    // What each pad's stick axes point at, { axis: direction }, by the
+    // browser's index: a pad's place in EmulatorJS's list changes when
+    // another one leaves.
+    const sticks = new Map();
 
-    // Presses or releases the D-pad direction an axis now points at.
-    function stickToDpad(event, originals) {
+    function stickToDpad(event, padIndex, originals) {
       const directions = STICK_AXES[event?.axis];
       if (!directions) return;
       const value = Number(event.value) || 0;
       const next = value <= -STICK_THRESHOLD ? directions[0] : value >= STICK_THRESHOLD ? directions[1] : null;
-      const key = `${event.gamepadIndex}:${event.axis}`;
-      const previous = stickHeld.get(key) || null;
-      if (next === previous) return;
-      stickHeld.set(key, next);
+      holdDirections(event.gamepadIndex, padIndex, { ...sticks.get(padIndex), [event.axis]: next }, originals);
+    }
+
+    // Sends the D-pad presses and releases between what the pad's sticks held
+    // and what they hold now. A direction both sticks hold is pressed once and
+    // let go with the last of them.
+    function holdDirections(place, padIndex, held, originals) {
+      const before = new Set(Object.values(sticks.get(padIndex) || {}).filter(Boolean));
+      const after = new Set(Object.values(held).filter(Boolean));
+      sticks.set(padIndex, held);
       const send = (type, direction) => originals[type]?.({
-        type, index: DPAD[direction][0], label: DPAD[direction][1], gamepadIndex: event.gamepadIndex,
+        type, index: DPAD[direction][0], label: DPAD[direction][1], gamepadIndex: place,
       });
-      if (previous) send('buttonup', previous);
-      if (next) send('buttondown', next);
+      for (const direction of before) if (!after.has(direction)) send('buttonup', direction);
+      for (const direction of after) if (!before.has(direction)) send('buttondown', direction);
     }
 
     // EmulatorJS 4.2.3 registers its "gamepad connected" listener after the

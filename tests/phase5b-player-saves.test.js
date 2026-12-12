@@ -319,6 +319,51 @@ test('on a system without an analog stick the sticks press the D-pad too', () =>
   assert.deepEqual(analog, ['LEFT_STICK_X'], 'without stickAsDpad the stick stays analog');
 });
 
+test('a direction both sticks hold is let go with the last one; a pad that leaves lets go of its own (code review part 3)', () => {
+  const seen = [];
+  const pads = [{ id: 'A', index: 0 }, { id: 'B', index: 1 }];
+  const listeners = {
+    buttondown: (event) => seen.push(`${pads[event.gamepadIndex].id} down ${event.label}`),
+    buttonup: (event) => seen.push(`${pads[event.gamepadIndex].id} up ${event.label}`),
+    axischanged: () => {},
+    disconnected: (event) => seen.push(`${event.gamepadIndex} left`),
+  };
+  const emulator = { gamepad: { gamepads: pads, listeners }, gamepadSelection: ['', '', '', ''] };
+  EmulatorAdapter.create(() => emulator).alignGamepadEvents({ stickAsDpad: true });
+  const axis = (pad, name, value) => listeners.axischanged({ axis: name, value, gamepadIndex: pad });
+  axis(0, 'LEFT_STICK_X', -1);
+  axis(0, 'RIGHT_STICK_X', -1);
+  axis(0, 'LEFT_STICK_X', 0);
+  assert.deepEqual(seen, ['A down DPAD_LEFT'], 'the right stick still holds it');
+  axis(0, 'RIGHT_STICK_X', 0);
+  assert.deepEqual(seen.splice(0), ['A down DPAD_LEFT', 'A up DPAD_LEFT']);
+
+  axis(0, 'LEFT_STICK_X', -1);
+  listeners.disconnected({ gamepadIndex: 0 }); // EmulatorJS takes it off its list afterwards
+  pads.shift();
+  axis(1, 'LEFT_STICK_X', -1); // now first in the list
+  axis(1, 'LEFT_STICK_X', 0);
+  assert.deepEqual(seen, ['A down DPAD_LEFT', 'A up DPAD_LEFT', '0 left', 'B down DPAD_LEFT', 'B up DPAD_LEFT']);
+});
+
+test('pause and resume do nothing while the game still loads (code review part 3)', () => {
+  // As in 4.2.3: paused before the start, and no game manager to resume.
+  const emulator = {
+    started: false, paused: true, gameManager: undefined,
+    toggle() { this.paused = !this.paused; this.gameManager.toggleMainLoop(); },
+    play() { if (this.paused) this.toggle(); },
+    pause() { if (!this.paused) this.toggle(); },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  adapter.pause();
+  assert.doesNotThrow(() => adapter.resume());
+  Object.assign(emulator, { started: true, paused: false, gameManager: { toggleMainLoop() {} } });
+  adapter.pause();
+  assert.equal(emulator.paused, true);
+  adapter.resume();
+  assert.equal(emulator.paused, false);
+});
+
 test('the adapter names the core that runs, or null', () => {
   assert.equal(EmulatorAdapter.create(() => ({ getCore: () => 'snes9x' })).coreName(), 'snes9x');
   assert.equal(EmulatorAdapter.create(() => ({ getCore: () => 'not a core!' })).coreName(), null);
@@ -353,13 +398,14 @@ class FakeNode {
 }
 
 function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states = [], savBytes = null } = {}) {
-  const nodes = new Map(['player-toast', 'states-overlay', 'states-list'].map((id) => [id, new FakeNode('div', id)]));
+  const nodes = new Map(['player-toast', 'states-overlay', 'states-list', 'states-close'].map((id) => [id, new FakeNode('div', id)]));
   const windowListeners = {};
   const requests = [];
   const frames = [];
   const intervals = [];
   let pad = null;
   const serverStates = [...states];
+  const menu = { open: false };
   const fetchImpl = async (url, init = {}) => {
     requests.push({ url, method: init.method || 'GET', init });
     const pathname = url.split('?')[0];
@@ -402,7 +448,7 @@ function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states =
   vm.runInContext(source('savesClient.js'), context);
   vm.runInContext(source('emulatorAdapter.js'), context);
   vm.runInContext(source('playerSaves.js'), context);
-  context.LobbyPlayerSaves.install({ systemId: GAME.systemId, romPath: GAME.romPath, name: 'Game', keep: '10' });
+  context.LobbyPlayerSaves.install({ systemId: GAME.systemId, romPath: GAME.romPath, name: 'Game', keep: '10', isMenuOpen: () => menu.open });
   const key = (name, extra = {}) => {
     const event = {
       type: 'keydown', key: name, repeat: false, stopped: false, prevented: false,
@@ -416,7 +462,7 @@ function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states =
     pending.forEach((callback) => callback());
   };
   return {
-    context, nodes, requests, key, runFrames,
+    context, nodes, requests, key, runFrames, menu,
     async tick() {
       for (const handle of intervals.filter((entry) => !entry.cleared)) await handle.callback();
     },
@@ -496,6 +542,62 @@ test('deleting from the overlay needs a second press and the gamepad drives the 
   harness.setPad([1]);
   harness.runFrames();
   assert.equal(harness.overlayOpen(), false, 'B closes the overlay');
+});
+
+test('CLOSE closes the LOAD STATE list with the mouse, an empty one too (code review part 3)', async () => {
+  const fake = fakeEmulator();
+  const harness = createPlayerSavesHarness({ emulator: fake.emulator });
+  harness.context.EJS_onLoadState();
+  await flush();
+  for (const listener of harness.nodes.get('states-close').listeners.click) listener({});
+  assert.equal(harness.overlayOpen(), false);
+  assert.equal(fake.calls.at(-1), 'play');
+});
+
+test('the pause menu over the LOAD STATE list has the pad; the press that closes it loads nothing (code review part 3)', async () => {
+  const fake = fakeEmulator();
+  const harness = createPlayerSavesHarness({
+    emulator: fake.emulator,
+    states: [{ id: '0000000000001-aaaa', kind: 'manual', savedAt: 1, screenshot: null }],
+  });
+  const loads = () => harness.requests.filter((request) => request.url.startsWith('/api/saves/state')).length;
+  harness.context.EJS_onLoadState();
+  await flush();
+  harness.setPad([]);
+  harness.runFrames();
+  harness.menu.open = true;
+  harness.runFrames();
+  harness.setPad([0]); // RESUME
+  harness.runFrames();
+  harness.menu.open = false;
+  harness.runFrames();
+  await flush();
+  assert.equal(loads(), 0);
+  assert.ok(harness.overlayOpen());
+  harness.setPad([]);
+  harness.runFrames();
+  harness.setPad([0]);
+  harness.runFrames();
+  assert.equal(loads(), 1, 'the next press is the list\'s');
+
+  harness.menu.open = true;
+  const plays = fake.calls.filter((call) => call === 'play').length;
+  harness.context.LobbyPlayerSaves.closeStates();
+  assert.equal(fake.calls.filter((call) => call === 'play').length, plays, 'the menu keeps the game paused');
+});
+
+test('a save is reported until it is on disk or has failed (code review part 3)', async () => {
+  const harness = createPlayerSavesHarness();
+  const saves = harness.context.LobbyPlayerSaves;
+  const save = saves.saveState('manual');
+  assert.equal(saves.isSaving(), true);
+  await save;
+  assert.equal(saves.isSaving(), false);
+  const broken = fakeEmulator().emulator;
+  broken.gameManager.getState = () => { throw new Error('no'); };
+  const failing = createPlayerSavesHarness({ emulator: broken }).context.LobbyPlayerSaves;
+  await assert.rejects(failing.saveState('manual'));
+  assert.equal(failing.isSaving(), false);
 });
 
 test('without the adapter Load State explains itself instead of opening', () => {

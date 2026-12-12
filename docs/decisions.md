@@ -2116,4 +2116,30 @@ question after a game from the CDN.
   higher). Its one low finding was left: the demo removal's RESET MY
   SETTINGS names a `.bak` file even if `lobby240p.conf` was deleted by
   hand while the question was open.
+- **Code review part 3, the EmulatorJS adapter** (2026-12-12, first round;
+  Codex on 944aa46). Fixed on branch `review-3-player`:
+  - The pause menu over the LOAD STATE list shared its keys and pad with the
+    list (both listen on the same window): RESUME also loaded a state, and
+    the game ran under the list. The menu alone acts now.
+  - PLAY in the launcher could replace the popup's window during SAVE &
+    EXIT. It waits, with a message.
+  - LOAD STATE had no way out for the mouse alone: a CLOSE button.
+  - A menu opened while the game loads did not pause it when it started, nor
+    did SAVE FAILED in the in-page player. Found while checking: closing the
+    popup's menu during the download failed inside EmulatorJS's `play()` and
+    ended the menu's gamepad loop.
+  - Sticks as D-pad: a pad that left kept its direction pressed, and one of
+    two sticks holding a direction let go of it for both.
+  - An `.m3u` line `./Disc 1.chd` hid the disc in the scan and was refused by
+    the player, and only the player knew `file|label`. One parser for both.
+    The scan no longer hides discs outside the playlist's folder, which the
+    player never loads.
+  - `loader.js` is downloaded, then run: a timed-out `<script>` still runs
+    when it arrives (seen in Chromium), so a slow CDN could start EmulatorJS
+    twice. Not chosen: reloading the page for the fallback, which loses
+    fullscreen and the click that allows sound.
+  Low, not fixed in code: the order of two saves made at the same moment
+  (saves.md), no time limit on CONTINUE's download (the text corrected).
+  `value2`, `gamepadIndex`, `disconnected` and the `EJS_Buttons` names added
+  to the EmulatorJS contract.
 

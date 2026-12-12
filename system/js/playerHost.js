@@ -47,8 +47,12 @@ window.LobbyPlayerHost = Object.freeze({
   onPlayerEvent(event) {
     if (!playerSession.active) return;
     if (event === 'started' && !playerSession.startedAt) playerSession.startedAt = Date.now();
+    // The menu was opened while the game loaded: it starts paused.
+    if (event === 'started' && playerSession.dialogOpen && playerSession.dialogMode !== 'saving') playerPauseTarget()?.pause();
     if (event === 'started' || event === 'press-start') focusPlayerFrame();
   },
+  // The LOAD STATE list (playerSaves.js) stands still under the menu.
+  isMenuOpen: () => playerSession.active && playerSession.dialogOpen,
 });
 
 function isInlinePlayerActive() {
@@ -357,8 +361,12 @@ async function exitWithSave(kind) {
     console.error('Save on exit failed:', error);
   }
   if (!playerSession.active) return;
-  if (saved) closeInlinePlayer();
-  else showPlayerDialog('failed');
+  if (saved) {
+    closeInlinePlayer();
+    return;
+  }
+  showPlayerDialog('failed');
+  playerPauseTarget()?.pause(); // it ran for the save
 }
 
 function confirmPlayerExit() {
@@ -405,7 +413,8 @@ function closePlayerDialog() {
   playerSession.dialogOpen = false;
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
-  playerPauseTarget()?.resume();
+  // Opened over the LOAD STATE list, which keeps the game paused.
+  if (!playerSaves()?.isOverlayOpen?.()) playerPauseTarget()?.resume();
   focusPlayerFrame();
 }
 
@@ -417,7 +426,7 @@ function handlePlayerDialogKey(event) {
   const leftFullscreen = event.key === 'Escape' && Date.now() < playerSession.escapeGuardUntil;
   if (event.repeat || leftFullscreen || playerSession.dialogMode === 'saving') {
     event.preventDefault?.();
-    event.stopPropagation?.();
+    event.stopImmediatePropagation?.();
     return;
   }
   const moves = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
@@ -425,9 +434,14 @@ function handlePlayerDialogKey(event) {
   else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { /* one column: nothing to the side */ }
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
   else if (event.key === 'Escape') closePlayerDialog();
-  else return;
+  else {
+    // Not the menu's: the browser may have it, the page beneath may not.
+    event.stopImmediatePropagation?.();
+    return;
+  }
+  // "Immediate": the LOAD STATE list listens on the same window.
   event.preventDefault?.();
-  event.stopPropagation?.();
+  event.stopImmediatePropagation?.();
 }
 
 // ---------- fullscreen ----------

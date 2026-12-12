@@ -78,8 +78,8 @@ Invariants:
 
 The **LOAD STATE overlay** lists the game's states newest first with
 screenshot, kind and time. Arrows / D-pad choose, Enter / A loads, Delete /
-Backspace / X twice deletes, Esc / B closes; the game is paused while it is
-open. It works the same in the in-page player and in a popup.
+Backspace / X twice deletes, Esc / B or CLOSE closes; a click on a state
+loads it. The game is paused while it is open. It works the same in the in-page player and in a popup.
 
 Everything that needs EmulatorJS internals goes through
 `emulatorAdapter.js` (reading and loading a state, the screenshot, pause,
@@ -126,8 +126,10 @@ before the first frame, and PSP ignores a state that early (measured
 2026-09-22: a load at frame 12 works). So `continueFrom` downloads the
 state while the game boots and loads it through the adapter once the core
 has run 30 frames (or 1 s after start when there is no frame counter). In
-Safari frames only run after PRESS START. After 2 minutes without success
-the game simply starts from the beginning, with a message. Because the
+Safari frames only run after PRESS START. If the game does not run within
+2 minutes, or the state cannot be read, the game simply starts from the
+beginning, with a message. (The download itself has no time limit: it comes
+from this computer.) Because the
 player does the loading, this works in popup mode too.
 
 ### Known limits of rotation and the autosave
@@ -144,6 +146,9 @@ cases (see [code-review.md](code-review.md)):
 - The same game in two places (two tabs, or a tab and a popup) can show a
   save list that another place has since changed; deleting the autosave
   from an old list deletes the current one.
+- Save State chosen in EmulatorJS's menu right before SAVE & EXIT: both
+  saves are kept, but the older one may reach the disk last and be listed
+  as the newer.
 - A game's save folder name ends in 8 hex digits of a hash of its path;
   two games of one system with the same file name whose hashes share them
   would share a folder.

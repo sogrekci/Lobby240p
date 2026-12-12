@@ -138,7 +138,9 @@
     function gameStarted() {
       if (state.started) return;
       state.started = true;
-      showHint();
+      // The menu was opened while the game loaded: it starts paused.
+      if (state.open) pauseTarget()?.pause();
+      else showHint();
       if (fullscreen) enterFullscreen();
     }
 
@@ -165,7 +167,8 @@
       if (!state.open || state.busy) return;
       state.open = false;
       menu.classList.remove('open');
-      pauseTarget()?.resume();
+      // Opened over the LOAD STATE list, which keeps the game paused.
+      if (!saves()?.isOverlayOpen?.()) pauseTarget()?.resume();
     }
 
     function move(delta) {
@@ -227,16 +230,17 @@
         const leftFullscreen = event.key === 'Escape' && now() < state.escapeGuardUntil;
         if (event.repeat || state.busy || leftFullscreen) {
           event.preventDefault?.();
-          event.stopPropagation?.();
+          event.stopImmediatePropagation?.();
           return;
         }
         if (event.key === 'ArrowUp') move(-1);
         else if (event.key === 'ArrowDown' || event.key === 'Tab') move(event.key === 'Tab' && event.shiftKey ? -1 : 1);
         else if (event.key === 'Enter' || event.key === ' ') activate();
         else if (event.key === 'Escape') close();
-        // Every key stays in the menu while it is open.
+        // Every key stays in the menu while it is open: the LOAD STATE list
+        // (playerSaves.js) listens on this window too.
         event.preventDefault?.();
-        event.stopPropagation?.();
+        event.stopImmediatePropagation?.();
         return;
       }
       if (event.key === 'Escape' && !event.repeat && state.escapeTimer === null) {

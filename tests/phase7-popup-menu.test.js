@@ -49,6 +49,7 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
       calls.push(`save:${kind}`);
       if (saves.fail) throw new Error('disk full');
     },
+    isOverlayOpen: () => saves.listOpen === true,
   } : null;
   const docListeners = {};
   const clock = { now: 1000 };
@@ -90,8 +91,11 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
     poll: false,
   });
   const key = (type, keyName, extra = {}) => {
-    const event = { key: keyName, repeat: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra };
-    for (const listener of listeners[type] || []) listener(event);
+    const event = { key: keyName, repeat: false, prevented: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; }, ...extra };
+    for (const listener of listeners[type] || []) {
+      listener(event);
+      if (event.stopped) break;
+    }
     return event;
   };
   const selected = () => ['resume', 'save', 'exit', 'fullscreen'].find((name) => elements.get(`popup-menu-${name}`).classList.contains('selected'));
@@ -284,4 +288,31 @@ test('the popup menu\'s FULLSCREEN switches fullscreen; leaving it from the menu
   const none = harness();
   none.menu.open();
   assert.equal(none.elements.get('popup-menu-fullscreen').hidden, true, 'no fullscreen in this browser: no item');
+});
+
+// ---------- code review part 3 ----------
+
+test('the popup menu opened while the game loads pauses it as it starts', () => {
+  const h = harness();
+  h.menu.open();
+  h.calls.length = 0;
+  h.menu.gameStarted();
+  assert.deepEqual(h.calls, ['pause']);
+  assert.equal(h.elements.get('popup-hint').classList.contains('visible'), false, 'the menu says its own keys');
+  h.menu.close();
+  assert.deepEqual(h.calls, ['pause', 'resume']);
+});
+
+test('the popup menu over the LOAD STATE list keeps its keys and leaves the game paused', () => {
+  const saves = { state: true, listOpen: true };
+  const h = harness({ saves });
+  h.menu.open();
+  assert.equal(h.key('keydown', 'Enter').stopped, true, 'RESUME: the list on the same window does not see the key');
+  assert.equal(h.menu.isOpen(), false);
+  assert.deepEqual(h.calls, ['pause'], 'the list is still open');
+  saves.listOpen = false;
+  h.menu.open();
+  assert.equal(h.key('keydown', 'q').stopped, true);
+  h.menu.close();
+  assert.equal(h.calls.at(-1), 'resume');
 });

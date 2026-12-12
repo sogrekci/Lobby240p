@@ -472,7 +472,8 @@ Forgotten. Details:
      integrity): closed 2026-12-11 after three rounds of fixes on branch
      `review-2-data` (one active launcher tab and server revisions, `=` in
      game paths, truthful import and reset messages; the rest known
-     limits, see decisions.md). Part 3 (the EmulatorJS adapter) next.
+     limits, see decisions.md). Part 3 (the EmulatorJS adapter): first
+     round fixed 2026-12-12 on branch `review-3-player`, re-review next.
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag:
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub

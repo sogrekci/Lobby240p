@@ -3126,12 +3126,12 @@ test('pause menu keys navigate and confirm while the game keeps every other key'
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
   const keydown = (key) => {
-    // The host listens in the capture phase, so stopPropagation keeps a
+    // The host listens in the capture phase, so stopping the event keeps a
     // dialog key away from the launcher's own (bubble) handler.
     const event = {
       key, repeat: false, prevented: false, stopped: false,
       preventDefault() { this.prevented = true; },
-      stopPropagation() { this.stopped = true; },
+      stopImmediatePropagation() { this.stopped = true; },
     };
     for (const listener of harness.documentListeners.keydown) {
       listener(event);
@@ -3776,6 +3776,66 @@ test('a failed save keeps the game and offers EXIT without saving', async () => 
   harness.elements.get('es-player-dialog-exit').click();
   assert.equal(harness.api.isInlinePlayerActive(), false, 'EXIT now leaves without another save');
   assert.equal(saves.calls.filter((call) => call.startsWith('save:')).length, 1);
+});
+
+// ---------- code review part 3: the player ----------
+
+test('a failed save leaves the game paused under SAVE FAILED (code review part 3)', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const saves = attachFakeSaves(harness, { fail: true });
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-save').click();
+  saves.release();
+  await flushAsync();
+  assert.deepEqual(saves.calls, ['pause', 'play', 'save:manual', 'pause']);
+  harness.elements.get('es-player-dialog-resume').click();
+  assert.equal(saves.calls.at(-1), 'play');
+});
+
+test('a pause menu opened while the game loads pauses it as it starts (code review part 3)', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  harness.api.requestPlayerExit(); // nothing to pause yet
+  const saves = attachFakeSaves(harness);
+  const host = harness.window.LobbyPlayerHost;
+  assert.equal(host.isMenuOpen(), true);
+  host.onPlayerEvent('started');
+  assert.deepEqual(saves.calls, ['pause']);
+  harness.elements.get('es-player-dialog-resume').click();
+  assert.deepEqual(saves.calls, ['pause', 'play']);
+  assert.equal(host.isMenuOpen(), false);
+});
+
+test('the pause menu over the LOAD STATE list leaves the game paused when it closes (code review part 3)', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const saves = attachFakeSaves(harness);
+  let listOpen = true;
+  playerIframe(harness).contentWindow.LobbyPlayerSaves.isOverlayOpen = () => listOpen;
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-resume').click();
+  assert.deepEqual(saves.calls, ['pause'], 'the list is still open');
+  listOpen = false;
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-resume').click();
+  assert.equal(saves.calls.at(-1), 'play');
+});
+
+test('PLAY does not take the popup\'s window while it saves (code review part 3)', async () => {
+  let saving = false;
+  const popup = { closed: false, LobbyPlayerSaves: { isSaving: () => saving } };
+  const harness = await inlinePlayerHarness({ popup, settingsText: 'global.player.mode=popup\n' });
+  const play = harness.elements.get('es-play-btn');
+  play.click();
+  assert.equal(harness.openCalls.length, 1);
+  saving = true;
+  play.click();
+  assert.equal(harness.openCalls.length, 1, 'the save goes on');
+  assert.match(harness.elements.get('es-status-text').textContent, /IS BEING SAVED/);
+  saving = false;
+  play.click();
+  assert.equal(harness.openCalls.length, 2);
 });
 
 // ---------- Phase 5b: CONTINUE and the SAVES list ----------

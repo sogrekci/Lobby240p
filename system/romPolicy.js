@@ -1,6 +1,7 @@
 'use strict';
 
 const { SYSTEM_DEFINITIONS, getSystemDefinition } = require('./js/systemDefinitions');
+const playlistReferences = require('./js/playlistReferences');
 
 // Filesystem scanning is deliberately conservative. A gamelist.xml remains
 // authoritative; these rules apply only when Lobby240p has to infer games from
@@ -77,21 +78,14 @@ function getExtension(filePath) {
   return dot > slash ? normalized.slice(dot).toLowerCase() : '';
 }
 
+// The discs a playlist names, relative to the system's folder (the player
+// reads the same lines: js/playlistReferences.js).
 function parsePlaylistReferences(playlistPath, source) {
   const normalizedPlaylist = normalizeRelativePath(playlistPath);
   if (!normalizedPlaylist || typeof source !== 'string') return [];
   const playlistDir = require('path').posix.dirname(normalizedPlaylist);
-  const references = [];
-
-  for (const rawLine of source.replace(/^\uFEFF/, '').split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(line)) continue;
-    const reference = normalizeRelativePath(
-      require('path').posix.join(playlistDir === '.' ? '' : playlistDir, line),
-    );
-    if (reference) references.push(reference);
-  }
-  return references;
+  return playlistReferences.parse(source)
+    .map((reference) => (playlistDir === '.' ? reference : `${playlistDir}/${reference}`));
 }
 
 /**

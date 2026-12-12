@@ -97,6 +97,11 @@
   .state-shot { width: 96px; height: 72px; flex: none; object-fit: contain; background: #000; border-radius: 3px; }
   .states-empty { margin: 18px 0; font-size: 9px; text-align: center; }
   .states-help { margin: 12px 0 0; font-size: 7px; line-height: 1.8; text-align: center; color: #cdb8e0; }
+  #states-close {
+    align-self: center; margin-top: 12px; padding: 10px 18px; border-radius: 6px; cursor: pointer; color: #fff;
+    border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.85); font: 9px 'Press Start 2P', monospace;
+  }
+  #states-close:hover, #states-close:focus-visible { border-color: #fff; outline: none; }
   /* The demo library's games (Phase 7.4c): the preview video with the CRT
      effect, or a test screen, instead of EmulatorJS (see player.js). */
   #demo-screen { position: fixed; inset: 0; display: none; background: #000; overflow: hidden; }
@@ -158,6 +163,7 @@
       <h2 id="states-title">LOAD STATE</h2>
       <div id="states-list" role="listbox" aria-label="Saved states"></div>
       <p class="states-help">↑↓ CHOOSE · ENTER / A LOAD · DEL / X TWICE DELETE · ESC / B CLOSE</p>
+      <button id="states-close" type="button" tabindex="-1">CLOSE</button>
     </div>
   </div>
   <div id="load-error" role="alert">
@@ -171,6 +177,7 @@
   <script src="js/emulatorAdapter.js"></script>
   <script src="js/playerSaves.js"></script>
   <script src="js/popupMenu.js"></script>
+  <script src="js/playlistReferences.js"></script>
   <script src="js/player.js"></script>
 </body>
 </html>

@@ -56,8 +56,7 @@ const LOAD_TIMEOUT_MS = 4000;
 const SOURCE_LABELS = { local: 'LOCAL RUNTIME', cdn: 'CDN' };
 const loader = {
   state: 'idle', // idle/loading-cdn/loading-local/loaded/failed
-  attempt: 0,
-  activeScript: null,
+  request: null, // the AbortController of the attempt under way
   plan: [],
   failures: {},
 };
@@ -147,7 +146,7 @@ if (demo) {
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);
   if (systemId && window.LobbyPlayerSaves) {
-    window.LobbyPlayerSaves.install({ systemId, romPath: rom, name, keep: keepStates, ejsVersion });
+    window.LobbyPlayerSaves.install({ systemId, romPath: rom, name, keep: keepStates, ejsVersion, isMenuOpen: pauseMenuOpen });
   }
   // CONTINUE / the SAVES list: playerSaves.js loads the state once the game
   // runs (EJS_loadStateURL loads too early for some cores, e.g. PSP).
@@ -172,18 +171,15 @@ if (demo) {
 // file per line, "file|label" allowed) reached the core without its discs.
 // They go to EJS_externalFiles, which writes each one beside the playlist in
 // the emulator's file system before the game starts. Only files in the
-// playlist's folder or below it are taken. The player downloads them itself:
+// playlist's folder or below it are taken (playlistReferences.js, shared
+// with the scan that hides them). The player downloads them itself:
 // 4.2.3 writes a file it downloads from a URL there as 0 bytes (an
 // ArrayBuffer handed to FS.writeFile), but data it is given arrives whole.
 function playlistDiscFiles(playlistPath, source) {
   const folder = playlistPath.slice(0, playlistPath.lastIndexOf('/') + 1);
   const files = {};
-  for (const rawLine of String(source).replace(/^﻿/, '').split(/\r?\n/)) {
-    const line = rawLine.split('|')[0].trim();
-    if (!line || line.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(line)) continue;
-    const parts = line.split('/');
-    if (parts.some((part) => part === '' || part === '.' || part === '..')) continue;
-    files[`/${line}`] = encodeUrlPath(folder + line);
+  for (const reference of window.LobbyPlaylistReferences.parse(source)) {
+    files[`/${reference}`] = encodeUrlPath(folder + reference);
   }
   return files;
 }
@@ -279,6 +275,16 @@ function notifyHost(event, detail = null) {
     window.parent?.LobbyPlayerHost?.onPlayerEvent?.(event, detail);
   } catch (error) {
     // The launcher may already have removed this player.
+  }
+}
+
+// The pause menu: the popup's own, or the launcher's around this page.
+function pauseMenuOpen() {
+  if (popupMenu) return popupMenu.isOpen();
+  try {
+    return host === 'inline' && !!window.parent?.LobbyPlayerHost?.isMenuOpen?.();
+  } catch (error) {
+    return false;
   }
 }
 
@@ -416,7 +422,11 @@ function sourceBase(source) {
 }
 
 // Loads the chosen source; with fallback allowed, a failure or timeout moves
-// on to the other source exactly once.
+// on to the other source exactly once. loader.js is downloaded first and run
+// when it is here: the browser runs a <script> that arrives late even after it
+// was removed from the page, which would start EmulatorJS a second time, but a
+// download can be cancelled. (It finds its files through EJS_pathtodata, not
+// through its own address.)
 function loadEmulatorJS() {
   if (loader.state !== 'idle') return;
   const other = firstSource === 'local' ? 'cdn' : 'local';
@@ -424,37 +434,19 @@ function loadEmulatorJS() {
   startLoaderAttempt(0);
 }
 
-
 function startLoaderAttempt(planIndex) {
-  if (loader.state === 'loaded' || loader.state === 'failed') return;
-
   const source = loader.plan[planIndex];
   const base = sourceBase(source);
-  const expectedState = `loading-${source}`;
-  const attempt = ++loader.attempt;
-  loader.state = expectedState;
+  const request = new AbortController();
+  loader.state = `loading-${source}`;
+  loader.request = request;
   window.EJS_pathtodata = base;
 
-  const script = document.createElement('script');
-  script.src = base + 'loader.js';
-  script.dataset.lobbyLoaderSource = source;
-  loader.activeScript = script;
-  let settled = false;
-
-  const ownsAttempt = () => (
-    attempt === loader.attempt &&
-    loader.state === expectedState &&
-    loader.activeScript === script
-  );
-
   const fail = (reason) => {
-    if (settled) return;
-    settled = true;
+    if (loader.request !== request) return;
     clearTimeout(timer);
-    script.remove();
-    if (!ownsAttempt()) return;
-
-    loader.activeScript = null;
+    request.abort();
+    loader.request = null;
     loader.failures[source] = reason;
     if (planIndex + 1 < loader.plan.length) {
       console.warn(`EmulatorJS ${SOURCE_LABELS[source]} failed; trying ${SOURCE_LABELS[loader.plan[planIndex + 1]]}.`);
@@ -475,20 +467,22 @@ function startLoaderAttempt(planIndex) {
 
   const timer = setTimeout(() => fail('timed out'), LOAD_TIMEOUT_MS);
 
-  script.onerror = () => fail('request failed');
-
-  script.onload = () => {
-    if (settled || !ownsAttempt()) {
-      script.remove();
-      return;
-    }
-    settled = true;
-    clearTimeout(timer);
-    loader.state = 'loaded';
-    loader.activeScript = null;
-    // loader.js continues asynchronously on its own (it fetches the core/wasm
-    // files itself); here we only confirm that the entry file loaded.
-  };
-
-  document.body.appendChild(script);
+  window.fetch(`${base}loader.js`, { signal: request.signal })
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.text();
+    })
+    .then((code) => {
+      if (loader.request !== request) return;
+      clearTimeout(timer);
+      loader.request = null;
+      loader.state = 'loaded';
+      // loader.js continues on its own (it fetches the core/wasm files
+      // itself); only its own arrival is timed.
+      const script = document.createElement('script');
+      script.src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      script.onload = () => URL.revokeObjectURL(script.src);
+      document.body.appendChild(script);
+    })
+    .catch(() => fail('request failed'));
 }

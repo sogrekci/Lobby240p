@@ -21,6 +21,7 @@ const {
   getRomCandidatePolicy,
   classifyRomFiles,
 } = require('../system/romPolicy');
+const playlistReferences = require('../system/js/playlistReferences');
 
 let baseUrl;
 const mediaRelativePath = path.join(
@@ -106,6 +107,20 @@ test('M3U policy prefers a playlist without duplicating its referenced discs', (
   assert.deepEqual(
     sorted(result.ignored.filter((entry) => entry.reason === 'playlist-member').map((entry) => entry.path)),
     sorted(['Disc 1.cue', 'Disc 2.chd']),
+  );
+});
+
+test('the scan and the player read a playlist the same way (code review part 3)', () => {
+  const text = '\uFEFF#EXTM3U\n./Disc 1.chd\r\nDisc 2.chd|Second disc\nCD/../CD/Disc 3.chd\nCD\\Disc 4.chd\n../Outside.chd\nCD/../../Outside.chd\n/Absolute.chd\nhttp://example.com/Remote.chd\n./\n\nDisc 2.chd\n';
+  const named = ['Disc 1.chd', 'Disc 2.chd', 'CD/Disc 3.chd', 'CD/Disc 4.chd'];
+  assert.deepEqual(playlistReferences.parse(text), named);
+  assert.deepEqual(playlistReferences.parse(null), []);
+
+  const files = ['Game/Game.m3u', ...named.map((name) => `Game/${name}`), 'Outside.chd', 'Game/Absolute.chd'];
+  assert.deepEqual(
+    sorted(classifyRomFiles('psx', files, () => text).romFiles),
+    sorted(['Game/Game.m3u', 'Outside.chd', 'Game/Absolute.chd']),
+    'only discs the player would hand to the game are hidden',
   );
 });
 

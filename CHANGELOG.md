@@ -171,6 +171,17 @@ lists what changed since then. What Lobby240p is and how to use it: the
   written but not read back).
 - IMPORT LIBRARY DATA says IMPORTED only when the data reached
   `settings/`.
+- The LOAD STATE list in a game has a CLOSE button for the mouse, and the
+  pause menu opened over it no longer loads a state with RESUME.
+- The pause menu opened while a game loads pauses it as it starts, and a
+  failed SAVE & EXIT leaves the game paused; a popup's menu closed while the
+  game loads keeps working with the gamepad.
+- PLAY no longer replaces a popup that is still saving its game.
+- A stick that steers like the D-pad no longer leaves a direction pressed
+  when its gamepad disconnects.
+- Playlists (`.m3u`) that name their discs as `./Disc 1.chd`, or with
+  `|label`, work and hide those discs in the list.
+- With a slow connection, EmulatorJS could start twice in one game.
 
 ### Security
 

@@ -3532,7 +3532,9 @@ test('ui.helpBar=false: the bar comes while the mouse moves, so a mouse alone st
   const harness = await inlinePlayerHarness({ helpBar: true, settingsText: 'global.ui.helpBar=false\n' });
   const { api } = harness;
   const bar = harness.elements.get('help-bar');
-  const item = (label) => findNodes(bar, hasClass('help-bar-item')).find((node) => collectElementText(node).endsWith(label));
+  // Only what the mouse can see: the items of the page shown.
+  const item = (label) => findNodes(bar, hasClass('help-bar-page')).filter((page) => !page.hidden)
+    .flatMap((page) => findNodes(page, hasClass('help-bar-item'))).find((node) => collectElementText(node).endsWith(label));
   const at = Date.now();
   const move = (x, y = 5) => harness.documentListeners.mousemove.forEach((listener) => listener({ screenX: x, screenY: y }));
   api.renderHelpBar({ now: at });
@@ -3547,7 +3549,9 @@ test('ui.helpBar=false: the bar comes while the mouse moves, so a mouse alone st
   assert.equal(bar.hidden, false);
   assert.equal(harness.document.body.classList.contains('has-help-bar'), false, 'the page keeps its layout');
   findNodes(bar, hasClass('help-bar-pager'))[0].click();
-  assert.equal(api.helpBar.page, 1, 'a click on the page number reaches LIST and STATISTICS');
+  assert.equal(api.helpBar.page, 1);
+  assert.equal(item('GAME MENU'), undefined, 'page 2 only');
+  assert.ok(item('LIST') && item('STATISTICS'), 'a click on the page number reaches them');
   api.renderHelpBar({ now: at + 60000 });
   assert.equal(bar.hidden, true, 'gone when the mouse rests');
 
@@ -3559,6 +3563,13 @@ test('ui.helpBar=false: the bar comes while the mouse moves, so a mouse alone st
   api.renderHelpBar({ now: at + 40 });
   item('BACK').click();
   assert.equal(api.isScreenOpen(), false);
+  api.renderHelpBar({ now: at + 41 });
+  item('GAME MENU').click();
+  await flushAsync();
+  assert.equal(api.isScreenOpen('game-menu'), true);
+  api.renderHelpBar({ now: at + 42 });
+  item('CLOSE').click();
+  assert.equal(api.isScreenOpen(), false);
 
   move(13);
   pressKey(harness, 'ArrowDown');
@@ -3568,6 +3579,32 @@ test('ui.helpBar=false: the bar comes while the mouse moves, so a mouse alone st
   move(14);
   api.renderHelpBar({ now: at + 60 });
   assert.equal(bar.hidden, true, 'the game has its own buttons');
+});
+
+test('a page of the help bar keeps clear of the page number beside it (code review part 4)', async () => {
+  const harness = await inlinePlayerHarness({ helpBar: true });
+  const { api } = harness;
+  const bar = harness.elements.get('help-bar');
+  // A layout: every item 100 px, the number 20 px a character, 10 px from the right.
+  const create = harness.document.createElement;
+  harness.document.createElement = (tag) => {
+    const node = create.call(harness.document, tag);
+    node.getBoundingClientRect = () => {
+      const width = node.className === 'help-bar-pager' ? (node.textContent ? 20 * node.textContent.length : 0) : 100;
+      return { width, left: bar.clientWidth - 10 - width, right: bar.clientWidth - 10 };
+    };
+    return node;
+  };
+  bar.getBoundingClientRect = () => ({ width: bar.clientWidth, left: 0, right: bar.clientWidth });
+  const pages = () => findNodes(bar, hasClass('help-bar-page')).map((page) => page.children.length);
+  await openSettings(harness); // five items: 500 px and four 24 px gaps
+  const draw = (width) => { bar.clientWidth = width; api.helpBar.width = width; api.renderHelpBar(); return pages(); };
+  assert.deepEqual(Array.from(draw(676)), [5], 'fits alone: no number, no second page');
+  assert.equal(findNodes(bar, hasClass('help-bar-pager'))[0].textContent, '');
+  const split = Array.from(draw(600));
+  assert.equal(split.length, 2);
+  const widest = split[0] * 100 + (split[0] - 1) * 24;
+  assert.ok(300 + widest / 2 <= 600 - 10 - 60, `the first page (${widest} px) ends before the number`);
 });
 
 test('a held Delete or Enter never answers "press again" (code review part 4)', async () => {
@@ -3645,26 +3682,57 @@ test('beside a popup game the launcher shows pictures, no preview video (code re
   harness.api.launchGame(a, { label: 'S', core: 'S', bios: null }, 1);
   harness.api.selectGame(b, 1);
   assert.equal(harness.video.src, '');
+  harness.images.at(-1).load();
+  assert.match(harness.api.el.gameMedia.style.backgroundImage, /\/image\/B\.png/);
+  assert.ok(harness.api.el.gameMedia.classList.contains('has-image'));
   harness.popup.closed = true;
   harness.intervals.at(-1).callback();
   harness.intervals.at(-1).callback();
   assert.equal(harness.video.src, '/video/B.mp4', 'back when the popup closes');
 });
 
-test('OFFLINE AND VERIFIED counts neither source ONLINE nor files installed by hand (code review part 4)', async () => {
+test('OFFLINE AND VERIFIED counts neither source ONLINE nor a version without a manifest (code review part 4)', async () => {
   const online = await runtimeHarness({ settingsText: 'global.emulatorjs.source=online\n', info: runtimeInfo({ installed: [INSTALLED_423_NES] }) });
   await openSettings(online, 'emulatorjs');
   assert.equal(screenRowTexts(online)[0], 'OFFLINE AND VERIFIED 0 OF 1 SYSTEM');
   selectScreenRow(online, /^OFFLINE AND VERIFIED/);
   assert.match(screenDetailText(online), /source is ONLINE: every game loads EmulatorJS from the internet/);
 
-  const byHand = await runtimeHarness({ info: runtimeInfo({ installed: [{ ...INSTALLED_423_NES, label: 'unverified' }] }) });
-  await openSettings(byHand, 'emulatorjs');
-  assert.equal(screenRowTexts(byHand)[0], 'OFFLINE AND VERIFIED 0 OF 1 SYSTEM');
-  selectScreenRow(byHand, /^OFFLINE AND VERIFIED/);
-  const detail = screenDetailText(byHand);
-  assert.match(detail, /1 starts from this computer too, but from an EmulatorJS installed by hand/);
-  assert.doesNotMatch(detail, /from the internet/);
+  // As the server lists it: no manifest, so no core table either.
+  const unlisted = { version: '4.3.0-pre', label: 'unverified', bytes: 1, sharedComplete: true, cores: ['fceumm'], issues: [] };
+  const harness = await runtimeHarness({ settingsText: 'global.emulatorjs.version=4.3.0-pre\n', info: runtimeInfo({ installed: [unlisted] }) });
+  assert.equal(harness.elements.get('es-play-btn').disabled, false);
+  await openSettings(harness, 'emulatorjs');
+  const rows = screenRowTexts(harness);
+  assert.equal(rows[0], 'OFFLINE AND VERIFIED 0 OF 1 SYSTEM');
+  assert.ok(rows.includes('INSTALL 4.3.0-pre UNVERIFIED'), rows.join(' | '));
+  selectScreenRow(harness, /^OFFLINE AND VERIFIED/);
+  const detail = screenDetailText(harness);
+  assert.match(detail, /1 starts from this computer too, but from an EmulatorJS version Lobby240p has no file list for/);
+  assert.doesNotMatch(detail, /from the internet|how to install/);
+  pressKey(harness, 'Enter');
+  assert.match(harness.elements.get('es-status-text').textContent, /1 SYSTEM STARTS FROM AN EMULATORJS VERSION LOBBY240P HAS NO FILE LIST FOR/);
+  await openSettings(harness, 'library-health');
+  assert.match(screenText(harness), /OFFLINE READY: 0 OF 1 SYSTEMS/);
+  assert.match(screenText(harness), /EMULATORJS 4\.3\.0-pre HAS NO FILE LIST, NOT VERIFIED/);
+});
+
+test('with the source OFFLINE and nothing installed, no text promises the CDN (code review part 4)', async () => {
+  for (const source of ['offline', 'auto']) {
+    const harness = await runtimeHarness({ settingsText: `global.emulatorjs.source=${source}\n` });
+    const offline = source === 'offline';
+    assert.equal(harness.elements.get('es-play-btn').disabled, offline);
+    await openSettings(harness, 'emulatorjs');
+    selectScreenRow(harness, /^OFFLINE AND VERIFIED/);
+    assert.match(screenDetailText(harness), offline
+      ? /1 does not start until its EmulatorJS files are installed: EmulatorJS source is OFFLINE/
+      : /1 loads EmulatorJS from the internet/);
+    if (offline) assert.doesNotMatch(screenDetailText(harness), /from the internet/);
+    await openSettings(harness, 'library-health');
+    assert.match(screenText(harness), offline
+      ? /NO RUNTIME INSTALLED — WITH SOURCE OFFLINE NO GAME STARTS/
+      : /NO RUNTIME INSTALLED — GAMES LOAD FROM THE CDN/);
+  }
 });
 
 // The harness runs in another realm: plain arrays for deepEqual.

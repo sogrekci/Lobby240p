@@ -305,13 +305,18 @@ function fitHelpBarPages() {
   const bar = helpBar.element;
   const width = bar.clientWidth;
   if (!width) return;
-  // The pager sits at the right; the centred page keeps clear of it on both sides.
-  const room = width - 2 * (helpBar.pager.getBoundingClientRect().width + 40);
+  // The pager sits at the right; the centred page keeps clear of it on both
+  // sides. It is measured with a number in it (showHelpBarPage writes the
+  // real one); a single page that fits has no pager.
+  helpBar.pager.textContent = '1/2';
+  const roomBesidePager = width - 2 * (bar.getBoundingClientRect().right - helpBar.pager.getBoundingClientRect().left + 12);
   for (let index = 0; index < helpBar.pages.length; index += 1) {
     const page = helpBar.pages[index];
     const nodes = [...page.children];
     const widths = nodes.map((node, at) => node.getBoundingClientRect().width + (at ? 24 : 0));
-    const moved = helpBarOverflow(widths, room, (at) => nodes[at].dataset?.action === 'back').map((at) => nodes[at]);
+    const alone = helpBar.pages.length === 1 && helpBarOverflow(widths, width - 80).length === 0;
+    if (alone) continue;
+    const moved = helpBarOverflow(widths, roomBesidePager, (at) => nodes[at].dataset?.action === 'back').map((at) => nodes[at]);
     if (moved.length === 0) continue;
     let next = helpBar.pages[index + 1];
     if (!next) {

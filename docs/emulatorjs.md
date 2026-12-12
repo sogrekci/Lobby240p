@@ -147,8 +147,10 @@ by `offlineReadiness()` exactly as LIBRARY HEALTH counts OFFLINE READY
 (each system with the version and core it runs; demo systems and systems
 without a core left out). Only what really starts from verified files
 counts: none with the source ONLINE (every game uses the CDN), and not an
-EmulatorJS installed by hand, which has no manifest; the help and LIBRARY
-HEALTH say so. Its help says how many start from verified files
+installed version without a manifest (a copied version that has one is
+verified like a download); the help and LIBRARY HEALTH say so. A system whose
+files are missing loads from the CDN with AUTO and does not start with
+OFFLINE. Its help says how many start from verified files
 and how many load from the CDN unverified, the size still to download,
 and how many systems no install can fix (no core in their version). ENTER
 runs the first global install row that is not done (INSTALL MY SYSTEMS,
@@ -171,7 +173,8 @@ core names; a core name stands for itself).
 
 Each shows the remaining download size or INSTALLED. A version without a
 manifest shows MANUAL: download the release from GitHub and extract its
-`data/` folder into `runtime/emulatorjs/<version>/`.
+`data/` folder into `runtime/emulatorjs/<version>/`; once there it shows
+UNVERIFIED.
 
 `runtimeInstaller.js` (`POST /api/runtime/install`), one job at a time:
 
@@ -200,7 +203,7 @@ later listings only re-hash changed files.
 | reference | the reference version, every present file verified |
 | verified | another version with a manifest, every present file verified |
 | incomplete | a shared file missing or wrong, or a core partly present |
-| unverified | no manifest (installed by hand) |
+| unverified | Lobby240p has no manifest for the version |
 
 A version may hold only some cores; a core counts as installed when every
 file of it is present and valid. Library Health shows the source, version,

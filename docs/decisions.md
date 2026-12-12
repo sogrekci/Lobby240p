@@ -2163,6 +2163,12 @@ question after a game from the CDN.
   - OFFLINE AND VERIFIED counted systems with the source ONLINE and
     installs without a manifest.
   - Preview videos played beside a popup game.
+  Second round (Codex on 8c6c055: one medium, three low, all in the new
+  texts, button and tests, so all fixed): with the source OFFLINE two texts
+  still said missing games load from the CDN; "installed by hand" became "no
+  file list", since a copied version with a manifest is verified; a page of
+  the help bar could end under the new "1/2" button. Found while checking:
+  an installed version without a manifest was told to install it again.
   Low, not fixed: LAST PLAYED looks its games up in the lists again each
   time (measured: 3 ms for 1,730 games, 58 ms for 15,000), and SURPRISE
   during a change of the collection cards (library.md).

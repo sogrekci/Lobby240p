@@ -192,7 +192,9 @@ lists what changed since then. What Lobby240p is and how to use it: the
 - Holding a direction on the gamepad jumps by letter in long lists, like the
   keyboard.
 - OFFLINE AND VERIFIED and OFFLINE READY no longer count games that load
-  from the internet (source ONLINE) or an EmulatorJS installed by hand.
+  from the internet (source ONLINE) or an EmulatorJS version Lobby240p
+  cannot verify; with the source OFFLINE they and LIBRARY HEALTH no longer
+  say that missing games load from the internet.
 - Preview videos no longer play beside a game in a popup window.
 
 ### Security

@@ -296,6 +296,10 @@ function runtimeInstallRows(level, context) {
   }
 
   const manualRow = (target) => {
+    if (installedRuntime(target)) {
+      const help = `EmulatorJS ${target} is installed, but Lobby240p has no file list (manifest) for this version, so it cannot verify it.`;
+      return { type: 'action', label: `INSTALL ${target}`, value: 'UNVERIFIED', help, run: () => showStatus(help.toUpperCase(), { scope: 'settings' }) };
+    }
     const help = `Lobby240p cannot download EmulatorJS ${target}. Download that release from github.com/EmulatorJS/EmulatorJS/releases and extract its data/ folder into runtime/emulatorjs/${target}/.`;
     return { type: 'action', label: `INSTALL ${target}`, value: 'MANUAL', help, run: () => showStatus(help.toUpperCase(), { scope: 'settings' }) };
   };
@@ -363,10 +367,11 @@ function versionHint(version) {
 
 // Which of the library's systems start from an installed, verified runtime
 // (the version and core each runs), as LIBRARY HEALTH counts OFFLINE READY.
-// status: ready, unverified (starts from files installed by hand, which
-// have no manifest to check them against), online (emulatorjs.source=online:
-// the CDN, whatever is installed), missing (an install would fix it), no-core
-// or no-chosen-core (the version has no such core: no install fixes it).
+// status: ready, unverified (starts from an installed version Lobby240p has
+// no manifest for), online (emulatorjs.source=online: the CDN, whatever is
+// installed), missing (an install would fix it; until then AUTO uses the CDN
+// and OFFLINE does not start it), no-core or no-chosen-core (the version has
+// no such core: no install fixes it).
 function offlineReadiness() {
   const online = effectiveSetting('emulatorjs.source') === 'online';
   const systems = [];
@@ -396,11 +401,12 @@ function offlineSummaryRows(level) {
   if (counted === 0) return [];
   const noun = counted === 1 ? 'SYSTEM' : 'SYSTEMS';
   const installRows = runtimeInstallRows('global', null);
-  const pending = installRows.filter((row) => row.label !== 'INSTALL ALL CORES' && row.value !== 'INSTALLED');
+  const pending = installRows.filter((row) => row.label !== 'INSTALL ALL CORES' && !['INSTALLED', 'UNVERIFIED'].includes(row.value));
   const downloadable = pending.filter((row) => row.value !== 'MANUAL');
   const count = (...statuses) => systems.filter((entry) => statuses.includes(entry.status)).length;
-  const sourceOnline = effectiveSetting('emulatorjs.source') === 'online';
-  const online = count('missing');
+  const source = effectiveSetting('emulatorjs.source');
+  const sourceOnline = source === 'online';
+  const missing = count('missing');
   const unverified = count('unverified');
   const unfixable = count('no-core', 'no-chosen-core');
 
@@ -415,8 +421,9 @@ function offlineSummaryRows(level) {
     if (downloadable.length) help += ` Games with a core or version of their own still need ${formatMegabytes(bytes)}: ENTER downloads and verifies it.`;
   } else {
     help = `${ready} of ${counted} ${noun.toLowerCase()} ${ready === 1 || counted === 1 ? 'starts' : 'start'} from this computer, from EmulatorJS files Lobby240p verified one by one (SHA-256).`;
-    if (online) help += ` ${online} ${online === 1 ? 'loads' : 'load'} EmulatorJS from the internet (the CDN), which Lobby240p cannot verify, and ${online === 1 ? 'needs' : 'need'} a connection.`;
-    if (unverified) help += ` ${unverified} ${unverified === 1 ? 'starts' : 'start'} from this computer too, but from an EmulatorJS installed by hand, which Lobby240p cannot verify.`;
+    if (missing && source === 'offline') help += ` ${missing} ${missing === 1 ? 'does' : 'do'} not start until ${missing === 1 ? 'its' : 'their'} EmulatorJS files are installed: EmulatorJS source is OFFLINE.`;
+    else if (missing) help += ` ${missing} ${missing === 1 ? 'loads' : 'load'} EmulatorJS from the internet (the CDN), which Lobby240p cannot verify, and ${missing === 1 ? 'needs' : 'need'} a connection.`;
+    if (unverified) help += ` ${unverified} ${unverified === 1 ? 'starts' : 'start'} from this computer too, but from an EmulatorJS version Lobby240p has no file list for and cannot verify.`;
     if (pending.length) {
       help += downloadable.length
         ? ` ENTER downloads and verifies what is missing (${formatMegabytes(bytes)}), like the install rows below.`
@@ -434,7 +441,7 @@ function offlineSummaryRows(level) {
       if (pending.length) return pending[0].run();
       if (ready === counted) return showStatus('EVERY SYSTEM OF YOUR LIBRARY PLAYS OFFLINE FROM VERIFIED FILES.', { scope: 'settings', transient: true });
       if (sourceOnline) return showStatus('THE SOURCE IS ONLINE — CHOOSE AUTO OR OFFLINE TO PLAY FROM THE INSTALLED FILES.', { scope: 'settings' });
-      if (!unfixable) return showStatus(`${unverified} ${unverified === 1 ? 'SYSTEM STARTS' : 'SYSTEMS START'} FROM AN EMULATORJS INSTALLED BY HAND, WHICH CANNOT BE VERIFIED.`, { scope: 'settings' });
+      if (!unfixable) return showStatus(`${unverified} ${unverified === 1 ? 'SYSTEM STARTS' : 'SYSTEMS START'} FROM AN EMULATORJS VERSION LOBBY240P HAS NO FILE LIST FOR AND CANNOT VERIFY.`, { scope: 'settings' });
       return showStatus(`${unfixable} ${unfixable === 1 ? 'SYSTEM HAS' : 'SYSTEMS HAVE'} NO CORE IN ${unfixable === 1 ? 'ITS' : 'THEIR'} EMULATORJS VERSION — SEE LIBRARY HEALTH.`, { scope: 'settings' });
     },
   }];
@@ -564,7 +571,9 @@ function appendRuntimeDiagnostics(root) {
   if (!state.runtime.loaded) {
     lines.push(toned('RUNTIME INFORMATION UNAVAILABLE', 'error'));
   } else if (state.runtime.installed.length === 0) {
-    lines.push(toned('NO RUNTIME INSTALLED — GAMES LOAD FROM THE CDN', 'hint'));
+    lines.push(source === 'OFFLINE'
+      ? toned('NO RUNTIME INSTALLED — WITH SOURCE OFFLINE NO GAME STARTS', 'error')
+      : toned('NO RUNTIME INSTALLED — GAMES LOAD FROM THE CDN', 'hint'));
   } else {
     for (const entry of state.runtime.installed) {
       lines.push(`${entry.version} · ${entry.label.toUpperCase()} · ${formatMegabytes(entry.bytes)} · ${entry.cores.length} CORES`);
@@ -580,9 +589,9 @@ function appendRuntimeDiagnostics(root) {
       if (status === 'no-chosen-core') details.push(toned(`${info.label}: NO ${launch.chosen.toUpperCase()} CORE IN EMULATORJS ${systemVersion}`, 'error'));
       else if (status === 'no-core') details.push(toned(`${info.label}: NO CORE IN EMULATORJS ${systemVersion}`, 'error'));
       else if (status === 'missing') details.push(toned(`${info.label}: ${launch.core || 'CORE'} NOT INSTALLED (EMULATORJS ${systemVersion})`, 'hint'));
-      else if (status === 'unverified') details.push(toned(`${info.label}: EMULATORJS ${systemVersion} INSTALLED BY HAND, NOT VERIFIED`, 'hint'));
+      else if (status === 'unverified') details.push(toned(`${info.label}: EMULATORJS ${systemVersion} HAS NO FILE LIST, NOT VERIFIED`, 'hint'));
     }
-    if (effectiveSetting('emulatorjs.source') === 'online') details.push(toned('SOURCE ONLINE: EVERY GAME LOADS FROM THE CDN, WHATEVER IS INSTALLED', 'hint'));
+    if (source === 'ONLINE') details.push(toned('SOURCE ONLINE: EVERY GAME LOADS FROM THE CDN, WHATEVER IS INSTALLED', 'hint'));
     lines.push(toned(`OFFLINE READY: ${ready} OF ${counted} SYSTEMS`, ready === counted ? 'ok' : 'hint'));
   }
   appendDiagnosticSection(root, 'EMULATORJS', lines, details);

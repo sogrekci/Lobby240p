@@ -176,8 +176,9 @@ no gamelist:
 - disc systems accept descriptors and single-file images (`.cue`, `.ccd`,
   `.chd`, `.m3u`, `.iso`, and per system `.pbp`, `.cso` …) but not track
   files such as `.bin` / `.img`; an `.m3u` hides the discs it lists (a
-  broken playlist hides nothing), and the player loads them with it: both
-  read it with `playlistReferences.js`
+  playlist that cannot be read hides nothing; one that also names a missing
+  disc, or spells a name in another case, still hides the discs found), and
+  the player loads them with it: both read it with `playlistReferences.js`
   ([player.md](player.md#the-player-page));
 - media is matched by base name, case-insensitively, in `media/images/` and
   `media/videos/`;

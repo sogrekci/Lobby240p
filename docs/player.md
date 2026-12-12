@@ -302,3 +302,15 @@ resumes.
   [lessons-and-studies.md](lessons-and-studies.md).
 - Timers and key events are delayed while the in-app test browser's pane is
   hidden; test timing with the pane visible.
+
+Checked in the code review (2026-12-12) and left as they are, being edge
+cases (see [code-review.md](code-review.md)):
+
+- The D-pad and a stick holding the same direction at once: letting go of
+  the D-pad lets go of the direction (the two sticks are followed together,
+  the D-pad's own events go straight to EmulatorJS).
+- A popup left open while `player.mode` is changed to in-page, a game played
+  there and the mode changed back: PLAY no longer knows that popup and may
+  replace it while it saves.
+- A pause menu opened while the game loads may lack SAVE & EXIT until it is
+  opened again (in the popup, until the selection moves).

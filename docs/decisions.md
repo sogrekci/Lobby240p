@@ -2142,4 +2142,9 @@ question after a game from the CDN.
   (saves.md), no time limit on CONTINUE's download (the text corrected).
   `value2`, `gamepadIndex`, `disconnected` and the `EJS_Buttons` names added
   to the EmulatorJS contract.
+  Part 3 closed after the re-review (Codex on c8ddace: nothing of medium or
+  higher). Its six low findings are left in code and written as known limits
+  (player.md, saves.md); library.md and saves.md corrected where they
+  promised more than the code does (what a broken playlist hides, which save
+  `keepStates` removes).
 

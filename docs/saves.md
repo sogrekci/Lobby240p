@@ -146,9 +146,12 @@ cases (see [code-review.md](code-review.md)):
 - The same game in two places (two tabs, or a tab and a popup) can show a
   save list that another place has since changed; deleting the autosave
   from an old list deletes the current one.
-- Save State chosen in EmulatorJS's menu right before SAVE & EXIT: both
-  saves are kept, but the older one may reach the disk last and be listed
-  as the newer.
+- Save State chosen in EmulatorJS's menu right before SAVE & EXIT: the
+  older save may reach the disk last and be listed as the newer. The limit
+  on saves kept still applies, so with `saves.keepStates` at 1 the SAVE &
+  EXIT save is then the one removed.
+- CLOSE (or Esc / B) in the LOAD STATE list while a chosen state is still
+  being read closes the list, but the state loads when it arrives.
 - A game's save folder name ends in 8 hex digits of a hash of its path;
   two games of one system with the same file name whose hashes share them
   would share a folder.

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.0] - 2026-12-12
 
 The first release. 0.9.0 was a milestone tag, never published; this entry
 lists what changed since then. What Lobby240p is and how to use it: the

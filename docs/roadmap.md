@@ -35,9 +35,9 @@ documents.
 
 ## Release plan
 
-Decided 2026-09-21, changed 2026-09-23. No version has been released yet.
-`v0.9.0` (2026-09-23) is a pre-release milestone tag on `main`: Phases 3–6
-and the console frames.
+Decided 2026-09-21, changed 2026-09-23. `v1.0.0` is the
+first release (2026-12-12). `v0.9.0` (2026-09-23) is a pre-release milestone
+tag on `main`: Phases 3–6 and the console frames.
 
 | Version | Scope |
 |---|---|
@@ -51,9 +51,9 @@ here; new ideas go to v1.x. The Phase 7 items are still reviewed one by one
 7.1 → 7.2 → 7.3 → 7.4) → the release gate tests, once → `v1.0.0` → Phase 8 →
 `v2.0.0`.
 
-Optional `v0.9.x` tags may mark milestones. Until v1.0.0, `CHANGELOG.md`
-collects everything under `[Unreleased]`, and file and API formats may
-still change without migration guarantees.
+Optional `v0.9.x` tags may mark milestones. `CHANGELOG.md` collects what comes
+after a release under `[Unreleased]`. Until v1.0.0, file and API formats
+could change without migration guarantees.
 
 | Phase | Theme | Status |
 |---|---|---|
@@ -65,7 +65,7 @@ still change without migration guarantees.
 | — | Console frames and player polish | Done, tagged `v0.9.0` |
 | — | Documentation overhaul (`docs/`) | Done 2026-09-26 |
 | 7 | Library & personality: 7.0 interface shell done (2026-09-28), 7.1 virtual system cards done (2026-09-30), 7.2 library done (2026-10-01), 7.3 personality and UX done (2026-10-02), 7.4 a complete v1 done (2026-10-02), 7.5 fixes from the first test round done (2026-10-04) | Done, part of v1.0.0 |
-| — | v1.0.0 release gate | First round 2026-10-03; next round after 7.5 |
+| — | v1.0.0 release gate | Done 2026-12-12 |
 | 8 | Multiplayer: LAN access, input from the network, screen streaming, a netplay experiment (planned 2026-12-05) | v2.0.0 |
 
 ---
@@ -482,7 +482,7 @@ Forgotten. Details:
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag (command, README link and "Updating" done 2026-12-12
      on branch `release-1.0`, also original figures in the splash picture,
-     see decisions.md; the try on Windows and the release are left):
+     see decisions.md; a trial ZIP started on macOS and Windows 2026-12-12):
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub
        release: the contents of "A user package" in
        [maintenance.md](maintenance.md#a-user-package), made from the tag
@@ -755,9 +755,10 @@ design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
   Phase 7 interface. Done 2026-12-11: a short README for users and the
   user guide in `guide/` (15 pages, 17 screenshots from the maintainer's
   library), checked by `tests/docs-links.test.js`.
-- [ ] Fix what is cheap; record the rest as known limitations in the README
-  and `CHANGELOG.md`.
-- [ ] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`.
+- [x] Fix what is cheap; record the rest as known limitations in the README
+  and `CHANGELOG.md`. Done 2026-12-12, with the code review.
+- [x] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`
+  (2026-12-12).
 
 ---
 

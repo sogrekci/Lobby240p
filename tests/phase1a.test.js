@@ -267,6 +267,8 @@ function createHarness(options = {}) {
     isFavorite(systemId, romPath) {
       return favoriteKeys.has(favoriteKey(systemId, romPath));
     },
+    createGameKey: (systemId, romPath) => favoriteKey(systemId, romPath),
+    getFavoriteKeys: () => new Set(favoriteKeys),
     toggleFavorite(systemId, romPath) {
       const key = favoriteKey(systemId, romPath);
       const favorite = !favoriteKeys.has(key);
@@ -3522,6 +3524,147 @@ test('the help bar\'s actions are buttons for the mouse; direction hints are not
   harness.api.renderHelpBar();
   item('START FROM SAVE').click();
   assert.equal(new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('state'), 'autosave');
+});
+
+// ---------- code review part 4: the launcher ----------
+
+test('ui.helpBar=false: the bar comes while the mouse moves, so a mouse alone still reaches everything (code review part 4)', async () => {
+  const harness = await inlinePlayerHarness({ helpBar: true, settingsText: 'global.ui.helpBar=false\n' });
+  const { api } = harness;
+  const bar = harness.elements.get('help-bar');
+  const item = (label) => findNodes(bar, hasClass('help-bar-item')).find((node) => collectElementText(node).endsWith(label));
+  const at = Date.now();
+  const move = (x, y = 5) => harness.documentListeners.mousemove.forEach((listener) => listener({ screenX: x, screenY: y }));
+  api.renderHelpBar({ now: at });
+  assert.equal(bar.hidden, true);
+  move(10);
+  move(10); // the page moved under a resting mouse
+  api.renderHelpBar({ now: at + 10 });
+  assert.equal(bar.hidden, true, 'only a mouse that moves');
+
+  move(11);
+  api.renderHelpBar({ now: at + 20 });
+  assert.equal(bar.hidden, false);
+  assert.equal(harness.document.body.classList.contains('has-help-bar'), false, 'the page keeps its layout');
+  findNodes(bar, hasClass('help-bar-pager'))[0].click();
+  assert.equal(api.helpBar.page, 1, 'a click on the page number reaches LIST and STATISTICS');
+  api.renderHelpBar({ now: at + 60000 });
+  assert.equal(bar.hidden, true, 'gone when the mouse rests');
+
+  move(12);
+  api.renderHelpBar({ now: at + 30 });
+  item('SETTINGS').click();
+  await flushAsync();
+  assert.equal(api.isScreenOpen('settings'), true);
+  api.renderHelpBar({ now: at + 40 });
+  item('BACK').click();
+  assert.equal(api.isScreenOpen(), false);
+
+  move(13);
+  pressKey(harness, 'ArrowDown');
+  api.renderHelpBar({ now: at + 50 });
+  assert.equal(bar.hidden, true, 'a key takes it away');
+  harness.elements.get('es-play-btn').click();
+  move(14);
+  api.renderHelpBar({ now: at + 60 });
+  assert.equal(bar.hidden, true, 'the game has its own buttons');
+});
+
+test('a held Delete or Enter never answers "press again" (code review part 4)', async () => {
+  const harness = await inlinePlayerHarness({ saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
+  await flushAsync();
+  harness.api.toggleSavePicker();
+  await flushAsync();
+  pressKey(harness, 'Delete');
+  for (let index = 0; index < 5; index++) assert.equal(pressKey(harness, 'Delete', { repeat: true }), true);
+  await flushAsync();
+  assert.equal(harness.api.state.saves.states.length, 2, 'both saves are there');
+  pressKey(harness, 'Delete');
+  await flushAsync();
+  assert.equal(harness.api.state.saves.states.length, 1, 'a second press deletes');
+  pressKey(harness, 'l', { repeat: true });
+  assert.equal(harness.api.isScreenOpen('save-picker'), true);
+  pressKey(harness, 'Escape');
+
+  const { harness: settings } = await settingsHarness({ settingsText: 'global.player.shader=crt-geom.glslp\n' });
+  await openSettings(settings, 'reset');
+  pressKey(settings, 'Enter');
+  for (let index = 0; index < 5; index++) pressKey(settings, 'Enter', { repeat: true });
+  await settings.api.state.settingsSaveChain;
+  assert.deepEqual(settings.settingsServer.resets, []);
+  assert.deepEqual(screenRowTexts(settings), ['RESET ALL SETTINGS PRESS AGAIN']);
+});
+
+test('a held key still moves in a screen, and repeats letters and Delete on the keyboard for typing (code review part 4)', async () => {
+  const { harness } = await settingsHarness();
+  await openSettings(harness, 'interface');
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'ArrowDown', { repeat: true });
+  assert.equal(harness.api.state.settingsScreen.row, 2);
+  pressKey(harness, 'Escape');
+  harness.api.openSearchKeyboard();
+  for (const repeat of [false, true, true]) pressKey(harness, 'a', { repeat });
+  assert.equal(harness.elements.get('es-search-input').value.toLowerCase(), 'aaa');
+  for (const repeat of [false, true]) pressKey(harness, 'Backspace', { repeat });
+  assert.equal(harness.elements.get('es-search-input').value.toLowerCase(), 'a');
+});
+
+test('FAVORITES ONLY reads the library state once, not once per game (code review part 4)', async () => {
+  const games = Array.from({ length: 200 }, (_, index) => game(`Game ${index}`, { romPath: `/games/roms/A/${index}.zip` }));
+  const harness = await collectionHarness({ games: { A: games, B: [] }, realLibraryState: true });
+  await openCard(harness, 'A');
+  const library = harness.api.LobbyLibraryState;
+  library.setFavorite('A', '/games/roms/A/7.zip', true);
+  harness.api.setListFilter('favorites', true);
+  let reads = 0;
+  const saved = JSON.stringify(library.load());
+  library.setStorage({ getItem: () => { reads++; return saved; }, setItem() {} });
+  const listed = harness.api.listedGames();
+  library.setStorage(undefined);
+  assert.deepEqual(Array.from(listed, (entry) => entry.name), ['Game 7']);
+  assert.ok(reads <= 2, `${reads} reads for 200 games`);
+});
+
+test('a direction held on the gamepad jumps in a long list as on the keyboard (code review part 4)', () => {
+  const harness = createHarness({ gamepad: true });
+  installSystemState(harness, Array.from({ length: 300 }, (_, index) => game(`${'ABCDEFGHIJ'[Math.floor(index / 30)]} ${index}`, { romPath: `/g/${index}` })));
+  harness.api.state.activeGame = harness.api.state.filteredGames[0];
+  harness.gamepadActions.onDown({ repeat: false });
+  harness.api.heldMove.since -= 5000; // held for five seconds
+  harness.gamepadActions.onDown({ repeat: true });
+  assert.ok(harness.api.heldMove.lastJump > 0);
+});
+
+test('beside a popup game the launcher shows pictures, no preview video (code review part 4)', async () => {
+  const a = game('A', { video: '/video/A.mp4', image: '/image/A.png' });
+  const b = game('B', { video: '/video/B.mp4', image: '/image/B.png' });
+  const harness = createHarness();
+  installSystemState(harness, [a, b]);
+  harness.api.selectGame(a, 1);
+  assert.equal(harness.video.src, '/video/A.mp4');
+  harness.api.launchGame(a, { label: 'S', core: 'S', bios: null }, 1);
+  harness.api.selectGame(b, 1);
+  assert.equal(harness.video.src, '');
+  harness.popup.closed = true;
+  harness.intervals.at(-1).callback();
+  harness.intervals.at(-1).callback();
+  assert.equal(harness.video.src, '/video/B.mp4', 'back when the popup closes');
+});
+
+test('OFFLINE AND VERIFIED counts neither source ONLINE nor files installed by hand (code review part 4)', async () => {
+  const online = await runtimeHarness({ settingsText: 'global.emulatorjs.source=online\n', info: runtimeInfo({ installed: [INSTALLED_423_NES] }) });
+  await openSettings(online, 'emulatorjs');
+  assert.equal(screenRowTexts(online)[0], 'OFFLINE AND VERIFIED 0 OF 1 SYSTEM');
+  selectScreenRow(online, /^OFFLINE AND VERIFIED/);
+  assert.match(screenDetailText(online), /source is ONLINE: every game loads EmulatorJS from the internet/);
+
+  const byHand = await runtimeHarness({ info: runtimeInfo({ installed: [{ ...INSTALLED_423_NES, label: 'unverified' }] }) });
+  await openSettings(byHand, 'emulatorjs');
+  assert.equal(screenRowTexts(byHand)[0], 'OFFLINE AND VERIFIED 0 OF 1 SYSTEM');
+  selectScreenRow(byHand, /^OFFLINE AND VERIFIED/);
+  const detail = screenDetailText(byHand);
+  assert.match(detail, /1 starts from this computer too, but from an EmulatorJS installed by hand/);
+  assert.doesNotMatch(detail, /from the internet/);
 });
 
 // The harness runs in another realm: plain arrays for deepEqual.

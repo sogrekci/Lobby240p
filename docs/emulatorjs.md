@@ -145,7 +145,10 @@ The first global row of SETTINGS → EMULATORJS is **OFFLINE AND VERIFIED**
 (`offlineSummaryRows`, Phase 4c): *n* OF *m* SYSTEMS with a bar, counted
 by `offlineReadiness()` exactly as LIBRARY HEALTH counts OFFLINE READY
 (each system with the version and core it runs; demo systems and systems
-without a core left out). Its help says how many start from verified files
+without a core left out). Only what really starts from verified files
+counts: none with the source ONLINE (every game uses the CDN), and not an
+EmulatorJS installed by hand, which has no manifest; the help and LIBRARY
+HEALTH say so. Its help says how many start from verified files
 and how many load from the CDN unverified, the size still to download,
 and how many systems no install can fix (no core in their version). ENTER
 runs the first global install row that is not done (INSTALL MY SYSTEMS,

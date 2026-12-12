@@ -169,9 +169,11 @@ let previewDelayTimer = null;
 function startGamePreview(game, mediaGeneration, systemId, { delay = 0 } = {}) {
   clearTimeout(previewDelayTimer);
   if (isLauncherInputBlocked() || isScreenOpen()) return;
-  if (game.video && effectiveSetting('preview.autoplay', systemId)) {
+  // A popup game leaves the launcher in use beside it: the image alone, the
+  // game gets the computer (and the sound); closing it selects again.
+  if (game.video && !state.playerOpen && effectiveSetting('preview.autoplay', systemId)) {
     const play = () => {
-      if (!ownsMediaGeneration(mediaGeneration, game) || isLauncherInputBlocked() || isScreenOpen()) return;
+      if (!ownsMediaGeneration(mediaGeneration, game) || state.playerOpen || isLauncherInputBlocked() || isScreenOpen()) return;
       playPreviewVideo(game, mediaGeneration, {
         crt: effectiveSetting('preview.crt', systemId),
         audio: effectiveSetting('preview.audio'),

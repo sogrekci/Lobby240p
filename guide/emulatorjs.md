@@ -25,7 +25,10 @@ SETTINGS → EMULATORJS → **EmulatorJS source**:
 SETTINGS → EMULATORJS starts with **OFFLINE AND VERIFIED**: how many of
 your systems play from this computer, from files Lobby240p checked (for
 example 10 OF 14 SYSTEMS). The others load from the internet and need a
-connection. Enter on the row downloads and checks what is missing.
+connection. Enter on the row downloads and checks what is missing. With
+EmulatorJS source set to ONLINE the count is 0: every game then loads from
+the internet. An EmulatorJS you installed by hand is not counted either,
+because Lobby240p cannot check it.
 
 The install rows below it:
 

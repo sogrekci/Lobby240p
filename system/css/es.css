@@ -105,7 +105,12 @@
 .help-bar-page.fading{ opacity: 0; }
 @media (prefers-reduced-motion: reduce){ .help-bar-page{ transition: none; } }
 .help-bar-divider{ flex: none; width: 1px; height: 20px; background: rgba(232, 121, 249, 0.35); }
-.help-bar-pager{ position: absolute; right: 16px; opacity: 0.6; }
+.help-bar-pager{
+  position: absolute; right: 10px; padding: 6px; border: 0; border-radius: 4px; cursor: pointer;
+  font: inherit; color: inherit; background: none; opacity: 0.6;
+}
+.help-bar-pager:hover{ opacity: 1; color: #fff; background: rgba(232, 121, 249, 0.22); }
+.help-bar-pager:empty{ display: none; }
 .help-bar-item{ display: inline-flex; flex: none; align-items: center; gap: 10px; }
 .help-bar-item b{ color: #fff; font-weight: normal; }
 /* Items that do something are buttons for the mouse. */
@@ -119,6 +124,10 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   border-radius: 50%; background: rgba(232, 121, 249, 0.3); border: 1px solid var(--accent-glow); font-size: 16px;
 }
 .es-body.has-help-bar .fs-dont-ask{ bottom: 56px; }
+/* ui.helpBar=false: the bar lies over the page while the mouse moves; lists
+   scroll clear of it and messages move up. */
+.es-body:not(.has-help-bar) :is(.es-sidebar-list, .es-screen-sections, .es-screen-rows, .es-screen-detail, .es-screen-report){ padding-bottom: 40px; }
+.es-body.peeks-help-bar .es-status{ bottom: 68px; }
 
 #app-view{
   position: relative;

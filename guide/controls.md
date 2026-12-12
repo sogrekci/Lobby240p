@@ -14,8 +14,9 @@ notes](browsers.md).)
 The bar at the bottom of the screen lists the controls of the current
 screen, with keyboard or gamepad names depending on what you used last.
 Click an item to do the same with the mouse. When the controls do not fit,
-the bar turns its pages (1/2 at its right; it waits while the pointer is on
-it). SETTINGS → INTERFACE → Controls help bar hides it.
+the bar turns its pages (click 1/2 at its right to turn them yourself; it
+waits while the pointer is on it). With SETTINGS → INTERFACE → Controls help
+bar off, it shows only while you move the mouse.
 
 ## Main screen
 

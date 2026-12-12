@@ -404,7 +404,9 @@ with a core, like ALL GAMES, and draws it):
 
 **SURPRISE** (R, X, or the help bar) picks a random current game from the
 systems with a core (avoiding the selected one), opens its system card and
-only selects it.
+only selects it. Known limit: if collection cards are moved or switched in
+SETTINGS while it still waits for a system's list, it may open the wrong
+card; pressing it again is right.
 
 ## Library Health
 

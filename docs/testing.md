@@ -214,7 +214,14 @@ n/a.
     that many) holding moves by rows to the end, with no letter.
 14a. Without a keyboard: every help bar action is clickable (SETTINGS,
     GAME MENU, SEARCH, SAVES, SECTION, LEVEL, BACK …) and reaches every
-    function.
+    function; "1/2" turns the page. With Controls help bar OFF the bar
+    comes when the mouse moves, goes after 3 s or at a key, and the page
+    does not jump.
+14c. Hold Del on a save, and Enter on RESET ALL SETTINGS: it asks once and
+    waits for a new press.
+14d. `player.mode` popup: with a game running, selecting another game in the
+    launcher shows its picture, no video or sound; closing the popup brings
+    the video back.
 15. Saves (a light core and PSP): in-game Save State shows STATE SAVED and
     appears with a screenshot in Load State; loading works; SAVE & EXIT;
     `player.autosaveOnExit` on EXIT; CONTINUE and the save picker start
@@ -244,7 +251,8 @@ n/a.
     count matches LIBRARY HEALTH's OFFLINE READY; Enter (keyboard, click,
     gamepad A) starts the install, the row gives way to INSTALLING and
     comes back with the new count; with everything installed Enter only
-    says so; at THIS SYSTEM / THIS GAME there is no such row.
+    says so; at THIS SYSTEM / THIS GAME there is no such row. With the
+    source ONLINE it counts 0 and says why.
 
 ### Fresh install
 

@@ -2147,4 +2147,23 @@ question after a game from the CDN.
   (player.md, saves.md); library.md and saves.md corrected where they
   promised more than the code does (what a broken playlist hides, which save
   `keepStates` removes).
+- **Code review part 4, the launcher scripts** (2026-12-12, first round;
+  Codex on 094b518). Fixed on branch `review-4-launcher`:
+  - A held Delete or Enter answered "press again" by itself: Delete went on
+    through the saves. In a screen only arrows and sections repeat now (and
+    typing on the on-screen keyboard).
+  - With `ui.helpBar=false` a mouse alone could neither open nor leave
+    SETTINGS and the GAME MENU. **The bar shows while the mouse moves**
+    (maintainer). Found while doing it: the bar holds its page under the
+    pointer, so "1/2" became a button that turns it.
+  - FAVORITES ONLY read and checked the whole library state once per game
+    (15,000 games with 500 records: 4.4 s; now 5 ms).
+  - The gamepad's hold never jumped by letter: the `repeat` flag was dropped
+    on the way.
+  - OFFLINE AND VERIFIED counted systems with the source ONLINE and
+    installs without a manifest.
+  - Preview videos played beside a popup game.
+  Low, not fixed: LAST PLAYED looks its games up in the lists again each
+  time (measured: 3 ms for 1,730 games, 58 ms for 15,000), and SURPRISE
+  during a change of the collection cards (library.md).
 

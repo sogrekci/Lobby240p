@@ -3,9 +3,12 @@
 // keyboard or gamepad names depending on the last input used.
 // Items that do something are buttons for the mouse (direction hints are
 // not), so every function stays reachable without a keyboard or gamepad.
-// ui.helpBar=false hides it. The context is derived from the DOM and state,
-// so no screen has to report its changes: a cheap timer re-checks it and the
-// DOM is only touched when the text changes.
+// ui.helpBar=false hides it until the mouse moves: it then shows for a moment
+// over the bottom of the page, as the only way a mouse reaches SETTINGS, the
+// GAME MENU or BACK; a key or gamepad button takes it away.
+// The context is derived from the DOM and state, so no screen has to report
+// its changes: a cheap timer re-checks it and the DOM is only touched when the
+// text changes.
 // A strip that does not fit turns its pages (the first one longer); on the
 // main screen the pages follow the selected game (saves, favourite, whether
 // it can start).
@@ -16,6 +19,10 @@ const HELP_BAR_SETTLE_MS = 300;
 // How long page 1, page 2 (and any later page) stay; the fade between them.
 const HELP_BAR_PAGE_MS = Object.freeze([8000, 4000]);
 const HELP_BAR_FADE_MS = 250;
+// With ui.helpBar=false: how long it stays after the mouse last moved, and
+// where it does not come, having buttons for the mouse there already.
+const HELP_BAR_PEEK_MS = 3000;
+const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause']);
 // A thin line between the main screen's fixed items and the game's.
 const HELP_BAR_DIVIDER = '|';
 
@@ -198,12 +205,16 @@ const helpBar = {
   fadingSince: 0,
   pager: null,
   hovered: false,
+  // ui.helpBar=false: shown until then, and where the mouse was.
+  peekUntil: 0,
+  mouse: null,
   // The window width: a new one splits the pages again.
   width: 0,
 };
 
 function noteInputDevice(device) {
   if (device !== 'keyboard' && device !== 'gamepad') return;
+  helpBar.peekUntil = 0;
   if (helpBar.device === device) return;
   helpBar.device = device;
   // Screens name the keys of the device in use.
@@ -238,6 +249,21 @@ function helpBarContext() {
 
 function helpBarEnabled() {
   return !state.settings.loaded || effectiveSetting('ui.helpBar') !== false;
+}
+
+// Browsers also report a mouse that rests while the page moves under it
+// (scrolling with the keyboard): only another place on the screen counts.
+function noteMouseMove(event, now = Date.now()) {
+  const last = helpBar.mouse;
+  helpBar.mouse = { x: event.screenX, y: event.screenY };
+  if (last && (last.x !== event.screenX || last.y !== event.screenY)) helpBar.peekUntil = now + HELP_BAR_PEEK_MS;
+}
+
+// The context to draw, or null for no bar.
+function shownHelpBarContext(now) {
+  const context = helpBarContext();
+  if (helpBarEnabled()) return context;
+  return now < helpBar.peekUntil && !HELP_BAR_NO_PEEK.has(context) ? context : null;
 }
 
 function helpBarItemNode(entry) {
@@ -335,14 +361,16 @@ function turnHelpBarPage(now = Date.now()) {
 // timer's calls); direct calls draw at once.
 function renderHelpBar({ settle = false, now = Date.now() } = {}) {
   if (!helpBar.element) return;
-  const context = helpBarEnabled() ? helpBarContext() : null;
+  // The pointer on the strip keeps it.
+  if (helpBar.hovered && now < helpBar.peekUntil) helpBar.peekUntil = now + HELP_BAR_PEEK_MS;
+  const context = shownHelpBarContext(now);
   const device = helpBar.device;
   const main = context === 'launcher' || context === 'grid';
   const gameState = main ? helpBarGameState() : '';
   const favorite = main && el.favoriteBtn.getAttribute('aria-pressed') === 'true';
   // CONTINUE (search grid) shows only for a game that has saves.
   const hasSaves = state.saves.states.length > 0;
-  const key = `${context}|${device}|${main ? `${gameState}|${favorite}` : hasSaves}|${helpBar.width || 0}`;
+  const key = `${helpBarEnabled()}|${context}|${device}|${main ? `${gameState}|${favorite}` : hasSaves}|${helpBar.width || 0}`;
   if (key === helpBar.rendered) { helpBar.pending = ''; return; }
   const screen = `${context}|${device}`;
   const sameScreen = screen === helpBar.screen;
@@ -369,12 +397,22 @@ function renderHelpBar({ settle = false, now = Date.now() } = {}) {
     entries.forEach((entry) => page.appendChild(helpBarItemNode(entry)));
     return page;
   });
-  helpBar.pager = document.createElement('span');
+  // "1/2": a click turns the page (the pointer on the strip holds it).
+  helpBar.pager = document.createElement('button');
   helpBar.pager.className = 'help-bar-pager';
+  helpBar.pager.type = 'button';
+  helpBar.pager.tabIndex = -1;
+  helpBar.pager.title = 'More controls';
+  helpBar.pager.addEventListener('mousedown', (event) => event.preventDefault?.());
+  helpBar.pager.addEventListener('click', () => showHelpBarPage((helpBar.page + 1) % helpBar.pages.length));
   helpBar.element.replaceChildren(...helpBar.pages, helpBar.pager);
   helpBar.element.hidden = pages.length === 0;
   document.body.classList.toggle('has-help-bar', helpBarEnabled());
-  if (pages.length === 0) return;
+  document.body.classList.toggle('peeks-help-bar', !helpBarEnabled() && pages.length > 0);
+  if (pages.length === 0) {
+    helpBar.hovered = false; // a strip that goes reports no mouseleave
+    return;
+  }
   fitHelpBarPages();
   // A new game keeps the page shown; a new screen starts on page 1.
   showHelpBarPage(sameScreen ? Math.min(helpBar.page, helpBar.pages.length - 1) : 0, now);
@@ -382,6 +420,7 @@ function renderHelpBar({ settle = false, now = Date.now() } = {}) {
 
 window.LobbyHelpBar = Object.freeze({ noteInputDevice, refresh: renderHelpBar });
 document.addEventListener('keydown', () => noteInputDevice('keyboard'), true);
+document.addEventListener('mousemove', (event) => noteMouseMove(event), true);
 if (helpBar.element) {
   helpBar.element.addEventListener('mouseenter', () => { helpBar.hovered = true; });
   helpBar.element.addEventListener('mouseleave', () => { helpBar.hovered = false; });

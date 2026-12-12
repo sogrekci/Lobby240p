@@ -58,6 +58,7 @@ function openKeyboardScreen(keyboard) {
     id: 'search-keyboard',
     area: 'game',
     liveSidebar: !name,
+    typing: true,
     commands: {
       up: () => moveSearchKey(-1, 0),
       down: () => moveSearchKey(1, 0),

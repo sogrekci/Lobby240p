@@ -182,6 +182,18 @@ lists what changed since then. What Lobby240p is and how to use it: the
 - Playlists (`.m3u`) that name their discs as `./Disc 1.chd`, or with
   `|label`, work and hide those discs in the list.
 - With a slow connection, EmulatorJS could start twice in one game.
+- Holding Delete or Enter no longer confirms "press again": a held Delete
+  could delete one save after another.
+- With the help bar off, the mouse alone could not open SETTINGS or the GAME
+  MENU, or leave them: the bar now shows while the mouse moves. Clicking
+  its 1/2 turns the page.
+- FAVORITES ONLY is fast in large libraries (it took seconds with many
+  games and a long history).
+- Holding a direction on the gamepad jumps by letter in long lists, like the
+  keyboard.
+- OFFLINE AND VERIFIED and OFFLINE READY no longer count games that load
+  from the internet (source ONLINE) or an EmulatorJS installed by hand.
+- Preview videos no longer play beside a game in a popup window.
 
 ### Security
 

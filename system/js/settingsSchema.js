@@ -222,7 +222,7 @@
       levels: ['global'],
       category: 'interface',
       label: 'Controls help bar',
-      help: 'Show the keys and gamepad buttons of the current screen at the bottom.',
+      help: 'Show the keys and gamepad buttons of the current screen at the bottom. OFF: only while the mouse moves.',
     },
     {
       key: 'ui.demoPrompt',

@@ -88,6 +88,12 @@ const SCREEN_KEYS = Object.freeze({
   Backspace: 'delete',
 });
 
+// Commands a held key may repeat. Any other one needs a press of its own: a
+// held Delete or Enter would answer "press again" itself and go on to the
+// next save (code review part 4). A screen for typing (screen.typing) also
+// repeats its letters and Delete. A gamepad repeats directions alone.
+const SCREEN_REPEAT_COMMANDS = new Set(['up', 'down', 'left', 'right', 'previousSection', 'nextSection']);
+
 // The keyboard while a screen is open. Returns true when a screen is open
 // (the key never reaches the launcher); browser shortcuts with Ctrl, Cmd or
 // Alt keep working.
@@ -95,21 +101,22 @@ function screenKeydown(event) {
   const screen = screenHost.active;
   if (!screen) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return true;
+  const mayRepeat = !event.repeat || screen.typing === true;
   if (event.key === 'Tab') {
     event.preventDefault?.();
-    screenCommand('level', event.shiftKey ? -1 : 1);
+    if (!event.repeat) screenCommand('level', event.shiftKey ? -1 : 1);
     return true;
   }
   const command = SCREEN_KEYS[event.key];
   if (command) {
     event.preventDefault?.();
-    screenCommand(command);
+    if (!event.repeat || SCREEN_REPEAT_COMMANDS.has(command) || (screen.typing && command === 'delete')) screenCommand(command);
     return true;
   }
   const letter = event.key.length === 1 ? event.key.toLowerCase() : null;
   if (letter && screen.keys?.[letter]) {
     event.preventDefault?.();
-    screen.keys[letter]();
+    if (mayRepeat) screen.keys[letter]();
   }
   return true;
 }

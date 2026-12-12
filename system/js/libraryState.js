@@ -368,6 +368,14 @@
       return setFavorite(systemId, romPath, favorite) ? favorite : null;
     }
 
+    // The keys (createGameKey) of all Favorites, read once: isFavorite reads
+    // and checks the whole stored state each time it is asked.
+    function getFavoriteKeys() {
+      return new Set(Object.entries(load().games)
+        .filter(([, record]) => record.favorite === true)
+        .map(([key]) => key));
+    }
+
     function getFavoriteGames() {
       return Object.entries(load().games)
         .filter(([, record]) => record.favorite === true)
@@ -377,7 +385,7 @@
 
     return Object.freeze({
       load, save, getSelection, setSelection, recordPlay, addPlayTime, getRecentGames,
-      isFavorite, setFavorite, toggleFavorite, getFavoriteGames,
+      isFavorite, setFavorite, toggleFavorite, getFavoriteGames, getFavoriteKeys,
     });
   }
 
@@ -410,5 +418,6 @@
     setFavorite: state.setFavorite,
     toggleFavorite: state.toggleFavorite,
     getFavoriteGames: state.getFavoriteGames,
+    getFavoriteKeys: state.getFavoriteKeys,
   });
 }));

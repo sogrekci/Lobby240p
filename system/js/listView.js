@@ -55,18 +55,13 @@ function filterValueText(filter, value) {
   return value === null || value === undefined ? 'ALL' : String(value).toUpperCase();
 }
 
-function gameMatchesFilters(game, filters) {
+// favorites: the Favorites' keys (favoriteKeys), read once for a whole list.
+function gameMatchesFilters(game, filters, favorites) {
   for (const [id, value] of Object.entries(filters)) {
     const filter = LIST_FILTERS.find((candidate) => candidate.id === id);
     if (!filter) continue;
     if (filter.boolean) {
-      let favorite = false;
-      try {
-        favorite = LobbyLibraryState.isFavorite(game.systemId, game.romPath);
-      } catch (error) {
-        favorite = false;
-      }
-      if (!favorite) return false;
+      if (!favorites.has(LobbyLibraryState.createGameKey(game.systemId, game.romPath))) return false;
     } else if (filter.year) {
       const year = gameYear(game);
       if (year === null || (filter.year === 'from' ? year < value : year > value)) return false;
@@ -217,12 +212,21 @@ function chooseVersion(game) {
   refreshActiveScreen();
 }
 
+function favoriteKeys() {
+  try {
+    return LobbyLibraryState.getFavoriteKeys();
+  } catch (error) {
+    return new Set();
+  }
+}
+
 // The card's games after its filters, grouped (library.group), in the
 // chosen order.
 function listedGames() {
   const filters = listFilters();
+  const favorites = filters.favorites ? favoriteKeys() : null;
   const games = activeFilterCount(filters)
-    ? state.activeGames.filter((game) => gameMatchesFilters(game, filters))
+    ? state.activeGames.filter((game) => gameMatchesFilters(game, filters, favorites))
     : state.activeGames;
   state.gameVersions = new Map();
   return sortedGames(effectiveSetting('library.group') === true ? groupedGames(games) : games);

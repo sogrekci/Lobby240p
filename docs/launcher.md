@@ -127,6 +127,11 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
   LIBRARY HEALTH). The gamepad actions call `screenCommand` first (Select =
   `select`, Start = `start`, L1 / R1 = sections). A command the screen does
   not define does nothing: nothing falls through to the launcher.
+- A held key repeats only the arrows and sections
+  (`SCREEN_REPEAT_COMMANDS`); Enter, Del, Esc, Tab and letters need a press
+  of their own, so holding one never answers "press again". The on-screen
+  keyboard (`typing: true`) also repeats letters and Backspace. The gamepad
+  repeats directions alone.
 - The mouse uses the screen's own buttons and rows. Its buttons take no
   keyboard focus (`tabIndex = -1`), and Space's keyup is swallowed while a
   screen is open, so releasing Space never clicks what the mouse touched
@@ -321,7 +326,9 @@ and the buttons, and starts the preview:
   when it ends or fails the artwork is shown and stays. It starts once the
   selection has stayed 0.4 s (`PREVIEW_DELAY_MS`, Phase 7.7b), with the
   artwork meanwhile, so moving fast through a list or grid plays no video
-  and no sound; a newer selection cancels the wait. Without a video the
+  and no sound; a newer selection cancels the wait. Beside a popup game
+  (`state.playerOpen`) only the artwork shows; the video comes back when the
+  popup closes. Without a video the
   artwork candidates are tried in order (`image`, `thumbnail`, `marquee`),
   then a placeholder.
 - `preview.audio` wants sound; browsers refuse unmuted autoplay without a
@@ -471,7 +478,16 @@ hints are plain text. This is how a mouse reaches the functions whose
 sidebar buttons were removed. The buttons take no keyboard focus. The
 context is derived from the DOM and `state` every 100 ms and the DOM is
 touched only when the text changes, so no screen has to report its
-changes. `ui.helpBar=false` hides it; in fullscreen play it hides itself.
+changes. In fullscreen play it hides itself.
+
+With `ui.helpBar=false` the strip shows only while the mouse is used, since
+a mouse alone reaches SETTINGS, the GAME MENU or BACK through it: moving the
+mouse brings it for 3 s (`HELP_BAR_PEEK_MS`; the pointer on it keeps it), and
+a key or a gamepad button takes it away. It lies over the bottom of the page,
+which keeps its layout (`has-help-bar` stays off; lists can be scrolled clear
+of it). It does not come over the fullscreen prompt, the splash, the in-page
+game and the pause menu, which have buttons of their own
+(`HELP_BAR_NO_PEEK`).
 
 The text is 16 px (a size the pixel font is drawn sharp at) in one centred
 row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
@@ -490,7 +506,8 @@ row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
 - Where a page is wider than the window, its last items move to the next
   page (`fitHelpBarPages`, `helpBarOverflow`); BACK and CLOSE stay.
 - Page 1 stays 8 s, a later page 4 s, with a 0.25 s fade (none with reduced
-  motion); "1/2" at the right. The pointer on the strip holds the page.
+  motion); "1/2" at the right, a button that turns the page. The pointer on
+  the strip holds the page.
   The pages turn on the same timer (`turnHelpBarPage`).
 - A new screen (or input device) starts on page 1 at once; a new game on
   the same screen is drawn 0.3 s after the selection rests (so holding an

@@ -16,7 +16,7 @@ listed below.
 - **Project:** <https://github.com/EmulatorJS/EmulatorJS>
 - **License reported by upstream:** GNU General Public License v3.0.
 - **Reference version:** 4.2.3, verified on the versioned CDN on 2026-09-21
-  (see [`docs/testing.md`](../testing.md)).
+  (see [`docs/testing.md`](https://github.com/sogrekci/Lobby240p/blob/main/docs/testing.md)).
 - **Downloaded runtimes:** SETTINGS can download EmulatorJS 4.2.0–4.2.3 from
   the official versioned CDN into `runtime/emulatorjs/<version>/` on the
   user's machine. Lobby240p does not redistribute EmulatorJS: the repository

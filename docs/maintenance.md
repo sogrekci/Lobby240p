@@ -195,9 +195,22 @@ Making a release:
 4. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
    grouped Added / Changed / Fixed / Known limitations.
 5. All tests pass; the working tree is clean.
-6. Fast-forward `main`, tag `vX.Y.Z` (annotated), push when the maintainer
-   decides.
-7. After the first push: upload `docs/brand/social-preview.png` in the
+6. Fast-forward `main`, tag `vX.Y.Z` (annotated).
+7. Make the [user package](#a-user-package) from the tag and try it: unpacked
+   with Finder on macOS (`start.command`) and with Explorer on Windows
+   (`start.bat`).
+8. With the maintainer's OK: push `main` and the tag, then make the GitHub
+   release with the package (its notes: the version's part of
+   `CHANGELOG.md`, saved to a file):
+
+   ```sh
+   git push origin main vX.Y.Z
+   gh release create vX.Y.Z ../Lobby240p-X.Y.Z.zip --title "Lobby240p X.Y.Z" --notes-file ../notes.md
+   ```
+
+   The README and the guide link to `releases/latest`, and name the file
+   `Lobby240p-<version>.zip`.
+9. After the first push: upload `docs/brand/social-preview.png` in the
    repository's Settings → Social preview (again whenever it changes).
 
 ## What belongs where
@@ -227,11 +240,21 @@ lifecycle contracts. The fixtures are dummy text, never real games.
 
 ### A user package
 
-A convenience ZIP for users may contain: `start.command`, `start.sh`, `start.bat`,
-`system/` (the demo pack included), `games/` (only its readme files),
-`settings/`, `saves/` and `runtime/` (each with only its README), `README.md`, `guide/`, `CHANGELOG.md`, `LICENSE` and
-`docs/legal/`. It may omit `tests/`, `tools/` and the technical docs;
-ordinary GitHub source archives include them, which is expected.
+`Lobby240p-X.Y.Z.zip`, the file users download, is made from the tag with
+one command (no build step; `git archive` takes only tracked files, so
+nothing personal can slip in):
+
+```sh
+git archive --format=zip --prefix=Lobby240p-X.Y.Z/ -o ../Lobby240p-X.Y.Z.zip vX.Y.Z README.md CHANGELOG.md LICENSE start.command start.sh start.bat system guide docs/legal games settings saves runtime
+```
+
+It holds the start scripts, `system/` (the demo pack included), `games/`
+(only its readme files), `settings/`, `saves/` and `runtime/` (each with only
+its README), the README, the user guide, the changelog, the license and
+`docs/legal/`. `tests/`, `tools/` and the technical docs are left out, so the
+pages in the package link to those on GitHub
+(`tests/docs-links.test.js` checks it); GitHub's own source archives include
+them, which is expected.
 
 Never in any package: personal ROM, BIOS, media or save files, anything
 Lobby240p wrote to the data areas (downloaded runtimes included), local

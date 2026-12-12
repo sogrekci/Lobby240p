@@ -15,7 +15,9 @@
 
 ## Start Lobby240p
 
-Lobby240p is a folder. Put it anywhere and give it any name; moving or
+Download `Lobby240p-<version>.zip` from the [latest
+release](https://github.com/sogrekci/Lobby240p/releases/latest) and unpack
+it. Lobby240p is a folder. Put it anywhere and give it any name; moving or
 renaming it later changes nothing.
 
 **macOS:** double-click **`start.command`**. A Terminal window opens and
@@ -76,6 +78,33 @@ To add your own games, put them in `games/roms/`, one folder per system
 (for example `games/roms/snes/`), and reload the page. [Your
 library](library.md) explains the folders, and [BIOS files](bios.md) the
 systems that need one.
+
+## Updating
+
+Everything of yours is in four folders: `games/` (games and BIOS files),
+`settings/` (settings, Favorites, play history, collections), `saves/` and
+`runtime/` (installed EmulatorJS versions and the demo). A new version is a
+new folder, and these four move into it:
+
+1. Stop Lobby240p (close its Terminal or Command Prompt window) and its
+   browser tab.
+2. Copy `settings/` and `saves/` somewhere safe, in case you want to go
+   back to the old version.
+3. Download the new `Lobby240p-<version>.zip` and unpack it next to the old
+   folder.
+4. In the new folder, delete `games/`, `settings/`, `saves/` and
+   `runtime/` (they hold only short readme files), then move the same four
+   folders there from the old one.
+5. Start Lobby240p from the new folder. When your games and saves are
+   there, delete the old folder.
+
+Do not unpack the new version over the old one: files that a new version no
+longer has would stay behind. Saves kept in the browser ([battery
+saves](saves.md#battery-saves)) stay with the same browser and the same
+address, so keep the port if you changed it.
+
+[CHANGELOG.md](../CHANGELOG.md) lists what changed. If you use a `git
+clone` instead of the ZIP, `git pull` is the whole update.
 
 ## Next
 

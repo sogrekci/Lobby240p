@@ -54,7 +54,9 @@ installed for offline play.
 ## Quick start
 
 1. Install [Node.js](https://nodejs.org/) 18 or newer.
-2. Download Lobby240p and unpack it anywhere.
+2. Download `Lobby240p-<version>.zip` from the [latest
+   release](https://github.com/sogrekci/Lobby240p/releases/latest) and
+   unpack it anywhere.
 3. Put your games in `games/roms/`, one folder per system:
    `games/roms/snes/`, `games/roms/megadrive/`, `games/roms/psx/` … (the
    [folder names](guide/library.md#system-folder-names)). Some systems
@@ -63,7 +65,8 @@ installed for offline play.
    on Windows; on Linux run `./start.sh`. Your browser opens Lobby240p.
 
 No games yet? Lobby240p offers a [demo library](guide/demo.md) of fictional
-games to try the interface. More in [Getting started](guide/getting-started.md).
+games to try the interface. More in [Getting started](guide/getting-started.md),
+also how to [update](guide/getting-started.md#updating) to a new version.
 
 ## The basics
 
@@ -114,7 +117,7 @@ The [user guide](guide/README.md) explains every feature:
 
 Lobby240p is plain HTML, CSS and JavaScript with one Node.js server: no
 dependencies, no build step, no database. The [technical
-documentation](docs/README.md) covers the architecture, the server and its
+documentation](https://github.com/sogrekci/Lobby240p/blob/main/docs/README.md) covers the architecture, the server and its
 API, the security model, every subsystem, testing and the decision log. The
 tests run with Node's own test runner:
 

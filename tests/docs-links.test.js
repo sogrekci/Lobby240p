@@ -50,10 +50,23 @@ function links(text) {
   const body = withoutCode(text);
   for (const match of body.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) found.push(match[1]);
   for (const match of body.matchAll(/<img\s[^>]*src="([^"]+)"/g)) found.push(match[1]);
-  return found.filter((target) => !/^[a-z][a-z0-9+.-]*:/i.test(target));
+  return found;
 }
 
-test('every relative link and anchor in the README, guide/ and docs/ resolves', () => {
+// A page of this repository on GitHub, as the pages of the user package link
+// to files the package leaves out.
+const GITHUB_FILE = 'https://github.com/sogrekci/Lobby240p/blob/main/';
+
+// The local file and heading a link of `file` names; null for other sites.
+function linkTarget(file, target) {
+  const onGithub = target.startsWith(GITHUB_FILE);
+  if (!onGithub && /^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
+  const [targetPath, anchor] = (onGithub ? target.slice(GITHUB_FILE.length) : target).split('#');
+  const base = onGithub ? ROOT : path.dirname(file);
+  return { onGithub, anchor, resolved: targetPath ? path.resolve(base, decodeURIComponent(targetPath)) : file };
+}
+
+test('every link and anchor to a file of the repository in the README, guide/ and docs/ resolves', () => {
   const problems = [];
   const anchorsOf = new Map();
   const anchors = (file) => {
@@ -63,8 +76,9 @@ test('every relative link and anchor in the README, guide/ and docs/ resolves', 
   for (const relative of markdownFiles()) {
     const file = path.join(ROOT, relative);
     for (const target of links(fs.readFileSync(file, 'utf8'))) {
-      const [targetPath, anchor] = target.split('#');
-      const resolved = targetPath ? path.resolve(path.dirname(file), decodeURIComponent(targetPath)) : file;
+      const local = linkTarget(file, target);
+      if (!local) continue;
+      const { resolved, anchor } = local;
       if (!fs.existsSync(resolved)) {
         problems.push(`${relative}: ${target} (no such file)`);
         continue;
@@ -72,6 +86,26 @@ test('every relative link and anchor in the README, guide/ and docs/ resolves', 
       if (anchor && resolved.endsWith('.md') && !anchors(resolved).has(anchor)) {
         problems.push(`${relative}: ${target} (no such heading)`);
       }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('the pages of the user package link only to files in it (docs/maintenance.md)', () => {
+  const command = /^git archive .*$/m.exec(fs.readFileSync(path.join(ROOT, 'docs', 'maintenance.md'), 'utf8'))[0];
+  const packed = command.split(' vX.Y.Z ')[1].split(' ');
+  const inPackage = (file) => packed.some((entry) => file === entry || file.startsWith(`${entry}/`));
+  for (const entry of packed) assert.ok(fs.existsSync(path.join(ROOT, entry)), entry);
+  const pages = markdownFiles().map((file) => file.split(path.sep).join('/')).filter(inPackage);
+  assert.ok(pages.includes('README.md') && pages.includes('guide/getting-started.md'));
+  const problems = [];
+  for (const page of pages) {
+    const file = path.join(ROOT, page);
+    for (const target of links(fs.readFileSync(file, 'utf8'))) {
+      const local = linkTarget(file, target);
+      if (!local || local.onGithub) continue;
+      const resolved = path.relative(ROOT, local.resolved).split(path.sep).join('/');
+      if (!inPackage(resolved)) problems.push(`${page}: ${target}`);
     }
   }
   assert.deepEqual(problems, []);
@@ -91,7 +125,7 @@ test('the guide index lists every guide page, and every page links back to it', 
 test('the README links the user guide and the technical documentation', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
   assert.ok(readme.includes('](guide/README.md)'));
-  assert.ok(readme.includes('](docs/README.md)'));
+  assert.ok(readme.includes(`](${GITHUB_FILE}docs/README.md)`));
 });
 
 test('heading anchors follow GitHub', () => {

@@ -5,7 +5,7 @@ it. This guide explains every feature, one page per topic.
 
 | Page | What it covers |
 |---|---|
-| [Getting started](getting-started.md) | What you need, starting and stopping Lobby240p on macOS, Linux and Windows, the start screen, the first run. |
+| [Getting started](getting-started.md) | What you need, starting and stopping Lobby240p on macOS, Linux and Windows, the start screen, the first run, updating to a new version. |
 | [Your library](library.md) | Where games go, system folders, gamelists, pictures and preview videos, how Lobby240p finds games without a gamelist. |
 | [BIOS files](bios.md) | Which systems need a BIOS, the file names, what the BIOS checks report. |
 | [Browsing your games](browsing.md) | The main screen: systems, lists and grids, search, sorting and filters, the GAME MENU, Favorites, collections, statistics. |
@@ -21,4 +21,4 @@ it. This guide explains every feature, one page per topic.
 | [Known limitations](limitations.md) | What Lobby240p 1.0 does not do, or does not do everywhere. |
 | [Privacy and your files](privacy.md) | What Lobby240p writes, where, and what it sends over the network. |
 
-How Lobby240p is built is in the [technical documentation](../docs/README.md).
+How Lobby240p is built is in the [technical documentation](https://github.com/sogrekci/Lobby240p/blob/main/docs/README.md).

@@ -31,4 +31,4 @@ battery saves, are kept in the browser (see [Saves](saves.md#battery-saves)).
 - In the **OFFLINE** mode nothing goes to the network: the player page is
   not even allowed to reach anything but your computer.
 
-The full security model is in [docs/security.md](../docs/security.md).
+The full security model is in [docs/security.md](https://github.com/sogrekci/Lobby240p/blob/main/docs/security.md).

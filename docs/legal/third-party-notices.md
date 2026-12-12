@@ -107,15 +107,19 @@ listed below.
 
 - **Bundled file:** `system/img/splash.PNG`
 - **Origin:** custom-created specifically for Lobby240p through an AI
-  image-generation workflow.
+  image-generation workflow. Parts of it were replaced on 2026-12-12 with
+  AI image editing and drawings made for the project (see "Marks").
 - **Classification:** this is a Lobby240p project asset, not material copied
   from Canvas-ES, ScreenScraper or another theme pack. It is listed here only
   to make the distribution inventory explicit.
 - **Marks:** project creation does not imply ownership of or affiliation with
-  any recognizable third-party characters, names or marks in the image. Visual
-  review found Mario-, Sonic- and Toad-like figures, Super Mario Bros. gameplay
-  and several game-title names. They are recognizable cultural references in
-  project-created art, not separately licensed assets or claims of affiliation.
+  any recognizable third-party characters, names or marks in the image. The
+  first version showed figures, gameplay, game titles and brand names that
+  belong to others; since 2026-12-12 original ones stand in their place (a
+  robot, a knight and an astronaut, an invented game on the TV, invented
+  titles). The console and its controller still recall the hardware of the
+  1980s in their shape, without a name or logo. The first version remains in
+  the git history.
 
 ## Lobby240p icon and social preview (project-created)
 

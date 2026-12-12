@@ -119,6 +119,8 @@ lists what changed since then. What Lobby240p is and how to use it: the
   look, broken, a hint); EmulatorJS installs show a progress bar.
 - The demo is no longer part of `games/`, which is wholly yours: a sample
   gamelist there hid your own games of that system.
+- The splash picture shows original figures, an invented game and invented
+  titles instead of other companies' characters and names.
 - The README is a short introduction for users; the technical
   documentation is in `docs/`.
 

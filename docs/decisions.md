@@ -1959,6 +1959,23 @@ question after a game from the CDN.
   Solid starts after the disc fix, and 10 launches and exits in a row
   (Mega Drive) showed no problem.
 
+## Original figures in the splash picture (2026-12-12)
+
+- **No third-party characters or names in the splash** (maintainer), before
+  the release: the figures on the TV, the game on its screen, the TV's
+  brand, the four game titles, the can, the magazine and the two invaders
+  were replaced by original ones. The design must not suffer for it.
+- **How:** three versions were compared (drawn by script, and two AI image
+  editors given the same two crops). One editor's version was chosen, for
+  its light, its dark blue screen and its thin lettering; the one-eyed
+  creature on the poster and under the title is the script's. Only those
+  places were pasted into the picture: the child, the city and the title are
+  pixel for pixel the old ones, and the name and size of the file stay.
+- **Kept:** the console and controller, which recall an old console in shape
+  but carry no name or logo.
+- **The git history is not rewritten:** the old picture is already public
+  there.
+
 ## The README and the user guide (2026-12-11)
 
 - **The README is for users** (maintainer): how to use Lobby240p and its

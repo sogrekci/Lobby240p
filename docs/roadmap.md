@@ -481,7 +481,8 @@ Forgotten. Details:
      ONLY, the offline count; see decisions.md). All four parts are closed.
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag (command, README link and "Updating" done 2026-12-12
-     on branch `release-1.0`; the try on Windows and the release are left):
+     on branch `release-1.0`, also original figures in the splash picture,
+     see decisions.md; the try on Windows and the release are left):
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub
        release: the contents of "A user package" in
        [maintenance.md](maintenance.md#a-user-package), made from the tag

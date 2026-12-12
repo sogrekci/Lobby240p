@@ -209,6 +209,20 @@ A version may hold only some cores; a core counts as installed when every
 file of it is present and valid. Library Health shows the source, version,
 installed runtimes and offline readiness per system.
 
+Known limits of the OFFLINE AND VERIFIED row, when versions other than
+4.2.3 are chosen (the counts and PLAY itself are right):
+
+- ENTER starts one install, the first that is not done, while the size in
+  the help is the sum of all of them; press it again for the next version.
+- With an UNVERIFIED version chosen for all systems there are no rows for
+  the other versions systems or games use, and ENTER gives an unfitting
+  message. Choose a system and use INSTALL THIS SYSTEM.
+- A system without a core in its version: ENTER may download the shared
+  files, which does not make it start; with the source ONLINE the help does
+  not mention the missing core (the badge by PLAY does).
+- A version found by CHECK FOR NEW VERSIONS says "plays from the CDN" with
+  the source OFFLINE too, where it starts only once installed.
+
 ## CHECK FOR NEW VERSIONS
 
 The last global row of SETTINGS → EMULATORJS. On request only (never in

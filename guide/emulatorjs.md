@@ -62,7 +62,7 @@ without a system's core shows a badge such as **NO CORE IN EMULATORJS
 **CHECK FOR NEW VERSIONS** asks GitHub for stable EmulatorJS releases newer
 than 4.2.3. Lobby240p goes online for this only when you ask. A new version
 it finds joins the version choices marked **UNTESTED**: it plays from the
-internet at once, but games may not start or save properly. Its offline
+internet at once (unless EmulatorJS source is OFFLINE), but games may not start or save properly. Its offline
 install is manual (below), because Lobby240p has nothing to verify it
 against. To go back, choose 4.2.3 again.
 

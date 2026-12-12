@@ -475,8 +475,10 @@ Forgotten. Details:
      limits, see decisions.md). Part 3 (the EmulatorJS adapter):
      closed 2026-12-12 after one round of fixes on branch `review-3-player`
      (the pause menu and LOAD STATE, popup saves, sticks, playlists, the
-     loader; see decisions.md). Part 4 (the launcher scripts): first
-     round fixed on branch `review-4-launcher`, waiting for the re-review.
+     loader; see decisions.md). Part 4 (the launcher scripts):
+     closed 2026-12-12 after two rounds of fixes on branch
+     `review-4-launcher` (held keys, the help bar for the mouse, FAVORITES
+     ONLY, the offline count; see decisions.md). All four parts are closed.
    - **How users get it** (maintainer, 2026-12-11), after the code review
      and before the tag:
      - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub

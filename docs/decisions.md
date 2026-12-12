@@ -2172,4 +2172,8 @@ question after a game from the CDN.
   Low, not fixed: LAST PLAYED looks its games up in the lists again each
   time (measured: 3 ms for 1,730 games, 58 ms for 15,000), and SURPRISE
   during a change of the collection cards (library.md).
+  Part 4 closed after the second re-review (Codex on 1471876: nothing of
+  medium or higher). Its five low findings need a 400 px window or a mix of
+  EmulatorJS versions; they are left in code and written as known limits
+  (launcher.md, emulatorjs.md). With this the code review is complete.
 

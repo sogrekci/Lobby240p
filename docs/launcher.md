@@ -504,7 +504,9 @@ row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
   show for the keyboard only.
 - **Other screens** show their items (`HELP_BAR_TEXT`) on one page.
 - Where a page is wider than the window, its last items move to the next
-  page (`fitHelpBarPages`, `helpBarOverflow`); BACK and CLOSE stay.
+  page (`fitHelpBarPages`, `helpBarOverflow`); BACK and CLOSE stay. Known
+  limit: in a window about 400 px wide the first item and BACK alone are
+  too wide, and the page number covers the end of BACK.
 - Page 1 stays 8 s, a later page 4 s, with a 0.25 s fade (none with reduced
   motion); "1/2" at the right, a button that turns the page. The pointer on
   the strip holds the page.

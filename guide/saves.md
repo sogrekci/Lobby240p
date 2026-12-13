@@ -62,8 +62,8 @@ Lobby240p knows where most games keep their scores from MAME's `hiscore.dat`;
 to use another version of that file, put it into `games/bios/`. Loading an
 older save state brings back the scores of that time.
 
-This does not cover PSP games' own saves yet: they are kept in the browser,
-where clearing its data deletes them. Save states work there.
+**PSP games:** all save slots of a game are copied together, so going back to
+an older copy brings back all of them as they were.
 
 In the EmulatorJS menu, **Export Save File** keeps an extra copy by hand (the
 newest five), and **Import Save File** loads the newest of those back.

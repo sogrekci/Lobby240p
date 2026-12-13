@@ -16,6 +16,7 @@
 //                                                          put back before it loads them (1.1)
 //   arcade     Module.callMain(), FS.readdir()             arcade scores: the game is closed so the
 //                                                          core writes them (1.1)
+//   PSP        fileName, FS.open(), read(), readdir()      which save slots are the game's (1.1)
 //   mount      on("exit"), FS.unmount()                   leaving the page keeps the stored saves (1.0.1)
 //   core       getCore()                                   the core that runs, recorded with states
 //   gamepads   gamepad.gamepads, gamepadSelection,         a pad connected before the game
@@ -468,6 +469,7 @@
       if (!ejs || !isFunction(ejs.startGame) || startWaiters.has(ejs.startGame)) return false;
       const original = ejs.startGame;
       const start = function startPrepared(...args) {
+        startedAt = Date.now();
         return Promise.resolve()
           .then(prepare)
           .catch((error) => console.error('Preparing the game failed:', error))
@@ -481,7 +483,6 @@
     // The game's own save files by their path under /data/saves. A file:
     // { bytes, savedAt } or null when there is none.
     function readSaveFile(name) {
-      needs('gameSaves');
       const { FS } = manager();
       const filePath = `${SAVES_FOLDER}/${name}`;
       if (!FS.analyzePath(filePath).exists) return null;
@@ -546,11 +547,81 @@
         .map((name) => ({ name: `${place.dir}/${name}`, bytes: readSaveFile(`${place.dir}/${name}`).bytes }));
     }
 
-    // The running game's: the one file EmulatorJS names, or the arcade
-    // core's. The PSP core writes others, so there is none for it.
+    // ---------- PSP (the ppsspp core) ----------
+
+    // All games share PSP/SAVEDATA/, a folder per save slot whose name begins
+    // with a game's code: ULUS10225Settings/PARAM.SFO. This game's codes are
+    // the one on its disc (read from an ISO), those in its copies, and any
+    // whose folder was written since it started (other disc formats).
+    const PSP_SAVES = 'PPSSPP/PSP/SAVEDATA';
+    const pspCodes = new Set();
+    let startedAt = Infinity;
+
+    const isPsp = () => coreName() === 'ppsspp';
+    const pspCode = (folder) => /^[A-Z]{4}\d{5}/.exec(folder)?.[0] || null;
+
+    // "ULUS-10225|…" in the ISO's volume descriptor.
+    function readDiscCode() {
+      const { FS } = manager();
+      const disc = `/${emulator().fileName}`;
+      if (![FS.open, FS.read, FS.close].every(isFunction) || !FS.analyzePath(disc).exists) return null;
+      const stream = FS.open(disc, 'r');
+      try {
+        const bytes = new Uint8Array(10);
+        FS.read(stream, bytes, 0, bytes.length, 0x8373);
+        return pspCode(String.fromCharCode(...bytes).replace('-', ''));
+      } finally {
+        FS.close(stream);
+      }
+    }
+
+    function pspSaveFiles() {
+      const { FS } = manager();
+      const root = `${SAVES_FOLDER}/${PSP_SAVES}`;
+      if (!isFunction(FS.readdir) || !FS.analyzePath(root).exists) return [];
+      const files = [];
+      for (const folder of FS.readdir(root).filter(pspCode).sort()) {
+        const found = FS.readdir(`${root}/${folder}`).filter((name) => name !== '.' && name !== '..').sort()
+          .map((name) => ({ name: `${PSP_SAVES}/${folder}/${name}`, ...readSaveFile(`${PSP_SAVES}/${folder}/${name}`) }));
+        if (found.some((file) => file.savedAt >= startedAt)) pspCodes.add(pspCode(folder));
+        files.push(...found);
+      }
+      return files.filter((file) => pspCodes.has(pspCode(file.name.slice(PSP_SAVES.length + 1))));
+    }
+
+    // ---------- any core ----------
+
+    // Before the game starts: what the browser has of the game whose copy on
+    // disk holds `names`.
+    function browserSaveFiles(names) {
+      needs('gameSaves');
+      if (!isPsp()) return names.map((name) => ({ name, ...readSaveFile(name) })).filter((file) => file.bytes);
+      try {
+        pspCodes.add(readDiscCode());
+      } catch (error) {
+        console.error('The disc\'s code could not be read:', error);
+      }
+      for (const name of names) pspCodes.add(pspCode(name.slice(PSP_SAVES.length + 1)));
+      pspCodes.delete(null);
+      return pspSaveFiles();
+    }
+
+    // A PSP save slot goes with its last file.
+    function removeSaveFile(name) {
+      const { FS } = manager();
+      const filePath = `${SAVES_FOLDER}/${name}`;
+      if (!FS.analyzePath(filePath).exists) return;
+      FS.unlink(filePath);
+      const folder = filePath.slice(0, filePath.lastIndexOf('/'));
+      if (isPsp() && FS.readdir(folder).length === 2) FS.rmdir(folder); // . and ..
+    }
+
+    // The running game's: the one file EmulatorJS names, or the arcade or
+    // PSP core's.
     function gameSaveFiles() {
       needs('gameSaves');
       if (isArcade()) return arcadeSaveFiles();
+      if (isPsp()) return pspSaveFiles().map(({ name, bytes }) => ({ name, bytes }));
       const filePath = String(manager().getSaveFilePath());
       if (!filePath.startsWith(`${SAVES_FOLDER}/`)) return [];
       const name = filePath.slice(SAVES_FOLDER.length + 1);
@@ -565,7 +636,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, readSaveFile, writeSaveFile, gameSaveFiles, flushSaveFiles, isArcade, writeHiscoreDat });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, flushSaveFiles, isArcade, writeHiscoreDat });
   }
 
   return Object.freeze({ create });

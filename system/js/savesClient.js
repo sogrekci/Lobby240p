@@ -101,16 +101,19 @@
 
     // The game's own saves: files are [{ name, bytes }]. `id` replaces that
     // copy, `at` (ms) dates one that is older than the newest.
+    // The list of names goes before the files: a PSP game can have hundreds,
+    // too many for the address.
     async function saveBattery(game, { files, id = null, at = null, name = '' }) {
-      const body = new Uint8Array(files.reduce((sum, file) => sum + file.bytes.length, 0));
-      let offset = 0;
+      const list = new TextEncoder().encode(JSON.stringify(files.map((file) => [file.name, file.bytes.length])));
+      const body = new Uint8Array(files.reduce((sum, file) => sum + file.bytes.length, list.length));
+      body.set(list);
+      let offset = list.length;
       for (const file of files) {
         body.set(file.bytes, offset);
         offset += file.bytes.length;
       }
-      const list = JSON.stringify(files.map((file) => [file.name, file.bytes.length]));
-      const response = await fetchImpl(`/api/saves/battery?${query(game, { files: list, id, at, name })}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body,
+      const response = await fetchImpl(`/api/saves/battery?${query(game, { id, at, name })}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-List-Bytes': String(list.length) }, body,
       });
       return readJson(response, 'Copy save');
     }

@@ -181,10 +181,11 @@ test('exported save files keep the newest five and the newest is served', async 
   assert.equal(Buffer.from(await byId.arrayBuffer()).toString(), 'sram-3');
 });
 
-async function postBattery(params, files) {
-  const list = JSON.stringify(files.map(([name, data]) => [name, data.length]));
-  const response = await fetch(`${baseUrl}/api/saves/battery?${query({ files: list, ...params })}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.concat(files.map(([, data]) => data)),
+async function postBattery(params, files, listText = JSON.stringify(files.map(([name, data]) => [name, data.length]))) {
+  const list = Buffer.from(listText);
+  const response = await fetch(`${baseUrl}/api/saves/battery?${query(params)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-List-Bytes': String(list.length) },
+    body: Buffer.concat([list, ...files.map(([, data]) => data)]),
   });
   return { status: response.status, body: await response.json() };
 }
@@ -255,6 +256,17 @@ test('going back to an older copy puts it first, keeps its time and the others (
   assert.equal((await use({ id: made[0].id }, 'GET')).status, 405);
 });
 
+test('a PSP game\'s many save slots fit into one copy (1.1)', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  const files = Array.from({ length: 300 }, (_, i) => [`PPSSPP/PSP/SAVEDATA/ULUS10225 Ünal ${i}/PARAM.SFO`, Buffer.from(`slot ${i}`)]);
+  const { status, body } = await postBattery({}, files);
+  assert.equal(status, 200);
+  assert.equal(body.entry.files.length, 300);
+  assert.equal(body.entry.files[299].name, files[299][0]);
+  const last = await fetch(`${baseUrl}/api/saves/battery?${query({ id: body.entry.id, file: '299' })}`);
+  assert.equal(Buffer.from(await last.arrayBuffer()).toString(), 'slot 299');
+});
+
 test('battery copies: bad names, sizes, ids and unknown games are refused without writing (1.1)', async () => {
   fs.rmSync(SAVES, { recursive: true, force: true });
   const data = Buffer.from('x');
@@ -263,8 +275,8 @@ test('battery copies: bad names, sizes, ids and unknown games are refused withou
   }
   assert.equal((await postBattery({}, [['a', data], ['a', data]])).status, 400, 'the same name twice');
   assert.equal((await postBattery({}, [])).status, 400);
-  for (const files of ['', 'null', '[["a",5]]', '[["a",-1]]', '[null]']) {
-    assert.equal((await postBattery({ files }, [['a', data]])).status, 400, files);
+  for (const list of ['', 'null', '[["a",5]]', '[["a",-1]]', '[null]']) {
+    assert.equal((await postBattery({}, [['a', data]], list)).status, 400, list);
   }
   assert.equal((await postBattery({ id: '../x' }, [['a', data]])).status, 400);
   assert.equal((await postBattery({ rom: '/games/roms/nes/None.nes' }, [['a', data]])).status, 404);

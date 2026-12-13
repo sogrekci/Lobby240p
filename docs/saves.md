@@ -130,8 +130,7 @@ maintainer (2026-12-13).
 Since 1.1 `batterySaves.js` copies the game's own save between the browser's
 storage and `saves/…/battery/`, always on, without a setting. It covers the
 cores with one save file, which `getSaveFilePath()` names (the roadmap has
-what each core writes), and [arcade](#arcade-scores). The PSP core writes
-others, so nothing is copied for it yet.
+what each core writes), [arcade](#arcade-scores) and [PSP](#psp-saves).
 
 **A copy** is an entry of the index's `battery` list: `id`, `savedAt` and
 `files` (`name` under `/data/saves/`, `bytes`), and `usedAt` once the user
@@ -199,6 +198,26 @@ memory: settings, Neo Geo scores). They are one save, copied together.
 - So nothing is written while the game runs: a crash loses the new scores.
 - Checked in Chrome (2026-12-13): Galaga, Donkey Kong, Metal Slug, KOF '99;
   a score changed on disk was on Galaga's screen in an emptied browser.
+
+### PSP saves
+
+All PSP games share `PPSSPP/PSP/SAVEDATA/`, a folder per save slot whose name
+begins with the game's code (`ULUS10225Settings/`, with `PARAM.SFO`, the data
+and pictures). All slots of the running game are one copy.
+
+- **The game's codes:** the one on its disc (`ULUS-10225`, read from the
+  ISO's volume descriptor at 0x8373), those in the copies on disk, and any
+  code whose folder was written since the game started. The last is for
+  compressed discs (CSO, CHD), whose code is not read: their saves from
+  before the first copy are copied once the game saves again.
+- The core writes the files when the game saves; nothing has to be closed.
+- A copy put in place also removes the game's slots it does not have; they
+  are in another copy. Other games' slots are never touched.
+- A copy can hold 512 files and 64 MB. Its list of names goes in the
+  request's body, not in the address.
+- Checked in Chrome (2026-12-13) with Puzzle Quest: a new hero was copied on
+  exit (6 files) and was there again in an emptied browser. CSO and CHD were
+  not tried.
 
 **Known limits of the copies**
 

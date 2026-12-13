@@ -68,7 +68,7 @@ function gameMenuBatteryRows(menu) {
       type: 'action',
       label: 'NO IN-GAME SAVES YET',
       value: '—',
-      help: 'What the game saves by itself (its own save menu, arcade high scores) is copied here each time you play. PSP games keep theirs in the browser only.',
+      help: 'What the game saves by itself (its own save menu, arcade high scores) is copied here each time you play.',
       run: () => {},
     }];
   }

@@ -50,6 +50,9 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
   when started with a gamepad (a browser rule for popups).
 - **PSP games** can run below full speed (40–60 frames a second in busy
   scenes); the PSP emulator is heavy in a browser.
+- **A PSP game that shows a grey screen with two white lines** is asking
+  something about its saves, and the text is missing. Press **Z** (○), or
+  **X** (✕).
 - **Two pads of the same model** have not been tested together. Pads of
   different models play as separate players.
 - **Only EmulatorJS 4.2.3 is tested.** Other versions can be chosen, and
@@ -61,8 +64,6 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
 - **Choices made in the EmulatorJS menu** (shader, controls, core options)
   are kept in the browser, per game, not in the Lobby240p folder. Clearing
   the browser's data deletes them.
-- **PSP games' own saves** are kept in the browser only (see
-  [Saves](saves.md#battery-saves)).
 - **Arcade high scores** are kept for the games MAME's `hiscore.dat` knows,
   and only with the default arcade core.
 - **A save state made by one EmulatorJS version or core** may not load in

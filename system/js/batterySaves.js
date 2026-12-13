@@ -86,13 +86,13 @@
     async function compare() {
       const copies = (await client.list(game)).battery || [];
       const newest = copies[0];
+      const found = adapter.browserSaveFiles(newest ? newest.files.map((file) => file.name) : []);
       if (!newest) return;
       const onDisk = await readCopy(newest);
-      const found = onDisk.map((file) => ({ name: file.name, ...adapter.readSaveFile(file.name) })).filter((file) => file.bytes);
       const inBrowser = isEmpty(found) ? [] : found;
 
       if (inBrowser.length > 0 && !sameFiles(inBrowser, onDisk)) {
-        const link = readLink(inBrowser[0].name);
+        const link = inBrowser.map((file) => readLink(file.name)).find(Boolean) || null;
         const savedAt = Math.max(...inBrowser.map((file) => file.savedAt || 0));
         const files = inBrowser.map(({ name, bytes }) => ({ name, bytes }));
         // Another game with the same ROM name wrote the browser's file: it is
@@ -113,6 +113,10 @@
       if (expired) return;
       if (!sameFiles(inBrowser, onDisk)) {
         for (const file of onDisk) adapter.writeSaveFile(file.name, file.bytes);
+        // A save slot the copy does not have (PSP): it is in another copy.
+        for (const file of found) {
+          if (!onDisk.some((other) => other.name === file.name)) adapter.removeSaveFile(file.name);
+        }
         writeLinks(onDisk, newest.id, false);
       }
       known = onDisk;

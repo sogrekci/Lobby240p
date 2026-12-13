@@ -36,8 +36,8 @@ function fakeServer() {
     if (init.method !== 'POST') return new Response(copies.find((item) => item.id === params.get('id')).data[Number(params.get('file'))]);
     const id = params.get('id');
     server.posts.push({ rom, id, at: params.get('at') });
-    let offset = 0;
-    const list = JSON.parse(params.get('files'));
+    let offset = Number(init.headers['X-List-Bytes']);
+    const list = JSON.parse(text(init.body.slice(0, offset)));
     const entry = {
       id: id || `copy-${++server.count}`,
       savedAt: Number(params.get('at')) || ++server.clock,
@@ -296,7 +296,7 @@ test('a disk that fails or does not answer: the game starts, nothing is overwrit
   assert.equal(play.errors.length, 1);
 });
 
-test('a core without one save file of its own (PSP) is left alone', async () => {
+test('a core that never writes the file it names is left alone', async () => {
   const server = fakeServer();
   const play = await fakeBrowser(server).play('game', { filePath: '/data/saves/PPSSPP/game.srm' }).start();
   assert.equal(await play.exit(), true);
@@ -430,4 +430,124 @@ test('several files are one save: a blank one among them is no difference', asyn
   await play({}, empty);
   assert.equal(text(empty.get('/data/saves/FinalBurn Neo/fbneo/dkong.hi')), '200', 'both put back');
   assert.equal(empty.size, 2);
+});
+
+// ---------- PSP ----------
+
+// The ppsspp core's folder, a browser of its own per `files` map.
+const PSP = 'PPSSPP/PSP/SAVEDATA';
+function pspPlay(server, files, { rom = 'quest', code = 'ULUS-10225', links = new Map() } = {}) {
+  const root = '/data/saves/';
+  let clock = Date.now();
+  const disc = new Uint8Array(0x8800);
+  if (code) disc.set(bytes(`${code}|1DB37C16197AF54F|`), 0x8373);
+  const children = (path) => [...new Set([...files.keys()].filter((name) => name.startsWith(`${path}/`)).map((name) => name.slice(path.length + 1).split('/')[0]))];
+  const removed = [];
+  const emulator = {
+    started: false,
+    fileName: 'game.iso',
+    getCore: () => 'ppsspp',
+    gameManager: {
+      saveSaveFiles() {},
+      getSaveFilePath: () => '/data/saves/PPSSPP/game.srm',
+      FS: {
+        syncfs: (populate, done) => done(null),
+        analyzePath: (path) => ({ exists: path === '/game.iso' || files.has(path) || children(path).length > 0 }),
+        mkdir() {},
+        readdir: (path) => ['.', '..', ...children(path)],
+        rmdir: (path) => removed.push(path.slice(root.length + PSP.length + 1)),
+        unlink: (path) => files.delete(path),
+        writeFile: (path, data) => files.set(path, { data: new Uint8Array(data), mtime: ++clock }),
+        readFile: (path) => files.get(path).data,
+        stat: (path) => ({ mtime: new Date(files.get(path).mtime) }),
+        open: (path) => ({ path }),
+        read(stream, target, offset, length, position) { target.set(disc.subarray(position, position + length), offset); },
+        close() {},
+      },
+    },
+  };
+  const sync = BatterySaves.create({
+    game: { systemId: 'psp', romPath: rom, name: rom },
+    client: SavesClient.create(server.fetch),
+    adapter: EmulatorAdapter.create(() => emulator),
+    storage: { getItem: (key) => links.get(key) ?? null, setItem: (key, value) => links.set(key, value) },
+    timers: { setTimeout, clearTimeout, setInterval: () => 1 },
+  });
+  return {
+    removed,
+    async start() {
+      await sync.beforeStart();
+      emulator.started = true;
+      sync.gameStarted();
+      return this;
+    },
+    save: (slot, value) => ['MAIN.DAT', 'PARAM.SFO'].forEach((name) => files.set(`${root}${PSP}/${slot}/${name}`, { data: bytes(`${value} ${name}`), mtime: ++clock })),
+    exit: () => sync.leave(),
+  };
+}
+
+const slots = (files) => [...new Set([...files.keys()].map((name) => name.split('/').at(-2)))].sort();
+
+test('PSP: every slot of the running game is one save, the other games\' slots are left out', async () => {
+  const server = fakeServer();
+  const files = new Map();
+  const links = new Map();
+  // Another game's, and one this game saved before Lobby240p copied any.
+  const before = pspPlay(server, files);
+  before.save('ULUS10045Data', 'other');
+  before.save('ULUS10225Settings', 'loud');
+
+  let play = await pspPlay(server, files, { links }).start();
+  play.save('ULUS10225Hero', 'level 1');
+  await play.exit();
+  const copy = server.copies('quest')[0];
+  assert.deepEqual(copy.files.map((file) => file.name), ['Hero/MAIN.DAT', 'Hero/PARAM.SFO', 'Settings/MAIN.DAT', 'Settings/PARAM.SFO'].map((name) => `${PSP}/ULUS10225${name}`));
+
+  // A browser with nothing gets them all; nothing changed, nothing is copied.
+  const empty = new Map();
+  play = await pspPlay(server, empty).start();
+  assert.deepEqual(slots(empty), ['ULUS10225Hero', 'ULUS10225Settings']);
+  await play.exit();
+  assert.equal(server.posts.length, 1);
+});
+
+test('PSP: going back to a copy without a slot takes it out of the browser; the newer copy keeps it', async () => {
+  const server = fakeServer();
+  const files = new Map();
+  const links = new Map();
+  for (const hero of ['One', 'Two']) {
+    const play = await pspPlay(server, files, { links }).start();
+    play.save(`ULUS10225${hero}`, hero);
+    await play.exit();
+  }
+  pspPlay(server, files).save('ULUS10045Data', 'other');
+  assert.equal(server.copies('quest').length, 2);
+  server.clock = Date.now() + 1000; // the choice is later than every save
+  await SavesClient.create(server.fetch).useBattery({ systemId: 'psp', romPath: 'quest' }, server.copies('quest')[1].id);
+
+  const play = await pspPlay(server, files, { links }).start();
+  assert.deepEqual(slots(files), ['ULUS10045Data', 'ULUS10225One'], 'the other game\'s stays');
+  assert.deepEqual(play.removed, ['ULUS10225Two']);
+  await play.exit();
+  assert.equal(server.copies('quest').length, 2);
+  assert.equal(server.copies('quest')[1].files.length, 4, 'both heroes are in the other copy');
+});
+
+test('PSP: without a readable disc code the slots written since the start are the game\'s', async () => {
+  const { emulator, files } = arcadeEmulator();
+  const path = (slot) => `/data/saves/${PSP}/${slot}/MAIN.DAT`;
+  const times = new Map([[path('ULUS10045Data'), 1]]);
+  files.set(path('ULUS10045Data'), bytes('other'));
+  emulator.getCore = () => 'ppsspp';
+  emulator.fileName = 'game.cso';
+  emulator.gameManager.FS.stat = (name) => ({ mtime: new Date(times.get(name)) });
+  emulator.gameManager.FS.readdir = (folder) => ['.', '..', ...new Set([...files.keys()].filter((name) => name.startsWith(`${folder}/`)).map((name) => name.slice(folder.length + 1).split('/')[0]))];
+  emulator.startGame = () => {};
+  const adapter = EmulatorAdapter.create(() => emulator);
+  adapter.beforeStart(() => { assert.deepEqual(adapter.browserSaveFiles([]), []); });
+  await emulator.startGame();
+  assert.deepEqual(adapter.gameSaveFiles(), []);
+  files.set(path('NPJH50045A'), bytes('mine'));
+  times.set(path('NPJH50045A'), Date.now() + 1);
+  assert.deepEqual(adapter.gameSaveFiles().map((file) => file.name), [`${PSP}/NPJH50045A/MAIN.DAT`]);
 });

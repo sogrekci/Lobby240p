@@ -66,6 +66,16 @@ Bugs, as they are found. **1.0.1** (2026-12-13):
   the game without asking for it: what was saved in the game since then was
   gone (SNES Zelda: a new player registered, EXIT or SAVE & EXIT, no player
   at the next start). They are now written before the player closes.
+- [ ] **PSP's own windows have no text** (found 2026-12-13). EmulatorJS
+  loads `cores/ppsspp-assets.zip` (10.9 MB, the PSP's fonts among them) for
+  the PSP core, and the manifests of all four versions leave it out, so an
+  installed runtime answers 404. A game that asks about its saves at the
+  start then shows a grey screen with two white lines and seems to hang; ○
+  (Z) closes it in Puzzle Quest, ✕ and START do not. To do: the manifest
+  tool adds the file to the PSP core, the manifests get its size and SHA-256
+  (a download from the CDN per version), and an installed PSP core then
+  shows as incomplete until INSTALL fetches it **(verify that the text
+  appears)**.
 
 And without touching the application:
 
@@ -123,7 +133,7 @@ games per system), under `/data/saves/<core>/`:
 | NES, SNES, GB, GBC, GBA, Mega Drive, Master System, Game Gear, PlayStation | one `<name>.srm`, which `getSaveFilePath()` names |
 | NDS | one `<name>.sav`, the same |
 | Arcade (FBNeo) | `fbneo/<game>.hi` (scores), `.nv` and `.fs` (the board's memory); `getSaveFilePath()` names a file that never exists |
-| PSP | `PSP/SAVEDATA/`, one folder for all games; a real save was not tried |
+| PSP | `PSP/SAVEDATA/<game code><slot>/`, one folder for all games |
 
 `<name>` is the ROM's name **inside** the ZIP, so two games can share one
 save in the browser; on disk each game has its own folder.
@@ -134,9 +144,8 @@ save in the browser; on disk each game has its own folder.
   restoring, older copies ([saves.md](saves.md#battery-saves-on-disk)).
 - [x] **2. Arcade:** scores and the boards' memory
   ([saves.md](saves.md#arcade-scores)).
-- [ ] **3. PSP, put off** (maintainer, 2026-12-13; step 4 goes first): first
-  the maintainer saves in a game, to see which files belong to it. A short
-  play of X-Men Legends II without a save left `PSP/SAVEDATA/` empty.
+- [x] **3. PSP:** the save slots of the game's code, found with the
+  maintainer's save in Puzzle Quest ([saves.md](saves.md#psp-saves)).
 - [x] **4. Older copies in the GAME MENU** (mockup chosen 2026-12-13;
   [saves.md](saves.md#battery-saves-on-disk)).
 - 1.3 needs this too: a game played on another device must find its save.

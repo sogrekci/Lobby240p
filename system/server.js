@@ -108,6 +108,7 @@ const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, trustRoot: DATA_ARC
 const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
 const MAX_SAV_BODY_BYTES = 16 * 1024 * 1024;
+const MAX_BATTERY_BODY_BYTES = 64 * 1024 * 1024; // every save slot of a PSP game
 
 const LIBRARY_STATE_FILE = 'library-state.json';
 const COLLECTIONS_FILE = 'collections.json';
@@ -1186,18 +1187,18 @@ function sendBinary(res, data, contentType) {
   res.end(data);
 }
 
-function splitBatteryBody(body, filesText) {
+function splitBatteryBody(body, listBytes) {
   let list = null;
   try {
-    list = JSON.parse(filesText);
+    list = JSON.parse(body.toString('utf8', 0, listBytes));
   } catch (error) {
     // Refused below.
   }
   if (!Array.isArray(list) || !list.every((item) => Array.isArray(item) && Number.isSafeInteger(item[1]) && item[1] >= 0) ||
-      list.reduce((sum, item) => sum + item[1], 0) !== body.length) {
+      list.reduce((sum, item) => sum + item[1], listBytes) !== body.length) {
     throw new SaveStoreError('invalid-content', 'The file list does not match the body');
   }
-  let offset = 0;
+  let offset = listBytes;
   return list.map(([name, bytes]) => {
     offset += bytes;
     return { name, data: body.subarray(offset - bytes, offset) };
@@ -1269,17 +1270,17 @@ function handleSaves(req, res, requestPath) {
     });
   }
 
-  // The game's own saves. POST body: the files one after another; `files`
-  // is their [[name, bytes], …] as JSON.
+  // The game's own saves. POST body: [[name, bytes], …] as JSON
+  // (X-List-Bytes long), then those files one after another.
   if (requestPath === '/api/saves/battery') {
     if (req.method === 'GET') {
       return run(() => sendBinary(res, saveStore.readBattery(systemId, romPath, id, Number(params.get('file') || 0)), 'application/octet-stream'));
     }
     if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST']);
-    return readBinaryBody(req, res, MAX_SAV_BODY_BYTES, label, async (body) => {
+    return readBinaryBody(req, res, MAX_BATTERY_BODY_BYTES, label, async (body) => {
       requireGame();
       sendJson(res, 200, await saveStore.saveBattery(systemId, romPath, {
-        files: splitBatteryBody(body, params.get('files')),
+        files: splitBatteryBody(body, Number(req.headers['x-list-bytes']) || 0),
         id,
         at: Number(params.get('at')) || null,
         name: params.get('name') || '',

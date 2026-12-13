@@ -8,8 +8,7 @@
   cards) is copied into `saves/` automatically, on exit and once a minute
   when it has changed, and put back in a browser that does not have it. When
   both differ the newer is used and the other kept; the newest five copies
-  stay. **IN-GAME SAVES** in the GAME MENU goes back to an older one. Not yet
-  for PSP.
+  stay. **IN-GAME SAVES** in the GAME MENU goes back to an older one.
 - **Arcade high scores** are kept, with the machines' own settings, and
   copied into `saves/` the same way. MAME's `hiscore.dat`, which says where
   each game has its scores, comes with Lobby240p; your own in `games/bios/`

@@ -99,9 +99,9 @@ new folder, and these four move into it:
    there, delete the old folder.
 
 Do not unpack the new version over the old one: files that a new version no
-longer has would stay behind. PSP games' own saves are kept only in the
-browser ([battery saves](saves.md#battery-saves)) and stay with the same
-browser and the same address, so keep the port if you changed it.
+longer has would stay behind. What you chose in the EmulatorJS menu is kept
+in the browser and stays with the same browser and the same address, so keep
+the port if you changed it.
 
 [CHANGELOG.md](../CHANGELOG.md) lists what changed. If you use a `git
 clone` instead of the ZIP, `git pull` is the whole update.

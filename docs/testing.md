@@ -339,7 +339,7 @@ n/a.
 |---|---|---|---|---|---|---|---|
 | 2026-12-06 | Chrome | macOS, Windows | ✅ | ✅ | ✅ | | the release rounds (decisions.md, the last test round) |
 | | Edge | | not tested for v1.0.0 (maintainer, 2026-12-11) | | | | |
-| | Firefox | | not tested for v1.0.0 (maintainer, 2026-12-06) | | | | |
+| 2026-12-13 | Firefox 157 | macOS | | | | | only 1.0.1's in-game saves after every exit, headless ✅; the rest is not tested |
 | 2026-12-06 | Safari | macOS | ✅ | ✅ | ✅ | | a click or key per game (PRESS START) |
 
 ## Core matrix (EmulatorJS 4.2.3)

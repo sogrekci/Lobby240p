@@ -182,7 +182,8 @@ PORT=8090 LOBBY240P_TEST_ARCHIVE_ROOT=/tmp/lobby-large node system/server.js
   and folders keep working; **2.0.0** would be a change that breaks them.
   What each release holds is in [roadmap.md](roadmap.md).
 - **v0.9.0** (2026-09-23) is a milestone tag, not a published release;
-  **v1.0.0** (2026-12-12) is the first release.
+  **v1.0.0** (2026-12-12) is the first release; **v1.0.1** (2026-12-13)
+  fixes lost in-game saves.
 - **A fix while the next 1.x is being built:** when `main` already holds
   work of the next release, the fix is made on a branch from the last
   release's tag (`git switch -c 1.0.1 v1.0.0`), released from there, and

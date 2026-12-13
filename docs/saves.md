@@ -117,7 +117,7 @@ every 5 minutes and when its page is left. Two things are done for it since
   folder now stays mounted (`keepSavesMounted`), so that write stores them.
 
 A crash or a killed browser still loses what was saved since the last write.
-Checked in Chrome: both exits, the popup's EXIT, its closed window and a
+Checked in Chrome and Firefox 157: both exits, the popup's EXIT, its closed window and a
 reload, with another game's save in the store.
 
 ## In the launcher: CONTINUE, the save picker and the GAME MENU

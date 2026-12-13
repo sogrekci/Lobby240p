@@ -1,8 +1,8 @@
 # Working on Lobby240p
 
 Read [docs/README.md](docs/README.md) first: it maps the documentation.
-The plan is [docs/roadmap.md](docs/roadmap.md) (the next phase and its
-agreed decisions); what was decided before and why is
+The plan is [docs/roadmap.md](docs/roadmap.md) (the next release and
+its agreed decisions); what was decided before and why is
 [docs/decisions.md](docs/decisions.md).
 
 ## Rules
@@ -10,10 +10,11 @@ agreed decisions); what was decided before and why is
 - **English everywhere** in the repository: code, comments, user-facing
   strings, documentation, commit messages. (The maintainer writes in
   Turkish; answer them in Turkish.)
-- **Discuss before coding.** Each phase and sub-phase starts with a plan
+- **Discuss before coding.** Each topic of a release starts with a plan
   the maintainer approves (what, how, why, open questions). Record the
-  answers in docs/roadmap.md before implementing. One phase at a time.
-- **One commit per step, on a branch** (e.g. `phase-7.1`). Merge into
+  answers in docs/roadmap.md before implementing. One topic at a time.
+  A change of the look is shown as a mockup first.
+- **One commit per step, on a branch** (e.g. `1.1-battery-saves`). Merge into
   `main` only with the maintainer's OK, fast-forward. Do not push unless
   asked.
 - **Tests with every change:** `node --test tests/*.test.js` must pass

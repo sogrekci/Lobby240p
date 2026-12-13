@@ -48,9 +48,6 @@
 - The **status line** shows messages; a message may carry one action
   (RETRY, SCAN FOLDER…); messages without an action disappear after 5 s.
 
-(Phase 7.0 continues with a game menu, a save picker, a simpler game panel
-and a clickable help bar; see [roadmap.md](roadmap.md).)
-
 ## Screens
 
 A screen is a full view over the right column (the system and game

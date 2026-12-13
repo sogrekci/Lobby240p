@@ -2,7 +2,7 @@
 
 **Covers:** the review before a release: four briefs to give another tool
 (Codex, Antigravity …), one at a time, and how its findings are handled.
-**Related:** [roadmap.md](roadmap.md) (item 6), [security.md](security.md),
+**Related:** [maintenance.md](maintenance.md#releases), [security.md](security.md),
 [testing.md](testing.md).
 
 ## How it runs

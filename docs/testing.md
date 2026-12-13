@@ -335,7 +335,7 @@ n/a.
 
 | Date | Browser + version | OS | Launcher | Gamepad | In-page player | Popup launch | Notes |
 |---|---|---|---|---|---|---|---|
-| 2026-12-06 | Chrome | macOS, Windows | ✅ | ✅ | ✅ | | the release rounds (roadmap.md, release gate tests) |
+| 2026-12-06 | Chrome | macOS, Windows | ✅ | ✅ | ✅ | | the release rounds (decisions.md, the last test round) |
 | | Edge | | not tested for v1.0.0 (maintainer, 2026-12-11) | | | | |
 | | Firefox | | not tested for v1.0.0 (maintainer, 2026-12-06) | | | | |
 | 2026-12-06 | Safari | macOS | ✅ | ✅ | ✅ | | a click or key per game (PRESS START) |

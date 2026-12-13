@@ -150,7 +150,7 @@ The risk fixes are small and should land before new surface area is added.
   records Phase 3 changes; README states the in-development status. Work is
   committed per step with meaningful messages.
 - [x] **R7 — Test the untested paths:** deferred (decided 2026-09-21) to the
-  [v1.0.0 release gate](roadmap.md#v100-release-gate), because Phases 4–5 replace the
+  [v1.0.0 release gate](#v100-release-gate), because Phases 4–5 replace the
   runtime loading and the popup it would test. Design-critical browser
   behavior is probed early instead (Phase 4 and 5 open questions).
 
@@ -808,7 +808,7 @@ Console frames (user decisions 2026-09-22): layered
 - **Interface shell (2026-09-26):** designed with an interactive mockup and
   approved: a full settings screen, a game menu, a pause menu, a simpler
   game panel, a save picker, a clickable help bar and a new key table. It
-  is Phase 7.0 in [roadmap.md](roadmap.md). Principle 8 (input parity) was
+  is [Phase 7.0](#phase-70--interface-shell-2026-09-26--2026-09-28). Principle 8 (input parity) was
   added at the same time.
 - **Documentation overhaul (2026-09-26):** the root keeps only the
   user-facing README, `LICENSE` and `CHANGELOG.md`; all technical
@@ -1508,7 +1508,7 @@ observations. Read-only assessment first; the maintainer approved the
 order of discussion on 2026-11-14: faults first (7.6), then small
 usability fixes, measuring latency and performance, the frame strategy and
 faster moves in large grids, and documenting the macOS Share button
-(listed in [roadmap.md](roadmap.md)). One branch `phase-7.6`, one commit
+(listed in [the last steps](#the-last-steps)). One branch `phase-7.6`, one commit
 per step; merged on 2026-11-14 before the maintainer's tests, which they
 will run together with the next steps.
 
@@ -1590,8 +1590,9 @@ disc change in Chrome and Safari; 7.6b the grid on Windows (Chrome, Edge).
 
 Measure first, then decide. 7.8a added the performance readout
 (`player.showPerformance`), 7.8b the `emulatorjs.threads` setting; the
-maintainer's measuring round (7.8c, 2026-12-04, Chrome on a Mac) is in
-[roadmap.md](roadmap.md). Findings: threads and WebGL 2 made no
+maintainer's measuring round (7.8c, 2026-12-04, Chrome on a Mac): Arcade
+60 everywhere, SNES and DS lose a little to crt-geom, PlayStation a steady
+60 only without the frame, PSP 40–60 whatever the setting. Findings: threads and WebGL 2 made no
 difference; the frames (PlayStation: 59.4 → a steady 60 without them) and
 crt-geom (SNES, DS) cost frame rate; PSP's PPSSPP core is slow whatever the
 setting. Two faults found on the way: the readout showed a thread choice
@@ -1667,7 +1668,7 @@ Windows (7.6b).
 From a comparison with RomM (a self-hosted library server) the maintainer
 asked what Lobby240p could do in a home network. Decided with the
 maintainer on 2026-12-05; the plan is in
-[roadmap.md](roadmap.md#phase-8--multiplayer-after-v100).
+[roadmap.md](roadmap.md#13--playing-together) (1.3 since 2026-12-13).
 
 - **The goal is playing together:** family members in the same game, co-op
   or versus, each with their own controller and, where they want, their
@@ -1702,7 +1703,7 @@ profiles.
 ## v1.x plans (2026-12-05)
 
 Planned with the maintainer after the Phase 8 discussion; the plans are in
-[roadmap.md](roadmap.md#unscheduled-future-work).
+[roadmap.md](roadmap.md) (1.1, 1.2 and 1.4 since 2026-12-13).
 
 - **Genre collections move to v1.x**, with libretro-database as the source
   instead of gamelists (many libraries have none; scrapers name genres
@@ -1753,7 +1754,7 @@ launcher.
 
 ## The help bar in pages (2026-12-05)
 
-Planned in [roadmap.md](roadmap.md) (the item after type and gradients);
+Planned in [the last steps](#the-last-steps) (the item after type and gradients);
 chosen by the maintainer from local mockups on the real launcher.
 
 - **Why:** the strip was 26 px high with 8 px text, hard to read from a
@@ -2067,7 +2068,8 @@ question after a game from the CDN.
   package attached to the GitHub release, made with `git archive` from the
   tag, rather than only GitHub's "Source code" archives (they hold tests
   and tools, and their name puts off users who are not developers). The
-  user guide gets an "Updating" section. Plan in roadmap item 6.
+  user guide gets an "Updating" section. Plan in item 6 of
+  [the last steps](#the-last-steps).
   Third re-review (Codex, the same day): the player check compared the raw
   URL, so `player%2Ehtml` or `PLAYER.html` (on a case-insensitive disk)
   passed; it now judges the file served (realpath). A failed runtime
@@ -2194,3 +2196,459 @@ question after a game from the CDN.
   EmulatorJS versions; they are left in code and written as known limits
   (launcher.md, emulatorjs.md). With this the code review is complete.
 
+## The way to v1.0.0: the plans as they were written (2026-12-05 – 2026-12-12)
+
+Moved here from [roadmap.md](roadmap.md) on 2026-12-13, after the release.
+These are the plans and the release gate's checklist with their results;
+the sections above give the reasons.
+
+### The last steps
+
+**Next, in this order (maintainer, 2026-12-05):**
+
+1. **Type and gradients — done (2026-12-05, branch `type-and-gradients`).**
+   Chosen by the maintainer from a local mockup: grid tile texts in the
+   pixel font at a sharp 8 px, PLAY in the pixel font, the accent gradient
+   mostly the darker red. Everything else (the list, the other screens, the
+   glows) stays as it was. Details:
+   [decisions.md](#type-and-gradients-2026-12-05).
+
+   - **Then the help bar: 16 px, in pages that follow the selected game —
+     done (2026-12-05, branch `help-bar-pages`).** Chosen
+     by the maintainer from local mockups (2026-12-05) over 14 px, two rows,
+     a marquee, and "the items that fit + MORE". Today the strip is 26 px
+     high with 8 px text, and the main screen's list (1338 px with a game's
+     saves) is cut off in windows narrower than that.
+     - **Text 16 px** (the next sharp size of the pixel font), one row,
+       centred as today; the strip becomes about 40 px high everywhere.
+     - **Pages.** A strip that does not fit shows its items in pages: the
+       first for 8 s, the next for 4 s, with a short fade (none with reduced
+       motion); "1/2" at the right. Pages do not turn while the pointer is on
+       the strip. A new screen starts on page 1; a new game keeps the page.
+     - **The main screen (list and grid) follows the selected game.** Page 1
+       is a fixed core, SYSTEM · SEARCH · GAME MENU, a thin divider, then
+       what fits the game: with saves PLAY · CONTINUE · HOLD SAVES; without
+       saves PLAY · FAVORITE · SETTINGS; a favourite without saves PLAY ·
+       SETTINGS; a game that cannot start (no core, BIOS or EmulatorJS)
+       SETTINGS · LIBRARY HEALTH; no game SETTINGS. Page 2 holds the rest,
+       then SURPRISE, LIST, STATISTICS and the direction hints. A favourite's
+       item reads UNFAVORITE. The strip changes 0.3 s after the selection
+       rests, so holding an arrow does not make it flicker.
+     - **Other screens** keep their items, at 16 px; where a window is too
+       narrow the last items go to a next page, but BACK / CLOSE stays on
+       page 1.
+     - **Keys:** SYSTEM shows PGUP/PGDN only (`,` `.` still work and stay in
+       the docs). LIBRARY HEALTH (H) is new in the strip; LIST, STATISTICS
+       and LIBRARY HEALTH have no gamepad key and show for the keyboard only.
+     - Details: [decisions.md](#the-help-bar-in-pages-2026-12-05).
+2. **Faster moves in large grids (and lists): hold to jump — done
+   (2026-12-05, branch `grid-fast-moves`).** From the
+   second test round (2026-10-30: "with many games the grid is not fast
+   enough; holding ↓ could scroll much faster; jumping letter by letter
+   could be considered"). Today a held ↓ moves one row every 0.115 s after
+   0.36 s (gamepad), about 8.7 rows a second: ALL GAMES (21,489 games,
+   7,163 rows of 3) takes some 14 minutes to its end. A grid has no paging
+   (L1/R1 change the system; the triggers are CONTINUE and SEARCH), and the
+   gamepad's letter jump takes R2, JUMP and a letter. Plan (maintainer,
+   2026-12-05):
+   - **Hold ↑ / ↓:** the first 1.2 s move a row (a game in a list) as today;
+     after that each step jumps to the next group, 4 jumps a second, until
+     the key is released. ↑ goes to the start of the current group, then
+     of the previous one. A list and a grid, the keyboard and the gamepad
+     (D-pad and sticks) alike; the mouse keeps its wheel and scrollbar.
+   - **Groups follow the sort:** NAME and LIST ORDER the first letter
+     (digits and others as `#`); YEAR the year; RATING, LAST PLAYED, PLAY
+     COUNT, PLAY TIME, and LIST ORDER on the history cards (Last Played,
+     Most Played, Forgotten), 1 % of the list. A jump moves at least one
+     screen of games, so a list in no particular order (a gamelist sorted
+     badly) does not slow it down. About 7 s to the end of ALL GAMES.
+   - **The label is the main thing on the grid while jumping:** the list
+     is dimmed (a 75 % dark veil) and the letter stands in its middle in
+     the pixel font, white, at 256 px; a year or a percentage at 112 px
+     (maintainer: a faint letter could not be read; 192 px if 256 is too
+     big). It goes 0.6 s after the last jump.
+   - **Only in long lists:** a list of 250 games or fewer (the list on
+     screen, after a search) keeps moving row by row while held, with no
+     label (maintainer: on PSP's 4 games it showed the last letter at once,
+     and on 50-106 games the plain move had nearly reached the end before
+     the jump began).
+   - **No help bar hint** (the maintainer: holding ↓ to reach games further
+     down shows it). **Home / End** (keyboard) select the first / last
+     game.
+   - The preview waits for the selection to rest as today, so jumping does
+     not start videos and sounds.
+   - Details: [decisions.md](#hold-to-jump-2026-12-05).
+3. **A gamepad session:** one local test page (not in the repository) that
+   logs the clone Pro Controller's buttons and axes and which pad becomes
+   which player; then the clone Pro Controller fix and the same-computer
+   multiplayer round below. Plan (maintainer, 2026-12-05):
+   - **3a. The test page** (`system/mockups/gamepad.html`, local), run in
+     Chrome and Safari: every pad the browser sees (index, name with vendor
+     and product, mapping, button and axis counts), the buttons and axes
+     live, a log of connections and presses to copy, and a real game in the
+     player page with EmulatorJS's players and the pad Lobby240p listens
+     to.
+   - **Pads:** the clone Pro Controller (Bluetooth and, for comparison,
+     USB), the 8BitDo Arcade Stick (in PC mode, and in Switch mode, where
+     it presents itself as a Pro Controller: if it works there the
+     browsers read the Pro Controller and the fault is the clone's), a
+     DualShock 4, and a pair of original Joy-Cons (left and right, two
+     different models). There are no two pads of the same model, so that
+     check of the round below becomes a known limitation unless the
+     Joy-Cons show the same name.
+   - **Player 1 alone drives the launcher** (and the splash, the popups and
+     the pause menu), as today: the first pad with the standard mapping.
+     The other pads play only in the game.
+   - **3b. Fixes** follow the findings, as a small sub-phase of their own:
+     a mapping for the clone if the browsers see its buttons, otherwise a
+     note in the README (how to pair it) and a known limitation.
+   - **Findings (2026-12-05, Chrome and Safari):** the clone Pro Controller,
+     the DualShock 4 and the arcade stick in PC mode work in both browsers
+     over Bluetooth and USB, with the standard mapping: no fix needed for
+     the clone. Chrome does not show the arcade stick in Switch mode
+     (Safari does); macOS takes the Home button (it opens its games app).
+     **Player 2 never moved:** EmulatorJS (4.2.0-4.2.3) gives player 2 its
+     pad but maps no buttons for players 2-4, so their input reaches
+     nothing. Same-computer multiplayer has never worked.
+   - **Fix (maintainer, 2026-12-05):** when a game starts, players 2-4 with
+     no pad mapping get a copy of player 1's pad mapping, read from
+     EmulatorJS's own defaults; the keyboard stays player 1's alone, and a
+     mapping set in EmulatorJS's menu is kept. One pad plus the keyboard
+     (both player 1) is discussed after the round.
+   - **Second round (maintainer, 2026-12-05):** two players work on every
+     system tried (NES, arcade, a 16-bit console, PSX). Two fixes:
+     EmulatorJS's controls menu showed player 2 empty although it played
+     (it draws the mapping before Lobby240p's copy: redraw it after the
+     copy); and in PSX (Tekken 3) the sticks did nothing, only the D-pad:
+     the PSX core starts with the digital pad, so the sticks press the
+     D-pad there too, as on the other systems without an analog stick. Both
+     verified by the maintainer in the real launcher, with player 1 alone
+     driving it.
+   - **Joy-Cons (2026-12-06):** each is a small sideways pad (− or + is
+     Start, no Select). Safari shows them without the standard mapping:
+     they play in games (EmulatorJS reads the buttons by number) but do not
+     drive the launcher. Chrome shows them as standard but reads them only
+     every 3 seconds. A Joy-Con connected before a DualShock 4 became player
+     1, while the launcher and the pause menu listened to the DualShock 4.
+     **Fix (maintainer):** pads that appear together get the first players
+     with the standard mapping first (at the game's start, and in Safari at
+     the first press in the game, when all pads appear at once); the
+     Joy-Con notes go to the README's browser notes. Verified by the
+     maintainer in Safari: EmulatorJS made the Joy-Con player 1, and 50 ms
+     later the DualShock 4 was player 1 and its Select chose the game mode.
+4. **The EmulatorJS work of the release gate:** CHECK FOR NEW VERSIONS, the
+   compatibility check, a more visible offline install (see the
+   [release gate](#v100-release-gate)). Plan (maintainer, 2026-12-06):
+   - **Found on GitHub (2026-12-06):** no stable release after 4.2.3 (July
+     2025); 4.3.0-pre (May 2026) is a pre-release with changes likely to
+     break Lobby240p (ES6 modules, new start detection and save state
+     reading, cores not interchangeable). Tags carry a "v" (`v4.2.3`). The
+     reference stays 4.2.3 for v1.0.0.
+   - **4a. The compatibility check,** first:
+     `node tools/check-emulatorjs.js <version>` looks for every name
+     Lobby240p relies on (the `EJS_*` options and callbacks in `loader.js`;
+     the adapter's EmulatorJS members, the gamepad labels and the update
+     check URL in `emulator.min.js`), listed once in
+     `system/data/emulatorjs-contract.json`, in an installed runtime or,
+     if not installed, from the CDN (read in memory, nothing written). A
+     test keeps the list in step with the code. First runs: 4.2.3 and
+     4.3.0-pre.
+   - **4b. CHECK FOR NEW VERSIONS:** a SETTINGS → EMULATORJS row; on
+     request only, the server reads GitHub's release list and keeps it in
+     `runtime/`; stable releases newer than the reference join the version
+     list as UNTESTED, playable from the CDN (offline install MANUAL: no
+     manifest). Pre-releases are left out. Done 2026-12-06:
+     `system/emulatorjsReleases.js`, `POST /api/runtime/releases`, the row
+     NOT CHECKED / NONE NEWER / *n* NEW; the first real check found none
+     newer than 4.2.3 (4.3.0-pre left out).
+   - **4c. A more visible offline install:** from a mockup of today's
+     screens (`system/mockups/offline.html`: (a) a source badge on every
+     game, (b) a summary row in SETTINGS, (c) a one-time question after a
+     game from the CDN). Maintainer (2026-12-06): **only (b)**; no badge,
+     since badges stay for errors and warnings. Plan:
+     - the first row of SETTINGS → EMULATORJS (global level):
+       **OFFLINE AND VERIFIED** · *n* OF *m* SYSTEMS with a bar, counted as
+       LIBRARY HEALTH counts OFFLINE READY (one shared function);
+     - its help says what the difference is (verified file by file with
+       SHA-256 and no internet needed, or loaded from the CDN unverified)
+       and what ENTER downloads;
+     - ENTER runs the first global install row that is not done yet
+       (INSTALL MY SYSTEMS, then INSTALL <version> FOR MY GAMES; a MANUAL
+       row explains itself); with everything ready, or only systems that
+       no install can fix (no core in their version), it says so;
+     - hidden while an install runs (the INSTALLING row shows the
+       progress) and with no systems to count.
+     Done 2026-12-06.
+   - Network requests while building them (maintainer's approval): GitHub's
+     release list and 4.3.0-pre's files from the CDN.
+5. The release gate tests. Two full rounds are done (2026-10-03 on a Mac in
+   Chrome and Safari with an 85 GB archive; 2026-10-21 on a Mac and on
+   Windows in Chrome, Edge and Safari) and every feature since was tried
+   live, so the maintainer decided (2026-12-06) on a short round instead
+   of a third full one:
+   - the core matrix in [testing.md](testing.md#core-matrix-emulatorjs-423)
+     filled from the maintainer's play (every system of the library);
+   - 7.6a: Metal Gear Solid's two discs and the disc change (Chrome,
+     Safari);
+   - on Windows, from a copy of the project without `games/`: 7.6b (the
+     grid), the directory junction and the renamed folder
+     ([testing.md](testing.md#filesystem-windows)), and what came after
+     the 2026-10-21 round (7.7's type and help bar, 7.8's THREADS and
+     performance readout, hold to jump, the gamepad fixes, OFFLINE AND
+     VERIFIED, CHECK FOR NEW VERSIONS) in Chrome (the maintainer, 2026-12-11: the
+     live tests on Windows were all in Chrome; Edge was not tested);
+   - memory over repeated launches (testing.md, launcher item 11);
+   - Firefox: not tested; the README says so.
+   Results (2026-12-06), all passed: on Windows 7.6b, everything after
+   2026-10-21, the directory junction and the renamed folder (the copy ran
+   as `Lobby240p-main`); 10 launches and exits in a row (Mega Drive)
+   without a problem. Found and fixed during the round: PlayStation games
+   of several discs stayed black (Metal Gear Solid, Parasite Eve II:
+   EmulatorJS reinserted disc 1 while the console started; Metal Gear
+   Solid starts after the fix) and the system name flashed before its
+   logo. Done.
+6. The README rewrite (with a note on the macOS Share button), the known
+   limitations, `v1.0.0`. Plan (maintainer, 2026-12-11):
+   - **Three layers.** `README.md` is for users: what Lobby240p is,
+     screenshots, a quick start (install, put games in, start, play), the
+     basic features in a few sentences each, links. A new `guide/` folder
+     is the user guide: every feature the README has today gets a page
+     written for users (library layout, gamelists and media, BIOS,
+     controls, settings, saves, collections, EmulatorJS and the offline
+     install, browser notes, troubleshooting, known limitations). `docs/`
+     stays the technical documentation, linked from the README once.
+   - **Screenshots wherever they help** (maintainer: not a dull README),
+     taken by Claude in the browser pane from the maintainer's own
+     library: its media come from ScreenScraper like the demo's, under the
+     same CC BY-NC-SA notice, credited in the README and
+     `docs/legal/`. Frames of commercial games playing are used too
+     (maintainer: Lobby240p competes with no rights holder). Playing for a
+     screenshot writes play history, so `settings/library-state.json` is
+     backed up first and put back afterwards.
+   - **The pause menu and fullscreen** (maintainer's report and plan,
+     2026-12-11; branch `pause-menu-fullscreen`). In Safari a fullscreen
+     popup game could not open its pause menu: the first Escape leaves
+     fullscreen, a browser rule the page cannot change; and nothing in a
+     popup said how to reach the menu. (a) Leaving fullscreen while a game
+     plays (Escape or any other way not started from Lobby240p's menu)
+     opens the pause menu, in the page and in the popup; the popup's menu
+     gets FULLSCREEN too. The popup's fullscreen becomes Lobby240p's own,
+     on the whole page, so the menu and hints show in it (EmulatorJS's
+     fullscreen covered only the game); a browser that refuses it at the
+     start (no click or key yet) gets it at the first click or key.
+     EmulatorJS's own fullscreen button is hidden, since it hid the pause
+     menu. (b) The popup shows "HOLD ESC OR PRESS SELECT+START FOR THE
+     PAUSE MENU" when the game starts and when the mouse moves, with a ✕
+     that opens the menu (a mouse alone could not). (c) The page's hint
+     said "TO EXIT" for the same menu: now "FOR THE PAUSE MENU". Done
+     2026-12-11 (tests; in a real browser the popup's hint, ✕ and menu,
+     and a fullscreen exit simulated in the page, since neither the test
+     browser nor headless Chrome grants fullscreen). The maintainer tried
+     it in Safari and Chrome (2026-12-11): it works.
+   - **An icon, a manifest and a social preview** (maintainer, 2026-12-11;
+     branch `icons`). Lobby240p had no icon at all (a blank tab icon, a
+     404 for `/favicon.ico`). Three pixel drafts (a CRT television with a
+     synthwave sunset, an "L" monogram, a sunset over a grid); the
+     maintainer chose the television. Drawn as a 32×32 pixel map in
+     `tools/icons.js` (zero dependencies: it writes the SVG, PNG and ICO
+     files itself), with a simpler 16×16 drawing for the smallest favicon.
+     Files in `system/img/icons/` (no SVG favicon: a browser would draw
+     the 32-pixel picture at 16 and blur it): `favicon.ico` (16, 32,
+     48), the 180 px Apple touch icon, 192 and 512 px icons and a maskable
+     512 for the web app manifest (`system/manifest.webmanifest`), so the
+     browser can install Lobby240p as an app with its own window and icon
+     (the server must be running). `/favicon.ico` is served too. A start
+     script cannot carry an icon (a `.bat` has none of its own, a
+     `.command`'s is lost in git and ZIP, and an `.app` or `.exe` wrapper
+     means signing warnings or a build step). The GitHub social preview
+     (1280×640) is uploaded by the maintainer in the repository settings
+     at the release. Done 2026-12-11: the social preview's source is
+     `tools/social-preview.html`, the picture `docs/brand/social-preview.png`.
+   - **Known limitations** in `guide/` and in the 1.0.0 entry of
+     `CHANGELOG.md`, replacing the outdated 0.9.0 list. Done 2026-12-11
+     (branch `changelog-1.0`): the *Unreleased* entry rewritten as the
+     1.0.0 notes, grouped by topic, with a short limitations list that
+     points to guide/limitations.md; it stays *Unreleased* until the tag.
+   - **Then** `CHANGELOG.md` dated 1.0.0 and the `v1.0.0` tag. Nothing is
+     pushed before the release (maintainer).
+   - **An independent code review** (Codex, Antigravity) comes last,
+     before the release, in parts by risk: security (server, paths, data
+     store, API input), data integrity (saves, settings, library state),
+     the EmulatorJS adapter, the launcher scripts. Claude checks every
+     finding, fixes the real ones on branches with tests. The briefs to
+     paste are in [code-review.md](code-review.md) (2026-12-11).
+     Part 1 (security): closed 2026-12-11 after four rounds of fixes on
+     branch `review-1-security` (see above). Part 2 (data
+     integrity): closed 2026-12-11 after three rounds of fixes on branch
+     `review-2-data` (one active launcher tab and server revisions, `=` in
+     game paths, truthful import and reset messages; the rest known
+     limits, see decisions.md). Part 3 (the EmulatorJS adapter):
+     closed 2026-12-12 after one round of fixes on branch `review-3-player`
+     (the pause menu and LOAD STATE, popup saves, sticks, playlists, the
+     loader; see decisions.md). Part 4 (the launcher scripts):
+     closed 2026-12-12 after two rounds of fixes on branch
+     `review-4-launcher` (held keys, the help bar for the mouse, FAVORITES
+     ONLY, the offline count; see decisions.md). All four parts are closed.
+   - **How users get it** (maintainer, 2026-12-11), after the code review
+     and before the tag (command, README link and "Updating" done 2026-12-12
+     on branch `release-1.0`, also original figures in the splash picture,
+     see decisions.md; a trial ZIP started on macOS and Windows 2026-12-12):
+     - A user ZIP, `Lobby240p-<version>.zip`, attached to the GitHub
+       release: the contents of "A user package" in
+       [maintenance.md](maintenance.md#a-user-package), made from the tag
+       with one `git archive` command (no build step; nothing personal can
+       slip in). GitHub's own "Source code" archives stay, and `git clone`
+       for those who want the whole repository.
+     - The command and the upload (`gh release create`, with the
+       maintainer's OK on release day) are written in maintenance.md.
+     - The README's "Download Lobby240p" step links to the release page.
+     - The ZIP is tried before the release: unpacked with Finder on macOS
+       (`start.command` starts with a double-click, after the first-run
+       Gatekeeper question the guide describes) and with Explorer on
+       Windows (`start.bat` keeps its CRLF lines and starts).
+     - **Updating** gets a section in the user guide (none yet): unpack
+       the new version and move `games/`, `settings/`, `saves/` and
+       `runtime/` from the old folder into it.
+
+Dropped: frames around the launcher's video preview (maintainer,
+2026-12-05: no frames anywhere from now on). Genre collections went to
+[roadmap.md](roadmap.md#12--genres-and-game-recognition) (1.2).
+
+**Same-computer multiplayer (before v1.0.0, maintainer 2026-12-05).** Two to
+four players on one computer, one screen, each with a gamepad (or one on the
+keyboard). EmulatorJS supports four players and the adapter hands pads to
+players in order ([emulatorjs.md](emulatorjs.md)), but Lobby240p has never
+been tried with more than one pad. Not a new feature: a test round, and
+fixes for what fails. To try, in Chrome and Safari, in the page and in the
+popup:
+
+- [x] Which pad becomes which player: pads connected before the launcher
+  opens, before the game starts, during the game; a pad that disconnects
+  and comes back (does it keep its player?). Done 2026-12-05 in Chrome and
+  Safari with Mario Bros. (NES), after the player 2 fix: two pads connected
+  before the game play together, a pad connected during the game joins,
+  and a pad that disconnects and comes back gets its player again.
+- [x] A two-player game per system type (arcade, a 16-bit console, PSX) with
+  two pads: done 2026-12-05 (Tekken 3 with the sticks after the PSX fix).
+- [x] One pad plus the keyboard: both are player 1. Kept (maintainer,
+  2026-12-06): EmulatorJS's controls menu moves the pad to player 2 for
+  the game (Player 1: Not Connected, Player 2: the pad); the README tells
+  how. Verified in Safari with Mario Bros.
+- [x] Player 2 cannot drive the launcher (maintainer, 2026-12-05: player 1
+  alone does): the help bar, the pause menu (Select+Start on player 1's
+  pad), the game menu; and what happens when player 1's pad disconnects.
+  Done 2026-12-05: only player 1's Select+Start opens the pause menu; when
+  player 1's pad disconnects, the next pad drives the launcher (the first
+  pad connected), so the menu stays reachable.
+- [x] EmulatorJS's own controls menu shows and changes the player for each
+  pad. It shows players 2-4's pad buttons (2026-12-05, after the redraw)
+  and moves a pad to another player (2026-12-06).
+- [ ] Two identical pads (two of the same model) are told apart. No two
+  pads of the same model to try with: a known limitation unless tried
+  later. The Joy-Cons (left and right): tried 2026-12-06, see item 3.
+
+Findings go to [player.md](player.md) and the known limitations; fixes are
+a small sub-phase of their own.
+
+### v1.0.0 release gate
+
+Run once after Phase 7, on the release candidate. The discussion queue of
+2026-09-23 is closed: console frames (done), aspect ratio and integer scale
+(studied, not implemented), EmulatorJS dependencies (the items below),
+design decisions (Phase 7.0), documentation overhaul (`docs/`, 2026-09-26).
+
+**EmulatorJS work for v1.0.0** (decided 2026-09-23, outside Phase 7):
+
+- [x] **Save states record their EmulatorJS version and core.** (Done in
+  7.0b, 2026-09-28; see [saves.md](saves.md#compatibility-of-states).) A state is
+  a core memory snapshot: another core version, or another core, often
+  cannot load it, and today `index.json` does not say what made it (a
+  version switch makes CONTINUE start the game afresh without a word). Add
+  `ejsVersion` and `core` to each state entry; mark states made by another
+  version/core in the save lists ("saved with 4.2.3 / snes9x") and let
+  CONTINUE pick the newest compatible one. Older entries without the
+  fields count as the reference version. File format change, so before the
+  v1.0.0 format freeze. SRAM (`.sav`) files are portable and need nothing.
+- [x] **CHECK FOR NEW VERSIONS** row in SETTINGS: on request only (no
+  background network access), read the GitHub releases of
+  EmulatorJS/EmulatorJS; a newer version joins the version list labelled
+  UNTESTED, usable through the CDN at once (offline install stays MANUAL
+  unless Lobby240p ships its manifest). Done 2026-12-06 (see
+  [emulatorjs.md](emulatorjs.md#check-for-new-versions)).
+- [x] **EmulatorJS compatibility check** (`tools/`): given a version, look
+  in its `emulator.min.js` / `src/emulator.js` for every name Lobby240p
+  relies on and list what is missing. Done 2026-12-06:
+  `tools/check-emulatorjs.js` (see [maintenance.md](maintenance.md); the
+  checklist for adopting a version is in [emulatorjs.md](emulatorjs.md)).
+- [x] Make the offline install (INSTALL MY SYSTEMS) more visible: only it
+  is SHA-256 verified, CDN mode is not. Done 2026-12-06: the OFFLINE AND
+  VERIFIED row (see [emulatorjs.md](emulatorjs.md#installing-a-runtime)).
+
+**Tests and release:**
+
+- [x] Comprehensive browser test with [testing.md](testing.md): launcher
+  checklist, gamepad, and the browser matrix (current Chrome, Edge,
+  Firefox, Safari). Two rounds done; the short last round is item 5 of
+  the plan above, done 2026-12-06; Firefox is not tested (maintainer,
+  2026-12-06). The maintainer runs it (decided 2026-10-02): every
+  feature in every browser with the keyboard and with a gamepad, also with
+  a large ROM archive.
+- [x] Core matrix for EmulatorJS 4.2.3 through both the CDN and the local
+  runtime, including a threaded core (PSP) and BIOS-dependent systems.
+  Filled 2026-12-06 from the maintainer's play (see
+  [testing.md](testing.md#core-matrix-emulatorjs-423)); Sega CD, N64 and
+  Lynx are not in their library.
+- [x] Memory over repeated launches; Select+Start with a real pad; Safari
+  PRESS START in the real launcher. Done: 10 launches in a row
+  (2026-12-06, Mega Drive), Select+Start with real pads (2026-12-05),
+  Safari's PRESS START (Phase 5, a known limitation in the README).
+- [x] Windows: directory junctions under `games/`, renamed project folder.
+  Passed 2026-12-06.
+- [x] Demo media: **kept as they are** (decision 2026-09-22, after
+  reviewing open-licensed homebrew alternatives that did not look right).
+  Known limitation to record: in Safari the MP3-audio demo videos
+  (`1.mp4`, `4.mp4`, `5.mp4`) play silently.
+- [x] Frame review: done 2026-09-23 (see
+  [console frames](#console-frames-and-player-polish-2026-09-22--2026-09-23)).
+- [x] README user guide: final rewrite with screenshots, matching the
+  Phase 7 interface. Done 2026-12-11: a short README for users and the
+  user guide in `guide/` (15 pages, 17 screenshots from the maintainer's
+  library), checked by `tests/docs-links.test.js`.
+- [x] Fix what is cheap; record the rest as known limitations in the README
+  and `CHANGELOG.md`. Done 2026-12-12, with the code review.
+- [x] Date the `1.0.0` entry in `CHANGELOG.md` and tag `v1.0.0`
+  (2026-12-12).
+
+## The roadmap after v1.0.0 (2026-12-13)
+
+Decided with the maintainer the day after the release; the plan is in
+[roadmap.md](roadmap.md).
+
+- **The next release is 1.1, not 2.0.0.** 2.0.0 had been reserved for
+  multiplayer because LAN access changes the security boundary. It will be
+  off by default, so nothing changes for a user of 1.0. From now on: 1.0.x
+  holds fixes only, 1.x.0 new features that keep existing settings and
+  saves working, 2.0.0 a change that breaks them (none is planned).
+- **Each big piece of work is a release of its own** (1.2 genres, 1.3
+  playing together, 1.4 local scraping) instead of all in one: finished
+  work does not wait for the rest.
+- **Plans are named by release and topic,** not by phase number: the old
+  Phase 8 is now 1.3, and numbers that do not follow the order confuse.
+- **Everything that changes the look is shown as a mockup first**
+  (maintainer), and may be dropped after it: the system panel's size, the
+  preview's size, a plain font for descriptions, the name on the start
+  screen, the system picker, the themes.
+- **Reviews by other AI tools** (the maintainer showed them 1.0.0), each
+  point checked against the code and the guide:
+
+  | Point | Result |
+  |---|---|
+  | First-start warnings of macOS and Windows; a "why Lobby240p" in the README; a moving demo; tests on GitHub | 1.0.x |
+  | Battery saves live only in the browser; games must be in `games/`; updating means moving four folders | 1.1, the main topics |
+  | The system panel is large and the preview small; no overview of all systems; the pixel font in long texts; the name is small on the start picture | 1.1, mockups first |
+  | A renamed game loses its history and saves | 1.2, with the game recognition |
+  | Touch controls | 1.3: until other devices can connect there is nothing to touch |
+  | Running without installing Node.js | unscheduled research |
+  | Other interface languages | declined: English only (an earlier decision of the maintainer), and every new text would depend on translations |
+  | A linter in the automatic tests | declined: it would be a dependency |
+  | `start.command` not executable after download | not so: git and the ZIP keep the executable bit |

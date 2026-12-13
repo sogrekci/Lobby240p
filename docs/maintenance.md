@@ -7,16 +7,18 @@ repository and into a user package.
 
 ## Way of working
 
-- **Plan first.** [roadmap.md](roadmap.md) is the plan. Each phase (or
-  sub-phase) is discussed before coding: what, how and why. Decisions go to
-  [decisions.md](decisions.md) with their date.
-- **One phase at a time, one commit per step**, on a branch. `main` moves
+- **Plan first.** [roadmap.md](roadmap.md) is the plan. Each topic of a
+  release is discussed before coding: what, how and why. Decisions go to
+  [decisions.md](decisions.md) with their date. A change of the look is
+  shown as a mockup first.
+- **One topic at a time, one commit per step**, on a branch named after the
+  release and the topic (`1.1-battery-saves`). `main` moves
   only by fast-forward after the maintainer's OK.
 - **Tests with the change.** `node --test tests/*.test.js` passes before
   every commit; new behaviour comes with tests (see [testing.md](testing.md)).
 - **Docs with the change.** A new or changed feature updates its document in
   `docs/` in the same change, and the user-facing README when users see it.
-  A finished phase moves from the roadmap to the decision log.
+  A finished topic moves from the roadmap to the decision log.
 - **English everywhere**: code, comments, messages, documentation, commits.
 - **Principles** in [architecture.md](architecture.md) hold for every
   change; breaking one needs a recorded decision.
@@ -175,27 +177,33 @@ PORT=8090 LOBBY240P_TEST_ARCHIVE_ROOT=/tmp/lobby-large node system/server.js
 
 ## Releases
 
-- Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0
-  file and API formats may change.
-- **v0.9.0** (2026-09-23) is a milestone tag, not a published release.
-- **v1.0.0**: Phases 3–7 and the release gate (everything except
-  multiplayer over the network); **v2.0.0**: Phase 8 (LAN access, network
-  input, screen streaming, a netplay experiment). See
-  [roadmap.md](roadmap.md).
+- Versions follow [Semantic Versioning](https://semver.org/): **1.0.x**
+  holds fixes only; **1.x.0** adds features, and existing settings, saves
+  and folders keep working; **2.0.0** would be a change that breaks them.
+  What each release holds is in [roadmap.md](roadmap.md).
+- **v0.9.0** (2026-09-23) is a milestone tag, not a published release;
+  **v1.0.0** (2026-12-12) is the first release.
+- **A fix while the next 1.x is being built:** when `main` already holds
+  work of the next release, the fix is made on a branch from the last
+  release's tag (`git switch -c 1.0.1 v1.0.0`), released from there, and
+  brought to `main` as well (`git cherry-pick`), so unfinished work never
+  reaches users. While `main` holds none, the fix goes through `main`.
 
 Making a release:
 
-1. Finish the release-gate list in [roadmap.md](roadmap.md): the manual
-   smoke test, the browser and core matrices ([testing.md](testing.md)),
-   known limitations recorded.
-2. The independent code review ([code-review.md](code-review.md)): every
-   part run, its real findings fixed.
+1. Finish the release's topics in [roadmap.md](roadmap.md); then the manual
+   smoke test and the parts of the browser and core matrices the release
+   touches ([testing.md](testing.md)), known limitations recorded. A fix
+   release (1.0.x) tests what it changed.
+2. The independent code review ([code-review.md](code-review.md)): for a
+   1.x.0, the parts the release touches, their real findings fixed.
 3. The README and the user guide in `guide/` are current (screenshots,
    controls, settings, troubleshooting, known limitations).
 4. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
    grouped Added / Changed / Fixed / Known limitations.
 5. All tests pass; the working tree is clean.
-6. Fast-forward `main`, tag `vX.Y.Z` (annotated).
+6. Fast-forward `main` (or stay on the fix branch, see above), tag
+   `vX.Y.Z` (annotated).
 7. Make the [user package](#a-user-package) from the tag and try it: unpacked
    with Finder on macOS (`start.command`) and with Explorer on Windows
    (`start.bat`).

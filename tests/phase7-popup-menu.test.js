@@ -42,6 +42,7 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
     capabilities: () => ({ state: !!saves?.state, pause: true }),
     pause: () => calls.push('pause'),
     resume: () => calls.push('resume'),
+    storeSaveFiles: () => (saves?.stores ? (calls.push('store'), Promise.resolve(saves.stores === 'ok')) : null),
   };
   const api = saves ? {
     adapter,
@@ -148,6 +149,24 @@ test('the popup menu\'s EXIT closes the window; SAVE & EXIT saves a state first'
   await flush();
   assert.deepEqual(plain.calls, ['pause', 'close']);
   assert.match(plain.elements.get('popup-menu-text').textContent, /CLOSE THIS WINDOW/, 'in case the browser keeps it open');
+});
+
+test('the popup stores the game\'s own saves before its window closes (1.0.1)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const stores of ['ok', 'failed']) {
+    const h = harness({ saves: { state: true, stores } });
+    h.menu.open();
+    h.elements.get('popup-menu-exit').click();
+    assert.equal(h.elements.get('popup-menu-text').textContent, 'SAVING…');
+    h.elements.get('popup-menu-exit').click(); // busy: nothing
+    await flush();
+    assert.deepEqual(h.calls, ['pause', 'store', 'close'], `${stores}: the window closes either way`);
+  }
+  const h = harness({ saves: { state: true, stores: 'ok' } });
+  h.menu.open();
+  h.elements.get('popup-menu-save').click();
+  await flush();
+  assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'store', 'close']);
 });
 
 test('with autosave on exit the popup menu has no SAVE & EXIT and EXIT saves the autosave slot', async () => {

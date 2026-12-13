@@ -227,7 +227,9 @@ n/a.
     `player.autosaveOnExit` on EXIT; CONTINUE and the save picker start
     from the chosen state, also in popup mode;
     deleting needs a second press; Export/Import Save File round-trips;
-    saves survive clearing browser data.
+    saves survive clearing browser data. A save made in the game itself
+    (a battery save) is there at the next start after EXIT, SAVE & EXIT, a
+    closed popup window and a reload, and so are other games' saves.
 16. RESET THIS GAME / SYSTEM / ALL SETTINGS (the `.bak` file appears).
 17. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
     renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and

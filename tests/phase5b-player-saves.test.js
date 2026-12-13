@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, core: false, gamepads: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, core: false, gamepads: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, core: false, gamepads: false });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, core: false, gamepads: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -113,6 +113,59 @@ test('the adapter detects each capability separately and never throws on a missi
   assert.equal(files.get('/data'), 'dir');
   assert.ok(calls.includes('loadSaveFiles'));
   assert.deepEqual(calls.filter((call) => typeof call === 'string'), ['pause', 'play', 'loadSaveFiles']);
+});
+
+test('the game\'s own saves go to their file, then to the browser\'s storage (1.0.1)', async () => {
+  const { emulator, calls } = fakeEmulator();
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.storeSaveFiles(), null, 'an EmulatorJS without the functions: nothing to wait for');
+
+  let answer;
+  emulator.gameManager.saveSaveFiles = () => calls.push('file');
+  emulator.gameManager.FS.syncfs = (populate, done) => { calls.push(`sync:${populate}`); answer = done; };
+  assert.equal(adapter.capabilities().storeSaves, true);
+
+  emulator.started = false;
+  assert.equal(adapter.storeSaveFiles(), null, 'no game yet');
+  emulator.started = true;
+  assert.deepEqual(calls, []);
+
+  let stored = adapter.storeSaveFiles();
+  assert.deepEqual(calls, ['file', 'sync:false'], 'from memory to storage, never the other way');
+  answer(null);
+  assert.equal(await stored, true);
+
+  stored = adapter.storeSaveFiles();
+  answer(new Error('quota'));
+  assert.equal(await stored, false);
+  assert.equal(await adapter.storeSaveFiles({ timeoutMs: 5 }), false, 'a browser that never answers does not hold the exit');
+
+  emulator.gameManager.saveSaveFiles = () => { throw new Error('aborted'); };
+  assert.equal(await adapter.storeSaveFiles(), false);
+});
+
+test('leaving the page keeps the stored saves of every game: /data/saves stays mounted (1.0.1)', () => {
+  const unmounted = [];
+  const listeners = [];
+  const emulator = { on: (event, listener) => listeners.push([event, listener]) };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.keepSavesMounted(), false, 'on "ready" there is no file system yet');
+  assert.deepEqual(listeners.map(([event]) => event), ['exit']);
+
+  const FS = { unmount(folder) { assert.equal(this, FS); unmounted.push(folder); } };
+  emulator.gameManager = { FS };
+  listeners[0][1](); // "exit", before the game manager's own listener
+  FS.unmount('/data/saves');
+  assert.deepEqual(unmounted, [], 'the write that follows finds the saves');
+  FS.unmount('/other');
+  assert.deepEqual(unmounted, ['/other']);
+
+  const kept = FS.unmount;
+  assert.equal(adapter.keepSavesMounted(), true);
+  assert.equal(FS.unmount, kept, 'wrapped once');
+  assert.equal(listeners.length, 1, 'one listener');
+  assert.equal(EmulatorAdapter.create(() => null).keepSavesMounted(), false);
+  assert.equal(EmulatorAdapter.create(() => ({})).keepSavesMounted(), false);
 });
 
 test('the adapter gives a pad EmulatorJS left without a player the first free player', () => {

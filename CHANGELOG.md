@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Closing the popup player, or closing or reloading the page while a game
+  ran, deleted the in-game saves of every game** kept in that browser
+  (battery saves, memory cards). EmulatorJS empties its saves folder right
+  before its last write to the browser's storage; the folder now stays.
+  Save states and exported save files in `saves/` were never affected.
+- What a game had saved by itself in the last minutes was lost when leaving
+  with EXIT or SAVE & EXIT: EmulatorJS stores it only every 5 minutes. It is
+  now stored before the player closes.
+
 ## [1.0.0] - 2026-12-12
 
 The first release. 0.9.0 was a milestone tag, never published; this entry

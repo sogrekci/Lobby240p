@@ -54,13 +54,18 @@ How a 1.0.x fix is released while 1.1 is being built is in
 
 ## 1.0.x — Fixes
 
-Bugs, as they are found. The first one, for **1.0.1**:
+Bugs, as they are found. For **1.0.1**, fixed and waiting for its release:
 
-- [ ] **In-game saves lost on exit** (found 2026-12-13). EmulatorJS writes a
+- [x] **Every game's in-game saves deleted** (found 2026-12-13, while fixing
+  the next one): closing the popup, or closing or reloading the page while a
+  game ran, emptied the browser's store of them
+  ([saves.md](saves.md#the-games-own-saves-on-exit)).
+- [ ] The same exits in Safari and Firefox (checked in Chrome only).
+- [x] **In-game saves lost on exit** (found 2026-12-13). EmulatorJS writes a
   game's own saves to the browser only every 5 minutes, and Lobby240p left
   the game without asking for it: what was saved in the game since then was
   gone (SNES Zelda: a new player registered, EXIT or SAVE & EXIT, no player
-  at the next start). They are written before the player closes.
+  at the next start). They are now written before the player closes.
 
 And without touching the application:
 

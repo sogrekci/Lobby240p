@@ -80,6 +80,17 @@ function playerEmulatorAdapter() {
   return adapter?.capabilities?.().state ? adapter : null;
 }
 
+// The game's own saves, stored before its page goes (emulatorAdapter.js
+// storeSaveFiles): a promise, or null when there is nothing to wait for. It
+// needs no save states, unlike playerEmulatorAdapter().
+function storeGameSaves() {
+  try {
+    return playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter?.storeSaveFiles?.() || null;
+  } catch (error) {
+    return null;
+  }
+}
+
 // A demo game's player (player.js, Phase 7.4c): pause, resume.
 function playerDemo() {
   try {
@@ -362,7 +373,7 @@ async function exitWithSave(kind) {
   }
   if (!playerSession.active) return;
   if (saved) {
-    closeInlinePlayer();
+    await leavePlayer();
     return;
   }
   showPlayerDialog('failed');
@@ -372,7 +383,19 @@ async function exitWithSave(kind) {
 function confirmPlayerExit() {
   if (playerSession.dialogMode === 'saving') return;
   if (playerSession.dialogMode === 'menu' && autosaveOnExit()) exitWithSave('autosave');
-  else closeInlinePlayer();
+  else leavePlayer();
+}
+
+// Closes the player once the game's own saves are stored; the menu shows
+// SAVING… meanwhile, and a browser that does not answer holds it 3 s at most.
+async function leavePlayer() {
+  const { iframe } = playerSession;
+  const storing = storeGameSaves();
+  if (storing) {
+    showPlayerDialog('saving');
+    if (!await storing) console.error('The game\'s own saves may not have been stored.');
+  }
+  if (playerSession.active && playerSession.iframe === iframe) closeInlinePlayer();
 }
 
 function saveAndExit() {

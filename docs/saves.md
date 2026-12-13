@@ -12,8 +12,9 @@ endpoints), [emulatorjs.md](emulatorjs.md) (the adapter).
 - **Save states:** a snapshot of the whole emulated machine, taken at any
   moment. Lobby240p stores them on disk under `saves/`, with a screenshot.
 - **Save files (SRAM):** what the game itself saves (battery memory, memory
-  cards). EmulatorJS keeps them in the browser's storage automatically, keyed
-  by the game id. Lobby240p adds **Export Save File** to disk (a backup that
+  cards). EmulatorJS keeps them in the browser's storage, by core and ROM
+  file name (`/data/saves/<core>/<ROM name>.srm`), in one store for all
+  games. Lobby240p adds **Export Save File** to disk (a backup that
   survives clearing the browser) and **Import Save File** from disk.
 
 Why on disk: EmulatorJS's own states live in browser storage, which is tied
@@ -99,6 +100,25 @@ off; with it on, EXIT updates the autosave and SAVE & EXIT is not shown
 (Phase 7.5c: two save items were one too many). Before saving, the
 emulator is resumed: some cores (PSP) write a state only between frames.
 If saving fails the menu offers EXIT without saving or RESUME.
+
+### The game's own saves on exit
+
+EmulatorJS 4.2.3 writes the core's battery memory to the browser's storage
+every 5 minutes and when its page is left. Two things are done for it since
+1.0.1 (found 2026-12-13 with SNES Zelda):
+
+- **EXIT and SAVE & EXIT**, in the page and in the popup, first store it
+  (`storeSaveFiles` in the adapter; the menu says SAVING…, for 3 s at most).
+  Removing the in-page player's frame is not "leaving the page", so before
+  this, what the game saved since the last 5 minutes was lost.
+- **Closing the popup window or the page, or reloading it:** EmulatorJS
+  saves, then unmounts `/data/saves`; its write to the storage runs after
+  that, found an empty folder and deleted the saves of **every** game. The
+  folder now stays mounted (`keepSavesMounted`), so that write stores them.
+
+A crash or a killed browser still loses what was saved since the last write.
+Checked in Chrome: both exits, the popup's EXIT, its closed window and a
+reload, with another game's save in the store.
 
 ## In the launcher: CONTINUE, the save picker and the GAME MENU
 

@@ -302,6 +302,8 @@ or reports that it is unavailable, instead of breaking.
 | `pause` | `pause()`, `play()`, `started` | the game stands still under the dialog and overlay; nothing is called before the game has started (4.2.3's `play()` fails while it downloads) |
 | `frames` | `gameManager.getFrameNum()` | CONTINUE waits for 30 running frames |
 | `saveFile` | `getSaveFilePath()`, `FS`, `loadSaveFiles()` | Import Save File from disk |
+| `storeSaves` | `saveSaveFiles()`, `FS.syncfs()` | the game's own saves are stored before the player closes ([saves.md](saves.md#the-games-own-saves-on-exit)) |
+| `mount` | `on('exit')`, `FS.unmount()` | closing or reloading the page does not delete the stored saves of every game (same place) |
 | `core` | `getCore()` | the core that runs, recorded with each save state |
 | `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player.md](player.md#the-player-page)) |
 | `controls` | `controls`, `defaultControllers` | players 2-4 get player 1's pad buttons: 4.2.x maps none for them (`sharePadControls`; see [player.md](player.md#the-player-page)) |

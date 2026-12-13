@@ -129,6 +129,7 @@ if (demo) {
   window.EJS_Buttons = { exitEmulation: false, fullscreen: false };
   window.EJS_onGameStart = () => {
     notifyHost('started');
+    emulatorAdapter?.keepSavesMounted?.();
     // Players 2-4 get player 1's pad buttons (EmulatorJS maps none for them).
     emulatorAdapter?.sharePadControls?.();
     adoptGamepads();
@@ -142,6 +143,7 @@ if (demo) {
   window.EJS_ready = () => {
     emulatorAdapter?.prepareDisksMenu?.();
     emulatorAdapter?.keepCurrentDisk?.();
+    emulatorAdapter?.keepSavesMounted?.();
   };
 
   if (bios) window.EJS_biosUrl = encodeUrlPath(bios);

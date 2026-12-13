@@ -10,6 +10,9 @@
 //   pause      pause() / play()                             game halted under menus
 //   frames     gameManager.getFrameNum()                     CONTINUE waits for running frames
 //   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
+//   storeSaves saveSaveFiles(), FS.syncfs()               the game's own saves written before
+//                                                          the player closes (1.0.1)
+//   mount      on("exit"), FS.unmount()                   leaving the page keeps the stored saves (1.0.1)
 //   core       getCore()                                   the core that runs, recorded with states
 //   gamepads   gamepad.gamepads, gamepadSelection,         a pad connected before the game
 //              updateGamepadLabels(), gamepad.listeners    starts gets a player (Phase 7.5a);
@@ -28,6 +31,9 @@
 
   const isFunction = (value) => typeof value === 'function';
   const isObject = (value) => value !== null && typeof value === 'object';
+
+  // The longest an exit waits for the browser to store the game's saves.
+  const STORE_SAVES_MS = 3000;
 
   // getEmulator returns the EmulatorJS instance (window.EJS_emulator) or null.
   function create(getEmulator) {
@@ -53,6 +59,7 @@
         frames: isFunction(gm?.getFrameNum),
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
+        storeSaves: isFunction(gm?.saveSaveFiles) && isFunction(gm?.FS?.syncfs),
         core: isFunction(ejs?.getCore),
         gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection) &&
           !!ejs.gamepad.listeners && typeof ejs.gamepad.listeners === 'object',
@@ -379,7 +386,62 @@
       gm.loadSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile });
+    // Writes what the game itself saved (battery memory, memory cards) to the
+    // browser's storage. EmulatorJS 4.2.3 does it only every 5 minutes and
+    // when its page is left, which the in-page player's frame never is: it is
+    // removed. Returns a promise of true (stored) or false, or null when
+    // there is nothing to wait for: no game has started, or EmulatorJS lacks
+    // the functions.
+    function storeSaveFiles({ timeoutMs = STORE_SAVES_MS } = {}) {
+      if (!capabilities().storeSaves || emulator().started === false) return null;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => resolve(false), timeoutMs);
+        const done = (stored) => {
+          clearTimeout(timer);
+          resolve(stored);
+        };
+        try {
+          const gm = manager();
+          gm.saveSaveFiles(); // the core's memory to its file
+          gm.FS.syncfs(false, (error) => done(!error)); // the file to the browser's storage
+        } catch (error) {
+          done(false);
+        }
+      });
+    }
+
+    // EmulatorJS 4.2.3 leaves its page (a closed popup, a reload) by writing
+    // the game's saves and taking /data/saves out of the file system at once.
+    // The write to the browser's storage runs after that, finds an empty
+    // folder and deletes the stored saves of EVERY game (2026-12-13). The
+    // folder stays in place, so the same write stores them instead; the page
+    // is going anyway. Made on "ready", for the exit of a game that fails to
+    // start, and again when the game starts. Returns whether the folder is
+    // kept now (false before the file system exists).
+    const SAVES_FOLDER = '/data/saves';
+    const exitKeepers = new WeakSet();
+    const mountKeepers = new WeakSet();
+    function keepSavesMounted() {
+      const ejs = emulator();
+      if (!ejs) return false;
+      if (isFunction(ejs.on) && !exitKeepers.has(ejs)) {
+        exitKeepers.add(ejs);
+        ejs.on('exit', () => { keepSavesMounted(); });
+      }
+      const fs = manager()?.FS;
+      if (!isFunction(fs?.unmount)) return false;
+      if (mountKeepers.has(fs.unmount)) return true;
+      const original = fs.unmount;
+      const unmount = function unmountOthers(folder, ...rest) {
+        if (folder === SAVES_FOLDER) return undefined;
+        return original.call(this, folder, ...rest);
+      };
+      mountKeepers.add(unmount);
+      fs.unmount = unmount;
+      return true;
+    }
+
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted });
   }
 
   return Object.freeze({ create });

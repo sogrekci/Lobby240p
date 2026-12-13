@@ -3971,6 +3971,40 @@ test('player.autosaveOnExit saves the autosave slot on EXIT, and the menu has no
   assert.equal(harness.api.isInlinePlayerActive(), false);
 });
 
+test('EXIT and SAVE & EXIT store the game\'s own saves before the player goes (1.0.1)', async () => {
+  for (const button of ['exit', 'save']) {
+    const harness = await inlinePlayerHarness();
+    harness.elements.get('es-play-btn').click();
+    const calls = [];
+    let stored;
+    playerIframe(harness).contentWindow = {
+      LobbyPlayerSaves: {
+        adapter: {
+          capabilities: () => ({ state: button === 'save', pause: true }),
+          pause() {},
+          resume() {},
+          storeSaveFiles() {
+            calls.push('store');
+            return new Promise((resolve) => { stored = resolve; });
+          },
+        },
+        saveState: async (kind) => { calls.push(`save:${kind}`); },
+      },
+    };
+    harness.api.requestPlayerExit();
+    harness.elements.get(`es-player-dialog-${button}`).click();
+    await flushAsync();
+    assert.deepEqual(calls, button === 'save' ? ['save:manual', 'store'] : ['store'], 'also for a core without save states');
+    assert.equal(harness.api.isInlinePlayerActive(), true, 'the frame stays until the browser has stored them');
+    assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVING…');
+    harness.elements.get('es-player-dialog-exit').click();
+    assert.equal(calls.filter((call) => call === 'store').length, 1, 'a second press changes nothing');
+    stored(true);
+    await flushAsync();
+    assert.equal(harness.api.isInlinePlayerActive(), false);
+  }
+});
+
 test('a failed save keeps the game and offers EXIT without saving', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();

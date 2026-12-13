@@ -205,6 +205,14 @@
         }
         state.busy = false;
       }
+      // The game's own saves (battery memory) are stored before the window goes.
+      const storing = adapter()?.storeSaveFiles?.();
+      if (storing) {
+        state.busy = true;
+        text.textContent = 'SAVING…';
+        if (!await storing) console.error('The game\'s own saves may not have been stored.');
+        state.busy = false;
+      }
       closeWindow();
       // A window the browser will not close (one opened by hand) says how.
       text.textContent = 'CLOSE THIS WINDOW TO RETURN TO LOBBY240P.';

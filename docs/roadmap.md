@@ -106,8 +106,11 @@ EXPORT SAVE FILE, by hand, copies them into `saves/`.
    per change: an NES game may use its battery memory as work memory, so it
    changes all the time (Zelda). They also help when an old save state
    brought back an old in-game save with it.
-4. **Going back to an older copy:** in the GAME MENU's SAVES section, after a
-   mockup.
+4. **Going back to an older copy:** in a section of its own in the GAME
+   MENU, IN-GAME SAVES, after SAVES (chosen from a mockup, 2026-12-13, over a
+   list under the save cards, which lies below all of them). The copy in use
+   is marked; another is chosen with a second press, and the one in use until
+   then stays in the list.
 5. **No setting:** always on.
 6. **`hiscore.dat` comes with Lobby240p** (below); a user's own in
    `games/bios/` goes first.
@@ -131,8 +134,9 @@ save in the browser; on disk each game has its own folder.
   restoring, older copies ([saves.md](saves.md#battery-saves-on-disk)).
 - [x] **2. Arcade:** scores and the boards' memory
   ([saves.md](saves.md#arcade-scores)).
-- [ ] **3. PSP:** first the maintainer saves in a game, to see which files
-  belong to it.
+- [ ] **3. PSP, put off** (maintainer, 2026-12-13; step 4 goes first): first
+  the maintainer saves in a game, to see which files belong to it. A short
+  play of X-Men Legends II without a save left `PSP/SAVEDATA/` empty.
 - [ ] **4. (mockup) Older copies in the GAME MENU.**
 - 1.3 needs this too: a game played on another device must find its save.
 - Other arcade cores (`mame2003`, `mame2003_plus`) were not tried.
@@ -521,6 +525,20 @@ history; descriptions.
     or beside the games), how a game is matched to its profile, the coin
     and join sequence for arcade games, the performance cost per frame.
   - It needs none of 1.3's network.
+
+- **Cheats (maintainer, 2026-12-13; to be discussed).** Nothing is decided.
+  What is there today: EmulatorJS 4.2.3 has a cheat menu in the game, where
+  codes are typed in and kept in the browser for that game, and it takes a
+  list from the page (`EJS_cheats`). Lobby240p does nothing with either, and
+  neither was tried with the cores. Questions for the discussion:
+  - [ ] Typing codes in, or lists that come ready (libretro-database has
+    cheat files per game)? Their licence, and how a game is matched.
+  - [ ] Where they are turned on: the GAME MENU before the game, the
+    EmulatorJS menu, or both; and with a gamepad alone.
+  - [ ] Where they are kept (`settings/`, or beside the games, read-only).
+  - [ ] Which cores take codes, and in which format; arcade (FBNeo) has
+    cheat files of its own.
+  - [ ] In-game saves and arcade scores made with cheats on.
 
 - **Safari and a gamepad alone (research).** Safari starts sound in
   the player page only after a click or key there, and the cores wait for

@@ -54,8 +54,15 @@ How a 1.0.x fix is released while 1.1 is being built is in
 
 ## 1.0.x — Fixes
 
-Bugs that users report, as they come. And now, without touching the
-application:
+Bugs, as they are found. The first one, for **1.0.1**:
+
+- [ ] **In-game saves lost on exit** (found 2026-12-13). EmulatorJS writes a
+  game's own saves to the browser only every 5 minutes, and Lobby240p left
+  the game without asking for it: what was saved in the game since then was
+  gone (SNES Zelda: a new player registered, EXIT or SAVE & EXIT, no player
+  at the next start). They are written before the player closes.
+
+And without touching the application:
 
 - [ ] **First-start warnings.** The README's quick start says nothing about
   them, and the guide's macOS advice is out of date: since macOS 15 a
@@ -65,10 +72,6 @@ application:
 - [ ] **Why Lobby240p:** two or three sentences at the top of the README (no
   Docker, no database, no account; the folder you already have), naming no
   other project.
-- [ ] **A moving picture in the README:** 10–15 seconds cut from the
-  maintainer's tour video. GitHub plays a video only when it is uploaded
-  through its web editor, with a size limit **(verify)**, so the maintainer
-  uploads it; the file stays out of the repository.
 - [ ] **Tests on GitHub (Actions)** for every push: macOS, Windows and Linux,
   Node 18 and the current one. No linter (a dependency). Linux has never
   been tried, so this is its first check. The workflow runs on GitHub: it
@@ -86,15 +89,35 @@ browser's data, another browser or another port loses them, and only
 EXPORT SAVE FILE, by hand, copies them into `saves/`.
 
 - [ ] Copy them into `saves/` automatically: on exit, and during the game
-  when the content has changed. EmulatorJS 4.2.3 offers what is needed
-  (`gameManager.getSaveFile()`, and its own save interval of 5 minutes);
-  it is a new capability of `emulatorAdapter.js`.
+  when the content has changed; a new capability of `emulatorAdapter.js`.
+  **All of the game's save files,** not only the one EmulatorJS names
+  (`getSaveFilePath()`): the arcade and PSP cores write others, and
+  EmulatorJS hides its export button for both. The cores write them under
+  `/data/saves/<core>/`, one folder for every game of the browser, so each
+  core needs its list of a game's files **(verify per core)**.
 - [ ] When a game starts and the browser has no save but the disk does, put
   it back.
 - To decide: which one wins when both exist and differ (proposal: the
   newer; the other is kept, never thrown away); how many older copies are
   kept; whether the automatic copy is apart from the five exports.
 - 1.3 needs this too: a game played on another device must find its save.
+
+**Arcade high scores** (maintainer, 2026-12-13). They are not kept today.
+Tried with EmulatorJS 4.2.3's FBNeo core:
+
+- [ ] **`hiscore.dat`** tells the core where a game keeps its scores. The core
+  has the support, turned on, and reads `/fbneo/hiscore.dat`. The user
+  brings the file, like a BIOS (RetroPie and Batocera have it in
+  `bios/fbneo/`); Lobby240p does not include or download it.
+- [ ] **A probe first:** the core looks for `fbneo/<game>.hi` at the start but
+  wrote none, not even after EmulatorJS's own exit steps. It seems to write
+  it only when the game is unloaded, which EmulatorJS 4.2.3 offers no
+  command for. Without a way to that, the scores cannot be kept, and this
+  part is dropped or waits.
+- [ ] **Neo Geo and other boards with a memory of their own** (settings,
+  scores): `fbneo/<game>.fs` is written only when the game is reset, as
+  EmulatorJS does on its own exit. To decide: do the same on exit.
+- Other arcade cores (`mame2003`, `mame2003_plus`) were not tried.
 
 ### A library in any folder
 
@@ -172,6 +195,14 @@ own.
   the game's black stay in every theme. A separate font choice (pixel or
   clean) may follow if the need returns (the v1 type work kept the pixel
   font almost everywhere).
+- [ ] **A video of about 30 seconds** for the README, after the mockups are
+  decided, so it does not show an old look (maintainer, 2026-12-13): the
+  start screen, systems and previews, a search with the gamepad, PLAY,
+  SAVE & EXIT and CONTINUE, collections and statistics, offline play, each
+  with a short caption. The tour video made for the release shows only
+  browsing and one game. GitHub plays a video only when it is uploaded
+  through its web editor, with a size limit **(verify)**, so the maintainer
+  uploads it; the file stays out of the repository.
 
 ### Small additions
 

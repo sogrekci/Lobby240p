@@ -2643,9 +2643,10 @@ Decided with the maintainer the day after the release; the plan is in
 
   | Point | Result |
   |---|---|
-  | First-start warnings of macOS and Windows; a "why Lobby240p" in the README; a moving demo; tests on GitHub | 1.0.x |
+  | First-start warnings of macOS and Windows; a "why Lobby240p" in the README; tests on GitHub | 1.0.x |
   | Battery saves live only in the browser; games must be in `games/`; updating means moving four folders | 1.1, the main topics |
   | The system panel is large and the preview small; no overview of all systems; the pixel font in long texts; the name is small on the start picture | 1.1, mockups first |
+  | A moving demo in the README | a new video after 1.1's mockups |
   | A renamed game loses its history and saves | 1.2, with the game recognition |
   | Touch controls | 1.3: until other devices can connect there is nothing to touch |
   | Running without installing Node.js | unscheduled research |

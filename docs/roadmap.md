@@ -93,36 +93,64 @@ point). EmulatorJS keeps these in the browser's storage: clearing the
 browser's data, another browser or another port loses them, and only
 EXPORT SAVE FILE, by hand, copies them into `saves/`.
 
-- [ ] Copy them into `saves/` automatically: on exit, and during the game
-  when the content has changed; a new capability of `emulatorAdapter.js`.
-  **All of the game's save files,** not only the one EmulatorJS names
-  (`getSaveFilePath()`): the arcade and PSP cores write others, and
-  EmulatorJS hides its export button for both. The cores write them under
-  `/data/saves/<core>/`, one folder for every game of the browser, so each
-  core needs its list of a game's files **(verify per core)**.
-- [ ] When a game starts and the browser has no save but the disk does, put
-  it back.
-- To decide: which one wins when both exist and differ (proposal: the
-  newer; the other is kept, never thrown away); how many older copies are
-  kept; whether the automatic copy is apart from the five exports.
+**Agreed (maintainer, 2026-12-13):**
+
+1. **They are copied into `saves/` by themselves:** on exit, and once a
+   minute during the game when they have changed. A popup closed with the
+   window's ✕ may miss the last seconds on disk; the browser has them
+   (1.0.1) and the next start copies them.
+2. **When a game starts:** only the browser or only the disk has a save: that
+   one is used. Both, and different: **the newer one wins, the other is kept
+   as an older copy**, never thrown away.
+3. **Older copies:** one per time the game was played, the newest 5. Not one
+   per change: an NES game may use its battery memory as work memory, so it
+   changes all the time (Zelda). They also help when an old save state
+   brought back an old in-game save with it.
+4. **Going back to an older copy:** in the GAME MENU's SAVES section, after a
+   mockup.
+5. **No setting:** always on.
+6. **`hiscore.dat` comes with Lobby240p** (below); a user's own in
+   `games/bios/` goes first.
+
+**What the cores write** (measured 2026-12-13, EmulatorJS 4.2.3, one or two
+games per system), under `/data/saves/<core>/`:
+
+| Systems | Files |
+|---|---|
+| NES, SNES, GB, GBC, GBA, Mega Drive, Master System, Game Gear, PlayStation | one `<name>.srm`, which `getSaveFilePath()` names |
+| NDS | one `<name>.sav`, the same |
+| Arcade (FBNeo) | `fbneo/<game>.hi` (scores), `.nv` and `.fs` (the board's memory); `getSaveFilePath()` names a file that never exists |
+| PSP | `PSP/SAVEDATA/`, one folder for all games; a real save was not tried |
+
+`<name>` is the ROM's name **inside** the ZIP, so two games can share one
+save in the browser; on disk each game has its own folder.
+
+**Steps,** a commit each:
+
+- [ ] **1. One save file per game** (all systems but arcade and PSP): copies,
+  restoring, older copies.
+- [ ] **2. Arcade:** scores and the boards' memory. The core writes both only
+  when its game is unloaded. EmulatorJS has no command for that, but calling
+  the core's main function again with the same game (`callMain`) unloads the
+  first one and took 0.06 s; `galaga.hi` and `dkong.hi` were written, and a
+  changed score was on Galaga's screen at the next start. `hiscore.dat` is
+  read from `/fbneo/hiscore.dat`; `saveDatabaseLoaded` is the event to put it
+  there before the game loads.
+- [ ] **3. PSP:** first the maintainer saves in a game, to see which files
+  belong to it.
+- [ ] **4. (mockup) Older copies in the GAME MENU.**
 - 1.3 needs this too: a game played on another device must find its save.
-
-**Arcade high scores** (maintainer, 2026-12-13). They are not kept today.
-Tried with EmulatorJS 4.2.3's FBNeo core:
-
-- [ ] **`hiscore.dat`** tells the core where a game keeps its scores. The core
-  has the support, turned on, and reads `/fbneo/hiscore.dat`. The user
-  brings the file, like a BIOS (RetroPie and Batocera have it in
-  `bios/fbneo/`); Lobby240p does not include or download it.
-- [ ] **A probe first:** the core looks for `fbneo/<game>.hi` at the start but
-  wrote none, not even after EmulatorJS's own exit steps. It seems to write
-  it only when the game is unloaded, which EmulatorJS 4.2.3 offers no
-  command for. Without a way to that, the scores cannot be kept, and this
-  part is dropped or waits.
-- [ ] **Neo Geo and other boards with a memory of their own** (settings,
-  scores): `fbneo/<game>.fs` is written only when the game is reset, as
-  EmulatorJS does on its own exit. To decide: do the same on exit.
 - Other arcade cores (`mame2003`, `mame2003_plus`) were not tried.
+
+**`hiscore.dat`'s licence** (checked 2026-12-13): the file names its author
+(Leezer) and no licence. MAME has it in its own repository
+(`plugins/hiscore/hiscore.dat`) and offers MAME as a whole under the GPL 2.0,
+so that copy is the one to include: unchanged, from a named revision, with
+the GPL's text and an entry in
+[third-party-notices.md](legal/third-party-notices.md). It stays a separate
+data file under its own licence beside Lobby240p's MIT code. Not FBNeo's
+copy: it adds entries for a few hacks, and FBNeo's licence forbids commercial
+use and asking for donations.
 
 ### A library in any folder
 

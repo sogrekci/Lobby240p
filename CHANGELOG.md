@@ -15,11 +15,6 @@ A fix for lost in-game saves; updating is recommended.
   with EXIT or SAVE & EXIT: EmulatorJS stores it only every 5 minutes. It is
   now stored before the player closes.
 
-### Known limitations
-
-- The fixes are checked in Chrome and Firefox; Safari has not been tried
-  with them yet.
-
 ## [1.0.0] - 2026-12-12
 
 The first release. 0.9.0 was a milestone tag, never published; this entry

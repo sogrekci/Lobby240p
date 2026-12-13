@@ -118,7 +118,8 @@ every 5 minutes and when its page is left. Two things are done for it since
 
 A crash or a killed browser still loses what was saved since the last write.
 Checked in Chrome and Firefox 157: both exits, the popup's EXIT, its closed window and a
-reload, with another game's save in the store.
+reload, with another game's save in the store. Safari: tried by the
+maintainer (2026-12-13).
 
 ## In the launcher: CONTINUE, the save picker and the GAME MENU
 

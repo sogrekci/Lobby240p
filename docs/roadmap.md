@@ -60,7 +60,7 @@ Bugs, as they are found. **1.0.1** (2026-12-13):
   the next one): closing the popup, or closing or reloading the page while a
   game ran, emptied the browser's store of them
   ([saves.md](saves.md#the-games-own-saves-on-exit)).
-- [ ] The same exits in Safari (1.0.1 was checked in Chrome and Firefox).
+- [x] The same exits in Firefox, and in Safari (maintainer, 2026-12-13).
 - [x] **In-game saves lost on exit** (found 2026-12-13). EmulatorJS writes a
   game's own saves to the browser only every 5 minutes, and Lobby240p left
   the game without asking for it: what was saved in the game since then was

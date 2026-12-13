@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, core: false, gamepads: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, gamepads: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, core: false, gamepads: false });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, gamepads: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);

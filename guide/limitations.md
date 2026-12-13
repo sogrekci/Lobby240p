@@ -59,9 +59,10 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
   maintainer's library for 1.0; Sega CD, Nintendo 64 and Atari Lynx were
   not among them.
 - **Choices made in the EmulatorJS menu** (shader, controls, core options)
-  and **battery saves** are kept in the browser, per game, not in the
-  Lobby240p folder. Clearing the browser's data deletes them; export
-  battery saves to keep them (see [Saves](saves.md#battery-saves)).
+  are kept in the browser, per game, not in the Lobby240p folder. Clearing
+  the browser's data deletes them.
+- **Arcade high scores** are not kept, and **PSP games' own saves** are kept
+  in the browser only (see [Saves](saves.md#battery-saves)).
 - **A save state made by one EmulatorJS version or core** may not load in
   another (marked ⚠).
 - **Saves from Lobby240p before 0.9** (kept by EmulatorJS under a shared

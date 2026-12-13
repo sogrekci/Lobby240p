@@ -123,7 +123,7 @@ flowchart LR
 - **Launcher** (`system/index.html` + `system/js/`): the library browser.
   Classic scripts that share one global scope, loaded in a fixed order. See
   [launcher.md](launcher.md).
-- **Player** (`system/player.html` + `player.js`, `playerSaves.js`,
+- **Player** (`system/player.html` + `player.js`, `playerSaves.js`, `batterySaves.js`,
   `emulatorAdapter.js`, `savesClient.js`, `popupMenu.js`,
   `playlistReferences.js`): configures and
   loads EmulatorJS for one game. It runs in an iframe inside the launcher

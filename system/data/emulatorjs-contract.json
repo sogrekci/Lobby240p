@@ -22,8 +22,8 @@
         "allSettings", "analyzePath", "capture", "checkGamepadInputs", "config", "controls",
         "defaultControllers", "defaultOptions", "disconnected", "FS", "gameManager", "gamepad", "gamepads",
         "gamepadIndex", "gamepadSelection", "getCore", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
-        "listeners", "loadSaveFiles", "loadState", "mkdir", "on", "pause", "photo", "play", "preGetSetting",
-        "saveSaveFiles", "shader", "started", "supportsWebgl2", "syncfs", "takeScreenshot", "threads", "unlink", "unmount", "updateGamepadLabels",
+        "listeners", "loadSaveFiles", "loadState", "mkdir", "on", "pause", "photo", "play", "preGetSetting", "readFile",
+        "saveSaveFiles", "shader", "startGame", "started", "stat", "supportsWebgl2", "syncfs", "takeScreenshot", "threads", "unlink", "unmount", "updateGamepadLabels",
         "value2", "webgl2Enabled", "writeFile"
       ]
     },

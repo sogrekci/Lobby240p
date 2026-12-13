@@ -181,6 +181,82 @@ test('exported save files keep the newest five and the newest is served', async 
   assert.equal(Buffer.from(await byId.arrayBuffer()).toString(), 'sram-3');
 });
 
+async function postBattery(params, files) {
+  const list = JSON.stringify(files.map(([name, data]) => [name, data.length]));
+  const response = await fetch(`${baseUrl}/api/saves/battery?${query({ files: list, ...params })}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.concat(files.map(([, data]) => data)),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+test('the game\'s own saves: a copy per play, replaced while it goes on, the newest five kept (1.1)', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  const name = 'FCEUmm/Game (USA).srm';
+  const first = await postBattery({ name: 'Game (USA)' }, [[name, Buffer.from('one')]]);
+  assert.equal(first.status, 200);
+  const { id } = first.body.entry;
+  const again = await postBattery({ id }, [[name, Buffer.from('two!')]]);
+  assert.equal(again.body.entry.id, id, 'the same copy');
+  assert.ok(again.body.entry.savedAt > first.body.entry.savedAt);
+  let listed = (await getJson('/api/saves')).body.battery;
+  assert.deepEqual(listed.map((entry) => entry.files), [[{ name, bytes: 4 }]]);
+  const raw = await fetch(`${baseUrl}/api/saves/battery?${query({ id })}`);
+  assert.equal(Buffer.from(await raw.arrayBuffer()).toString(), 'two!');
+
+  const ids = [id];
+  for (let i = 0; i < 4; i++) ids.push((await postBattery({}, [[name, Buffer.from(`play ${i}`)]])).body.entry.id);
+  // An older copy goes to its place in time, and is not the one dropped.
+  const old = (await postBattery({ at: '1000' }, [[name, Buffer.from('old')]])).body;
+  assert.equal(old.entry.savedAt, 1000);
+  listed = (await getJson('/api/saves')).body.battery;
+  assert.deepEqual(listed.map((entry) => entry.id), [ids[4], ids[3], ids[2], ids[1], old.entry.id]);
+  assert.equal(fs.existsSync(path.join(FOLDER, 'battery', `${id}.0.sav`)), false, 'a dropped copy\'s file goes too');
+  assert.equal(fs.readdirSync(path.join(FOLDER, 'battery')).length, 5);
+
+  // States and exports beside them stay (their writes keep the copies too).
+  await postState({}, Buffer.from('state'));
+  assert.equal((await getJson('/api/saves')).body.battery.length, 5);
+});
+
+test('a copy can hold several files; fewer at the next change remove the rest (1.1)', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  const { entry } = (await postBattery({}, [['FB/a.hi', Buffer.from('a')], ['FB/a.fs', Buffer.from('bb')]])).body;
+  const second = await fetch(`${baseUrl}/api/saves/battery?${query({ id: entry.id, file: '1' })}`);
+  assert.equal(Buffer.from(await second.arrayBuffer()).toString(), 'bb');
+  await postBattery({ id: entry.id }, [['FB/a.hi', Buffer.from('c')]]);
+  assert.deepEqual(fs.readdirSync(path.join(FOLDER, 'battery')), [`${entry.id}.0.sav`]);
+  assert.equal((await getJson('/api/saves/battery', { id: entry.id, file: '1' })).status, 404);
+});
+
+test('battery copies: bad names, sizes, ids and unknown games are refused without writing (1.1)', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  const data = Buffer.from('x');
+  for (const name of ['../x.srm', '/x.srm', 'a//b', 'a/./b', 'a\\b', 'a\u0000b', '', 'x'.repeat(301)]) {
+    assert.equal((await postBattery({}, [[name, data]])).status, 400, JSON.stringify(name));
+  }
+  assert.equal((await postBattery({}, [['a', data], ['a', data]])).status, 400, 'the same name twice');
+  assert.equal((await postBattery({}, [])).status, 400);
+  for (const files of ['', 'null', '[["a",5]]', '[["a",-1]]', '[null]']) {
+    assert.equal((await postBattery({ files }, [['a', data]])).status, 400, files);
+  }
+  assert.equal((await postBattery({ id: '../x' }, [['a', data]])).status, 400);
+  assert.equal((await postBattery({ rom: '/games/roms/nes/None.nes' }, [['a', data]])).status, 404);
+  assert.equal(fs.existsSync(SAVES) && fs.readdirSync(SAVES).length > 0, false);
+});
+
+test('an index from before 1.1 has no battery copies and keeps its saves', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  await postState({}, Buffer.from('state'));
+  const file = path.join(FOLDER, 'index.json');
+  const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete index.battery;
+  fs.writeFileSync(file, JSON.stringify(index));
+  const { body } = await getJson('/api/saves');
+  assert.deepEqual([body.states.length, body.battery], [1, []]);
+  await postBattery({}, [['a', Buffer.from('x')]]);
+  assert.equal((await getJson('/api/saves')).body.states.length, 1);
+});
+
 test('invalid games, ids, bodies and damaged indexes are refused without writing', async () => {
   const missingRom = await fetch(`${baseUrl}/api/saves/state?${query({ rom: '/games/roms/nes/Missing.nes' })}`, { method: 'POST', body: Buffer.from('x') });
   assert.equal(missingRom.status, 404, 'writes need a game that exists');

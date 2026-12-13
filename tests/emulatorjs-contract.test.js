@@ -16,7 +16,7 @@ const ROOT = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const contract = check.loadContract();
 const group = (file, kind, about) => contract.groups.find((entry) => entry.file === file && entry.kind === kind && entry.about.startsWith(about));
-const PLAYER_FILES = ['system/js/player.js', 'system/js/playerSaves.js', 'system/js/emulatorAdapter.js'];
+const PLAYER_FILES = ['system/js/player.js', 'system/js/playerSaves.js', 'system/js/batterySaves.js', 'system/js/emulatorAdapter.js'];
 
 test('every EJS_ option and callback the player sets is in the list, and every listed one is set', () => {
   const used = new Set();

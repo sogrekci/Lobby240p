@@ -6,6 +6,8 @@
 //   Export Save File  EJS_onSaveSave   → saves/…/sav/
 //   Import Save File  EJS_onLoadSave   → newest file from saves/…/sav/ (via the adapter)
 //
+// The game's own saves are copied to disk by batterySaves.js, wired up here.
+//
 // The overlay lists states newest first with screenshot, kind and time; it is
 // used with arrows/D-pad, Enter/A (load), Delete/X twice (delete) and
 // Escape/B or CLOSE (close). The game is paused while it is open. Works the
@@ -20,6 +22,7 @@
   const adapter = root.LobbyEmulatorAdapter.create(() => root.EJS_emulator);
 
   let game = null; // { systemId, romPath, name, keep, ejsVersion }
+  let battery = null; // batterySaves.js for this game
   let menuOpen = () => false; // the pause menu is open (over the list too)
   let saving = 0; // saves on their way to the disk
   let toastTimer = null;
@@ -280,12 +283,41 @@
     });
   }
 
+  // ---------- the game's own saves (batterySaves.js) ----------
+
+  function browserStorage() {
+    try {
+      return root.localStorage || null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // EJS_ready: the game has not been loaded yet.
+  function emulatorReady() {
+    if (battery) adapter.beforeStart(() => battery.beforeStart());
+  }
+
+  function gameStarted() {
+    battery?.gameStarted();
+  }
+
+  // The player is about to close: a promise of whether the game's own saves
+  // are stored, or null when there is nothing to wait for.
+  function leaveGame() {
+    return battery ? battery.leave() : adapter.storeSaveFiles();
+  }
+
   // ---------- EmulatorJS menu hooks ----------
 
   // isMenuOpen: whether the pause menu (the popup's or the launcher's) is open.
   function install({ systemId, romPath, name = '', keep = null, ejsVersion = null, isMenuOpen = () => false }) {
     game = { systemId, romPath, name, keep, ejsVersion };
     menuOpen = isMenuOpen;
+    battery = root.LobbyBatterySaves?.create({
+      game, client, adapter, storage: browserStorage(),
+      onError: () => toast('THE GAME\'S OWN SAVE COULD NOT BE COPIED TO DISK'),
+    }) || null;
     el('states-close')?.addEventListener('click', closeStates);
 
     root.EJS_onSaveState = ({ state } = {}) => {
@@ -338,6 +370,9 @@
     closeStates,
     toast,
     adapter,
+    emulatorReady,
+    gameStarted,
+    leaveGame,
     isOverlayOpen: () => overlay.open,
     isSaving: () => saving > 0,
   });

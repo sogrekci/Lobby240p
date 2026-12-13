@@ -1,7 +1,8 @@
 # Saves
 
 **Covers:** `system/saveStore.js` (server), `system/js/savesClient.js`
-(shared client), `system/js/playerSaves.js` (player page),
+(shared client), `system/js/playerSaves.js` and `system/js/batterySaves.js`
+(player page),
 `system/js/saveViews.js` (launcher), the save parts of
 `system/js/playerHost.js` and `system/js/emulatorAdapter.js`.
 **Related:** [server-and-api.md](server-and-api.md) (the `/api/saves`
@@ -27,10 +28,12 @@ One folder per game:
 
 ```
 saves/<system id>/<ROM file name>--<8 hex>/
-├── index.json               system, ROM path, name, states[], savs[]
+├── index.json               system, ROM path, name, states[], savs[],
+│                            battery[]
 ├── states/<id>.state.gz     gzip-compressed EmulatorJS state
 ├── states/<id>.png|jpg|webp screenshot (optional)
-└── sav/<id>.sav             exported save file
+├── sav/<id>.sav             exported save file
+└── battery/<id>.<n>.sav     the game's own save, copied by itself
 ```
 
 - The 8 hex digits are the start of SHA-256(`system id` NUL `raw ROM path`),
@@ -65,6 +68,7 @@ Invariants:
 - **autosave:** a single slot, replaced each time; made on exit when
   `player.autosaveOnExit` is on. It does not count toward `keepStates`.
 - **Save files:** the newest 5 exports are kept.
+- **Battery copies:** the newest 5, one per time the game was played.
 
 ## In the game
 
@@ -120,6 +124,54 @@ A crash or a killed browser still loses what was saved since the last write.
 Checked in Chrome and Firefox 157: both exits, the popup's EXIT, its closed window and a
 reload, with another game's save in the store. Safari: tried by the
 maintainer (2026-12-13).
+
+## Battery saves on disk
+
+Since 1.1 `batterySaves.js` copies the game's own save between the browser's
+storage and `saves/…/battery/`, always on, without a setting. It covers the
+cores with one save file, which `getSaveFilePath()` names (the roadmap has
+what each core writes). Arcade and PSP cores write others, so nothing is
+copied for them yet.
+
+**A copy** is an entry of the index's `battery` list: `id`, `savedAt` and
+`files` (`name` under `/data/saves/`, `bytes`). An index from before 1.1 has
+no such list, which reads as empty.
+
+**While the game runs** its save is compared once a minute, and on exit. A
+changed one is copied: the first change of a play makes a copy, later ones
+replace it. One per change would be useless: some NES games use their
+battery memory as work memory, so it changes all the time.
+
+**Before the game starts** (`beforeStart` in the adapter holds EmulatorJS's
+`startGame`, since the core loads the save there), the newest copy is
+compared with the browser's file:
+
+| The browser has | Result |
+|---|---|
+| no save, or blank memory (all 00 or all FF) | the disk's is put in place |
+| the same | nothing to do |
+| a save that follows the newest copy | the browser's is used and copied: into that copy when this browser made it, else as a new one |
+| another save, newer by its time | the browser's is used and copied as a new one |
+| another save, older | it is kept as an older copy (unless the disk has it), and the disk's is put in place |
+| the save of another game whose ROM has the same name | the disk's is put in place |
+
+Which copy a browser's file follows is noted in its `localStorage`
+(`lobby240p.battery.<file>`: game, copy, whether this browser made it). The
+notes go together with the browser's saves; without them the times decide.
+
+**When something fails,** the game goes on and a message says once that the
+save could not be copied. If the start could not be compared (an error, or no
+answer within 5 s), nothing is copied for that play, so no copy is replaced
+unseen. Exit waits at most 3 s for the copy.
+
+**Known limits**
+
+- Two games whose ROMs have the same name inside their ZIPs share one file in
+  the browser. Each has its own copies on disk, but a game without any starts
+  with the other's save, as before.
+- A save made with another core has another name: the copy is not found by
+  the new core, and stays on disk.
+- The same game open in two windows at once: the last one to save wins.
 
 ## In the launcher: CONTINUE, the save picker and the GAME MENU
 

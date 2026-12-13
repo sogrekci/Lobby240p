@@ -81,6 +81,7 @@ extend the older files where the behaviour belongs.
 | `phase7-popup-menu.test.js` | the popup player's pause menu (`popupMenu.js`) |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
+| `battery-saves.test.js` | the game's own saves between browser and disk: copying, restoring, which one wins, failures |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 | `icons.test.js` | the icon files against `tools/icons.js`, their sizes and the maskable safe zone; the manifest; the icon links; `/favicon.ico` and the manifest's type |
@@ -230,6 +231,7 @@ n/a.
     saves survive clearing browser data. A save made in the game itself
     (a battery save) is there at the next start after EXIT, SAVE & EXIT, a
     closed popup window and a reload, and so are other games' saves.
+    After clearing the browser's data it comes back from `saves/`.
 16. RESET THIS GAME / SYSTEM / ALL SETTINGS (the `.bak` file appears).
 17. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
     renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and

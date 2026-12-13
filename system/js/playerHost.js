@@ -80,12 +80,12 @@ function playerEmulatorAdapter() {
   return adapter?.capabilities?.().state ? adapter : null;
 }
 
-// The game's own saves, stored before its page goes (emulatorAdapter.js
-// storeSaveFiles): a promise, or null when there is nothing to wait for. It
+// The game's own saves, stored before its page goes (playerSaves.js
+// leaveGame): a promise, or null when there is nothing to wait for. It
 // needs no save states, unlike playerEmulatorAdapter().
 function storeGameSaves() {
   try {
-    return playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter?.storeSaveFiles?.() || null;
+    return playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.leaveGame?.() || null;
   } catch (error) {
     return null;
   }

@@ -12,6 +12,8 @@
 //   saveFile   getSaveFilePath(), FS, loadSaveFiles()       Import Save File from disk
 //   storeSaves saveSaveFiles(), FS.syncfs()               the game's own saves written before
 //                                                          the player closes (1.0.1)
+//   gameSaves  FS.readFile(), stat(), …, startGame()      the game's own saves copied to disk and
+//                                                          put back before it loads them (1.1)
 //   mount      on("exit"), FS.unmount()                   leaving the page keeps the stored saves (1.0.1)
 //   core       getCore()                                   the core that runs, recorded with states
 //   gamepads   gamepad.gamepads, gamepadSelection,         a pad connected before the game
@@ -34,6 +36,9 @@
 
   // The longest an exit waits for the browser to store the game's saves.
   const STORE_SAVES_MS = 3000;
+
+  // Where EmulatorJS keeps every game's own saves, in the emulator's file system.
+  const SAVES_FOLDER = '/data/saves';
 
   // getEmulator returns the EmulatorJS instance (window.EJS_emulator) or null.
   function create(getEmulator) {
@@ -60,6 +65,8 @@
         saveFile: isFunction(gm?.getSaveFilePath) && isFunction(gm?.loadSaveFiles) &&
           isFunction(gm?.FS?.writeFile) && isFunction(gm?.FS?.analyzePath) && isFunction(gm?.FS?.mkdir),
         storeSaves: isFunction(gm?.saveSaveFiles) && isFunction(gm?.FS?.syncfs),
+        gameSaves: isFunction(gm?.saveSaveFiles) && isFunction(gm?.getSaveFilePath) &&
+          ['syncfs', 'analyzePath', 'mkdir', 'writeFile', 'readFile', 'stat'].every((name) => isFunction(gm?.FS?.[name])),
         core: isFunction(ejs?.getCore),
         gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection) &&
           !!ejs.gamepad.listeners && typeof ejs.gamepad.listeners === 'object',
@@ -369,18 +376,23 @@
       }
     }
 
+    function makeFolders(filePath) {
+      const { FS } = manager();
+      let dir = '';
+      for (const part of filePath.split('/').slice(0, -1)) {
+        if (!part) continue;
+        dir += `/${part}`;
+        if (!FS.analyzePath(dir).exists) FS.mkdir(dir);
+      }
+    }
+
     // Mirrors EmulatorJS's own Import Save File: write the file where the
     // core expects it, then reload save files.
     function importSaveFile(bytes) {
       needs('saveFile');
       const gm = manager();
       const filePath = String(gm.getSaveFilePath());
-      let dir = '';
-      for (const part of filePath.split('/').slice(0, -1)) {
-        if (!part) continue;
-        dir += `/${part}`;
-        if (!gm.FS.analyzePath(dir).exists) gm.FS.mkdir(dir);
-      }
+      makeFolders(filePath);
       if (gm.FS.analyzePath(filePath).exists && isFunction(gm.FS.unlink)) gm.FS.unlink(filePath);
       gm.FS.writeFile(filePath, bytes);
       gm.loadSaveFiles();
@@ -418,7 +430,6 @@
     // is going anyway. Made on "ready", for the exit of a game that fails to
     // start, and again when the game starts. Returns whether the folder is
     // kept now (false before the file system exists).
-    const SAVES_FOLDER = '/data/saves';
     const exitKeepers = new WeakSet();
     const mountKeepers = new WeakSet();
     function keepSavesMounted() {
@@ -441,7 +452,62 @@
       return true;
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted });
+    // Runs prepare() after EmulatorJS has read the browser's storage and
+    // downloaded the game, and before the core loads it. EmulatorJS does not
+    // wait for its own events there, so its startGame is wrapped. Made on
+    // "ready". Returns whether it was installed.
+    const startWaiters = new WeakSet();
+    function beforeStart(prepare) {
+      const ejs = emulator();
+      if (!ejs || !isFunction(ejs.startGame) || startWaiters.has(ejs.startGame)) return false;
+      const original = ejs.startGame;
+      const start = function startPrepared(...args) {
+        return Promise.resolve()
+          .then(prepare)
+          .catch((error) => console.error('Preparing the game failed:', error))
+          .then(() => original.apply(this, args));
+      };
+      startWaiters.add(start);
+      ejs.startGame = start;
+      return true;
+    }
+
+    // The game's own save files by their path under /data/saves. A file:
+    // { bytes, savedAt } or null when there is none.
+    function readSaveFile(name) {
+      needs('gameSaves');
+      const { FS } = manager();
+      const filePath = `${SAVES_FOLDER}/${name}`;
+      if (!FS.analyzePath(filePath).exists) return null;
+      return { bytes: new Uint8Array(FS.readFile(filePath)), savedAt: new Date(FS.stat(filePath).mtime).getTime() };
+    }
+
+    function writeSaveFile(name, bytes) {
+      needs('gameSaves');
+      const filePath = `${SAVES_FOLDER}/${name}`;
+      makeFolders(filePath);
+      manager().FS.writeFile(filePath, bytes);
+    }
+
+    // The running game's: the one file EmulatorJS names. Arcade and PSP cores
+    // write others, so there is none for them.
+    function gameSaveFiles() {
+      needs('gameSaves');
+      const filePath = String(manager().getSaveFilePath());
+      if (!filePath.startsWith(`${SAVES_FOLDER}/`)) return [];
+      const name = filePath.slice(SAVES_FOLDER.length + 1);
+      const file = readSaveFile(name);
+      return file ? [{ name, bytes: file.bytes }] : [];
+    }
+
+    // The core's memory to its file; EmulatorJS's file system stores it in
+    // the browser by itself.
+    function flushSaveFiles() {
+      needs('gameSaves');
+      manager().saveSaveFiles();
+    }
+
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, readSaveFile, writeSaveFile, gameSaveFiles, flushSaveFiles });
   }
 
   return Object.freeze({ create });

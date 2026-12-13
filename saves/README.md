@@ -1,6 +1,6 @@
 # saves/
 
-Lobby240p keeps save states and exported save files here, so they survive
+Lobby240p keeps save states and the games' own saves here, so they survive
 clearing browser data. One folder per game:
 
 ```text
@@ -10,14 +10,16 @@ saves/<system>/<ROM file name>--<8 hex>/
   states/<id>.png            its screenshot (when available)
   states/autosave.state.gz   the autosave slot (player.autosaveOnExit)
   sav/<id>.sav               save files from EmulatorJS "Export Save File"
+  battery/<id>.<n>.sav       the game's own saves (in-game save points)
 ```
 
 The 8 hex characters identify the game by system and ROM path, so two games
 with the same file name never share a folder. If you rename or move a ROM,
 its saves stay in the old folder and the game starts a new one.
 
-EmulatorJS's own in-game battery saves (SRAM) still live in browser storage;
-use Export Save File to keep a copy here.
+`battery/` holds what the games save by themselves, copied automatically: one
+copy per time a game was played, the newest five. `index.json` gives each
+copy's time and the files' names in EmulatorJS.
 
 Everything in this folder except this README is ignored by git. Back it up
 if your saves matter to you.

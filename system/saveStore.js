@@ -13,6 +13,9 @@
 //   states/<id>.state.gz     gzip-compressed EmulatorJS state
 //   states/<id>.<png|jpg|webp> screenshot (optional)
 //   sav/<id>.sav             exported save file (SRAM)
+//   battery/<id>.<n>.sav     the game's own save, copied by itself (1.1): one
+//                            copy per time the game was played, n counts its
+//                            files; index.json has their EmulatorJS names
 //
 // Times are the server's clock. Manual states are rotated to `keep`
 // (oldest removed); the autosave is a single slot with the id "autosave".
@@ -32,6 +35,9 @@ const INDEX_VERSION = 1;
 const DEFAULT_KEEP_STATES = 10;
 const MAX_KEEP_STATES = 50;
 const KEEP_SAVS = 5;
+const KEEP_BATTERY = 5;
+const MAX_BATTERY_FILES = 64;
+const MAX_BATTERY_NAME_LENGTH = 300;
 const AUTOSAVE_ID = 'autosave';
 const ENTRY_ID = /^(autosave|\d{13}-[0-9a-f]{4})$/;
 const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
@@ -120,6 +126,20 @@ function normalizeSavEntry(entry) {
   };
 }
 
+// A save file's path under EmulatorJS's /data/saves/ (Snes9x/Zelda.srm). The
+// player writes to it in the emulator's file system, never in this one.
+function isBatteryFileName(name) {
+  return typeof name === 'string' && name.length <= MAX_BATTERY_NAME_LENGTH && !/[\0-\x1f\\]/.test(name) &&
+    name.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
+function normalizeBatteryEntry(entry) {
+  const base = normalizeSavEntry(entry);
+  if (!base || !Array.isArray(entry.files) || entry.files.length === 0 || entry.files.length > MAX_BATTERY_FILES ||
+      !entry.files.every((file) => isBatteryFileName(file?.name) && Number.isSafeInteger(file.bytes))) return null;
+  return { id: base.id, savedAt: base.savedAt, files: entry.files.map(({ name, bytes }) => ({ name, bytes })) };
+}
+
 const newestFirst = (a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1);
 
 function createSaveStore({ dataStore, now = () => Date.now() }) {
@@ -162,6 +182,8 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       name: cleanName(parsed.name),
       states: parsed.states.map(normalizeStateEntry).filter(Boolean).sort(newestFirst),
       savs: parsed.savs.map(normalizeSavEntry).filter(Boolean).sort(newestFirst),
+      // Not in an index written before 1.1.
+      battery: (Array.isArray(parsed.battery) ? parsed.battery : []).map(normalizeBatteryEntry).filter(Boolean).sort(newestFirst),
     };
   }
 
@@ -170,7 +192,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   }
 
   function emptyIndex(systemId, romPath, name) {
-    return { version: INDEX_VERSION, systemId, romPath, name: cleanName(name), states: [], savs: [] };
+    return { version: INDEX_VERSION, systemId, romPath, name: cleanName(name), states: [], savs: [], battery: [] };
   }
 
   function statePaths(folder, entry) {
@@ -193,7 +215,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   function list(systemId, romPath) {
     const folder = gameFolder(systemId, romPath);
     const index = readIndex(folder);
-    return { folder, states: index?.states || [], savs: index?.savs || [] };
+    return { folder, states: index?.states || [], savs: index?.savs || [], battery: index?.battery || [] };
   }
 
   function saveState(systemId, romPath, {
@@ -310,7 +332,59 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     return { entry, data };
   }
 
-  return Object.freeze({ list, saveState, readState, readScreenshot, deleteState, saveSav, readSav });
+  const batteryPath = (folder, id, index) => `${folder}/battery/${id}.${index}.sav`;
+
+  // files: [{ name, data }]. With `id` that copy is replaced (the same play
+  // going on), otherwise a new one is added and the oldest beyond
+  // KEEP_BATTERY goes. `at` (ms) dates a copy that is older than the newest.
+  function saveBattery(systemId, romPath, { files, id = null, at = null, name = '' } = {}) {
+    const folder = gameFolder(systemId, romPath);
+    if (id !== null) validateId(id);
+    if (!Array.isArray(files) || files.length === 0 || files.length > MAX_BATTERY_FILES ||
+        !files.every((file) => isBatteryFileName(file?.name) && Buffer.isBuffer(file.data)) ||
+        new Set(files.map((file) => file.name)).size !== files.length) {
+      throw new SaveStoreError('invalid-content', 'Invalid save files');
+    }
+    return serialized(folder, async () => {
+      const index = readIndex(folder) || emptyIndex(systemId, romPath, name);
+      if (name) index.name = cleanName(name);
+      const replaced = id === null ? null : index.battery.find((item) => item.id === id) || null;
+      const time = nextTime();
+      const savedAt = Number.isSafeInteger(at) && at > 0 && at < time ? at : time;
+      const entry = {
+        id: replaced ? replaced.id : entryId(savedAt),
+        savedAt,
+        files: files.map((file) => ({ name: file.name, bytes: file.data.length })),
+      };
+      files.forEach((file, number) => dataStore.writeFile('saves', batteryPath(folder, entry.id, number), file.data));
+
+      const others = index.battery.filter((item) => item !== replaced);
+      const kept = others.slice(0, KEEP_BATTERY - 1);
+      const dropped = others.slice(KEEP_BATTERY - 1);
+      index.battery = [entry, ...kept].sort(newestFirst);
+      writeIndex(folder, index);
+
+      for (const item of dropped) {
+        item.files.forEach((file, number) => dataStore.removeFile('saves', batteryPath(folder, item.id, number)));
+      }
+      for (let number = files.length; number < (replaced?.files.length || 0); number++) {
+        dataStore.removeFile('saves', batteryPath(folder, entry.id, number));
+      }
+      return { entry, battery: index.battery };
+    });
+  }
+
+  function readBattery(systemId, romPath, id, number = 0) {
+    const folder = gameFolder(systemId, romPath);
+    validateId(id);
+    const entry = readIndex(folder)?.battery.find((item) => item.id === id);
+    if (!entry || !Number.isInteger(number) || !entry.files[number]) throw new SaveStoreError('not-found', 'Save file not found');
+    const data = dataStore.readFile('saves', batteryPath(folder, id, number));
+    if (!data) throw new SaveStoreError('not-found', 'Save file is missing');
+    return data;
+  }
+
+  return Object.freeze({ list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery });
 }
 
 module.exports = {
@@ -318,6 +392,7 @@ module.exports = {
   DEFAULT_KEEP_STATES,
   MAX_KEEP_STATES,
   KEEP_SAVS,
+  KEEP_BATTERY,
   SCREENSHOT_TYPES,
   SaveStoreError,
   createSaveStore,

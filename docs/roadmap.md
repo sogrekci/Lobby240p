@@ -127,8 +127,8 @@ save in the browser; on disk each game has its own folder.
 
 **Steps,** a commit each:
 
-- [ ] **1. One save file per game** (all systems but arcade and PSP): copies,
-  restoring, older copies.
+- [x] **1. One save file per game** (all systems but arcade and PSP): copies,
+  restoring, older copies ([saves.md](saves.md#battery-saves-on-disk)).
 - [ ] **2. Arcade:** scores and the boards' memory. The core writes both only
   when its game is unloaded. EmulatorJS has no command for that, but calling
   the core's main function again with the same game (`callMain`) unloads the

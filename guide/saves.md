@@ -37,14 +37,26 @@ always read each other's states. CONTINUE skips such saves.
 
 ## Battery saves
 
-Many cartridge games save on their own (in-game save points, high scores):
-that is the cartridge's battery memory. EmulatorJS keeps it in the
-browser's storage, which clearing the browser's data deletes. To keep a
-copy on disk:
+Many games save on their own (in-game save points, high scores): in the
+cartridge's battery memory or on a memory card. Lobby240p copies these saves
+into `saves/` by itself, when you leave the game and once a minute while you
+play, if they have changed. There is nothing to press.
 
-- **Export Save File** in the EmulatorJS menu copies the battery save into
-  `saves/` (the newest five are kept);
-- **Import Save File** loads the newest copy back.
+- Start the game in another browser, or after clearing the browser's data,
+  and its save is put back.
+- If the browser and the folder have different saves, the newer one is used;
+  the other is kept as an older copy. The newest five copies are kept, one
+  for each time you played.
+- If you close the popup window or the browser without leaving the game, the
+  last minute may not be in the folder yet. The browser has it, and it is
+  copied the next time you start the game.
+
+This works on every system except arcade and PSP. PSP games' own saves are
+kept in the browser, where clearing its data deletes them; arcade high
+scores are not kept. Save states work on both.
+
+In the EmulatorJS menu, **Export Save File** keeps an extra copy by hand (the
+newest five), and **Import Save File** loads the newest of those back.
 
 ## The saves folder
 

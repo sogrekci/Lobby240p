@@ -42,7 +42,6 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
     capabilities: () => ({ state: !!saves?.state, pause: true }),
     pause: () => calls.push('pause'),
     resume: () => calls.push('resume'),
-    storeSaveFiles: () => (saves?.stores ? (calls.push('store'), Promise.resolve(saves.stores === 'ok')) : null),
   };
   const api = saves ? {
     adapter,
@@ -51,6 +50,7 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
       if (saves.fail) throw new Error('disk full');
     },
     isOverlayOpen: () => saves.listOpen === true,
+    leaveGame: () => (saves.stores ? (calls.push('store'), Promise.resolve(saves.stores === 'ok')) : null),
   } : null;
   const docListeners = {};
   const clock = { now: 1000 };

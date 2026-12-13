@@ -3983,10 +3983,10 @@ test('EXIT and SAVE & EXIT store the game\'s own saves before the player goes (1
           capabilities: () => ({ state: button === 'save', pause: true }),
           pause() {},
           resume() {},
-          storeSaveFiles() {
-            calls.push('store');
-            return new Promise((resolve) => { stored = resolve; });
-          },
+        },
+        leaveGame() {
+          calls.push('store');
+          return new Promise((resolve) => { stored = resolve; });
         },
         saveState: async (kind) => { calls.push(`save:${kind}`); },
       },

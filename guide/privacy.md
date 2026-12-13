@@ -10,13 +10,14 @@ media are only read. It writes only to three folders beside it:
 | Folder | What is in it |
 |---|---|
 | `settings/` | settings (`lobby240p.conf`), library data (Favorites, play history, the last selection), your collections |
-| `saves/` | save states and exported battery saves (see [Saves](saves.md)) |
+| `saves/` | save states and the games' own saves (see [Saves](saves.md)) |
 | `runtime/` | installed EmulatorJS versions and the [demo library](demo.md) |
 
 Every write is atomic: an interrupted write keeps the previous file. Back
 up `settings/` and `saves/` if they matter to you; they move with the
-Lobby240p folder. EmulatorJS's own choices made in its in-game menu, and its
-battery saves, are kept in the browser (see [Saves](saves.md#battery-saves)).
+Lobby240p folder. Choices made in EmulatorJS's in-game menu are kept in the
+browser; so are the games' own saves, with a copy in `saves/` for most
+systems (see [Saves](saves.md#battery-saves)).
 
 ## What goes over the network
 

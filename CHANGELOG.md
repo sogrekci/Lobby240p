@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **In-game saves on disk:** what a game saves by itself (save points, memory
+  cards) is copied into `saves/` automatically, on exit and once a minute
+  when it has changed, and put back in a browser that does not have it. When
+  both differ the newer is used and the other kept; the newest five copies
+  stay. Not yet for arcade and PSP.
+
 ## [1.0.1] - 2026-12-13
 
 A fix for lost in-game saves; updating is recommended.

@@ -206,7 +206,7 @@
         state.busy = false;
       }
       // The game's own saves (battery memory) are stored before the window goes.
-      const storing = adapter()?.storeSaveFiles?.();
+      const storing = saves()?.leaveGame?.();
       if (storing) {
         state.busy = true;
         text.textContent = 'SAVING…';

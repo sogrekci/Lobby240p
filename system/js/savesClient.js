@@ -99,7 +99,29 @@
       return new Uint8Array(await response.arrayBuffer());
     }
 
-    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav });
+    // The game's own saves: files are [{ name, bytes }]. `id` replaces that
+    // copy, `at` (ms) dates one that is older than the newest.
+    async function saveBattery(game, { files, id = null, at = null, name = '' }) {
+      const body = new Uint8Array(files.reduce((sum, file) => sum + file.bytes.length, 0));
+      let offset = 0;
+      for (const file of files) {
+        body.set(file.bytes, offset);
+        offset += file.bytes.length;
+      }
+      const list = JSON.stringify(files.map((file) => [file.name, file.bytes.length]));
+      const response = await fetchImpl(`/api/saves/battery?${query(game, { files: list, id, at, name })}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body,
+      });
+      return readJson(response, 'Copy save');
+    }
+
+    async function readBattery(game, id, file = 0) {
+      const response = await fetchImpl(`/api/saves/battery?${query(game, { id, file })}`);
+      if (!response.ok) await readJson(response, 'Read save');
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav, saveBattery, readBattery });
   }
 
   // "2026-09-23 14:05" in local time: unambiguous in every language.

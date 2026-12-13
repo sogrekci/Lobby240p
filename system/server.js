@@ -1172,6 +1172,24 @@ function sendBinary(res, data, contentType) {
   res.end(data);
 }
 
+function splitBatteryBody(body, filesText) {
+  let list = null;
+  try {
+    list = JSON.parse(filesText);
+  } catch (error) {
+    // Refused below.
+  }
+  if (!Array.isArray(list) || !list.every((item) => Array.isArray(item) && Number.isSafeInteger(item[1]) && item[1] >= 0) ||
+      list.reduce((sum, item) => sum + item[1], 0) !== body.length) {
+    throw new SaveStoreError('invalid-content', 'The file list does not match the body');
+  }
+  let offset = 0;
+  return list.map(([name, bytes]) => {
+    offset += bytes;
+    return { name, data: body.subarray(offset - bytes, offset) };
+  });
+}
+
 // Query: system, rom (raw /games/… path), plus id / kind / keep / name.
 function handleSaves(req, res, requestPath) {
   const params = new URLSearchParams(req.url.split('?')[1] || '');
@@ -1233,6 +1251,24 @@ function handleSaves(req, res, requestPath) {
       requireGame();
       sendJson(res, 200, await saveStore.saveSav(systemId, romPath, {
         data: body, fileName: params.get('file') || '', name: params.get('name') || '',
+      }));
+    });
+  }
+
+  // The game's own saves. POST body: the files one after another; `files`
+  // is their [[name, bytes], …] as JSON.
+  if (requestPath === '/api/saves/battery') {
+    if (req.method === 'GET') {
+      return run(() => sendBinary(res, saveStore.readBattery(systemId, romPath, id, Number(params.get('file') || 0)), 'application/octet-stream'));
+    }
+    if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST']);
+    return readBinaryBody(req, res, MAX_SAV_BODY_BYTES, label, async (body) => {
+      requireGame();
+      sendJson(res, 200, await saveStore.saveBattery(systemId, romPath, {
+        files: splitBatteryBody(body, params.get('files')),
+        id,
+        at: Number(params.get('at')) || null,
+        name: params.get('name') || '',
       }));
     });
   }

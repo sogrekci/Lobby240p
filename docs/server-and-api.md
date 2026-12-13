@@ -128,13 +128,15 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/saves` | `{ folder, states: [{ id, kind, savedAt, bytes, screenshot }], savs: [{ id, savedAt, bytes, fileName }] }`, newest first. |
+| `GET /api/saves` | `{ folder, states: [{ id, kind, savedAt, bytes, screenshot }], savs: [{ id, savedAt, bytes, fileName }], battery: [{ id, savedAt, files: [{ name, bytes }] }] }`, newest first. |
 | `POST /api/saves/state?kind=manual\|autosave&keep=&name=` | Body: optional screenshot bytes (length in `X-Screenshot-Bytes`, type in `X-Screenshot-Type`) followed by the raw state (96 MB + 4 MB). Stored gzip-compressed; manual states beyond `keep` (default 10 when it is missing) are removed oldest first. The game must exist. Returns `{ entry, states }`. |
 | `GET /api/saves/state?id=` | The raw state bytes. |
 | `DELETE /api/saves/state?id=` | Deletes one state; returns `{ states }`. |
 | `GET /api/saves/screenshot?id=` | The state's screenshot. |
 | `POST /api/saves/sav?file=&name=` | Stores an exported save file (16 MB). Returns `{ entry, savs }`. |
 | `GET /api/saves/sav?id=` | A stored save file. |
+| `POST /api/saves/battery?files=&id=&at=&name=` | Copies the game's own save: the files one after another (16 MB), `files` is their `[[name, bytes], …]` as JSON. `id` replaces that copy; `at` (ms) dates one older than the newest. The newest 5 are kept. The game must exist. Returns `{ entry, battery }`. |
+| `GET /api/saves/battery?id=&file=` | One file of a copy (`file` counts from 0). |
 
 Errors map to 400 (invalid game, id, kind or content), 404, 409 (damaged
 index or unsafe path), 413. Details: [saves.md](saves.md).

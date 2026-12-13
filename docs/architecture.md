@@ -74,7 +74,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── manifest.webmanifest     the web app manifest (install as an app)
 │   ├── css/style.css, css/es.css
 │   ├── js/                      browser scripts (see launcher.md)
-│   ├── data/                    manifests: bios.json,
+│   ├── data/                    hiscore.dat (MAME); manifests: bios.json,
 │   │                            emulatorjs/<version>.json
 │   ├── img/                     splash, shader previews, icons/ (tools/icons.js)
 │   ├── fonts/                   Press Start 2P

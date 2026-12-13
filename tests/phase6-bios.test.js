@@ -511,3 +511,34 @@ test('/api/bios/pack serves an assembled BIOS and nothing else', async () => {
     lib.cleanup();
   }
 });
+
+test('hiscore.dat: the user\'s own goes first, loose or in fbneo/; else MAME\'s unchanged (1.1)', async () => {
+  const bundled = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'data', 'hiscore.dat'));
+  // As in third-party-notices.md; a newer one is a deliberate update of both.
+  assert.equal(crypto.createHash('sha256').update(bundled).digest('hex'), '0b7e8e53ee9366f10c75df7b8b7c57de1ba573a1089cafd0937423843f4a2fc9');
+
+  const { spawnSync } = require('node:child_process');
+  const script = `
+    const { server, HOST } = require(${JSON.stringify(path.resolve(__dirname, '..', 'system', 'server.js'))});
+    server.listen(0, HOST, async () => {
+      const url = 'http://' + HOST + ':' + server.address().port + '/api/hiscore.dat';
+      const text = await (await fetch(url)).text();
+      const post = await fetch(url, { method: 'POST' });
+      console.log(JSON.stringify({ bytes: text.length, start: text.slice(0, 5), post: post.status }));
+      server.close();
+    });`;
+  for (const [files, expected] of [
+    [{ 'bios/Hiscore.dat': 'loose', 'bios/fbneo/hiscore.dat': 'inner' }, { bytes: 5, start: 'loose', post: 405 }],
+    [{ 'bios/fbneo/hiscore.dat': 'inner' }, { bytes: 5, start: 'inner', post: 405 }],
+    [{ 'bios/mame2003/hiscore.dat': 'other format' }, { bytes: bundled.length, start: bundled.toString('latin1', 0, 5), post: 405 }],
+  ]) {
+    const lib = makeLibrary(files);
+    try {
+      const result = spawnSync(process.execPath, ['-e', script], { env: { ...process.env, LOBBY240P_TEST_ARCHIVE_ROOT: lib.root }, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout.trim().split('\n').pop()), expected);
+    } finally {
+      lib.cleanup();
+    }
+  }
+});

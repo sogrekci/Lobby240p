@@ -121,7 +121,14 @@
       return new Uint8Array(await response.arrayBuffer());
     }
 
-    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav, saveBattery, readBattery });
+    // Where arcade games keep their scores; the game's start waits for it.
+    async function readHiscoreDat() {
+      const response = await fetchImpl('/api/hiscore.dat', { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) await readJson(response, 'hiscore.dat');
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav, saveBattery, readBattery, readHiscoreDat });
   }
 
   // "2026-09-23 14:05" in local time: unambiguous in every language.

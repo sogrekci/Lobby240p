@@ -14,6 +14,8 @@
 //                                                          the player closes (1.0.1)
 //   gameSaves  FS.readFile(), stat(), …, startGame()      the game's own saves copied to disk and
 //                                                          put back before it loads them (1.1)
+//   arcade     Module.callMain(), FS.readdir()             arcade scores: the game is closed so the
+//                                                          core writes them (1.1)
 //   mount      on("exit"), FS.unmount()                   leaving the page keeps the stored saves (1.0.1)
 //   core       getCore()                                   the core that runs, recorded with states
 //   gamepads   gamepad.gamepads, gamepadSelection,         a pad connected before the game
@@ -414,6 +416,7 @@
         };
         try {
           const gm = manager();
+          closeArcadeGame();
           gm.saveSaveFiles(); // the core's memory to its file
           gm.FS.syncfs(false, (error) => done(!error)); // the file to the browser's storage
         } catch (error) {
@@ -437,7 +440,10 @@
       if (!ejs) return false;
       if (isFunction(ejs.on) && !exitKeepers.has(ejs)) {
         exitKeepers.add(ejs);
-        ejs.on('exit', () => { keepSavesMounted(); });
+        ejs.on('exit', () => {
+          keepSavesMounted();
+          closeArcadeGame();
+        });
       }
       const fs = manager()?.FS;
       if (!isFunction(fs?.unmount)) return false;
@@ -489,10 +495,62 @@
       manager().FS.writeFile(filePath, bytes);
     }
 
-    // The running game's: the one file EmulatorJS names. Arcade and PSP cores
-    // write others, so there is none for them.
+    // ---------- arcade (the fbneo core) ----------
+
+    // It writes fbneo/<game>.hi (scores), .nv and .fs (the board's memory)
+    // beside the file EmulatorJS names, which never exists. The place is
+    // asked for while the game is there: closing it changes the answer.
+    let arcadeFiles = null; // { dir, prefix }
+    let arcadeClosed = false;
+
+    const isArcade = () => coreName() === 'fbneo';
+
+    function arcadePlace() {
+      if (!arcadeFiles && !arcadeClosed && emulator()?.started) {
+        const match = String(manager().getSaveFilePath()).match(/^\/data\/saves\/(.+)\/([^/]+)\.[^./]+$/);
+        if (match) arcadeFiles = { dir: `${match[1]}/fbneo`, prefix: `${match[2]}.` };
+      }
+      return arcadeFiles;
+    }
+
+    // Tells the core where the games keep their scores; before it starts.
+    function writeHiscoreDat(bytes) {
+      makeFolders('/fbneo/hiscore.dat');
+      manager().FS.writeFile('/fbneo/hiscore.dat', bytes);
+    }
+
+    // The core writes those files only when its game is unloaded, for which
+    // EmulatorJS has no command. Starting the core's program again without a
+    // game does it (about 0.05 s, whatever the game's size; 2026-12-13).
+    // Only before the player closes: the game is gone after it.
+    function closeArcadeGame() {
+      const ejs = emulator();
+      if (arcadeClosed || !ejs?.started || !isArcade() || !isFunction(ejs.Module?.callMain)) return false;
+      try {
+        arcadePlace();
+        arcadeClosed = true;
+        ejs.Module.callMain([]);
+        return true;
+      } catch (error) {
+        console.error('The arcade game could not be closed:', error);
+        return false;
+      }
+    }
+
+    function arcadeSaveFiles() {
+      const place = arcadePlace();
+      const { FS } = manager();
+      const dir = place && `${SAVES_FOLDER}/${place.dir}`;
+      if (!place || !isFunction(FS.readdir) || !FS.analyzePath(dir).exists) return [];
+      return FS.readdir(dir).filter((name) => name.startsWith(place.prefix)).sort()
+        .map((name) => ({ name: `${place.dir}/${name}`, bytes: readSaveFile(`${place.dir}/${name}`).bytes }));
+    }
+
+    // The running game's: the one file EmulatorJS names, or the arcade
+    // core's. The PSP core writes others, so there is none for it.
     function gameSaveFiles() {
       needs('gameSaves');
+      if (isArcade()) return arcadeSaveFiles();
       const filePath = String(manager().getSaveFilePath());
       if (!filePath.startsWith(`${SAVES_FOLDER}/`)) return [];
       const name = filePath.slice(SAVES_FOLDER.length + 1);
@@ -507,7 +565,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, readSaveFile, writeSaveFile, gameSaveFiles, flushSaveFiles });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, readSaveFile, writeSaveFile, gameSaveFiles, flushSaveFiles, isArcade, writeHiscoreDat });
   }
 
   return Object.freeze({ create });

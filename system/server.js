@@ -102,6 +102,7 @@ const MAX_SETTINGS_CHANGES = 100;
 
 const saveStore = createSaveStore({ dataStore });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
+const HISCORE_DAT_PATH = path.join(SYSTEM_DIR, 'data', 'hiscore.dat');
 const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, trustRoot: DATA_ARCHIVE_ROOT, manifest: loadBiosManifest(BIOS_MANIFEST_PATH) });
 // A raw PSP state is ~40 MB; it is gzip-compressed before it is written.
 const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
@@ -1150,6 +1151,19 @@ function getBios(req, res) {
   });
 }
 
+// Where the arcade core finds each game's scores in memory: the user's own
+// file from games/bios/, else the one that comes with Lobby240p (MAME's).
+function getHiscoreDat(res) {
+  let data;
+  try {
+    data = biosChecker.hiscoreDat() || fs.readFileSync(HISCORE_DAT_PATH);
+  } catch (error) {
+    console.error('hiscore.dat error:', error);
+    return sendJson(res, 500, { error: 'hiscore.dat could not be read' });
+  }
+  sendBinary(res, data, 'application/octet-stream');
+}
+
 // ---------- save states and save files (saves/, saveStore.js) ----------
 
 const SAVE_ERROR_STATUS = Object.freeze({
@@ -1414,6 +1428,11 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/bios') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getBios(req, res);
+    }
+
+    if (requestPath === '/api/hiscore.dat') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return getHiscoreDat(res);
     }
 
     if (requestPath.startsWith('/api/bios/pack/')) {

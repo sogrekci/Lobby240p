@@ -135,6 +135,7 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 | `GET /api/saves/screenshot?id=` | The state's screenshot. |
 | `POST /api/saves/sav?file=&name=` | Stores an exported save file (16 MB). Returns `{ entry, savs }`. |
 | `GET /api/saves/sav?id=` | A stored save file. |
+| `GET /api/hiscore.dat` | Where arcade games keep their scores: the user's own from `games/bios/`, else the bundled one ([saves.md](saves.md#arcade-scores)). |
 | `POST /api/saves/battery?files=&id=&at=&name=` | Copies the game's own save: the files one after another (16 MB), `files` is their `[[name, bytes], …]` as JSON. `id` replaces that copy; `at` (ms) dates one older than the newest. The newest 5 are kept. The game must exist. Returns `{ entry, battery }`. |
 | `GET /api/saves/battery?id=&file=` | One file of a copy (`file` counts from 0). |
 

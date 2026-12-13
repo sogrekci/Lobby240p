@@ -32,6 +32,9 @@
   const isBlank = (bytes) => bytes.length === 0 || (
     (bytes[0] === 0x00 || bytes[0] === 0xff) && bytes.every((value) => value === bytes[0]));
 
+  // No save: no file, or only blank ones.
+  const isEmpty = (files) => files.every((file) => isBlank(file.bytes));
+
   function sameFiles(a, b) {
     return !!a && !!b && a.length === b.length &&
       a.every((file) => b.some((other) => other.name === file.name && sameBytes(other.bytes, file.bytes)));
@@ -84,8 +87,8 @@
       const newest = copies[0];
       if (!newest) return;
       const onDisk = await readCopy(newest);
-      const inBrowser = onDisk.map((file) => ({ name: file.name, ...adapter.readSaveFile(file.name) }))
-        .filter((file) => file.bytes && !isBlank(file.bytes));
+      const found = onDisk.map((file) => ({ name: file.name, ...adapter.readSaveFile(file.name) })).filter((file) => file.bytes);
+      const inBrowser = isEmpty(found) ? [] : found;
 
       if (inBrowser.length > 0 && !sameFiles(inBrowser, onDisk)) {
         const link = readLink(inBrowser[0].name);
@@ -141,7 +144,7 @@
 
     async function copyChanges() {
       const files = adapter.gameSaveFiles();
-      if (files.length === 0 || files.every((file) => isBlank(file.bytes)) || sameFiles(files, known)) return;
+      if (isEmpty(files) || sameFiles(files, known)) return;
       copyId = await upload(files, copyId ? { id: copyId } : {});
       known = files;
       writeLinks(files, copyId, true);

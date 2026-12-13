@@ -231,7 +231,8 @@ n/a.
     saves survive clearing browser data. A save made in the game itself
     (a battery save) is there at the next start after EXIT, SAVE & EXIT, a
     closed popup window and a reload, and so are other games' saves.
-    After clearing the browser's data it comes back from `saves/`.
+    After clearing the browser's data it comes back from `saves/`. An arcade
+    game's new high score is on its screen at the next start.
 16. RESET THIS GAME / SYSTEM / ALL SETTINGS (the `.bak` file appears).
 17. BIOS: with a correct, a partial (e.g. `psx.zip` without the EU file), a
     renamed-member and a damaged ZIP, Library Health shows YOUR LIBRARY and

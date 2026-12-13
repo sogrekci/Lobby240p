@@ -33,6 +33,8 @@ const MAX_HASH_BYTES = 64 * 1024 * 1024;
 const MAX_PACK_BYTES = 256 * 1024 * 1024;
 const OTHER_ARCHIVES = ['.7z', '.rar', '.tar', '.gz'];
 
+const MAX_HISCORE_BYTES = 4 * 1024 * 1024;
+
 function loadBiosManifest(manifestPath) {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   if (manifest?.version !== 1 || !Array.isArray(manifest.files)) throw new Error('Unsupported BIOS manifest');
@@ -466,7 +468,20 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
     return data;
   }
 
-  return Object.freeze({ check, pack });
+  // The user's own hiscore.dat (where arcade games keep their scores): loose
+  // in games/bios/ or in its fbneo folder, as RetroArch has it. The one in a
+  // mame2003 folder has another format. Null when there is none.
+  function hiscoreDat() {
+    for (const dir of [biosDir, path.join(biosDir, 'fbneo')]) {
+      const entry = plainEntries(dir).find((dirent) => dirent.isFile() && dirent.name.toLowerCase() === 'hiscore.dat');
+      if (!entry) continue;
+      const filePath = path.join(dir, entry.name);
+      if (fs.statSync(filePath).size <= MAX_HISCORE_BYTES) return fs.readFileSync(filePath);
+    }
+    return null;
+  }
+
+  return Object.freeze({ check, pack, hiscoreDat });
 }
 
 module.exports = { MAX_HASH_BYTES, loadBiosManifest, createBiosChecker };

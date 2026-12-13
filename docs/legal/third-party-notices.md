@@ -49,6 +49,27 @@ listed below.
 - **License:** SIL Open Font License 1.1.
 - **License copy:** [`licenses/Press-Start-2P-OFL-1.1.txt`](licenses/Press-Start-2P-OFL-1.1.txt)
 
+## hiscore.dat (arcade high scores)
+
+- **Purpose:** tells the arcade core where each game keeps its scores in
+  memory, so they can be saved. Lobby240p hands it to the core unchanged.
+- **Bundled file:** `system/data/hiscore.dat` (314,161 bytes, SHA-256
+  `0b7e8e53ee9366f10c75df7b8b7c57de1ba573a1089cafd0937423843f4a2fc9`).
+- **Source:** `plugins/hiscore/hiscore.dat` of the
+  [MAME project](https://github.com/mamedev/mame) at revision
+  [`283641602df2e427df61583083b317f96ba79a5b`](https://github.com/mamedev/mame/blob/283641602df2e427df61583083b317f96ba79a5b/plugins/hiscore/hiscore.dat)
+  (2026-02-19), taken on 2026-12-13.
+- **Author named in the file:** Leezer, based on the unofficial hiscore.dat
+  of highscore.mameworld.info. Copyright notice of the project: Copyright (c)
+  1997-2026 MAMEdev and contributors.
+- **License:** the file itself names none. MAME distributes it as part of its
+  source and offers MAME as a whole under the GNU General Public License,
+  version 2; it is included here under those terms, as a separate data file
+  beside Lobby240p's MIT code. It is its own source form.
+- **License copy:** [`licenses/GPL-2.0.txt`](licenses/GPL-2.0.txt)
+- MAME is a registered trademark of Gregory Ember; Lobby240p is not
+  affiliated with the project.
+
 ## Canvas-ES / Art Book Next system logos and metadata
 
 - **Purpose:** optional system logos, labels and descriptive metadata.

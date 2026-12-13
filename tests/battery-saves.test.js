@@ -253,9 +253,9 @@ test('a disk that fails or does not answer: the game starts, nothing is overwrit
   assert.equal(play.errors.length, 1);
 });
 
-test('a core without one save file of its own (arcade, PSP) is left alone', async () => {
+test('a core without one save file of its own (PSP) is left alone', async () => {
   const server = fakeServer();
-  const play = await fakeBrowser(server).play('mslug', { filePath: '/data/saves/FinalBurn Neo/mslug.srm' }).start();
+  const play = await fakeBrowser(server).play('game', { filePath: '/data/saves/PPSSPP/game.srm' }).start();
   assert.equal(await play.exit(), true);
   assert.equal(server.posts.length, 0);
 
@@ -280,4 +280,111 @@ test('the adapter holds the start of the game until its saves are ready, also wh
     assert.deepEqual(order, ['ready', 'start 1']);
   }
   assert.equal(EmulatorAdapter.create(() => null).beforeStart(() => {}), false);
+});
+
+// ---------- arcade ----------
+
+// The fbneo core: it writes its files when its game is unloaded.
+function arcadeEmulator({ files = new Map(), writes = {} } = {}) {
+  const calls = [];
+  const emulator = {
+    started: true,
+    getCore: () => 'fbneo',
+    Module: {
+      callMain(args) {
+        calls.push(['main', args]);
+        emulator.loaded = false;
+        for (const [name, value] of Object.entries(writes)) files.set(`/data/saves/FinalBurn Neo/fbneo/${name}`, bytes(value));
+      },
+    },
+    loaded: true,
+    gameManager: {
+      saveSaveFiles: () => calls.push(['save']),
+      getSaveFilePath: () => (emulator.loaded ? '/data/saves/FinalBurn Neo/dkong.srm' : ''),
+      FS: {
+        syncfs: (populate, done) => done(null),
+        analyzePath: (path) => ({ exists: files.has(path) || [...files.keys()].some((name) => name.startsWith(`${path}/`)) }),
+        mkdir: (path) => calls.push(['mkdir', path]),
+        writeFile: (path, data) => files.set(path, new Uint8Array(data)),
+        readFile: (path) => files.get(path),
+        readdir: (path) => ['.', '..', ...[...files.keys()].filter((name) => name.startsWith(`${path}/`)).map((name) => name.slice(path.length + 1))],
+        stat: () => ({ mtime: new Date(1) }),
+      },
+    },
+  };
+  return { emulator, calls, files };
+}
+
+test('leaving an arcade game closes it once, so the core writes its scores; only its own files are taken', async () => {
+  const { emulator, calls, files } = arcadeEmulator({ writes: { 'dkong.nv': 'n', 'dkong.hi': 'h' } });
+  files.set('/data/saves/FinalBurn Neo/fbneo/dkongjr.hi', bytes('other'));
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.deepEqual(adapter.gameSaveFiles(), [], 'nothing before');
+  assert.equal(await adapter.storeSaveFiles(), true);
+  assert.deepEqual(calls, [['main', []], ['save']], 'closed, then stored');
+  assert.deepEqual(adapter.gameSaveFiles().map((file) => [file.name, text(file.bytes)]),
+    [['FinalBurn Neo/fbneo/dkong.hi', 'h'], ['FinalBurn Neo/fbneo/dkong.nv', 'n']], 'its name is gone by then: kept from before');
+  await adapter.storeSaveFiles();
+  assert.equal(calls.filter(([name]) => name === 'main').length, 1);
+});
+
+test('an arcade window closed at once writes its scores too; other cores are never closed', () => {
+  const { emulator, calls } = arcadeEmulator();
+  let exit;
+  emulator.on = (event, listener) => { exit = listener; };
+  EmulatorAdapter.create(() => emulator).keepSavesMounted();
+  exit();
+  assert.deepEqual(calls, [['main', []]]);
+
+  const snes = arcadeEmulator();
+  snes.emulator.getCore = () => 'snes9x';
+  EmulatorAdapter.create(() => snes.emulator).storeSaveFiles();
+  assert.deepEqual(snes.calls, [['save']]);
+});
+
+test('an arcade game that cannot be closed still leaves', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { emulator } = arcadeEmulator();
+  emulator.Module.callMain = () => { throw new Error('aborted'); };
+  assert.equal(await EmulatorAdapter.create(() => emulator).storeSaveFiles(), true);
+  delete emulator.Module;
+  assert.equal(await EmulatorAdapter.create(() => emulator).storeSaveFiles(), true);
+});
+
+test('hiscore.dat goes where the arcade core reads it', () => {
+  const { emulator, calls, files } = arcadeEmulator();
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.isArcade(), true);
+  adapter.writeHiscoreDat(bytes('dkong:'));
+  assert.deepEqual(calls, [['mkdir', '/fbneo']]);
+  assert.equal(text(files.get('/fbneo/hiscore.dat')), 'dkong:');
+});
+
+test('several files are one save: a blank one among them is no difference', async () => {
+  const server = fakeServer();
+  const files = new Map();
+  const links = new Map();
+  const storage = { getItem: (key) => links.get(key) ?? null, setItem: (key, value) => links.set(key, value) };
+  const play = async (writes, browser = files) => {
+    const { emulator } = arcadeEmulator({ files: browser, writes });
+    const sync = BatterySaves.create({
+      game: { systemId: 'arcade', romPath: 'dkong', name: 'dkong' },
+      client: SavesClient.create(server.fetch),
+      adapter: EmulatorAdapter.create(() => emulator),
+      storage,
+      timers: { setTimeout, clearTimeout, setInterval: () => 1 },
+    });
+    await sync.beforeStart();
+    sync.gameStarted();
+    assert.equal(await sync.leave(), true);
+  };
+  await play({ 'dkong.hi': '100', 'dkong.nv': '\0\0' });
+  await play({ 'dkong.hi': '100', 'dkong.nv': '\0\0' });
+  assert.equal(server.posts.length, 1, 'the same scores: nothing to copy');
+  await play({ 'dkong.hi': '200', 'dkong.nv': '\0\0' });
+  assert.deepEqual(contents(server, 'dkong'), ['200', '100']);
+  const empty = new Map();
+  await play({}, empty);
+  assert.equal(text(empty.get('/data/saves/FinalBurn Neo/fbneo/dkong.hi')), '200', 'both put back');
+  assert.equal(empty.size, 2);
 });

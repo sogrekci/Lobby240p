@@ -293,9 +293,20 @@
     }
   }
 
+  // Arcade scores need hiscore.dat in the core's folder; without it the game
+  // plays as usual.
+  async function prepareScores() {
+    if (!adapter.isArcade()) return;
+    try {
+      adapter.writeHiscoreDat(await client.readHiscoreDat());
+    } catch (error) {
+      console.error('Arcade scores will not be kept:', error);
+    }
+  }
+
   // EJS_ready: the game has not been loaded yet.
   function emulatorReady() {
-    if (battery) adapter.beforeStart(() => battery.beforeStart());
+    if (battery) adapter.beforeStart(() => Promise.all([battery.beforeStart(), prepareScores()]));
   }
 
   function gameStarted() {

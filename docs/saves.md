@@ -130,8 +130,8 @@ maintainer (2026-12-13).
 Since 1.1 `batterySaves.js` copies the game's own save between the browser's
 storage and `saves/…/battery/`, always on, without a setting. It covers the
 cores with one save file, which `getSaveFilePath()` names (the roadmap has
-what each core writes). Arcade and PSP cores write others, so nothing is
-copied for them yet.
+what each core writes), and [arcade](#arcade-scores). The PSP core writes
+others, so nothing is copied for it yet.
 
 **A copy** is an entry of the index's `battery` list: `id`, `savedAt` and
 `files` (`name` under `/data/saves/`, `bytes`). An index from before 1.1 has
@@ -164,7 +164,29 @@ save could not be copied. If the start could not be compared (an error, or no
 answer within 5 s), nothing is copied for that play, so no copy is replaced
 unseen. Exit waits at most 3 s for the copy.
 
-**Known limits**
+### Arcade scores
+
+The arcade core (fbneo) keeps three kinds of files in
+`FinalBurn Neo/fbneo/`: `<game>.hi` (scores), `.nv` and `.fs` (the board's
+memory: settings, Neo Geo scores). They are one save, copied together.
+
+- **`hiscore.dat`** tells the core where a game has its scores in memory. The
+  player fetches it (`/api/hiscore.dat`) and writes it to `/fbneo/` before
+  the game starts. The user's own goes first (`games/bios/hiscore.dat`, then
+  `games/bios/fbneo/hiscore.dat`), else MAME's from `system/data/` (its
+  licence: [third-party-notices.md](legal/third-party-notices.md)).
+- **The core writes the files only when its game is unloaded,** and
+  EmulatorJS 4.2.3 has no command for that. `closeArcadeGame` starts the
+  core's program again without a game (`Module.callMain([])`), which unloads
+  the old one in about 0.05 s whatever its size; giving it the same game
+  again took 0.55 s for a large one, and a missing file made EmulatorJS's own
+  exit fail. It runs on exit and when the window closes or reloads, once,
+  after which the game is gone.
+- So nothing is written while the game runs: a crash loses the new scores.
+- Checked in Chrome (2026-12-13): Galaga, Donkey Kong, Metal Slug, KOF '99;
+  a score changed on disk was on Galaga's screen in an emptied browser.
+
+**Known limits of the copies**
 
 - Two games whose ROMs have the same name inside their ZIPs share one file in
   the browser. Each has its own copies on disk, but a game without any starts

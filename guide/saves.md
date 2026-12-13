@@ -51,9 +51,14 @@ play, if they have changed. There is nothing to press.
   last minute may not be in the folder yet. The browser has it, and it is
   copied the next time you start the game.
 
-This works on every system except arcade and PSP. PSP games' own saves are
-kept in the browser, where clearing its data deletes them; arcade high
-scores are not kept. Save states work on both.
+**Arcade high scores** are kept the same way, with the settings a machine
+remembers. They are written when you leave the game, not while you play.
+Lobby240p knows where most games keep their scores from MAME's `hiscore.dat`;
+to use another version of that file, put it into `games/bios/`. Loading an
+older save state brings back the scores of that time.
+
+This does not cover PSP games' own saves yet: they are kept in the browser,
+where clearing its data deletes them. Save states work there.
 
 In the EmulatorJS menu, **Export Save File** keeps an extra copy by hand (the
 newest five), and **Import Save File** loads the newest of those back.

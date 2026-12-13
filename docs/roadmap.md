@@ -129,13 +129,8 @@ save in the browser; on disk each game has its own folder.
 
 - [x] **1. One save file per game** (all systems but arcade and PSP): copies,
   restoring, older copies ([saves.md](saves.md#battery-saves-on-disk)).
-- [ ] **2. Arcade:** scores and the boards' memory. The core writes both only
-  when its game is unloaded. EmulatorJS has no command for that, but calling
-  the core's main function again with the same game (`callMain`) unloads the
-  first one and took 0.06 s; `galaga.hi` and `dkong.hi` were written, and a
-  changed score was on Galaga's screen at the next start. `hiscore.dat` is
-  read from `/fbneo/hiscore.dat`; `saveDatabaseLoaded` is the event to put it
-  there before the game loads.
+- [x] **2. Arcade:** scores and the boards' memory
+  ([saves.md](saves.md#arcade-scores)).
 - [ ] **3. PSP:** first the maintainer saves in a game, to see which files
   belong to it.
 - [ ] **4. (mockup) Older copies in the GAME MENU.**

@@ -51,8 +51,9 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
 - **PSP games** can run below full speed (40–60 frames a second in busy
   scenes); the PSP emulator is heavy in a browser.
 - **A PSP game that shows a grey screen with two white lines** is asking
-  something about its saves, and the text is missing. Press **Z** (○), or
-  **X** (✕).
+  something, often about its saves. The PSP emulator draws the text of these
+  windows as blocks, but the button to press is shown at the bottom: ○ is
+  the **Z** key, ✕ the **X** key.
 - **Two pads of the same model** have not been tested together. Pads of
   different models play as separate players.
 - **Only EmulatorJS 4.2.3 is tested.** Other versions can be chosen, and

@@ -151,3 +151,16 @@ test('sharedComplete separates shared-file problems from partial cores', (t) => 
   fs.rmSync(path.join(root, 'runtime', 'emulatorjs', '4.2.3', 'emulator.min.js'));
   assert.equal(inventory.listInstalled()[0].sharedComplete, false);
 });
+
+test('the shipped manifests list the PSP core\'s assets as part of that core', () => {
+  const dir = path.join(__dirname, '..', 'system', 'data', 'emulatorjs');
+  const manifests = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
+  assert.equal(manifests.length, 4);
+  for (const name of manifests) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+    const assets = manifest.files.find((file) => file.path === 'cores/ppsspp-assets.zip');
+    assert.equal(assets?.core, 'ppsspp', name);
+    assert.ok(assets.size > 1e7 && /^[0-9a-f]{64}$/.test(assets.sha256), name);
+    assert.equal(manifest.totalBytes, manifest.files.reduce((sum, file) => sum + file.size, 0), name);
+  }
+});

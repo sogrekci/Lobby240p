@@ -133,6 +133,13 @@ build runs; whether WebGL 2 or threads help is for the measuring round
 - **cores:** every core in `getCores()` of `src/emulator.js`, in each of the
   four variants that exists (`<core>-wasm.data`, `-thread`, `-legacy`,
   `-thread-legacy`), plus `cores/reports/<core>.json`;
+- **a core's assets:** what `emulator.min.js` loads beside a core. Only the
+  PSP has any (`cores/ppsspp-assets.zip`: fonts, languages, the pictures of
+  its own windows). In those windows (save, load, messages) the button signs
+  are right but the text is drawn as blocks, with the cores of 4.2.0, 4.2.2
+  and 4.2.3 alike (Chrome, 2026-12-13): the core draws the whole picture in
+  software, and its drawing options change nothing. A game's own text is
+  fine;
 - each file with its **size and SHA-256**, and the version's system → cores
   table (the first core is the default).
 

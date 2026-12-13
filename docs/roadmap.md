@@ -66,16 +66,14 @@ Bugs, as they are found. **1.0.1** (2026-12-13):
   the game without asking for it: what was saved in the game since then was
   gone (SNES Zelda: a new player registered, EXIT or SAVE & EXIT, no player
   at the next start). They are now written before the player closes.
-- [ ] **PSP's own windows have no text** (found 2026-12-13). EmulatorJS
-  loads `cores/ppsspp-assets.zip` (10.9 MB, the PSP's fonts among them) for
-  the PSP core, and the manifests of all four versions leave it out, so an
-  installed runtime answers 404. A game that asks about its saves at the
-  start then shows a grey screen with two white lines and seems to hang; ○
-  (Z) closes it in Puzzle Quest, ✕ and START do not. To do: the manifest
-  tool adds the file to the PSP core, the manifests get its size and SHA-256
-  (a download from the CDN per version), and an installed PSP core then
-  shows as incomplete until INSTALL fetches it **(verify that the text
-  appears)**.
+- [x] **The PSP core's fonts are installed** (found 2026-12-13). EmulatorJS
+  loads `cores/ppsspp-assets.zip` (10.9 MB) for the PSP core, and the
+  manifests of all four versions left it out, so an installed runtime
+  answered 404. A game that asks about its saves at the start then showed a
+  grey screen with two white lines and seemed to hang. Now the window shows
+  which button closes it (○, the Z key, in Puzzle Quest), but **its text is
+  unreadable blocks**: the fault is in the core
+  ([emulatorjs.md](emulatorjs.md#runtime-manifests)).
 
 And without touching the application:
 

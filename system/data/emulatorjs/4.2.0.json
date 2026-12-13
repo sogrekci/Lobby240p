@@ -4,7 +4,7 @@
  "version": "4.2.0",
  "source": "https://cdn.emulatorjs.org/4.2.0/data/",
  "generated": "2026-09-21T20:34:37.934Z",
- "totalBytes": 238576677,
+ "totalBytes": 249875469,
  "cores": [
   "a5200",
   "beetle_vb",
@@ -819,6 +819,12 @@
    "core": "picodrive",
    "size": 1011966,
    "sha256": "1b11b765a8a6fc8eb7beaeba3eff59d12ea33f40aac2a9846a4b613d44eafb3e"
+  },
+  {
+   "path": "cores/ppsspp-assets.zip",
+   "core": "ppsspp",
+   "size": 11298792,
+   "sha256": "504b601e347662f79a29c6441b0e90d1647d016a848922f02abb2c6ab9392845"
   },
   {
    "path": "cores/ppsspp-thread-wasm.data",

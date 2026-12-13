@@ -42,6 +42,8 @@ node tools/build-emulatorjs-manifest.js --systems-only 4.2.3
   `src/emulator.js` `getCores()`, the localization folder of the GitHub
   release tag) to derive the file set, then streams every file from the
   versioned CDN and records its size and SHA-256. Nothing is stored.
+- A core's assets (`cores/<core>-assets.zip`) are found in
+  `emulator.min.js` and belong to that core.
 - Core variants that do not exist are skipped; 4 downloads in parallel,
   3 tries each.
 - `--systems-only` refreshes only the system → core table of existing

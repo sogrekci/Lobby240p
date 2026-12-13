@@ -16,7 +16,8 @@
 //   - translations: data/localization/*.json from the GitHub release tag;
 //   - cores: every core named in src/emulator.js getCores(), in each of the
 //     four variants (plain, -thread, -legacy, -thread-legacy) that exists,
-//     plus cores/reports/<core>.json.
+//     plus cores/reports/<core>.json and what emulator.min.js loads beside a
+//     core (cores/ppsspp-assets.zip: the PSP's fonts).
 // Zero dependencies; Node 18+ (global fetch).
 
 const crypto = require('crypto');
@@ -94,6 +95,12 @@ function parseCompressionFiles(emulatorMinSource) {
   return [...files].sort();
 }
 
+// cores/<core>-assets.zip, by core.
+function parseCoreAssets(emulatorMinSource) {
+  return [...new Set(emulatorMinSource.match(/cores\/[a-z0-9_]+-assets\.zip/g) || [])]
+    .map((file) => ({ path: file, core: file.slice('cores/'.length, -'-assets.zip'.length), required: true }));
+}
+
 async function listLocalizationFiles(version) {
   const url = `https://api.github.com/repos/EmulatorJS/EmulatorJS/git/trees/v${version}?recursive=1`;
   const tree = JSON.parse(await fetchText(url));
@@ -143,6 +150,7 @@ async function buildManifest(version) {
       candidates.push({ path: `cores/${core}${variant}-wasm.data`, core, required: false });
     }
   }
+  candidates.push(...parseCoreAssets(emulatorMinSource));
   console.log(`${cores.length} cores, ${candidates.length} candidate files`);
 
   let done = 0;

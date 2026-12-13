@@ -34,7 +34,7 @@ The install rows below it:
 
 - **INSTALL MY SYSTEMS:** the cores your systems and games use, usually a
   few to a few dozen MB;
-- **INSTALL ALL CORES:** every core (about 230–245 MB);
+- **INSTALL ALL CORES:** every core (about 240–255 MB);
 - **INSTALL <version> FOR MY GAMES:** when some systems or games use
   another version, the same for that version;
 - **INSTALL THIS SYSTEM / INSTALL THIS GAME** (at the THIS SYSTEM or THIS

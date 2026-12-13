@@ -14,6 +14,16 @@
   each game has its scores, comes with Lobby240p; your own in `games/bios/`
   goes first.
 
+### Fixed
+
+- **PSP games that seemed to hang on a grey screen** were waiting for an
+  answer in a PSP window that showed nothing: a file of the PSP core was
+  missing from the installation. The window now shows the button to press
+  (its text stays unreadable, a fault of the core). **If you have EmulatorJS
+  installed, install it again** (SETTINGS → EMULATORJS): the version shows as
+  INCOMPLETE until then, only the PSP core is downloaded (about 15 MB), and
+  with the source OFFLINE PSP games do not start before that.
+
 ## [1.0.1] - 2026-12-13
 
 A fix for lost in-game saves; updating is recommended.

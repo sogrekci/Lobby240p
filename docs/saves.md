@@ -169,7 +169,9 @@ one that follows the chosen copy: it is kept as a copy if the disk does not
 have it, and the chosen one is put in place. Playing on from it makes a new
 copy. While a game is open the choice is refused, since that game would save
 over it. Checked in Chrome with Galaga (2026-12-13): the older score was on
-the screen although the browser had a newer one.
+the screen although the browser had a newer one. The maintainer tried it
+in Chrome and Safari with Zelda: A Link to the Past and a Pokémon game (the
+same day): it works. Not tried in Firefox.
 
 **When something fails,** the game goes on and a message says once that the
 save could not be copied. If the start could not be compared (an error, or no

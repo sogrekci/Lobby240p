@@ -137,7 +137,8 @@ save in the browser; on disk each game has its own folder.
 - [ ] **3. PSP, put off** (maintainer, 2026-12-13; step 4 goes first): first
   the maintainer saves in a game, to see which files belong to it. A short
   play of X-Men Legends II without a save left `PSP/SAVEDATA/` empty.
-- [ ] **4. (mockup) Older copies in the GAME MENU.**
+- [x] **4. Older copies in the GAME MENU** (mockup chosen 2026-12-13;
+  [saves.md](saves.md#battery-saves-on-disk)).
 - 1.3 needs this too: a game played on another device must find its save.
 - Other arcade cores (`mame2003`, `mame2003_plus`) were not tried.
 

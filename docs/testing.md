@@ -182,7 +182,8 @@ n/a.
    RESUME returns to the game, EXIT to the launcher with the preview
    restored; FULLSCREEN and ⛶ switch fullscreen, and pausing in
    fullscreen keeps it.
-7a. GAME MENU (G): the save cards (start, delete twice), GAME SETTINGS
+7a. GAME MENU (G): the save cards (start, delete twice), IN-GAME SAVES (an
+   older copy twice, then PLAY starts with it), GAME SETTINGS
    (a change reaches only this game), GAME INFO, the ☆; the game panel's
    ☆ after the title and PLAY / CONTINUE ▼.
 7b. Space: a tap continues, a hold fills the line and opens the save

@@ -138,6 +138,7 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 | `GET /api/hiscore.dat` | Where arcade games keep their scores: the user's own from `games/bios/`, else the bundled one ([saves.md](saves.md#arcade-scores)). |
 | `POST /api/saves/battery?files=&id=&at=&name=` | Copies the game's own save: the files one after another (16 MB), `files` is their `[[name, bytes], …]` as JSON. `id` replaces that copy; `at` (ms) dates one older than the newest. The newest 5 are kept. The game must exist. Returns `{ entry, battery }`. |
 | `GET /api/saves/battery?id=&file=` | One file of a copy (`file` counts from 0). |
+| `POST /api/saves/battery/use?id=` | Goes back to an older copy: the game starts with it the next time ([saves.md](saves.md#battery-saves-on-disk)). Returns `{ battery }`, the one in use first. |
 
 Errors map to 400 (invalid game, id, kind or content), 404, 409 (damaged
 index or unsafe path), 413. Details: [saves.md](saves.md).

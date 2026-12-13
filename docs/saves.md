@@ -134,8 +134,10 @@ what each core writes), and [arcade](#arcade-scores). The PSP core writes
 others, so nothing is copied for it yet.
 
 **A copy** is an entry of the index's `battery` list: `id`, `savedAt` and
-`files` (`name` under `/data/saves/`, `bytes`). An index from before 1.1 has
-no such list, which reads as empty.
+`files` (`name` under `/data/saves/`, `bytes`), and `usedAt` once the user
+went back to it. The list's first entry is the one in use: the latest
+`usedAt` or `savedAt`. An index from before 1.1 has no such list, which
+reads as empty.
 
 **While the game runs** its save is compared once a minute, and on exit. A
 changed one is copied: the first change of a play makes a copy, later ones
@@ -158,6 +160,16 @@ compared with the browser's file:
 Which copy a browser's file follows is noted in its `localStorage`
 (`lobby240p.battery.<file>`: game, copy, whether this browser made it). The
 notes go together with the browser's saves; without them the times decide.
+
+**Going back to an older copy:** IN-GAME SAVES in the GAME MENU lists the
+copies by the time they were saved; choosing one twice
+(`/api/saves/battery/use`) gives it a `usedAt`, which puts it first. At the
+next start every browser save from before that moment counts as older, also
+one that follows the chosen copy: it is kept as a copy if the disk does not
+have it, and the chosen one is put in place. Playing on from it makes a new
+copy. While a game is open the choice is refused, since that game would save
+over it. Checked in Chrome with Galaga (2026-12-13): the older score was on
+the screen although the browser had a newer one.
 
 **When something fails,** the game goes on and a message says once that the
 save could not be copied. If the start could not be compared (an error, or no
@@ -191,6 +203,8 @@ memory: settings, Neo Geo scores). They are one save, copied together.
 - Two games whose ROMs have the same name inside their ZIPs share one file in
   the browser. Each has its own copies on disk, but a game without any starts
   with the other's save, as before.
+- A save state contains the in-game save of its time: CONTINUE after going
+  back to an older copy brings the state's back. The section says so.
 - A save made with another core has another name: the copy is not found by
   the new core, and stays on disk.
 - The same game open in two windows at once: the last one to save wins.

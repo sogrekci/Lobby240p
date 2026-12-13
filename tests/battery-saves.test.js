@@ -13,6 +13,8 @@ const bytes = (text) => new Uint8Array(Buffer.from(text));
 const text = (data) => Buffer.from(data).toString();
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+const inUseFirst = (a, b) => (b.usedAt || b.savedAt) - (a.usedAt || a.savedAt);
+
 // The server's part, as saveStore.js behaves.
 function fakeServer() {
   const server = { games: new Map(), clock: 1000, posts: [], fail: false, hold: null, count: 0 };
@@ -25,6 +27,12 @@ function fakeServer() {
     if (server.hold) await server.hold;
     if (server.fail) return json({ error: 'disk full' }, 500);
     if (url.startsWith('/api/saves?')) return json({ states: [], savs: [], battery: copies.map(({ data, ...entry }) => entry) });
+    if (url.startsWith('/api/saves/battery/use')) {
+      const used = copies.find((item) => item.id === params.get('id'));
+      used.usedAt = ++server.clock;
+      copies.sort(inUseFirst);
+      return json({ battery: copies.map(({ data, ...entry }) => entry) });
+    }
     if (init.method !== 'POST') return new Response(copies.find((item) => item.id === params.get('id')).data[Number(params.get('file'))]);
     const id = params.get('id');
     server.posts.push({ rom, id, at: params.get('at') });
@@ -36,7 +44,7 @@ function fakeServer() {
       files: list.map(([name, size]) => ({ name, bytes: size })),
       data: list.map(([, size]) => init.body.slice(offset, offset += size)),
     };
-    server.games.set(rom, [entry, ...copies.filter((item) => item.id !== id)].sort((a, b) => b.savedAt - a.savedAt));
+    server.games.set(rom, [entry, ...copies.filter((item) => item.id !== id)].sort(inUseFirst));
     return json({ entry: { id: entry.id } });
   };
   return server;
@@ -175,6 +183,41 @@ test('two browsers: the newer save wins and the other is kept as an older copy',
   play = await a.play().start();
   assert.equal(play.loaded, 'b2');
   assert.deepEqual(contents(server), ['b2', 'a2', 'b1', 'a1'], 'a2 was never lost');
+});
+
+test('a copy gone back to starts the game, whatever the browser has; nothing is lost and play goes on from it', async () => {
+  const server = fakeServer();
+  const client = SavesClient.create(server.fetch);
+  const game = { systemId: 'snes', romPath: 'zelda' };
+  const browser = fakeBrowser(server);
+  const use = (value) => client.useBattery(game, server.copies('zelda').find((copy) => text(copy.data[0]) === value).id);
+  let play;
+  for (const value of ['one', 'two']) {
+    play = await browser.play().start();
+    play.save(value);
+    await play.exit();
+  }
+  assert.deepEqual((await use('one')).battery.length, 2);
+  play = await browser.play().start();
+  assert.equal(play.loaded, 'one');
+  assert.deepEqual(contents(server), ['one', 'two'], 'no third copy');
+
+  // Going on from it is a play of its own; closed at once, then gone back
+  // to the same copy again: the choice still wins.
+  play.save('one and a half');
+  play.close();
+  await use('two');
+  await use('one');
+  play = await browser.play().start();
+  assert.equal(play.loaded, 'one');
+  assert.deepEqual(contents(server), ['one', 'two', 'one and a half'], 'what was not copied yet is kept');
+  play.save('three');
+  await play.exit();
+  assert.deepEqual(contents(server), ['three', 'one', 'two', 'one and a half']);
+
+  // Another browser gets the choice too.
+  await use('two');
+  assert.equal((await fakeBrowser(server).play().start()).loaded, 'two');
 });
 
 test('without the browser\'s own notes the times decide', async () => {

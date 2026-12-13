@@ -51,6 +51,11 @@ play, if they have changed. There is nothing to press.
   last minute may not be in the folder yet. The browser has it, and it is
   copied the next time you start the game.
 
+To go back to an older copy, open the game's GAME MENU (G) → **IN-GAME
+SAVES** and choose it twice. The game starts with it the next time, and the
+one used until then stays in the list. Start with PLAY: CONTINUE and the save
+states bring back the in-game save of their own time.
+
 **Arcade high scores** are kept the same way, with the settings a machine
 remembers. They are written when you leave the game, not while you play.
 Lobby240p knows where most games keep their scores from MAME's `hiscore.dat`;

@@ -121,6 +121,11 @@
       return new Uint8Array(await response.arrayBuffer());
     }
 
+    // Goes back to an older copy: { battery } with that one first.
+    async function useBattery(game, id) {
+      return readJson(await fetchImpl(`/api/saves/battery/use?${query(game, { id })}`, { method: 'POST' }), 'Use save');
+    }
+
     // Where arcade games keep their scores; the game's start waits for it.
     async function readHiscoreDat() {
       const response = await fetchImpl('/api/hiscore.dat', { signal: AbortSignal.timeout(5000) });
@@ -128,7 +133,7 @@
       return new Uint8Array(await response.arrayBuffer());
     }
 
-    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav, saveBattery, readBattery, readHiscoreDat });
+    return Object.freeze({ list, saveState, stateUrl, screenshotUrl, readState, deleteState, saveSav, readNewestSav, saveBattery, readBattery, useBattery, readHiscoreDat });
   }
 
   // "2026-09-23 14:05" in local time: unambiguous in every language.

@@ -1,8 +1,10 @@
 // The GAME MENU (a screen: see screenHost.js) for the selected game. It
 // covers the right column like SETTINGS. The header shows the game's box
-// art, name, Favorite star and system · year · genre; four sections follow:
+// art, name, Favorite star and system · year · genre; the sections follow:
 //
 //   SAVES          save cards: start from one, delete one (twice)
+//   IN-GAME SAVES  the copies of what the game saves itself: go back to an
+//                  older one (twice)
 //   VERSIONS       with 1G1R grouping and more than one version: which
 //                  version the row shows (and PLAY starts) this session
 //   GAME SETTINGS  every setting a single game can have, as in SETTINGS at
@@ -23,6 +25,7 @@
 
 const GAME_MENU_SECTIONS = Object.freeze([
   { id: 'saves', label: 'SAVES' },
+  { id: 'ingame', label: 'IN-GAME SAVES' },
   { id: 'versions', label: 'VERSIONS' },
   { id: 'settings', label: 'GAME SETTINGS' },
   { id: 'info', label: 'GAME INFO' },
@@ -53,6 +56,65 @@ function gameMenuVersionRows(menu) {
   });
 }
 const GAME_MENU_SAVE_COLUMNS = 2;
+// The sections made of rows with a detail panel beside them.
+const GAME_MENU_ROW_SECTIONS = Object.freeze(['ingame', 'settings', 'versions', 'collections', 'list']);
+
+// IN-GAME SAVES: the copies in saves/ (batterySaves.js), the one the game
+// starts with first. Choosing another needs a second press.
+function gameMenuBatteryRows(menu) {
+  const copies = state.saves.battery || [];
+  if (copies.length === 0) {
+    return [{
+      type: 'action',
+      label: 'NO IN-GAME SAVES YET',
+      value: '—',
+      help: 'What the game saves by itself (its own save menu, arcade high scores) is copied here each time you play. PSP games keep theirs in the browser only.',
+      run: () => {},
+    }];
+  }
+  // Moving to another row takes the first press back.
+  if (menu.confirmBattery !== copies[menu.row]?.id) menu.confirmBattery = null;
+  return copies.map((copy, index) => {
+    const time = LobbySavesClient.formatSaveTime(copy.savedAt);
+    const inUse = index === 0;
+    return {
+      type: 'action',
+      label: time,
+      value: inUse ? '✓ IN USE' : menu.confirmBattery === copy.id ? 'PRESS AGAIN' : 'USE THIS',
+      className: inUse ? 'is-in-use' : '',
+      help: inUse
+        ? 'The game starts with this one.'
+        : `What the game itself had saved on ${time}. Choose it twice to go back to it: the game starts with it the next time. The one in use now is not lost, it stays in this list. Then start with PLAY: CONTINUE and the save states bring back the in-game save of their own time.`,
+      run: () => { if (!inUse) useOlderBattery(menu, copy); },
+    };
+  });
+}
+
+async function useOlderBattery(menu, copy) {
+  // The running game would write its own save over the choice.
+  if (state.playerOpen) {
+    showStatus('CLOSE THE GAME FIRST.', { scope: 'saves', transient: true });
+    return;
+  }
+  if (menu.confirmBattery !== copy.id) {
+    menu.confirmBattery = copy.id;
+    renderGameMenu();
+    return;
+  }
+  menu.confirmBattery = null;
+  const saveGame = state.saves.game;
+  try {
+    const { battery } = await savesClient.useBattery(saveGame, copy.id);
+    if (!sameSaveGame(state.saves.game, saveGame)) return;
+    state.saves.battery = battery;
+    if (state.gameMenu === menu && menu.section === 'ingame') menu.row = 0;
+    showStatus(`THE GAME NOW STARTS WITH ITS SAVE OF ${LobbySavesClient.formatSaveTime(copy.savedAt)}.`, { scope: 'saves', transient: true });
+  } catch (error) {
+    console.error('Using an older in-game save failed:', error);
+    showStatus('THE OLDER SAVE COULD NOT BE USED.', { scope: 'saves' });
+  }
+  refreshActiveScreen();
+}
 
 function gameMenuSettingsRows(menu) {
   const rows = LobbySettingsSchema.DEFINITIONS
@@ -136,6 +198,7 @@ function gameMenuCollectionRows(menu) {
 }
 
 function gameMenuRows(menu) {
+  if (menu.section === 'ingame') return gameMenuBatteryRows(menu);
   if (menu.section === 'list') return gameMenuListRows();
   if (menu.section === 'collections') return gameMenuCollectionRows(menu);
   if (menu.section === 'versions') return gameMenuVersionRows(menu);
@@ -243,6 +306,7 @@ async function toggleGameMenu(section = null) {
     save: 0,
     confirmReset: null,
     confirmDelete: null,
+    confirmBattery: null,
     confirmCollection: null,
   };
   state.gameMenu = menu;
@@ -283,6 +347,7 @@ function selectGameMenuSection(id) {
   menu.section = id;
   menu.row = 0;
   menu.confirmDelete = null;
+  menu.confirmBattery = null;
   renderGameMenu();
 }
 
@@ -330,7 +395,7 @@ function activateGameMenu() {
     startSelectedSave(menu);
     return;
   }
-  if (!['settings', 'versions', 'collections', 'list'].includes(menu.section)) return;
+  if (!GAME_MENU_ROW_SECTIONS.includes(menu.section)) return;
   const row = gameMenuRows(menu)[menu.row];
   if (row?.type === 'action') row.run();
   else if (row?.type === 'setting') stepSetting(row.definition, row.level || 'game', menu.context, 1);
@@ -462,6 +527,7 @@ function renderGameMenuSections(menu) {
     item.classList.toggle('active', active);
     item.appendChild(screenNode('span', '', section.label));
     if (section.id === 'saves') item.appendChild(screenNode('span', 'es-screen-count', String(state.saves.states.length)));
+    if (section.id === 'ingame') item.appendChild(screenNode('span', 'es-screen-count', String((state.saves.battery || []).length)));
     if (section.id === 'settings') item.appendChild(screenNode('span', 'es-screen-count', String(gameMenuSettingsRows(menu).length)));
     if (section.id === 'versions') item.appendChild(screenNode('span', 'es-screen-count', String(versionsOf(menu.game).length)));
     if (section.id === 'list' && activeFilterCount()) item.appendChild(screenNode('span', 'es-screen-count', String(activeFilterCount())));
@@ -500,12 +566,12 @@ function renderGameMenu() {
   }
   const body = screenNode('div', 'es-screen-body');
   body.appendChild(renderGameMenuSections(menu));
-  if (['settings', 'versions', 'collections', 'list'].includes(menu.section)) {
+  if (GAME_MENU_ROW_SECTIONS.includes(menu.section)) {
     const rows = gameMenuRows(menu);
     menu.row = Math.max(0, Math.min(menu.row, rows.length - 1));
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', { list: 'List', collections: 'Collections', versions: 'Versions' }[menu.section] || 'Game settings');
+    list.setAttribute('aria-label', { list: 'List', ingame: 'In-game saves', collections: 'Collections', versions: 'Versions' }[menu.section] || 'Game settings');
     rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, menu, renderGameMenu)));
     body.appendChild(list);
     body.appendChild(renderSettingsDetail(rows[menu.row] || null, menu, { levels: false }));

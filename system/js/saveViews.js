@@ -24,18 +24,18 @@ function sameSaveGame(a, b) {
 // wins over a slower answer.
 async function refreshSaveButtons(game = state.activeGame) {
   const saveGame = currentSaveGame(game);
-  state.saves = { game: saveGame, states: [] };
+  state.saves = { game: saveGame, states: [], battery: [] };
   renderSaveButtons();
   if (!saveGame) return;
-  let states = [];
+  let saved = null;
   try {
-    states = (await savesClient.list(saveGame))?.states || [];
+    saved = await savesClient.list(saveGame);
   } catch (error) {
     // A damaged index is reported when the list is opened; the buttons stay hidden.
-    states = [];
   }
   if (!sameSaveGame(state.saves.game, saveGame)) return;
-  state.saves.states = states;
+  state.saves.states = saved?.states || [];
+  state.saves.battery = saved?.battery || [];
   renderSaveButtons();
 }
 
@@ -313,14 +313,15 @@ async function deleteSelectedSave(view, rerender) {
   refreshActiveScreen();
 }
 
-// Reloads the selected game's states (a screen shows them fresh).
+// Reloads the selected game's saves (a screen shows them fresh).
 async function reloadSaveStates() {
   const saveGame = state.saves.game;
   if (!saveGame) return false;
   try {
-    const states = (await savesClient.list(saveGame))?.states || [];
+    const saved = await savesClient.list(saveGame);
     if (!sameSaveGame(state.saves.game, saveGame)) return false;
-    state.saves.states = states;
+    state.saves.states = saved?.states || [];
+    state.saves.battery = saved?.battery || [];
     renderSaveButtons();
     return true;
   } catch (error) {

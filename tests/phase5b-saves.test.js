@@ -228,6 +228,33 @@ test('a copy can hold several files; fewer at the next change remove the rest (1
   assert.equal((await getJson('/api/saves/battery', { id: entry.id, file: '1' })).status, 404);
 });
 
+test('going back to an older copy puts it first, keeps its time and the others (1.1)', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  const name = 'FCEUmm/Game (USA).srm';
+  const use = async (params, method = 'POST') => {
+    const response = await fetch(`${baseUrl}/api/saves/battery/use?${query(params)}`, { method });
+    return { status: response.status, body: response.headers.get('content-type')?.includes('json') ? await response.json() : null };
+  };
+  const made = [];
+  for (const value of ['one', 'two', 'three']) made.push((await postBattery({}, [[name, Buffer.from(value)]])).body.entry);
+  const ids = (battery) => battery.map((entry) => made.findIndex((item) => item.id === entry.id));
+
+  const used = await use({ id: made[0].id });
+  assert.equal(used.status, 200);
+  assert.deepEqual(ids(used.body.battery), [0, 2, 1]);
+  assert.equal(used.body.battery[0].savedAt, made[0].savedAt, 'the list still shows when it was saved');
+  assert.ok(used.body.battery[0].usedAt > made[2].savedAt);
+  assert.deepEqual((await getJson('/api/saves')).body.battery, used.body.battery, 'read back from the index');
+  assert.deepEqual((await use({ id: made[0].id })).body, used.body, 'again: nothing changes');
+
+  made.push((await postBattery({}, [[name, Buffer.from('four')]])).body.entry);
+  assert.deepEqual(ids((await getJson('/api/saves')).body.battery), [3, 0, 2, 1], 'the next play is the newest');
+
+  assert.equal((await use({ id: '1234567890123-abcd' })).status, 404);
+  assert.equal((await use({ id: '../index' })).status, 400);
+  assert.equal((await use({ id: made[0].id }, 'GET')).status, 405);
+});
+
 test('battery copies: bad names, sizes, ids and unknown games are refused without writing (1.1)', async () => {
   fs.rmSync(SAVES, { recursive: true, force: true });
   const data = Buffer.from('x');

@@ -89,6 +89,9 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
   [saves.md](saves.md#compatibility-of-states)). Arrows move through the
   grid, Enter / A (or a second click) closes the menu and starts from the
   save, Del / X (or ✕ DELETE) deletes after a second press.
+- **IN-GAME SAVES**: the copies of what the game saves itself, by time, the
+  one in use first; Enter / A (or a click) twice goes back to an older one
+  (see [saves.md](saves.md#battery-saves-on-disk)).
 - **GAME SETTINGS**: every setting a single game can have, drawn and
   changed exactly like SETTINGS at the THIS GAME level
   (`renderSettingsRow` / `renderSettingsDetail` are shared), and RESET THIS

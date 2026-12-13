@@ -137,10 +137,18 @@ function normalizeBatteryEntry(entry) {
   const base = normalizeSavEntry(entry);
   if (!base || !Array.isArray(entry.files) || entry.files.length === 0 || entry.files.length > MAX_BATTERY_FILES ||
       !entry.files.every((file) => isBatteryFileName(file?.name) && Number.isSafeInteger(file.bytes))) return null;
-  return { id: base.id, savedAt: base.savedAt, files: entry.files.map(({ name, bytes }) => ({ name, bytes })) };
+  return {
+    id: base.id,
+    savedAt: base.savedAt,
+    // When the user went back to this copy.
+    ...(Number.isSafeInteger(entry.usedAt) && entry.usedAt > 0 ? { usedAt: entry.usedAt } : {}),
+    files: entry.files.map(({ name, bytes }) => ({ name, bytes })),
+  };
 }
 
 const newestFirst = (a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1);
+// The copy in use first: the newest one, or the one gone back to since.
+const inUseFirst = (a, b) => (b.usedAt || b.savedAt) - (a.usedAt || a.savedAt) || newestFirst(a, b);
 
 function createSaveStore({ dataStore, now = () => Date.now() }) {
   const queues = new Map();
@@ -183,7 +191,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       states: parsed.states.map(normalizeStateEntry).filter(Boolean).sort(newestFirst),
       savs: parsed.savs.map(normalizeSavEntry).filter(Boolean).sort(newestFirst),
       // Not in an index written before 1.1.
-      battery: (Array.isArray(parsed.battery) ? parsed.battery : []).map(normalizeBatteryEntry).filter(Boolean).sort(newestFirst),
+      battery: (Array.isArray(parsed.battery) ? parsed.battery : []).map(normalizeBatteryEntry).filter(Boolean).sort(inUseFirst),
     };
   }
 
@@ -361,7 +369,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       const others = index.battery.filter((item) => item !== replaced);
       const kept = others.slice(0, KEEP_BATTERY - 1);
       const dropped = others.slice(KEEP_BATTERY - 1);
-      index.battery = [entry, ...kept].sort(newestFirst);
+      index.battery = [entry, ...kept].sort(inUseFirst);
       writeIndex(folder, index);
 
       for (const item of dropped) {
@@ -384,7 +392,25 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     return data;
   }
 
-  return Object.freeze({ list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery });
+  // Goes back to an older copy: the game starts with it the next time. The
+  // others stay.
+  function useBattery(systemId, romPath, id) {
+    const folder = gameFolder(systemId, romPath);
+    validateId(id);
+    return serialized(folder, async () => {
+      const index = readIndex(folder);
+      const entry = index?.battery.find((item) => item.id === id);
+      if (!entry) throw new SaveStoreError('not-found', 'Save file not found');
+      if (entry !== index.battery[0]) {
+        entry.usedAt = nextTime();
+        index.battery.sort(inUseFirst);
+        writeIndex(folder, index);
+      }
+      return { battery: index.battery };
+    });
+  }
+
+  return Object.freeze({ list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery, useBattery });
 }
 
 module.exports = {

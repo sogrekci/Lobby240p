@@ -358,6 +358,7 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 }
 .es-screen-step:hover{ color: var(--screen-gold); }
 .es-screen-run{ color: var(--screen-gold); white-space: nowrap; }
+.es-screen-row.is-in-use .es-screen-run{ color: var(--status-ok); cursor: default; }
 .es-screen-row.has-progress{ position: relative; }
 .es-screen-progress{
   position: absolute; left: 12px; right: 12px; bottom: 5px; height: 4px; border-radius: 2px;

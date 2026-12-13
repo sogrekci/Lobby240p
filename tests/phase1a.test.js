@@ -469,6 +469,8 @@ function createHarness(options = {}) {
   // In-memory /api/saves: states per "system|rom" key.
   const savesServer = {
     states: options.saveStates || {},
+    battery: options.batteryCopies || {},
+    failUse: false,
     requests: [],
     handle(url, request) {
       const params = new URLSearchParams(url.split('?')[1]);
@@ -477,7 +479,12 @@ function createHarness(options = {}) {
       if ((request.method || 'GET') === 'DELETE') {
         this.states[key] = (this.states[key] || []).filter((entry) => entry.id !== params.get('id'));
       }
-      const payload = { states: this.states[key] || [], savs: [] };
+      if (url.startsWith('/api/saves/battery/use')) {
+        if (this.failUse) return { ok: false, status: 500, json: async () => ({ error: 'disk full' }) };
+        const used = this.battery[key].find((entry) => entry.id === params.get('id'));
+        this.battery[key] = [used, ...this.battery[key].filter((entry) => entry !== used)];
+      }
+      const payload = { states: this.states[key] || [], savs: [], battery: this.battery[key] || [] };
       return { ok: true, status: 200, json: async () => payload };
     },
   };
@@ -4157,7 +4164,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   let text = screenText(harness);
   assert.match(text, /Game ☆/);
   assert.match(text, /GAME MENU/);
-  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'collections', 'list']);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'ingame', 'settings', 'info', 'collections', 'list']);
   const cards = () => findNodes(harness.elements.get('es-screen'), hasClass('es-save-card'));
   assert.equal(cards().length, 2);
   assert.match(collectElementText(cards()[0]), /AUTOSAVE .* 4\.2\.3/, 'older states count as the reference version');
@@ -4175,7 +4182,9 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   assert.ok(harness.savesServer.requests.some((request) => request.method === 'DELETE' && request.url.includes('0000000002000-aaaa')));
   assert.equal(cards().length, 1);
 
-  // GAME SETTINGS: every game-level setting, saved for this game.
+  // GAME SETTINGS, after IN-GAME SAVES: every game-level setting, saved for
+  // this game.
+  key('PageDown');
   key('PageDown');
   const gameKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('game'));
   assert.equal(screenRowTexts(harness).length, gameKeys.length + 1);
@@ -4202,6 +4211,60 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   assert.equal(harness.api.isScreenOpen(), false);
   const query = new URLSearchParams(playerIframe(harness).src.split('?')[1]);
   assert.equal(query.get('state'), 'autosave');
+});
+
+test('IN-GAME SAVES goes back to an older copy after a second press, with the keyboard or the mouse (1.1)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const at = (day) => new Date(2026, 11, day, 20, 5).getTime();
+  const copy = (id, day) => ({ id, savedAt: at(day), files: [{ name: 'FCEUmm/Game.srm', bytes: 8192 }] });
+  const harness = await inlinePlayerHarness({ batteryCopies: { [`nes|${SAVED_ROM}`]: [copy('c', 13), copy('b', 12), copy('a', 11)] } });
+  await flushAsync();
+  await openGameMenuSection(harness, 'ingame');
+  const uses = () => harness.savesServer.requests.filter((request) => request.url.includes('/battery/use'));
+  const status = () => harness.elements.get('es-status-text').textContent;
+  assert.deepEqual(screenRowTexts(harness), ['2026-12-13 20:05 ✓ IN USE', '2026-12-12 20:05 USE THIS', '2026-12-11 20:05 USE THIS']);
+
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  assert.equal(uses().length, 0, 'the one in use: nothing to do');
+
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'Enter');
+  assert.match(screenRowTexts(harness)[1], /PRESS AGAIN/);
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'ArrowUp');
+  assert.doesNotMatch(screenText(harness), /PRESS AGAIN/, 'moving cancels it');
+
+  harness.api.state.playerOpen = true;
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  assert.match(status(), /CLOSE THE GAME FIRST/);
+  harness.api.state.playerOpen = false;
+
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.deepEqual(uses().map((request) => [request.method, new URLSearchParams(request.url.split('?')[1]).get('id')]), [['POST', 'b']]);
+  assert.deepEqual(screenRowTexts(harness), ['2026-12-12 20:05 ✓ IN USE', '2026-12-13 20:05 USE THIS', '2026-12-11 20:05 USE THIS']);
+  assert.equal(harness.api.state.gameMenu.row, 0);
+  assert.match(status(), /NOW STARTS WITH ITS SAVE OF 2026-12-12 20:05/);
+
+  const button = (row) => findNodes(harness.elements.get('es-screen'), hasClass('es-screen-run'))[row];
+  harness.savesServer.failUse = true;
+  button(2).click();
+  button(2).click();
+  await flushAsync();
+  assert.match(status(), /COULD NOT BE USED/);
+  assert.match(screenRowTexts(harness)[0], /2026-12-12 20:05 ✓ IN USE/, 'nothing changed');
+});
+
+test('IN-GAME SAVES of a game without copies says so (1.1)', async () => {
+  const harness = await inlinePlayerHarness();
+  await flushAsync();
+  await openGameMenuSection(harness, 'ingame');
+  assert.deepEqual(screenRowTexts(harness), ['NO IN-GAME SAVES YET —']);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.savesServer.requests.some((request) => request.url.includes('/battery')), false);
 });
 
 test('G closes the GAME MENU, and without a selected game it opens on LIST only', async () => {
@@ -4805,7 +4868,7 @@ test('LIST filters narrow the card for the session, show in the title and clear'
   pressKey(harness, 'Enter');
   assert.deepEqual(listNames(harness), ['Zeta', 'alpha', 'Mu']);
   assert.equal(title(), '3 GAMES');
-  assert.deepEqual(screenSectionIds(harness), ['saves', 'settings', 'info', 'collections', 'list']);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'ingame', 'settings', 'info', 'collections', 'list']);
 });
 
 test('Shift+letter and the keyboard\'s JUMP key jump through the games of a letter', async () => {
@@ -5092,7 +5155,7 @@ test('the last played version stands for its group, and VERSIONS picks another',
 
   pressKey(harness, 'g');
   await flushAsync();
-  assert.deepEqual(screenSectionIds(harness), ['saves', 'versions', 'settings', 'info', 'collections', 'list']);
+  assert.deepEqual(screenSectionIds(harness), ['saves', 'ingame', 'versions', 'settings', 'info', 'collections', 'list']);
   await openGameMenuSection(harness, 'versions');
   assert.deepEqual(screenRowTexts(harness), [
     'HERO (JAPAN) SHOWN', 'HERO (EUROPE) (REV 1) CHOOSE', 'HERO (USA) CHOOSE', 'HERO (EUROPE) CHOOSE',

@@ -89,6 +89,8 @@ side of the screen. **PageUp/PageDown** (L1/R1) change its section:
 
 - **SAVES:** the game's saves; start from one or delete one (see
   [Saves](saves.md)).
+- **IN-GAME SAVES:** what the game saved by itself; go back to an older copy
+  (see [Saves](saves.md#battery-saves)).
 - **VERSIONS:** with 1G1R grouping, which version the row shows.
 - **GAME SETTINGS:** the settings this one game can have (shader, volume,
   fullscreen, EmulatorJS version and core …), and RESET THIS GAME.

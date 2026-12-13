@@ -4,7 +4,8 @@
 //
 //   before the game starts  only one side has a save: it is used. Both, and
 //                           different: the newer wins, the other is kept as
-//                           an older copy
+//                           an older copy. A copy the user went back to
+//                           (GAME MENU) wins over every save before that
 //   while it runs           once a minute, when the save has changed
 //   on exit                 before the player closes
 //
@@ -97,8 +98,9 @@
         // Another game with the same ROM name wrote the browser's file: it is
         // not this game's save.
         const foreign = !!link && link.game !== gameKey;
-        const follows = !!link && !foreign && link.id === newest.id;
-        if (follows || (!foreign && savedAt > newest.savedAt)) {
+        const usedAt = newest.usedAt || 0;
+        const follows = !!link && !foreign && link.id === newest.id && savedAt > usedAt;
+        if (follows || (!foreign && savedAt > Math.max(newest.savedAt, usedAt))) {
           const id = await upload(files, follows && link.own ? { id: newest.id } : {});
           writeLinks(files, id, true);
           known = files;

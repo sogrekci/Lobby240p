@@ -395,6 +395,7 @@ function renderSettingsRow(row, index, screen, rerender = renderSettingsScreen) 
 
   if (row.type === 'action') {
     item.classList.add('is-action');
+    if (row.className) item.classList.add(row.className);
     item.appendChild(screenNode('span', 'es-screen-row-label', row.label));
     const run = screenNode('button', 'es-screen-run', row.value || 'ENTER');
     run.type = 'button';

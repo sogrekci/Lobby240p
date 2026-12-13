@@ -1287,6 +1287,12 @@ function handleSaves(req, res, requestPath) {
     });
   }
 
+  if (requestPath === '/api/saves/battery/use') {
+    if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+    req.resume();
+    return run(async () => sendJson(res, 200, await saveStore.useBattery(systemId, romPath, id)));
+  }
+
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   return res.end('404 Not Found');
 }

@@ -77,7 +77,7 @@ const state = {
   settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
   settingsScreen: null, // the SETTINGS screen while it is open (settingsScreen.js)
   gameMenu: null, // the GAME MENU while it is open (gameMenu.js)
-  saves: { game: null, states: [] }, // save states of the selected game (saveViews.js)
+  saves: { game: null, states: [], battery: [] }, // the selected game's save states and in-game saves (saveViews.js)
   biosAllExpanded: false, // LIBRARY HEALTH "all systems" BIOS list open
   savePicker: null, // the save picker while it is open (saveViews.js)
   searchKeyboard: null, // the on-screen keyboard while it is open (searchKeyboard.js)

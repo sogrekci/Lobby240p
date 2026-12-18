@@ -246,15 +246,71 @@ is not an empty library: no demo offer, and nothing is forgotten.
 
 ### Easier updates
 
-- [ ] Show Lobby240p's own version (today it is shown nowhere), in SETTINGS.
-- [ ] CHECK FOR UPDATES, like EmulatorJS's CHECK FOR NEW VERSIONS: on request
-  only, it says whether there is a newer release and links to it.
-- [ ] Moving `games/`, `settings/`, `saves/` and `runtime/` to the new folder
-  by hand is the hard step: a script in the new version that asks for the
-  old folder and moves them. (With the library in another folder, `games/`
-  does not move at all.)
-- Not planned: an application that replaces its own code. It would have to
-  write outside `settings/`, `saves/` and `runtime/`.
+Decided 2026-12-18: **updating is one click**, in SETTINGS. This replaces
+the plan of a script that moves the data folders, and the earlier "not
+planned: an application that replaces its own code": the code of a new
+version goes into `runtime/` like an EmulatorJS version, so Lobby240p
+still writes only to `settings/`, `saves/` and `runtime/`, and the data
+folders never move.
+
+How it works:
+
+- Lobby240p's own version is shown (today it is shown nowhere), read from
+  the running version's `CHANGELOG.md` (no second version file).
+- CHECK FOR UPDATES asks GitHub for the latest release, on request only,
+  like EmulatorJS's CHECK FOR NEW VERSIONS.
+- UPDATE NOW downloads the release's ZIP, checks its signature (Ed25519,
+  Node's own `crypto`; the maintainer signs each release, the public key
+  is in the code) and unpacks it into `runtime/lobby240p/<version>/`. A
+  ZIP that is not signed, not whole or not the release's is never run.
+- RESTART: the server exits, and the start scripts start the version
+  chosen in `runtime/`; the page reloads by itself. An earlier version
+  can be chosen again (going back is one click too).
+- The step from 1.0.x to 1.1 is the last one by hand: the start scripts
+  that choose a version come with 1.1.
+- Costs accepted: the maintainer keeps a signing key (lost: one-click
+  updates stop after that version, by-hand updates still work); the
+  folder's own `system/`, guide and README stay at the version first
+  unpacked; Lobby240p runs code it downloaded (signed, so trusted as much
+  as the ZIP downloaded by hand); each release also tries the update from
+  the one before.
+
+Agreed 2026-12-18:
+
+- **The signing key** stays on the maintainer's computer, outside the
+  repository (`~/.config/lobby240p/release-key.pem`), with a copy in their
+  password manager.
+- **Versions kept:** the running one and the one before; older ones are
+  removed once the new version has started. The folder's own `system/`
+  always stays and starts when nothing else can.
+- **In a git clone** UPDATE NOW is not offered; it says `git pull`.
+- **Started without a start script** (`node system/server.js`): the update
+  is downloaded, and instead of RESTART it says to stop and start Lobby240p.
+- **WHAT'S NEW** in ABOUT shows the running version's own `CHANGELOG.md`;
+  text from GitHub is never shown.
+- **Going back** to an earlier version: settings it does not know are
+  ignored, as today; a known limit.
+- **No check by itself**, only on request.
+- **Trying it before 1.1:** a local pretended release server, in the tests
+  and the browser; the first real one-click update is 1.1 → 1.1.1.
+
+Steps:
+
+- [ ] **1. The version and ABOUT.** `/api/about` (version and date from
+  the running version's `CHANGELOG.md`, git clone or not), SETTINGS →
+  ABOUT with WHAT'S NEW, a version line in LIBRARY HEALTH. Mockup first.
+- [ ] **2. A starter that chooses the version.** The start scripts run
+  `system/start.js`: it starts the version chosen in `runtime/lobby240p/`,
+  else the folder's own, and starts the server again when it asks for it
+  with its exit code. The server finds the data folders from either place.
+- [ ] **3. The signature.** `tools/sign-release.js`, the public key in the
+  code, the `.sig` file in the release steps
+  ([maintenance.md](maintenance.md)).
+- [ ] **4. CHECK FOR UPDATES and UPDATE NOW.** The latest release, the
+  download with its limits, the signature check, unpacking.
+- [ ] **5. RESTART, choosing a version, removing old ones.**
+- [ ] **6. Security review** ([security.md](security.md)), docs and the
+  guide's Updating section, and a real try.
 
 ### The look (mockup)
 

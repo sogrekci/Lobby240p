@@ -384,17 +384,9 @@ own.
   first) and the help bar, which names the key (maintainer); B or Escape
   closes it. It opens at once; the numbers fill in as the lists are read.
   Not taken: over the right panel only, in the list's place.
-- [ ] **(mockup) Themes** (maintainer, 2026-12-05). An `interface.theme` setting
-  that changes only colours: Lobby240p (today's palette, the default), Dark
-  and Light, perhaps "follow the system" (`prefers-color-scheme`). First
-  every colour becomes a CSS variable (about 150 fixed colours in `es.css`
-  and 50 in `player.html` today); each theme is then one set of values.
-  Light needs care: the system logos are white (drawn for dark
-  backgrounds) and need a CSS filter there, and the status colours (the
-  yellow warning) need their own values per theme. The splash picture and
-  the game's black stay in every theme. A separate font choice (pixel or
-  clean) may follow if the need returns (the v1 type work kept the pixel
-  font almost everywhere).
+- **Themes: dropped** (maintainer, 2026-12-19, before a mockup). Other colours
+  (Dark, Light) could change the program's character at its root; its one
+  palette is part of what Lobby240p is. No font choice either.
 - [ ] **New screenshots** for the README and the guide once the mockups are
   decided: theirs show the layout of 1.0.
 - [ ] **A video of about 30 seconds** for the README, after the mockups are

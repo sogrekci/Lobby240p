@@ -2638,6 +2638,8 @@ Decided with the maintainer the day after the release; the plan is in
   (maintainer), and may be dropped after it: the system panel's size, the
   preview's size, a plain font for descriptions, the name on the start
   screen, the system picker, the themes.
+  (2026-12-19: the themes are dropped without a mockup: other colours could
+  change the program's character at its root. One palette stays.)
 - **Reviews by other AI tools** (the maintainer showed them 1.0.0), each
   point checked against the code and the guide:
 

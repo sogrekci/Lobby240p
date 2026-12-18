@@ -38,6 +38,7 @@
   edge. The system's logo is above the game list, and a wide window
   gives the list the room that is left, with more columns of pictures. The
   game's name is level with the logo and the picture with the search box.
+- The start screen's strip shows the name and the version.
 - The number of games stands in the search box and counts along while you
   type.
 

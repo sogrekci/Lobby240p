@@ -194,6 +194,20 @@ const HELP_BAR_ACTIONS = Object.freeze({
   cancel: () => closePlayerDialog(),
 });
 
+// The start screen's strip also names the program: LOBBY240P at its left end,
+// the version at its right end (none while the server has not said it).
+const HELP_BAR_START = new Set(['prompt', 'splash']);
+
+function helpBarNameNodes(context) {
+  if (!HELP_BAR_START.has(context)) return [];
+  return [['help-bar-name', 'LOBBY240P'], ['help-bar-version', state.about.info?.version || '']].map(([className, text]) => {
+    const node = document.createElement('span');
+    node.className = className;
+    node.textContent = text;
+    return node;
+  });
+}
+
 const helpBar = {
   element: document.getElementById('help-bar'),
   device: 'keyboard',
@@ -380,7 +394,8 @@ function renderHelpBar({ settle = false, now = Date.now() } = {}) {
   const favorite = main && el.favoriteBtn.getAttribute('aria-pressed') === 'true';
   // CONTINUE (search grid) shows only for a game that has saves.
   const hasSaves = state.saves.states.length > 0;
-  const key = `${helpBarEnabled()}|${context}|${device}|${main ? `${gameState}|${favorite}` : hasSaves}|${helpBar.width || 0}`;
+  const version = HELP_BAR_START.has(context) ? state.about.info?.version : '';
+  const key = `${helpBarEnabled()}|${context}|${device}|${main ? `${gameState}|${favorite}` : hasSaves}|${helpBar.width || 0}|${version || ''}`;
   if (key === helpBar.rendered) { helpBar.pending = ''; return; }
   const screen = `${context}|${device}`;
   const sameScreen = screen === helpBar.screen;
@@ -415,7 +430,7 @@ function renderHelpBar({ settle = false, now = Date.now() } = {}) {
   helpBar.pager.title = 'More controls';
   helpBar.pager.addEventListener('mousedown', (event) => event.preventDefault?.());
   helpBar.pager.addEventListener('click', () => showHelpBarPage((helpBar.page + 1) % helpBar.pages.length));
-  helpBar.element.replaceChildren(...helpBar.pages, helpBar.pager);
+  helpBar.element.replaceChildren(...helpBar.pages, helpBar.pager, ...helpBarNameNodes(context));
   helpBar.element.hidden = pages.length === 0;
   document.body.classList.toggle('has-help-bar', helpBarEnabled());
   document.body.classList.toggle('peeks-help-bar', !helpBarEnabled() && pages.length > 0);
@@ -441,4 +456,5 @@ if (helpBar.element) {
     turnHelpBarPage();
   }, HELP_BAR_REFRESH_MS);
   renderHelpBar();
+  if (document.getElementById('splash-screen')) void loadAbout(); // the version; the next refresh draws it
 }

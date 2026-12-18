@@ -3773,6 +3773,29 @@ test('ui.helpBar=false: the bar comes while the mouse moves, so a mouse alone st
   assert.equal(bar.hidden, true, 'the game has its own buttons');
 });
 
+test('the start screen\'s strip names the program and its version, and only there', async () => {
+  const harness = createHarness({ overlay: 'splash-screen', helpBar: true });
+  const { api } = harness;
+  const bar = harness.elements.get('help-bar');
+  const ends = () => ['help-bar-name', 'help-bar-version'].map((name) => findNodes(bar, hasClass(name))[0]?.textContent);
+  assert.deepEqual(ends(), ['LOBBY240P', ''], 'no version before the server has said it');
+  await flushAsync();
+  assert.equal(harness.aboutServer.reads, 1);
+  api.renderHelpBar();
+  assert.deepEqual(ends(), ['LOBBY240P', harness.aboutServer.info.version]);
+  assert.equal(findNodes(bar, hasClass('help-bar-item')).length, 1, 'ENTER BEGIN stays');
+
+  harness.elements.set('fullscreen-prompt', new FakeElement('fullscreen-prompt'));
+  api.renderHelpBar();
+  assert.equal(api.helpBarContext(), 'prompt');
+  assert.deepEqual(ends(), ['LOBBY240P', harness.aboutServer.info.version], 'the same under the question');
+
+  harness.elements.delete('fullscreen-prompt');
+  harness.elements.delete('splash-screen');
+  api.renderHelpBar();
+  assert.deepEqual(ends(), [undefined, undefined]);
+});
+
 test('a page of the help bar keeps clear of the page number beside it (code review part 4)', async () => {
   const harness = await inlinePlayerHarness({ helpBar: true });
   const { api } = harness;

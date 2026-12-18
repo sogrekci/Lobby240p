@@ -111,6 +111,12 @@
 }
 .help-bar-pager:hover{ opacity: 1; color: #fff; background: rgba(232, 121, 249, 0.22); }
 .help-bar-pager:empty{ display: none; }
+/* The start screen: the program's name and version at the strip's ends. In a
+   window too narrow for them the keys stay. */
+.help-bar-name, .help-bar-version{ position: absolute; top: 50%; transform: translateY(-50%); }
+.help-bar-name{ left: 16px; color: var(--accent-glow); }
+.help-bar-version{ right: 16px; }
+@media (max-width: 760px){ .help-bar-name, .help-bar-version{ display: none; } }
 .help-bar-item{ display: inline-flex; flex: none; align-items: center; gap: 10px; }
 .help-bar-item b{ color: #fff; font-weight: normal; }
 /* Items that do something are buttons for the mouse. */

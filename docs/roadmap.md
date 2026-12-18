@@ -364,8 +364,14 @@ own.
 - **Not taken (maintainer, 2026-12-18): a plain font for the game's
   description.** The pixel font reads well there. A plain font everywhere
   was declined on 2026-12-05.
-- [ ] **(mockup) The name on the start screen:** LOBBY240P and the version in
+- [x] **(mockup) The name on the start screen:** LOBBY240P and the version in
   the strip at the bottom, the picture unchanged.
+  **Agreed (2026-12-18), B of the mockup:** the name at the strip's left end,
+  the version at its right end, ENTER BEGIN stays in the middle; the same
+  under the fullscreen question. A narrow window shows the keys only, and
+  with the help bar off the start screen has no strip, as before. Not
+  taken: both at the left, all in the middle, a larger name in a higher
+  strip.
 - [ ] **(mockup) A system picker:** all systems and collections on one screen,
   beside the carousel, which stays. It needs a key, a gamepad button and a
   place to click.

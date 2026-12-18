@@ -530,6 +530,9 @@ row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
   work too). LIST, STATISTICS and LIBRARY HEALTH have no gamepad key and
   show for the keyboard only.
 - **Other screens** show their items (`HELP_BAR_TEXT`) on one page.
+- The **start screen** (the splash and the fullscreen question over it) also
+  has LOBBY240P at the strip's left end and the version (`/api/about`) at its
+  right end; up to 760 px wide only the keys show (`helpBarNameNodes`).
 - Where a page is wider than the window, its last items move to the next
   page (`fitHelpBarPages`, `helpBarOverflow`); BACK and CLOSE stay. Known
   limit: in a window about 400 px wide the first item and BACK alone are

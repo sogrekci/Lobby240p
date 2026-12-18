@@ -238,31 +238,34 @@ function updateStepRows(about) {
       run: () => {},
     }];
   }
+  const rows = [];
   if (latest?.newer && latest.version !== ready) {
     if (!latest.oneClick) {
       // Not a word about getting it elsewhere: every release since 1.1 is
       // signed, so one that is not may not be the maintainer's.
-      return [{
+      rows.push({
         type: 'action',
         label: `${latest.version} IS NOT SIGNED`,
         value: 'NOT OFFERED',
         className: 'is-about-warn',
         help: `Every release of Lobby240p is signed by its maintainer, and ${latest.version} has no signature, so Lobby240p does not install it. It may still be on its way: check again later.`,
         run: () => {},
-      }];
+      });
+    } else {
+      rows.push({
+        type: 'action',
+        label: `UPDATE TO ${latest.version}`,
+        value: formatMegabytes(latest.size),
+        className: 'is-about-next',
+        help: `Downloads ${latest.version} from GitHub into runtime/ and checks its signature. Nothing changes until Lobby240p starts again. Your games, settings and saves stay where they are, and ${about.version} is kept: you can go back to it here.`,
+        run: () => startUpdate(latest.version),
+      });
     }
-    return [{
-      type: 'action',
-      label: `UPDATE TO ${latest.version}`,
-      value: formatMegabytes(latest.size),
-      className: 'is-about-next',
-      help: `Downloads ${latest.version} from GitHub into runtime/ and checks its signature. Nothing changes until Lobby240p starts again. Your games, settings and saves stay where they are, and ${about.version} is kept: you can go back to it here.`,
-      run: () => startUpdate(latest.version),
-    }];
   }
-  if (!ready) return [];
+  // One downloaded before stays to be started, also when a newer one is out.
+  if (!ready) return rows;
   if (update.canRestart) {
-    return [{
+    return [...rows, {
       type: 'action',
       label: `RESTART WITH ${ready}`,
       value: 'ENTER',
@@ -272,7 +275,7 @@ function updateStepRows(about) {
     }];
   }
   const help = `${ready} is downloaded and its signature is checked. Stop Lobby240p, then start it with its start script (start.command, start.bat or start.sh): it starts ${ready}. It cannot restart by itself, because it was started without the script.`;
-  return [{ type: 'action', label: `${ready} IS READY`, value: 'START AGAIN', className: 'is-about-next', help, run: () => showStatus(`START LOBBY240P AGAIN TO USE ${ready}.`, { scope: 'settings', transient: true }) }];
+  return [...rows, { type: 'action', label: `${ready} IS READY`, value: 'START AGAIN', className: 'is-about-next', help, run: () => showStatus(`START LOBBY240P AGAIN TO USE ${ready}.`, { scope: 'settings', transient: true }) }];
 }
 
 async function checkForUpdates() {
@@ -358,6 +361,19 @@ async function restartWithVersion(version) {
   state.about.restarting = version;
   hideStatus('update');
   refreshSettingsScreen();
+  const stay = () => {
+    state.about.restarting = null;
+    if (state.settingsScreen?.section === 'about') state.settingsScreen.row = row; // RESTARTING was the only one
+    refreshSettingsScreen();
+  };
+  // Whatever is waiting to be saved goes first; a setting that could not be
+  // saved has said so, and the reload would hide it.
+  state.settingsSaveFailed = false;
+  await Promise.all([state.settingsSaveChain, state.customCollections.saving]);
+  if (state.settingsSaveFailed) {
+    stay();
+    return;
+  }
   try {
     await flushLibraryState();
     await requestUpdate('/api/update/restart', {
@@ -367,10 +383,8 @@ async function restartWithVersion(version) {
     });
   } catch (error) {
     console.error('Lobby240p could not restart:', error);
-    state.about.restarting = null;
-    if (state.settingsScreen?.section === 'about') state.settingsScreen.row = row; // RESTARTING was the only one
     showStatus(`LOBBY240P COULD NOT RESTART — ${String(error.message || 'unknown error').toUpperCase()}.`, { scope: 'settings' });
-    refreshSettingsScreen();
+    stay();
     return;
   }
   await waitForRestart(version, processId);

@@ -185,7 +185,7 @@ function appendBiosDiagnostics(root, bios) {
 // The expander of the "all systems" BIOS list.
 function toggleBiosAllSystems() {
   state.biosAllExpanded = !state.biosAllExpanded;
-  refreshActiveScreen({ keepReportScroll: true });
+  refreshActiveScreen();
   document.getElementById('es-bios-all-toggle')?.focus?.({ preventScroll: true });
 }
 

@@ -201,6 +201,10 @@ Left as they are:
 - **Code in the player page** (EmulatorJS, same origin) could ask for a
   check, an update or a restart. It gets only signed versions, and no API
   writes into `runtime/lobby240p/`.
+- **A popup game opened from another tab** does not hold back a restart.
+  The server is away for about a second: a save that meets it says SAVE
+  FAILED and can be repeated, and the game's own save is also in the
+  browser, from where the next start copies it to disk.
 - **Two servers on one folder** (two ports): one may remove a version or a
   download the other uses. Not a supported use.
 

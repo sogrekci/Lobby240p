@@ -173,8 +173,9 @@ the folder's own when
 - the folder's own version is not older (a newer ZIP was unpacked by hand);
 - the folder is a git clone.
 
-A chosen version that stops before it answers is left for the newest
-installed one before it, and in the end for the folder's own.
+A chosen version that stops before it answers, or gives no answer for a
+minute (it is then stopped), is left for the newest installed one before
+it, and in the end for the folder's own.
 
 The server runs as a child process. Its exit code 75 asks for another
 start (the choice is read again, no new browser tab), 76 says the port is
@@ -209,14 +210,15 @@ stay as they are in later versions.
 4. Its files are unpacked into `runtime/lobby240p/<version>/`, without the
    data folders and start scripts; `installed.json` is written last, then
    `current.txt`. The running version goes on; the new one starts with the
-   next start.
+   next start. A version downloaded before and not running is removed: the
+   running one stays the one to go back to.
 5. RESTART WITH (`POST /api/update/restart`): the launcher saves what is
-   waiting; the server writes `current.txt`, answers, finishes the requests
+   waiting (it stays when a setting could not be saved); the server writes `current.txt`, answers, finishes the requests
    under way (at most 1.5 seconds) and ends with exit code 75. The page
    asks `/api/update` until another server process answers (`processId`),
    at most about 30 seconds, then reloads and goes on in ABOUT, past the
    start screen (a note in `sessionStorage`). It is refused while a popup
-   game is open or EmulatorJS is being installed.
+   game opened from this page is open, or EmulatorJS is being installed.
 
 GO BACK TO names the version before the running one, an installed one or the
 folder's own, and restarts the same way; the newer one stays, for RESTART

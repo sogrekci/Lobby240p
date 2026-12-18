@@ -136,7 +136,7 @@ async function openSettingsScreen({ section = null } = {}) {
       h: () => toggleSettingsScreen('library-health'),
       t: () => toggleSettingsScreen('statistics'),
     },
-    refresh: (options) => renderSettingsScreen(options),
+    refresh: renderSettingsScreen,
     onClose: () => {
       state.settingsScreen = null;
     },
@@ -169,8 +169,8 @@ function toggleSettingsScreen(section = null) {
   return openSettingsScreen({ section });
 }
 
-function refreshSettingsScreen(options = {}) {
-  if (isScreenOpen('settings') && state.settingsScreen) renderSettingsScreen(options);
+function refreshSettingsScreen() {
+  if (isScreenOpen('settings') && state.settingsScreen) renderSettingsScreen();
 }
 
 function currentSettingsSection() {
@@ -584,15 +584,20 @@ function renderSettingsReport(screen, section) {
   return report;
 }
 
-function renderSettingsScreen({ keepReportScroll = false } = {}) {
+// A report drawn again (a download or an install goes on meanwhile) stays
+// where it was scrolled to.
+function renderSettingsScreen() {
   const screen = state.settingsScreen;
   if (!screen) return;
-  const previousScroll = keepReportScroll ? document.getElementById('es-screen-report')?.scrollTop : null;
   const section = currentSettingsSection();
   if (section && section.id !== screen.section) {
     screen.section = section.id;
     screen.row = 0;
   }
+  const reportShown = section?.report ? section.id : null;
+  const previousScroll = reportShown && screen.reportShown === reportShown
+    ? document.getElementById('es-screen-report')?.scrollTop : null;
+  screen.reportShown = reportShown;
 
   const head = screenNode('div', 'es-screen-head');
   head.appendChild(screenNode('h2', 'es-screen-title', settingsTitleText()));

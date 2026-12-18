@@ -90,6 +90,7 @@ const state = {
   searchKeyboard: null, // the on-screen keyboard while it is open (searchKeyboard.js)
   choiceScreen: null, // a question with choices while it is open, e.g. the demo's (demoView.js)
   settingsSaveChain: Promise.resolve(),
+  settingsSaveFailed: false, // a change could not be saved (restartWithVersion)
   // Client copy of GET /api/runtime (see runtimeState.js).
   runtime: {
     loaded: false,

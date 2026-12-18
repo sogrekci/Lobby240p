@@ -6685,6 +6685,21 @@ test('ABOUT checks for updates on request, downloads one and says when it is rea
   assert.match(rows()[0], /UP TO DATE$/);
   assert.equal(rows().length, 2);
 
+  // One downloaded before stays to be started beside a newer one, also when
+  // that one is not signed.
+  server.status = { ...server.status, ready: '1.2.0', canRestart: true };
+  server.onCheck = { version: '1.3.0', date: '2027-03-05', size: 24 * 1048576, oneClick: true, newer: true };
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(rows()[1], /^UPDATE TO 1\.3\.0/);
+  assert.match(rows()[2], /^RESTART WITH 1\.2\.0/);
+  server.onCheck = { ...server.onCheck, size: null, oneClick: false };
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(rows()[1], /^1\.3\.0 IS NOT SIGNED/);
+  assert.match(rows()[2], /^RESTART WITH 1\.2\.0/);
+  server.status = { ...server.status, ready: null, canRestart: false };
+
   // A release without its signature is not offered, nor sent to elsewhere.
   server.onCheck = { version: '1.2.0', date: '2027-03-05', size: null, oneClick: false, newer: true };
   pressKey(harness, 'Enter');
@@ -6794,6 +6809,49 @@ test('RESTART WITH restarts the server and reloads the page when the other versi
   await poll();
   assert.equal(reloads(), 1);
   assert.deepEqual([...notes.values()], ['1.2.0'], 'the page after it knows');
+});
+
+test('RESTART WITH waits for the settings being saved, and stays when one could not be', async () => {
+  const { harness } = await restartHarness({ ready: '1.2.0' });
+  const { api, updateServer: server } = harness;
+  const restarts = () => server.requests.filter((entry) => entry.includes('/restart')).length;
+  pressKey(harness, 'ArrowDown');
+
+  let saved;
+  api.state.settingsSaveChain = new Promise((resolve) => { saved = resolve; });
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  assert.equal(restarts(), 0, 'a setting is still being saved');
+  api.state.settingsSaveFailed = true; // as saveSettingChange says it
+  saved();
+  await flushAsync(10);
+  assert.equal(restarts(), 0);
+  assert.match(screenRowTexts(harness)[1], /^RESTART WITH 1\.2\.0/, 'the rows are back');
+
+  // Asked again: the failure was said.
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  assert.equal(restarts(), 1);
+});
+
+test('a report keeps its scroll position while a download goes on', async () => {
+  const harness = createHarness();
+  await harness.api.openSettingsScreen({ section: 'statistics' });
+  await flushAsync(10);
+  const screen = harness.elements.get('es-screen');
+  const report = () => findNodes(screen, (node) => node.id === 'es-screen-report')[0];
+  harness.elements.get = (id) => (id === 'es-screen-report' ? report() : Map.prototype.get.call(harness.elements, id));
+  report().scrollTop = 320;
+  harness.updateServer.status = { ...harness.updateServer.status, job: { version: '1.2.0', status: 'downloading', doneBytes: 1, totalBytes: 2 } };
+  const before = report();
+  await harness.api.pollUpdate();
+  assert.ok(report() !== before, 'drawn again');
+  assert.equal(report().scrollTop, 320);
+  await harness.api.openSettingsScreen({ section: 'library-health' });
+  await flushAsync(10);
+  assert.notEqual(report().scrollTop, 320, 'another report starts at its top');
+  harness.updateServer.status = { ...harness.updateServer.status, job: null }; // ends the polling
+  await harness.api.pollUpdate();
 });
 
 test('GO BACK TO the version before; a server that stays away is said', async () => {

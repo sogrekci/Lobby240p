@@ -184,6 +184,7 @@ function resetSettingsLevel(level) {
       showStatus(row.doneWithoutBackup && !answer?.backup ? row.doneWithoutBackup : row.done, { scope: 'settings', transient: true });
     } catch (error) {
       console.error('Settings could not be reset:', error);
+      state.settingsSaveFailed = true;
       showStatus('SETTINGS COULD NOT BE RESET — CHECK THE settings/ FOLDER.', { scope: 'settings' });
       await loadSettings();
     }
@@ -321,6 +322,7 @@ function saveSettingChange(scope, key, value) {
       applySettingsPayload(await readJsonResponse(response, 'Settings save'));
       hideStatus('settings');
     } catch (error) {
+      state.settingsSaveFailed = true;
       console.error('Settings could not be saved:', error);
       showStatus('SETTINGS COULD NOT BE SAVED — CHECK THE settings/ FOLDER.', { scope: 'settings' });
       await loadSettings();

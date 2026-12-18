@@ -53,8 +53,8 @@ function closeScreen() {
 
 // Draws the open screen again (after settings, installs or the input device
 // changed).
-function refreshActiveScreen(options = {}) {
-  screenHost.active?.refresh?.(options);
+function refreshActiveScreen() {
+  screenHost.active?.refresh?.();
 }
 
 // Runs a command on the open screen. Returns false when no screen is open.

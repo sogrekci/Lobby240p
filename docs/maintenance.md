@@ -203,7 +203,10 @@ Making a release:
 3. The README and the user guide in `guide/` are current (screenshots,
    controls, settings, troubleshooting, known limitations).
 4. `CHANGELOG.md`: move *Unreleased* to the new version with its date,
-   grouped Added / Changed / Fixed / Known limitations.
+   grouped Added / Changed / Fixed / Known limitations. The heading
+   (`## [X.Y.Z] - YYYY-MM-DD`) is also the version SETTINGS → ABOUT shows,
+   and the entries its WHAT'S NEW: start each with a short bold title and a
+   colon (`- **Title:** text`).
 5. All tests pass; the working tree is clean.
 6. Fast-forward `main` (or stay on the fix branch, see above), tag
    `vX.Y.Z` (annotated).

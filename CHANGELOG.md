@@ -14,6 +14,8 @@
   LOOK AGAIN; nothing about its games is forgotten.
 - **First start:** with no games yet, Lobby240p asks for your games folder
   first (CHOOSE MY GAMES FOLDER), then offers the demo.
+- **SETTINGS → ABOUT** shows the version of Lobby240p you have and, in
+  WHAT'S NEW, what changed in it. LIBRARY HEALTH starts with the version too.
 - **In-game saves on disk:** what a game saves by itself (save points, memory
   cards) is copied into `saves/` automatically, on exit and once a minute
   when it has changed, and put back in a browser that does not have it. When

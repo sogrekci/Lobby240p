@@ -179,7 +179,7 @@ after another in the global scope, in the order of `index.html`:
    `savesClient.js`, `tabGuard.js` (one active launcher tab).
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
-   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `settingsScreen.js`,
+   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `aboutView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `playerHost.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).

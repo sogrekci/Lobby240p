@@ -83,6 +83,7 @@ extend the older files where the behaviour belongs.
 | `phase7-popup-menu.test.js` | the popup player's pause menu (`popupMenu.js`) |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
+| `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |
 | `library-folders.test.js` | library folders outside `games/`: systems, files, scans, BIOS, refusals and links; the folder browser (`/api/folders`) and the system a folder's name suggests |
 | `battery-saves.test.js` | the game's own saves between browser and disk: copying, restoring, which one wins, failures |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |

@@ -36,6 +36,7 @@ const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
+const { createAboutInfo } = require('./aboutInfo');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -45,6 +46,8 @@ const HOST = '127.0.0.1';
 // relative to this file, never hardcoded by name.
 const ARCHIVE_ROOT = path.resolve(__dirname, '..');
 const SYSTEM_DIR = path.join(ARCHIVE_ROOT, 'system');
+// Lobby240p's own version, from CHANGELOG.md.
+const aboutInfo = createAboutInfo({ appDir: ARCHIVE_ROOT });
 // Tests can point only game content at the deterministic fixture archive. The
 // application assets still come from this repository; production never sets
 // this test-only override and therefore retains root-rename independence.
@@ -1486,6 +1489,11 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/runtime') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getRuntime(req, res);
+    }
+
+    if (requestPath === '/api/about') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return sendJson(res, 200, aboutInfo.read());
     }
 
     if (requestPath === '/api/demo') {

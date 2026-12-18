@@ -65,7 +65,8 @@ The EMULATORJS section also has the install rows for [offline
 play](emulatorjs.md#playing-offline) and CHECK FOR NEW VERSIONS; LIBRARY
 DATA has the export, import and demo rows (below). **STATISTICS** and
 **LIBRARY HEALTH** are reports: see [Browsing](browsing.md#statistics) and
-[Library Health](library-health.md).
+[Library Health](library-health.md). **ABOUT**, the last section, shows
+the version of Lobby240p you have; its WHAT'S NEW lists what changed in it.
 
 ## Resetting
 

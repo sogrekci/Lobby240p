@@ -296,9 +296,11 @@ Agreed 2026-12-18:
 
 Steps:
 
-- [ ] **1. The version and ABOUT.** `/api/about` (version and date from
+- [x] **1. The version and ABOUT.** `/api/about` (version and date from
   the running version's `CHANGELOG.md`, git clone or not), SETTINGS →
-  ABOUT with WHAT'S NEW, a version line in LIBRARY HEALTH. Mockup first.
+  ABOUT with WHAT'S NEW, a version line in LIBRARY HEALTH. Mockup of the
+  whole flow approved (`system/mockups/about.html`): CHECK FOR UPDATES,
+  UPDATE TO, RESTART WITH and GO BACK TO rows come with steps 4 and 5.
 - [ ] **2. A starter that chooses the version.** The start scripts run
   `system/start.js`: it starts the version chosen in `runtime/lobby240p/`,
   else the folder's own, and starts the server again when it asks for it

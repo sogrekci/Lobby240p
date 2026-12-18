@@ -528,6 +528,9 @@ It is a read-only report: `libraryHealth.js` collects and draws it,
 `/api/exists`), the scan diagnostics, `/api/bios`, the runtime and frame
 information and the settings issues:
 
+- Lobby240p itself (1.1, first): version, date, Node.js, the operating
+  system and the folder it was started from (`/api/about`), for reports of
+  a problem;
 - systems: playable, empty, unavailable, unsupported core;
 - ROMs: games found, missing gamelist entries, ignored and unsupported
   files;

@@ -10,6 +10,8 @@ it never renames, moves, repairs or deletes a file. Problems come first.
 
 It reports:
 
+- **Lobby240p:** its version, your Node.js and operating system. Add this
+  line when you report a problem.
 - **Systems:** which have playable games, which are empty, which cannot be
   played (a folder name Lobby240p does not know, or no emulator core for
   it).

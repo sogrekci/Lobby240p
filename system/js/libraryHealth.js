@@ -248,6 +248,7 @@ async function collectLibraryHealth(onProgress = null) {
   });
   return {
     ...report,
+    about: await loadAbout(),
     reservedFolders: state.reservedFolders.slice(),
     folders,
     notConnected: detected.length - systems.length,
@@ -259,6 +260,7 @@ function renderLibraryHealth(report) {
   const root = document.createElement('div');
   root.className = 'es-diagnostics';
   const notConnected = report.notConnected || 0;
+  if ('about' in report) appendAboutDiagnostics(root, report.about);
   appendDiagnosticSection(root, 'SYSTEMS', [
     `${report.systems.detected + notConnected} DETECTED`,
     toned(`${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE${notConnected ? ` · ${notConnected} NOT CONNECTED` : ''}`, report.systems.errors || notConnected ? 'warn' : 'ok'),

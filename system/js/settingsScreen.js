@@ -66,6 +66,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'statistics', label: 'STATISTICS', report: true },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
   { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },
+  { id: 'about', label: 'ABOUT', rows: aboutRows, banner: aboutBanner, back: aboutBack },
 ].map(Object.freeze));
 
 function settingsSectionRows(section, level, context) {
@@ -189,6 +190,7 @@ function selectSettingsSection(id) {
   const screen = state.settingsScreen;
   if (!screen || screen.section === id) return;
   screen.section = id;
+  screen.aboutNews = false;
   screen.row = 0;
   renderSettingsScreen();
 }
@@ -636,5 +638,7 @@ function renderSettingsScreen({ keepReportScroll = false } = {}) {
     const report = document.getElementById('es-screen-report');
     if (report) report.scrollTop = previousScroll;
   }
+  // The sections may not all fit a low window either.
+  el.screen.querySelector?.('.es-screen-section.active')?.scrollIntoView?.({ block: 'nearest' });
   el.screen.querySelector?.('.es-screen-row.active')?.scrollIntoView?.({ block: 'nearest' });
 }

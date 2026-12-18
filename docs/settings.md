@@ -249,6 +249,14 @@ picked up.
   CONNECTED or NOT USED. Once a folder is chosen the list starts with LOOK
   AGAIN, which looks for the folders again and reads the library again
   ([library.md](library.md#a-folder-that-is-not-there)).
+- **ABOUT** (1.1, `aboutView.js`, the last section, global level) names
+  the running version and its date in the line above the rows (`/api/about`,
+  read once per page). WHAT'S NEW lists the entries of the version's own
+  `CHANGELOG.md`, a row each, its text in the detail column; Esc / B goes
+  back to the section. A git clone shows `1.1.0 + GIT` and the entries
+  under *Unreleased*.
+- The sections list keeps the current section in view when the window is
+  too low for all of them.
 - Changes are applied locally first (so quick presses build on each other)
   and saved in order (`PUT /api/settings`); the server's answer replaces
   the local copy. A failed save shows a message and reloads the file.

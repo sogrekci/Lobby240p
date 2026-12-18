@@ -22,7 +22,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -434,6 +434,20 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
+  // In-memory /api/about (system/aboutInfo.js).
+  const aboutServer = {
+    reads: 0,
+    fail: false,
+    info: {
+      version: '1.1.0', date: '2027-01-20', git: false, unreleased: false,
+      news: [
+        { kind: 'Added', title: 'Games in another folder', text: 'A USB stick can be your library.' },
+        { kind: 'Fixed', title: 'PSP games', text: 'They start again.' },
+      ],
+      node: '22.12.0', platform: 'macOS', startedFrom: 'system/',
+      ...(options.about || {}),
+    },
+  };
   // In-memory /api/collections, validated like the server.
   const collectionsServer = {
     doc: options.collections ?? null,
@@ -553,6 +567,11 @@ function createHarness(options = {}) {
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/demo') return demoServer.handle(request);
+    if (url === '/api/about') {
+      aboutServer.reads++;
+      if (aboutServer.fail) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+      return { ok: true, status: 200, json: async () => aboutServer.info };
+    }
     if (url === '/api/runtime') {
       const payload = { ...runtimeServer.info, job: runtimeServer.job, releases: runtimeServer.releases };
       return { ok: true, status: 200, json: async () => payload };
@@ -667,6 +686,7 @@ function createHarness(options = {}) {
     libraryStateServer,
     collectionsServer,
     demoServer,
+    aboutServer,
     runtimeServer,
     elements,
     video,
@@ -2165,7 +2185,7 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
   assert.ok(harness.crt.detachCount > 0);
   const sections = screenSectionIds(harness);
   assert.deepEqual(sections.slice(0, 7), ['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list']);
-  assert.ok(sections.includes('library-health') && sections.at(-1) === 'reset', sections.join(' '));
+  assert.ok(sections.includes('library-health') && sections.slice(-2).join(' ') === 'reset about', sections.join(' '));
   assert.deepEqual(screenLevelTexts(harness), ['GLOBAL *', 'THIS SYSTEM', 'THIS GAME · Video Game']);
   const rows = screenRowTexts(harness);
   assert.equal(rows.length, 3);
@@ -2187,7 +2207,7 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
   assert.equal(harness.api.currentSettingsSection().id, 'player');
   pressKey(harness, 'PageUp');
   pressKey(harness, 'PageUp');
-  assert.equal(harness.api.currentSettingsSection().id, 'reset', 'sections wrap around');
+  assert.equal(harness.api.currentSettingsSection().id, 'about', 'sections wrap around');
 
   pressKey(harness, 'Escape');
   assert.equal(harness.api.isScreenOpen(), false);
@@ -6548,6 +6568,67 @@ test('the launcher notices a drive plugged in or taken out when it steps to a sy
   await flushAsync(20);
   assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN\s*1 NOT CONNECTED$/);
   assert.equal(gone(), 'system');
+});
+
+test('SETTINGS → ABOUT names the version, and WHAT\'S NEW lists the changelog\'s entries', async () => {
+  const harness = createHarness();
+  await harness.api.openSettingsScreen({ section: 'about' });
+  await flushAsync(6);
+  assert.match(screenBannerText(harness), /LOBBY240P 1\.1\.0\s*RELEASED 2027-01-20/);
+  assert.match(screenRowTexts(harness)[0], /^WHAT'S NEW\s*ENTER$/);
+
+  pressKey(harness, 'Enter');
+  assert.match(screenBannerText(harness), /WHAT'S NEW IN 1\.1\.0/);
+  let rows = screenRowTexts(harness);
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /^Games in another folder\s*ADDED$/);
+  assert.match(screenDetailText(harness), /A USB stick can be your library\./);
+  pressKey(harness, 'ArrowDown');
+  assert.match(screenDetailText(harness), /They start again\./);
+  pressKey(harness, 'Enter');
+  assert.match(screenBannerText(harness), /WHAT'S NEW IN/, 'Enter on an entry does nothing');
+
+  // Escape closes the list first, then SETTINGS.
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  rows = screenRowTexts(harness);
+  assert.match(rows[0], /^WHAT'S NEW/);
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.isScreenOpen('settings'), false);
+
+  // Read once per page.
+  await harness.api.openSettingsScreen({ section: 'about' });
+  await flushAsync(6);
+  assert.equal(harness.aboutServer.reads, 1);
+  // Only at GLOBAL.
+  assert.equal(harness.api.state.settingsScreen.level, 'global');
+});
+
+test('ABOUT says when the copy is a git clone, and can be read again after a failure', async () => {
+  const harness = createHarness({ about: { version: '1.0.1', git: true, unreleased: true } });
+  harness.aboutServer.fail = true;
+  await harness.api.openSettingsScreen({ section: 'about' });
+  await flushAsync(6);
+  assert.match(screenRowTexts(harness)[0], /^WHAT'S NEW\s*NOT READ$/);
+  assert.equal(harness.aboutServer.reads, 1, 'a failure is not asked again by itself');
+  harness.aboutServer.fail = false;
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(screenBannerText(harness), /LOBBY240P 1\.0\.1 \+ GIT\s*A GIT CLONE, WITH CHANGES AFTER 1\.0\.1/);
+  pressKey(harness, 'Enter');
+  assert.match(screenBannerText(harness), /WHAT'S NEW AFTER 1\.0\.1\s*NOT RELEASED YET/);
+});
+
+test('LIBRARY HEALTH starts with the version', () => {
+  const harness = createHarness();
+  const report = {
+    ...LibraryDiagnostics.deriveReport([], null, { biosKeyFor: (id) => id, labelFor: (id) => id }),
+    reservedFolders: [],
+    about: harness.aboutServer.info,
+  };
+  assert.match(collectElementText(harness.api.renderLibraryHealth(report)),
+    /^\s*LOBBY240P\s*VERSION 1\.1\.0 · RELEASED 2027-01-20\s*NODE\.JS 22\.12\.0 · macOS · STARTED FROM system\/\s*SYSTEMS/);
+  assert.match(collectElementText(harness.api.renderLibraryHealth({ ...report, about: null })), /THE VERSION COULD NOT BE READ/);
 });
 
 test('LIBRARY HEALTH lists the chosen folders and counts a system that is not connected', async () => {

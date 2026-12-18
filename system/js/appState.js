@@ -56,6 +56,8 @@ const state = {
   goneCards: [],
   chosenFolders: null,
   chosenFoldersKey: null, // what they were like (null: not known yet)
+  // Lobby240p's own version (aboutView.js), read once per page.
+  about: { info: null, failed: false },
   // The demo library (demoView.js): the server's status (null: unknown),
   // whether an install or removal runs, whether the library was empty at
   // the last init(), whether the user entered (past the splash) and whether

@@ -179,7 +179,7 @@ function createHarness(options = {}) {
   const ids = [
     'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
     'es-sidebar-list', 'app-view', 'es-screen', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
-    'es-bios-badge', 'es-game-media', 'es-game-title', 'es-game-desc',
+    'es-bios-badge', 'es-game-media-wrap', 'es-game-media', 'es-game-title', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
@@ -688,7 +688,7 @@ function createHarness(options = {}) {
     key: 'player.mode', value: ${JSON.stringify(options.playerMode || 'popup')} }];`, context);
   vm.runInContext(`globalThis.__phase1a = {
     state, el, renderSystem, applySearch, moveGameSelection, selectGame,
-    artworkCandidates, showGameImage, launchGame, saveSettingChange, loadSystemGames,
+    artworkCandidates, showGameImage, previewFit, setGameTitle, launchGame, saveSettingChange, loadSystemGames,
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
@@ -916,6 +916,72 @@ test('a selection\'s video starts once it has stayed 0.4 s; moving on before tha
   assert.equal(harness.video.getAttribute('src'), null, 'the game moved past plays nothing');
   waitB.callback();
   assert.equal(harness.video.getAttribute('src'), '/video/B.mp4');
+});
+
+// ---------- 1.1: the picture sets the panel's width ----------
+
+test('a video fills the picture area when their shapes are near; another keeps its own', () => {
+  const { previewFit } = createHarness().api;
+  assert.equal(previewFit(800, 600, 640, 480), 'fill', '4:3 in 4:3');
+  assert.equal(previewFit(768, 541, 640, 480), 'fill', 'a title of two lines: 6 % off');
+  assert.equal(previewFit(800, 600, 720, 480), 'fill', 'Game Boy Advance: 11 % off');
+  assert.equal(previewFit(800, 600, 534, 480), 'own', 'Game Boy: 20 % off');
+  assert.equal(previewFit(800, 600, 360, 480), 'own', 'an upright arcade game');
+  assert.equal(previewFit(942, 307, 640, 480), 'own', 'a narrow window');
+  assert.equal(previewFit(800, 600, 0, 0), null, 'no picture yet');
+  assert.equal(previewFit(0, 0, 640, 480), null, 'no layout');
+});
+
+test('the artwork hides only while a video shows a picture, and comes back when it ends', async () => {
+  const harness = createHarness();
+  const a = game('A', { video: '/video/A.mp4', image: '/image/A.png' });
+  installSystemState(harness, [a]);
+  const wrap = harness.elements.get('es-game-media-wrap');
+  wrap.clientWidth = 800;
+  wrap.clientHeight = 600;
+  const loaded = () => harness.video.listeners.loadeddata.forEach((listener) => listener());
+  loaded();
+  assert.equal(wrap.dataset.video, undefined, 'a late event without a video changes nothing');
+
+  harness.api.selectGame(a, 1);
+  await flushAsync();
+  assert.equal(wrap.dataset.video, undefined, 'the artwork stays until the first picture');
+  loaded();
+  assert.equal(wrap.dataset.video, 'fill');
+  harness.video.onended();
+  assert.equal(wrap.dataset.video, undefined, 'the video ended');
+
+  harness.video.videoWidth = 180;
+  harness.api.selectGame(a, 1);
+  await flushAsync();
+  loaded();
+  assert.equal(wrap.dataset.video, 'own', 'upright');
+  harness.api.selectGame(a, 1);
+  assert.equal(wrap.dataset.video, undefined, 'the next selection starts with its artwork');
+});
+
+test('a title too long for two lines is written smaller', () => {
+  const harness = createHarness();
+  const title = harness.elements.get('es-game-title');
+  harness.api.setGameTitle('Andre Agassi Tennis (Japan)');
+  assert.equal(title.classList.contains('is-long'), false);
+  harness.api.setGameTitle('Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2');
+  assert.equal(title.classList.contains('is-long'), true);
+  harness.api.setGameTitle('1942');
+  assert.equal(title.classList.contains('is-long'), false);
+});
+
+test('the logo heads the list, the CRT layer keeps the video\'s shape and the star its title', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'system', 'index.html'), 'utf8');
+  const sidebar = html.slice(html.indexOf('<aside class="es-sidebar"'), html.indexOf('</aside>'));
+  for (const id of ['arrow-left', 'arrow-right', 'es-system-logo', 'es-bios-badge', 'es-runtime-badge']) {
+    assert.ok(sidebar.includes(`id="${id}"`), id);
+  }
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-game-media-wrap canvas\{[^}]*object-fit: contain;/);
+  assert.match(css, /\.es-game-media-wrap\[data-video="fill"\] :is\(video, canvas\)\{ object-fit: fill; \}/);
+  assert.match(css, /\.es-main\{\s*flex: 0 0 var\(--panel-width\);/);
+  assert.match(css, /\.es-game-title\{[^}]*padding-right: var\(--star-room\);/);
 });
 
 test('stale image callbacks cannot replace current artwork', () => {
@@ -4405,7 +4471,7 @@ test('the save picker opens over the game panel, starts from the chosen save and
   await flushAsync();
   assert.equal(harness.api.isScreenOpen('save-picker'), true);
   assert.equal(harness.api.helpBarContext(), 'save-picker');
-  assert.ok(harness.elements.get('app-view').classList.contains('has-screen-game'), 'the system panel stays');
+  assert.ok(harness.elements.get('app-view').classList.contains('has-screen'));
   assert.match(screenText(harness), /CONTINUE GAME FROM… 2 saves/);
   assert.equal(cards().length, 2);
   assert.equal(cards()[0].children[0].tagName, 'IMG', 'screenshot');
@@ -5517,6 +5583,17 @@ test('the grid fits the sidebar: 3 or 2 columns, as many rows as fit, else a lis
   list.clientWidth = 558;
   list.clientHeight = 704;
   assert.deepEqual({ ...harness.api.searchGridLayout() }, { columns: 3, capacity: 9 });
+  // A wide window gives the list more room: more columns, wider tiles.
+  harness.window.innerWidth = 1920;
+  list.clientWidth = 1026;
+  list.clientHeight = 780;
+  assert.equal(harness.api.searchGridLayout().columns, 5);
+  harness.window.innerWidth = 2560;
+  list.clientWidth = 1506;
+  assert.equal(harness.api.searchGridLayout().columns, 6);
+  harness.window.innerWidth = 1440;
+  list.clientWidth = 578;
+  assert.equal(harness.api.searchGridLayout().columns, 3);
   list.clientWidth = 300;
   list.clientHeight = 700;
   const narrow = harness.api.searchGridLayout();

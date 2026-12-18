@@ -135,20 +135,30 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   background: linear-gradient(155deg, var(--card-red-dark) 0%, #120822 100%);
   display: flex;
   box-sizing: border-box;
+  /* The picture sets the width of the right side, so it fills its area from
+     edge to edge; the list takes the rest. Its height is what the window
+     leaves: less the help bar, the margins (40), the panel's padding and
+     border (42), the gaps and PLAY (84), a title of one line and the facts.
+     At most 600, up to 720 in a window higher than 1200: preview videos have
+     480 lines and get soft beyond that. The list keeps 560. */
+  --title-size: clamp(20px, 3vh, 34px);
+  --facts-height: max(67px, calc(clamp(104px, 17vh, 170px) - 70px));
+  --picture-height: min(clamp(600px, 50vh, 720px), calc(100vh - var(--help-bar-height) - 166px - var(--title-size) * 1.3 - var(--facts-height)));
+  --panel-width: min(calc(var(--picture-height) * 4 / 3 + 42px), calc(100vw - 50px - 560px));
 }
 
 /* Arrows */
 .es-arrow{
   position: absolute; top: 50%; transform: translateY(-50%);
-  width: 58px; height: 58px; border-radius: 50%;
+  width: 46px; height: 46px; border-radius: 50%;
   background: var(--panel-bg); border: 2px solid rgba(232, 121, 249, 0.3);
-  color: white; font-size: 28px; cursor: pointer;
+  color: white; font-size: 22px; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   z-index: 10; transition: all 0.25s;
   box-shadow: 0 0 25px rgba(232, 121, 249, 0.25);
 }
-.es-arrow-left{ left: 30px; }
-.es-arrow-right{ right: 30px; }
+.es-arrow-left{ left: 14px; }
+.es-arrow-right{ right: 14px; }
 .es-arrow:hover{
   background: rgba(232, 121, 249, 0.15);
   transform: translateY(-50%) scale(1.1);
@@ -158,7 +168,7 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 
 /* ---------- left legend ---------- */
 .es-sidebar{
-  position: relative; flex-shrink: 0; width: 560px;
+  position: relative; flex: 1 1 0; min-width: 0;
   margin: 20px 0 20px 20px;
   background: var(--panel-bg);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -170,16 +180,15 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 }
 
 .es-sidebar-title{
-  flex-shrink: 0; padding: 20px; text-align: center;
-  font-size: clamp(17px, 2.4vh, 24px); letter-spacing: 3px;
-  background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(232, 121, 249, 0.2);
+  flex-shrink: 0; padding: 10px 10px 0; text-align: center;
+  font-size: 12px; letter-spacing: 3px;
 }
 
 .es-sidebar-search{ flex-shrink: 0; padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 8px; }
 .es-sidebar-search input{
   width: 100%; min-width: 0; box-sizing: border-box;
   background: rgba(255,255,255,0.08); border: 1px solid rgba(232, 121, 249, 0.2);
-  color: var(--card-ink); padding: 18px 14px; border-radius: 4px;
+  color: var(--card-ink); padding: 13px 14px; border-radius: 4px;
   font-family: 'Press Start 2P', var(--body-font); font-size: 12px;
 }
 .es-sidebar-search input::placeholder{ color: var(--card-ink-muted); }
@@ -297,13 +306,12 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-diagnostic-toggle:hover, .es-diagnostic-toggle:focus-visible{ border-color: var(--accent-glow); outline: none; }
 
 /* ---------- screens (SETTINGS): cover the right column ---------- */
-#app-view.has-screen .es-system-panel,
 #app-view.has-screen .es-game-panel{ display: none; }
 #app-view.has-screen .es-sidebar{ opacity: 0.45; pointer-events: none; }
-/* A screen over the game panel only (the save picker): the system panel
-   stays, inactive. */
-#app-view.has-screen-game .es-system-panel{ display: flex; pointer-events: none; }
-#app-view.has-screen-game .es-screen{ flex: 2 1 0; }
+/* Their columns need 670 px: beside a small picture a screen reaches over the
+   dimmed list. The keyboard needs less, and its results stay in view. */
+#app-view.has-screen:not(.has-screen-live) .es-main:not(.is-playing){ z-index: 3; }
+#app-view.has-screen:not(.has-screen-live) .es-screen{ margin-left: min(0px, calc(var(--panel-width) - 670px)); }
 .es-screen{
   --screen-line: rgba(232, 121, 249, 0.18);
   --screen-line-strong: rgba(232, 121, 249, 0.55);
@@ -440,6 +448,7 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 
 /* GAME MENU: header with the box art, name, star and facts. */
 .es-game-menu-head{ gap: 16px; }
+.es-game-menu-head .es-screen-levels{ flex-shrink: 0; white-space: nowrap; }
 .es-game-menu-cover{ height: 64px; max-width: 120px; object-fit: contain; border-radius: 4px; background: #0c0614; flex: none; }
 .es-game-menu-titles{ min-width: 0; }
 .es-game-menu-title{ display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 1.5; white-space: normal; }
@@ -511,45 +520,43 @@ span.es-screen-level{ cursor: default; }
 
 /* ---------- right side ---------- */
 .es-main{
-  flex: 1; min-width: 0;
+  flex: 0 0 var(--panel-width); min-width: 0;
   margin: 20px 20px 20px 10px;
   display: flex; flex-direction: column; gap: 18px;
   z-index: 1;
 }
 
-/* top 1/3: system logo only */
+/* The system's logo heads the list. The foot is left free for the badges. */
 .es-system-panel{
   position: relative;
-  flex: 1 1 0; min-height: 0; overflow: hidden;
-  background: var(--panel-bg-soft);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(232, 121, 249, 0.15);
-  border-radius: 8px;
-  display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;
+  flex: 0 0 clamp(84px, 14%, 140px); overflow: hidden;
+  background: rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid rgba(232, 121, 249, 0.2);
+  display: flex; align-items: center; justify-content: center; padding: 12px 14px 20px; box-sizing: border-box;
 }
 .es-bios-badge{
-  position: absolute; bottom: 10px; right: 10px; z-index: 5;
-  font-family: var(--display-font); font-size: 10px; letter-spacing: 0.5px;
+  position: absolute; bottom: 4px; right: 6px; z-index: 5;
+  font-family: var(--display-font); font-size: 8px; letter-spacing: 0.5px;
   color: #ffd166; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,209,102,0.4);
-  padding: 4px 8px; border-radius: 4px; pointer-events: none;
+  padding: 1px 5px; border-radius: 4px; pointer-events: none;
 }
 /* Runtime problem (e.g. core not installed in offline mode); opens SETTINGS. */
 .es-runtime-badge{
-  position: absolute; bottom: 10px; left: 10px; z-index: 5; cursor: pointer;
-  font-family: var(--display-font); font-size: 10px; letter-spacing: 0.5px;
+  position: absolute; bottom: 4px; left: 6px; z-index: 5; cursor: pointer;
+  font-family: var(--display-font); font-size: 8px; letter-spacing: 0.5px;
   color: #ffd166; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,209,102,0.4);
-  padding: 4px 8px; border-radius: 4px;
+  padding: 1px 5px; border-radius: 4px;
 }
 .es-runtime-badge:hover{ border-color: #ffd166; }
 .es-runtime-badge[hidden]{ display: none; }
 .es-system-logo{
-  display: none; width: 70%; height: 70%;
+  display: none; width: 66%; height: 100%;
   background-size: contain; background-position: center; background-repeat: no-repeat;
 }
 .es-system-logo.visible{ display: block; }
 .es-system-logo-fallback{
-  margin: 0; text-align: center; color: var(--accent-glow);
-  font-size: clamp(20px, 3.4vh, 32px); letter-spacing: 1px; text-transform: uppercase;
+  margin: 0 60px; text-align: center; color: var(--accent-glow);
+  font-size: clamp(18px, 3vh, 30px); letter-spacing: 1px; text-transform: uppercase;
 }
 .es-system-logo-fallback.hidden{ display: none; }
 /* The card of a chosen folder that is not there (libraryFoldersView.js). */
@@ -559,29 +566,37 @@ span.es-screen-level{ cursor: default; }
 .es-gone-folder{ font-size: 10px; color: var(--card-ink-muted); overflow-wrap: anywhere; }
 .es-gone-folder b{ display: block; color: var(--status-warn); font-weight: normal; margin-bottom: 4px; }
 
-/* bottom 2/3: selected game */
+/* The selected game */
 .es-game-panel{
-  flex: 2 1 0; min-height: 0; overflow: hidden;
+  flex: 1 1 0; min-height: 0; overflow: hidden;
   background: var(--panel-bg-soft);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(232, 121, 249, 0.15);
   border-radius: 8px;
-  display: flex; flex-direction: column; gap: 22px; padding: 28px 20px 20px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 16px; padding: 20px; box-sizing: border-box;
 }
-/* The title and its star: the star follows the last line of the title. */
-.es-game-title-row{ flex-shrink: 0; text-align: center; }
+/* The title and its star. The title keeps the star's room behind its last
+   word and the star moves into it, so the star is never alone on a line. */
+.es-game-title-row{ --star-size: clamp(18px, 2.6vh, 28px); --star-room: calc(var(--star-size) * 1.2 + 14px); flex-shrink: 0; text-align: center; }
 .es-game-title{
-  display: inline; margin: 0; text-align: center; color: white;
+  display: inline; margin: 0; padding-right: var(--star-room); text-align: center; color: white;
   text-shadow: 0 0 20px var(--accent-glow);
   font-weight: 400; text-transform: uppercase;
-  font-size: clamp(28px, 4.4vh, 44px); line-height: 1.3; letter-spacing: 0.5px;
+  font-size: var(--title-size); line-height: 1.3; letter-spacing: 0.5px;
 }
-.es-game-body{ flex: 1; min-height: 0; display: flex; gap: 24px; }
-.es-game-media-col{
-  flex: 0 0 36%; height: 100%; min-height: 0;
-  display: flex; flex-direction: column; gap: 12px;
+/* A name of more than two lines (gamePanel.js). */
+.es-game-title.is-long{ font-size: clamp(13px, 1.8vh, 20px); }
+/* The picture takes what it can up to its height; PLAY and the facts stand
+   beside the description, which takes the rest. The two column boxes of the
+   markup give their children to this grid. */
+.es-game-body{
+  flex: 1; min-height: 0; display: grid; gap: 14px 20px;
+  grid-template-columns: minmax(284px, 34%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, calc((var(--panel-width) - 42px) * 3 / 4)) auto minmax(max-content, 1fr);
+  grid-template-areas: "picture picture" "play text" "facts text";
 }
-.es-game-media-wrap{ position: relative; flex: 1; min-height: 0; }
+.es-game-media-col, .es-game-info{ display: contents; }
+.es-game-media-wrap{ grid-area: picture; position: relative; min-height: 0; border-radius: 6px; }
 .es-game-media{
   position: absolute; inset: 0; border-radius: 6px; overflow: hidden;
   background-size: contain; background-position: center; background-repeat: no-repeat;
@@ -602,20 +617,27 @@ span.es-screen-level{ cursor: default; }
 .es-sound-hint.visible{ display: block; }
 
 /* CRTFilterWebGL: our source canvas plus the WebGL layer the library creates
-   (another <canvas>) must both fill the same area as the video. */
+   (another <canvas>) must both lie exactly over the video. */
 .es-game-media-wrap canvas{
-  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px;
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 6px;
 }
+/* While a video shows a picture (gamePanel.js): the artwork beneath hides. A
+   video near the area's shape fills it, another one keeps its own. */
+.es-game-media-wrap[data-video] .es-game-media{ visibility: hidden; }
+.es-game-media-wrap[data-video="fill"] :is(video, canvas){ object-fit: fill; }
+.es-game-media-wrap[data-video="own"]{ background: rgba(0, 0, 0, 0.35); }
 .es-game-crt-source[hidden]{ display: none; }
-.es-game-info{ flex: 1; min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 12px; }
-.es-game-desc-area{ flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; }
-.es-game-desc-box{ width: 100%; max-height: 85%; overflow-y: auto; padding-right: 6px; }
+/* Its text never makes the row higher (contain): it scrolls. */
+.es-game-desc-area{ grid-area: text; min-height: 0; contain: size; display: flex; align-items: flex-start; }
+/* A folder that is not there: no picture, so its message shows in full. */
+.es-game-desc-area:has(.is-gone){ contain: none; }
+.es-game-desc-box{ width: 100%; max-height: 100%; overflow-y: auto; padding-right: 6px; }
 .es-game-desc{
   margin: 0; color: var(--card-ink-muted);
-  font-size: clamp(9.5px, 1.4vh, 12px); line-height: 2;
+  font-size: clamp(9.5px, 1.35vh, 20px); line-height: 2;
 }
 
-.es-game-actions{ flex-shrink: 0; display: flex; gap: 8px; }
+.es-game-actions{ grid-area: play; display: flex; gap: 8px; }
 .es-play-btn{
   flex: 1 1 auto; min-width: 0; text-align: center;
   /* A button does not inherit the page font: name the pixel font. */
@@ -629,15 +651,15 @@ span.es-screen-level{ cursor: default; }
 .es-play-btn:disabled{ opacity: 0.5; cursor: default; background: rgba(0,0,0,0.3); color: var(--card-ink); }
 /* Favorite: the star next to the title (click, F or Y). */
 .es-favorite-btn{
-  display: inline-block; margin-left: 14px; padding: 0 4px; vertical-align: 0.1em;
+  display: inline-block; width: calc(var(--star-size) * 1.2); margin-left: calc(var(--star-size) * -1.2); padding: 0; vertical-align: 0.1em;
   border: 0; background: none; cursor: pointer; line-height: 1;
-  font-size: clamp(22px, 3.4vh, 34px); color: #5b4870;
+  font-size: var(--star-size); color: #5b4870;
 }
 .es-favorite-btn:hover:not(:disabled){ color: #ffd166; }
 .es-favorite-btn[aria-pressed="true"]{ color: #ffd166; text-shadow: 0 0 14px rgba(255, 209, 102, 0.45); }
 .es-favorite-btn:disabled{ visibility: hidden; }
 /* PLAY alone, or PLAY and CONTINUE ▼ side by side: together they are as wide
-   as the picture column. */
+   as the facts under them. */
 .es-game-actions > .es-play-btn, .es-continue{ flex: 1 1 0; min-width: 0; }
 .es-play-btn{ padding: 12px 4px; font-size: 16px; white-space: nowrap; }
 .es-continue{ position: relative; display: flex; }
@@ -672,7 +694,7 @@ span.es-screen-level{ cursor: default; }
 .es-arrow:focus-visible{ outline-offset: -4px; }
 
 /* ---------- shared metadata chip grid (game panel) ---------- */
-.meta-grid{ flex-shrink: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
+.meta-grid{ grid-area: facts; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 6px; min-height: var(--facts-height); }
 .meta-chip{ background: rgba(0,0,0,0.22); padding: 5px 8px; border-radius: 4px; overflow: hidden; }
 .meta-chip-label{
   font-size: 8.5px; letter-spacing: 0.5px; text-transform: uppercase;
@@ -683,15 +705,18 @@ span.es-screen-level{ cursor: default; }
 .meta-chip-value .stars .dim{ color: rgba(255,255,255,0.25); }
 
 @media (max-width: 1100px){
-  #app-view{ flex-direction: column; overflow-y: auto; height: auto; min-height: 100vh; }
-  .es-sidebar{ width: auto; margin: 20px; max-height: 38vh; }
-  .es-main{ margin: 0 20px 20px; }
-  .es-game-body{ flex-direction: column; }
-  .es-game-media-col{ flex: 0 0 200px; width: 100%; }
+  #app-view{ flex-direction: column; overflow-y: auto; }
+  .es-sidebar{ flex: none; margin: 20px; height: 46vh; }
+  .es-main{ flex: none; width: auto; margin: 0 20px 20px; }
+  .es-game-panel, .es-screen{ flex: none; }
+  #app-view.has-screen .es-screen{ height: 80vh; margin-left: 0; }
+  .es-game-body{ grid-template-rows: clamp(200px, 40vh, 480px) auto 1fr; }
+  .es-game-desc-area{ contain: none; }
 }
 
 @media (max-width: 768px){
-  .es-sidebar{ max-height: 32vh; }
+  .es-sidebar{ height: 40vh; }
+  .es-game-body{ grid-template-columns: minmax(0, 1fr); grid-template-areas: "picture" "play" "facts" "text"; }
 }
 
 @media (max-height: 480px), (max-width: 460px){

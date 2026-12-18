@@ -323,7 +323,7 @@ Steps:
 One round of mockups on the real launcher; each is taken or dropped on its
 own.
 
-- [ ] **(mockup) The system panel and the preview.** The system panel with
+- [x] **(mockup) The system panel and the preview.** The system panel with
   its logo takes about a third of the height; the preview picture about a
   twentieth of the screen. Variants with a lower panel and a larger
   preview.
@@ -363,6 +363,8 @@ own.
   the game's black stay in every theme. A separate font choice (pixel or
   clean) may follow if the need returns (the v1 type work kept the pixel
   font almost everywhere).
+- [ ] **New screenshots** for the README and the guide once the mockups are
+  decided: theirs show the layout of 1.0.
 - [ ] **A video of about 30 seconds** for the README, after the mockups are
   decided, so it does not show an old look (maintainer, 2026-12-13): the
   start screen, systems and previews, a search with the gamepad, PLAY,

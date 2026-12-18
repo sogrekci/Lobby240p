@@ -34,18 +34,8 @@
   <div class="help-bar" id="help-bar" aria-label="Controls" hidden></div>
 
   <div id="app-view" lang="en">
-    <!-- Left legend: dynamic game-count title + search + the current system's game list -->
+    <!-- Left: the system's logo, the game count, the search and the game list -->
     <aside class="es-sidebar" id="es-sidebar">
-      <div class="es-sidebar-title" id="es-sidebar-title">RETRO ARCHIVE</div>
-      <div class="es-sidebar-search">
-        <input type="text" id="es-search-input" placeholder="Search…" autocomplete="off" aria-label="Search games">
-      </div>
-      <div class="es-sidebar-list" id="es-sidebar-list" role="listbox"
-        aria-label="Games" tabindex="0"></div>
-    </aside>
-
-    <!-- Right side: system logo on top (1/3), selected game details below (2/3) -->
-    <main class="es-main">
       <section class="es-system-panel">
         <button class="es-arrow es-arrow-left" id="arrow-left" aria-label="Previous system">‹</button>
         <button class="es-arrow es-arrow-right" id="arrow-right" aria-label="Next system">›</button>
@@ -54,7 +44,16 @@
         <div class="es-bios-badge" id="es-bios-badge" role="status" aria-live="polite" hidden>⚠ BIOS MISSING</div>
         <button class="es-runtime-badge" id="es-runtime-badge" type="button" hidden></button>
       </section>
+      <div class="es-sidebar-title" id="es-sidebar-title">RETRO ARCHIVE</div>
+      <div class="es-sidebar-search">
+        <input type="text" id="es-search-input" placeholder="Search…" autocomplete="off" aria-label="Search games">
+      </div>
+      <div class="es-sidebar-list" id="es-sidebar-list" role="listbox"
+        aria-label="Games" tabindex="0"></div>
+    </aside>
 
+    <!-- Right: the selected game, as wide as its picture -->
+    <main class="es-main">
       <section class="es-game-panel" id="es-game-panel">
         <div class="es-game-title-row">
           <h2 class="es-game-title" id="es-game-title"></h2>
@@ -63,7 +62,7 @@
         </div>
         <div class="es-game-body">
           <div class="es-game-media-col">
-            <div class="es-game-media-wrap">
+            <div class="es-game-media-wrap" id="es-game-media-wrap">
               <div class="es-game-media" id="es-game-media"></div>
               <video class="es-game-video" id="es-game-video" muted playsinline></video>
               <span class="es-sound-hint" id="es-sound-hint" aria-live="polite">🔇 CLICK FOR SOUND</span>
@@ -89,7 +88,7 @@
         </div>
       </section>
 
-      <!-- Screens (SETTINGS) cover the system and game panels while open.
+      <!-- Screens (SETTINGS) cover the game panel while open.
            Managed by js/screenHost.js. -->
       <section class="es-screen" id="es-screen" hidden></section>
 

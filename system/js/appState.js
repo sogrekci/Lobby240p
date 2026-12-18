@@ -124,6 +124,7 @@ const el = {
   biosBadge: document.getElementById('es-bios-badge'),
   runtimeBadge: document.getElementById('es-runtime-badge'),
 
+  gameMediaWrap: document.getElementById('es-game-media-wrap'),
   gameMedia: document.getElementById('es-game-media'),
   gameVideo: document.getElementById('es-game-video'),
   soundHint: document.getElementById('es-sound-hint'),

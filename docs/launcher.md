@@ -14,13 +14,13 @@
 ## Screen
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  ◀  [system logo]  BIOS badge  runtime badge            ▶   │
-├──────────────────────┬──────────────────────────────────────┤
-│  sidebar             │  game panel                          │
-│  title / search      │  preview video or artwork (CRT)      │
-│  game list           │  title, description, meta chips      │
-│                      │  PLAY  CONTINUE ▼ (title has ☆)      │
+┌──────────────────────┬──────────────────────────────────────┐
+│  ◀  [system logo]  ▶ │  title ☆                             │
+│  runtime, BIOS badge │  ┌────────────────────────────────┐  │
+├──────────────────────┤  │ preview video or artwork (CRT) │  │
+│  title / search      │  └────────────────────────────────┘  │
+│  game list           │  PLAY  CONTINUE ▼ │ description      │
+│                      │  meta chips       │                  │
 ├──────────────────────┴──────────────────────────────────────┤
 │  status line (messages with an optional action)             │
 │  help bar (controls of the current screen)                  │
@@ -37,12 +37,24 @@
   (`PSX · REQUIRED BIOS MISSING`). Each step rebuilds the carousel first,
   so a card that filled or emptied since (`collections.hideEmpty`) appears
   or is stepped over; a collections setting rebuilds it at once.
-- The **sidebar** shows the card's title (the game count), the search box
-  (case-insensitive substring of the name) and the game list.
+- The **sidebar** shows the card's logo with the arrows and the badges, its
+  title (the game count), the search box (case-insensitive substring of the
+  name) and the game list.
+- **The picture sets the widths** (1.1, `#app-view` in `es.css`). Its height
+  (`--picture-height`) is what the window leaves beside a title of one line,
+  PLAY and the meta chips, at most 600 px, up to 720 in a window higher than
+  1200 (preview videos have 480 lines and get soft beyond that). The game
+  panel is as wide as a 4:3 picture of that height (`--panel-width`), so the
+  picture fills its area from edge to edge, and the sidebar takes the rest,
+  at least 560 px: 580 at 1440×900, 1028 at 1920×1080, 1508 at 2560×1440.
+  The description takes the height that is left and scrolls. A name of more
+  than 46 characters is written smaller (`setGameTitle`).
+- Up to 1100 px wide the page is one column that scrolls: the sidebar, then
+  the game panel.
 - A **screen** (SETTINGS) covers the right column; see [Screens](#screens).
 - The **game panel** shows the selected game with a ☆ / ★ after its title
   (Favorite), and ▶ PLAY alone or ▶ PLAY and ▶ CONTINUE ▼ side by side, as
-  wide as the picture column (see [saves.md](saves.md)). PLAY is disabled
+  wide as the meta chips under them (see [saves.md](saves.md)). PLAY is disabled
   while the BIOS check is running or when the system has no core (see
   [bios.md](bios.md)).
 - The **status line** shows messages; a message may carry one action
@@ -50,13 +62,13 @@
 
 ## Screens
 
-A screen is a full view over the right column (the system and game
-panels), managed by `screenHost.js`: SETTINGS
+A screen is a full view over the right column (the game panel), managed by `screenHost.js`: SETTINGS
 ([settings.md](settings.md#the-settings-screen)), the GAME MENU (below)
 and the empty library's demo question
 ([library.md](library.md#the-demo-library)).
-The save picker ([saves.md](saves.md)) and the on-screen keyboard cover
-the game panel only (`area: 'game'`); the system panel stays, inactive.
+So are the save picker ([saves.md](saves.md)) and the on-screen keyboard.
+Beside a small picture a screen reaches over the dimmed list, to 670 px;
+the keyboard does not, so its results stay in view.
 
 ### The on-screen keyboard
 
@@ -116,7 +128,7 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
   change moves the selection, the menu follows the new game
   (`syncGameMenuGame`).
 
-- Opening one hides the system and game panels, dims the sidebar and makes
+- Opening one hides the game panel, dims the sidebar and makes
   it inactive (`#app-view.has-screen`), and stops the preview video and CRT
   effect (`stopPreviewMedia`); closing it restarts the preview with the
   current settings (`restartGamePreview`), nothing else.
@@ -197,7 +209,8 @@ order the card loads them); `applySearch` (`systemView.js`) lists
 - **Search grid** (`ui.searchGrid`, on): when a search leaves as many
   games as fit as tiles, the list becomes a grid (`searchGridLayout`:
   3 columns when the list is at least 444 px wide, 2 from 264 px, none
-  narrower; as many rows of 4:3 pictures with a caption as fit; 3 × 3 = 9
+  narrower, and more where tiles of 9 % of the window, 165 to 230 px, fit: 5
+  at 1920 px, 6 at 2560; as many rows of 4:3 pictures with a caption as fit; 3 × 3 = 9
   at 1440×900). A tile shows the thumbnail, else the image, else the
   marquee, else the name, with the name and tags under it. ← → move within
   the grid (the system does not change there), even with the focus in the
@@ -335,6 +348,10 @@ and the buttons, and starts the preview:
   user gesture, so the video retries muted and the next click or key press
   turns the sound on (a hint says so).
 - `preview.crt` layers the CRT effect over the video (below).
+- A video up to 15 % off the area's shape is stretched to fill it; another
+  one (an upright arcade game, the Game Boy) keeps its own shape on a dark
+  ground (`previewFit`; `data-video` on the area is `fill` or `own`). The
+  artwork beneath hides from the video's first picture on.
 - Meta chips: rating (stars), release year, players, genre.
 
 ## The selected game's system

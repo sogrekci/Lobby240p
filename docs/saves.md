@@ -238,7 +238,7 @@ and pictures). All slots of the running game are one copy.
   newest of all, with a badge on CONTINUE naming what made it (see
   below).
 - **▼** next to it, L or the gamepad's R2 open the **save picker**: a screen
-  over the game panel only (the system panel stays), with the game's states
+  over the game panel, with the game's states
   as cards in three columns. The GAME MENU's SAVES section shows the same
   cards (see [launcher.md](launcher.md#the-game-menu)).
 - On the cards: arrows / D-pad choose, Enter / A (or a second click) starts

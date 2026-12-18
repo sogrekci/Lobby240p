@@ -43,6 +43,36 @@ function toggleActiveFavorite() {
 
 el.favoriteBtn.addEventListener('click', toggleActiveFavorite);
 
+// A video fills the picture's area when their shapes are near (up to 15 %
+// off, which nobody sees); another one (an upright arcade game, the Game
+// Boy) keeps its own shape. The CSS reads the answer from data-video, which
+// is there only while a video shows a picture: the artwork beneath then
+// hides, or its box and logo would show cut beside an upright video.
+const PREVIEW_STRETCH = 0.15;
+
+function previewFit(areaWidth, areaHeight, videoWidth, videoHeight) {
+  if (!(areaWidth > 0 && areaHeight > 0 && videoWidth > 0 && videoHeight > 0)) return null;
+  const off = (areaWidth / areaHeight) / (videoWidth / videoHeight) - 1;
+  return Math.abs(off) <= PREVIEW_STRETCH ? 'fill' : 'own';
+}
+
+function fitPreviewVideo() {
+  if (!el.gameVideo.classList.contains('visible')) return;
+  const { clientWidth, clientHeight } = el.gameMediaWrap;
+  const fit = previewFit(clientWidth, clientHeight, el.gameVideo.videoWidth, el.gameVideo.videoHeight);
+  if (fit) el.gameMediaWrap.dataset.video = fit;
+}
+el.gameVideo.addEventListener('loadeddata', fitPreviewVideo);
+// A resize, or a title of another length, changes the area.
+if (typeof window.ResizeObserver === 'function') {
+  new window.ResizeObserver(fitPreviewVideo).observe(el.gameMediaWrap);
+}
+
+function hidePreviewVideo() {
+  el.gameVideo.classList.remove('visible');
+  delete el.gameMediaWrap.dataset.video;
+}
+
 // Fully resets the video/image area: clears the previous game's video event
 // handlers, stops and hides the video and removes the image.
 function resetGameMedia() {
@@ -52,7 +82,7 @@ function resetGameMedia() {
   el.gameVideo.pause();
   el.gameVideo.removeAttribute('src');
   el.gameVideo.load();
-  el.gameVideo.classList.remove('visible');
+  hidePreviewVideo();
   el.gameMedia.style.backgroundImage = '';
   el.gameMedia.classList.remove('has-image');
   el.gameMedia.textContent = '🎮';
@@ -114,7 +144,7 @@ function fallbackFromVideo(game, mediaGeneration, videoUrl) {
   if (!ownsMediaGeneration(mediaGeneration, game) || el.gameVideo.getAttribute('src') !== videoUrl) return;
   setPreviewSoundBlocked(false);
   window.CRTVideoEffect?.detach();
-  el.gameVideo.classList.remove('visible');
+  hidePreviewVideo();
   showGameImage(game, mediaGeneration);
 }
 
@@ -210,7 +240,15 @@ function stopPreviewMedia() {
   window.CRTVideoEffect?.detach();
   el.gameVideo.removeAttribute('src');
   el.gameVideo.load();
-  el.gameVideo.classList.remove('visible');
+  hidePreviewVideo();
+}
+
+// The title; a name too long for two lines is written smaller.
+const LONG_TITLE = 46;
+
+function setGameTitle(text) {
+  el.gameTitle.textContent = text;
+  el.gameTitle.classList.toggle('is-long', text.length > LONG_TITLE);
 }
 
 function selectGame(game, systemGeneration = state.systemGeneration) {
@@ -233,7 +271,7 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   followGameBios(systemId);
   startGamePreview(game, mediaGeneration, systemId, { delay: PREVIEW_DELAY_MS });
 
-  el.gameTitle.textContent = game.name;
+  setGameTitle(game.name);
   el.gameTitle.setAttribute('title', game.name);
   el.gameDesc.textContent = game.desc || 'No description available.';
 

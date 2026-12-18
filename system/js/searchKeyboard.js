@@ -56,7 +56,6 @@ function openKeyboardScreen(keyboard) {
   const cancel = () => finishKeyboard(false);
   openScreen({
     id: 'search-keyboard',
-    area: 'game',
     liveSidebar: !name,
     typing: true,
     commands: {

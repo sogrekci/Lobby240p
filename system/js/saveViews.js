@@ -130,7 +130,6 @@ async function toggleSavePicker() {
   const rerender = () => renderSavePicker();
   openScreen({
     id: 'save-picker',
-    area: 'game',
     commands: {
       up: () => moveSaveSelection(picker, -SAVE_PICKER_COLUMNS, rerender),
       down: () => moveSaveSelection(picker, SAVE_PICKER_COLUMNS, rerender),

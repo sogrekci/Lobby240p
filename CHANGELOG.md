@@ -31,8 +31,19 @@
   each game has its scores, comes with Lobby240p; your own in `games/bios/`
   goes first.
 
+### Changed
+
+- **A larger preview:** the picture or video of the selected game is
+  several times as large as before and fills the right side from edge to
+  edge. The system's logo is above the game list, and a wide window
+  gives the list the room that is left, with more columns of pictures.
+
 ### Fixed
 
+- The CRT effect stretched preview videos to the shape of their area;
+  upright arcade games and the Game Boy keep their own shape now.
+- In a window up to 1100 pixels wide the lower part of the page could not be
+  reached.
 - **PSP games that seemed to hang on a grey screen** were waiting for an
   answer in a PSP window that showed nothing: a file of the PSP core was
   missing from the installation. The window now shows the button to press

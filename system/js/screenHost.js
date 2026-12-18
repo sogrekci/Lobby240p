@@ -1,12 +1,10 @@
-// Screens: full views that cover the right column (the system and game
-// panels), such as SETTINGS. The sidebar stays visible but dimmed and
+// Screens: full views that cover the right column (the game panel), such as
+// SETTINGS. The sidebar stays visible but dimmed and
 // inactive. While a screen is open it owns the input: the keyboard handler
 // and the gamepad actions (input.js) pass semantic commands to it before the
 // launcher sees them, and its own DOM handles the mouse.
 //
-// A screen is an object { id, area, commands, keys, refresh, onClose }:
-//   area      'main' (the right column, default) or 'game' (the game panel
-//             only; the system panel stays)
+// A screen is an object { id, commands, keys, refresh, onClose }:
 //   liveSidebar  the sidebar stays lit (still inactive), e.g. to show search
 //             results while the on-screen keyboard types
 //   commands  up, down, left, right, primary, back, previousSection,
@@ -33,7 +31,6 @@ function openScreen(screen) {
   el.screen.hidden = false;
   el.screen.dataset.screen = screen.id;
   el.appView?.classList.add('has-screen');
-  el.appView?.classList.toggle('has-screen-game', screen.area === 'game');
   el.appView?.classList.toggle('has-screen-live', !!screen.liveSidebar);
 }
 
@@ -45,7 +42,7 @@ function closeScreen() {
   el.screen.hidden = true;
   el.screen.replaceChildren();
   delete el.screen.dataset.screen;
-  el.appView?.classList.remove('has-screen', 'has-screen-game', 'has-screen-live');
+  el.appView?.classList.remove('has-screen', 'has-screen-live');
   screen.onClose?.();
   restartGamePreview();
   focusLauncherList();

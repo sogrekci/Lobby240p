@@ -584,7 +584,7 @@ function renderGoneCard(index, card) {
   el.sidebarList.appendChild(row);
   el.sidebarList.setAttribute('aria-activedescendant', row.id);
 
-  el.gameTitle.textContent = text.state;
+  setGameTitle(text.state);
   el.gameTitle.classList.add('is-gone');
   el.gameDesc.classList.add('is-gone');
   el.gameDesc.textContent = text.text;

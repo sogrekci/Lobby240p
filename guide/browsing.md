@@ -4,11 +4,11 @@
 
 ![The main screen](img/main-screen.webp)
 
-The main screen has the game list on the left and the selected system at
-the top, with arrows to the systems before and after it. The selected
-game's preview video or picture fills the middle; its description, year,
-genre and players are under it, beside **PLAY**, **CONTINUE** (when the
-game has saves) and the Favorite star. The help bar at the bottom names
+The main screen has the selected system and its game list on the left, with
+arrows to the systems before and after it. The right side is the selected
+game's: its name with the Favorite star, its preview video or picture, and
+under it **PLAY**, **CONTINUE** (when the game has saves), its year, genre
+and players, and its description. The help bar at the bottom names
 the keys or gamepad buttons of the current screen; every item in it can be
 clicked.
 

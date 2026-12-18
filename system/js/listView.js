@@ -454,12 +454,16 @@ function searchAllGames(query = el.searchInput.value) {
 
 // The card's list can be a grid of artwork tiles: always with list.view
 // GRID, with AUTO when enough of its games name artwork, and whenever a
-// search leaves as many games as fit (ui.searchGrid). 3 columns, or 2 on a
-// narrower sidebar; a tile is a 4:3 picture with the name and tags under it.
+// search leaves as many games as fit (ui.searchGrid). 3 columns, more when
+// the sidebar has room for wider ones, 2 on a narrow one; a tile is a 4:3
+// picture with the name and tags under it.
 const GRID_VIEW_ARTWORK_SHARE = 0.7;
 const SEARCH_GRID_GAP = 10;
 const SEARCH_GRID_CAPTION = 44;
 const SEARCH_GRID_PADDING = 24;
+// From 4 columns on a tile is at least this wide: 9 % of the window, between
+// 165 and 230 pixels, so it grows with the window too.
+const wideGridTile = () => Math.min(230, Math.max(165, (window.innerWidth || 0) * 0.09));
 
 // { columns, capacity } for the sidebar as it is laid out now (3 × 3 before
 // it has a layout).
@@ -468,7 +472,9 @@ function searchGridLayout() {
   const height = el.sidebarList.clientHeight;
   if (!(width > 0 && height > 0)) return { columns: 3, capacity: 9 };
   const inner = width - SEARCH_GRID_PADDING;
-  const columns = inner >= 420 ? 3 : inner >= 240 ? 2 : 0;
+  const columns = inner >= 420
+    ? Math.max(3, Math.floor((inner + SEARCH_GRID_GAP) / (wideGridTile() + SEARCH_GRID_GAP)))
+    : inner >= 240 ? 2 : 0;
   if (!columns) return { columns: 0, capacity: 0 };
   const tile = (inner - SEARCH_GRID_GAP * (columns - 1)) / columns;
   const rows = Math.floor((height - SEARCH_GRID_PADDING + SEARCH_GRID_GAP) / (tile * 0.75 + SEARCH_GRID_CAPTION + SEARCH_GRID_GAP));

@@ -601,7 +601,7 @@ function clearGamePanel() {
   renderSaveButtons();
   setActiveListRow(-1);
   resetGameMedia();
-  el.gameTitle.textContent = 'Select a game from the list';
+  setGameTitle('Select a game from the list');
   el.gameTitle.removeAttribute('title');
   el.gameDesc.textContent = '';
   el.gameMeta.innerHTML = '';

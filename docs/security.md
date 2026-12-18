@@ -209,6 +209,11 @@ they are:
   The server is away for about a second: a save that meets it says SAVE
   FAILED and can be repeated, and the game's own save is also in the
   browser, from where the next start copies it to disk.
+- **Two versions in a row that hang:** each gets its minute, the page stops
+  waiting after 75 seconds and says so; reloading it is enough.
+- **The computer stops between choosing a new version and removing one
+  that was never started** (milliseconds): that one, not the version that
+  ran before, may then be the one GO BACK TO names.
 - **Two servers on one folder** (two ports): one may remove a version or a
   download the other uses. Not a supported use.
 

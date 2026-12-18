@@ -34,11 +34,12 @@ function start(version, { openBrowser, failed = '' }) {
       LOBBY240P_FAILED_VERSION: failed,
     },
   });
+  let late = null;
   child.on('message', (message) => {
-    if (message?.type === 'listening') listening = true;
+    // Too late once it is being stopped: the message may still be on its way.
+    if (message?.type === 'listening' && !late) listening = true;
   });
 
-  let late = null;
   const timer = version && setTimeout(() => {
     if (listening) return;
     late = new Error(`no answer for ${START_TIMEOUT_MS / 1000} seconds`);

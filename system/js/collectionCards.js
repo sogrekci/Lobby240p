@@ -332,6 +332,7 @@ async function loadCustomCollections() {
 // The returned chain resolves to true when this document was saved.
 function saveCustomCollections(doc) {
   const store = state.customCollections;
+  if (heldByRestart()) return store.saving.then(() => false);
   if (!tabGuard.isActive()) return store.saving.then(() => false); // a newer tab owns the file
   if (store.readError) {
     showStatus('COLLECTIONS CANNOT BE CHANGED — THE FILE IS DAMAGED OR UNREADABLE.', { scope: 'collections' });
@@ -346,6 +347,7 @@ function saveCustomCollections(doc) {
         body: JSON.stringify(doc),
       });
       if (response?.status === 412) {
+        state.saveFailed = true;
         stopOnSaveConflict('Collections save');
         return false;
       }
@@ -355,6 +357,7 @@ function saveCustomCollections(doc) {
       return true;
     } catch (error) {
       console.error('Collections could not be saved:', error);
+      state.saveFailed = true;
       showStatus('COLLECTIONS COULD NOT BE SAVED — CHECK THE settings/ FOLDER.', { scope: 'collections' });
       await loadCustomCollections();
       refreshActiveScreen();

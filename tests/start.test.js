@@ -188,6 +188,14 @@ test('a version that hangs before it answers is stopped and left', async () => {
   assert.equal(hanging.code, 0);
   assert.match(hanging.output, /^Lobby240p 1\.2\.0 did not start \(no answer for 1 seconds\); .*\nown browser=1 failed=1\.2\.0\n$/);
 
+  // Its answer may still arrive while it is being stopped: too late.
+  const impatient = fs.readFileSync(starter, 'utf8');
+  fs.writeFileSync(starter, impatient.replace("child.kill('SIGKILL')", "setTimeout(() => child.kill('SIGKILL'), 700)"));
+  assert.notEqual(fs.readFileSync(starter, 'utf8'), impatient);
+  install(root, '1.2.0', "setTimeout(() => process.send({ type: 'listening' }), 1100); setInterval(() => {}, 1000);");
+  assert.match((await run(root)).output, /did not start \(no answer.*\nown browser=1 failed=1\.2\.0\n$/);
+  fs.writeFileSync(starter, impatient);
+
   // One that answered may run as long as it likes.
   install(root, '1.2.0', "process.send({ type: 'listening' }); setTimeout(() => { console.log('still here'); process.exit(0); }, 1800);");
   assert.deepEqual(await run(root), { code: 0, output: 'still here\n' });

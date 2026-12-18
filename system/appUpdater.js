@@ -274,7 +274,9 @@ function createAppUpdater({
       current.status = 'unpacking';
       unpacking = true;
       await unpack(current, data);
-      if (failed === version) failed = null; // downloaded anew
+      // It was not tried yet, also when it is the one that failed (downloaded
+      // anew) or comes before it (that one was withdrawn).
+      failed = null;
       current.status = 'done';
     } catch (error) {
       if (!(error instanceof UpdateError)) console.error('Update failed:', error);

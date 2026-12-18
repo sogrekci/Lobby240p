@@ -688,7 +688,7 @@ function createHarness(options = {}) {
     key: 'player.mode', value: ${JSON.stringify(options.playerMode || 'popup')} }];`, context);
   vm.runInContext(`globalThis.__phase1a = {
     state, el, renderSystem, applySearch, moveGameSelection, selectGame,
-    artworkCandidates, showGameImage, launchGame, loadSystemGames,
+    artworkCandidates, showGameImage, launchGame, saveSettingChange, loadSystemGames,
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
@@ -6822,7 +6822,15 @@ test('RESTART WITH waits for the settings being saved, and stays when one could 
   pressKey(harness, 'Enter');
   await flushAsync(10);
   assert.equal(restarts(), 0, 'a setting is still being saved');
-  api.state.settingsSaveFailed = true; // as saveSettingChange says it
+
+  // Nothing new joins it meanwhile.
+  const changes = harness.settingsServer.requests.length;
+  await api.saveCustomCollections(api.state.customCollections.doc);
+  harness.api.saveSettingChange({ level: 'global' }, 'player.volume', 70);
+  assert.match(harness.elements.get('es-status-text').textContent, /IS RESTARTING — TRY AGAIN IN A MOMENT/);
+  assert.equal(harness.settingsServer.requests.length, changes);
+  assert.equal(api.state.settings.entries.some((entry) => entry.key === 'player.volume'), false);
+  api.state.saveFailed = true; // as saveSettingChange says it
   saved();
   await flushAsync(10);
   assert.equal(restarts(), 0);
@@ -6832,6 +6840,27 @@ test('RESTART WITH waits for the settings being saved, and stays when one could 
   pressKey(harness, 'Enter');
   await flushAsync(10);
   assert.equal(restarts(), 1);
+});
+
+test('RESTART WITH stays when a collection could not be saved, and no game starts meanwhile', async () => {
+  const { harness } = await restartHarness({ ready: '1.2.0' });
+  const { api, updateServer: server } = harness;
+  const restarts = () => server.requests.filter((entry) => entry.includes('/restart')).length;
+  harness.collectionsServer.handle = () => { throw new TypeError('disk full'); };
+  api.saveCustomCollections(api.state.customCollections.doc);
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'Enter');
+
+  installSystemState(harness, [game('Ruby')]);
+  api.state.activeGame = api.state.activeGames[0];
+  api.launchGame(api.state.activeGame, { core: 'nes' }, 1);
+  assert.equal(harness.openCalls.length, 0);
+  assert.equal(api.state.playerOpen, false);
+  assert.match(harness.elements.get('es-status-text').textContent, /IS RESTARTING/);
+
+  await flushAsync(12);
+  assert.equal(restarts(), 0);
+  assert.match(screenRowTexts(harness)[1], /^RESTART WITH 1\.2\.0/);
 });
 
 test('a report keeps its scroll position while a download goes on', async () => {

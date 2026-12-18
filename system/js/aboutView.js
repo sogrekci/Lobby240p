@@ -349,6 +349,14 @@ async function pollUpdate() {
 
 // ---------- RESTART WITH, GO BACK TO ----------
 
+// While Lobby240p restarts, no setting or collection is changed and no game
+// started: the reload would drop it. True: it was held back, and said.
+function heldByRestart() {
+  if (!state.about.restarting) return false;
+  showStatus('LOBBY240P IS RESTARTING — TRY AGAIN IN A MOMENT.', { scope: 'update', transient: true });
+  return true;
+}
+
 async function restartWithVersion(version) {
   if (state.about.restarting) return;
   // A popup game could not save while the server is away.
@@ -366,11 +374,12 @@ async function restartWithVersion(version) {
     if (state.settingsScreen?.section === 'about') state.settingsScreen.row = row; // RESTARTING was the only one
     refreshSettingsScreen();
   };
-  // Whatever is waiting to be saved goes first; a setting that could not be
-  // saved has said so, and the reload would hide it.
-  state.settingsSaveFailed = false;
+  // Whatever is waiting to be saved goes first (heldByRestart lets nothing
+  // join it); what could not be saved has said so, and the reload would hide
+  // it.
+  state.saveFailed = false;
   await Promise.all([state.settingsSaveChain, state.customCollections.saving]);
-  if (state.settingsSaveFailed) {
+  if (state.saveFailed) {
     stay();
     return;
   }

@@ -49,6 +49,7 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
     return;
   }
 
+  if (heldByRestart()) return;
   if (isPopupSaving()) {
     showStatus('THE GAME IN THE PLAYER WINDOW IS BEING SAVED — TRY AGAIN IN A MOMENT.', { scope: 'popup' });
     return;

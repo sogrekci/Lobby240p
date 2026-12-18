@@ -172,6 +172,7 @@ function resetSettingsLevel(level) {
     return state.settingsSaveChain;
   }
   screen.confirmReset = null;
+  if (heldByRestart()) return state.settingsSaveChain;
   const scope = settingsScope(level, screen.context);
   const body = { level: scope.level };
   if (scope.systemId) body.systemId = scope.systemId;
@@ -184,7 +185,7 @@ function resetSettingsLevel(level) {
       showStatus(row.doneWithoutBackup && !answer?.backup ? row.doneWithoutBackup : row.done, { scope: 'settings', transient: true });
     } catch (error) {
       console.error('Settings could not be reset:', error);
-      state.settingsSaveFailed = true;
+      state.saveFailed = true;
       showStatus('SETTINGS COULD NOT BE RESET — CHECK THE settings/ FOLDER.', { scope: 'settings' });
       await loadSettings();
     }
@@ -302,6 +303,7 @@ function stepSetting(definition, level, context, delta) {
 // Applies a change locally first (so fast repeated input builds on it), then
 // saves it. Saves are serialized; the server response replaces local state.
 function saveSettingChange(scope, key, value) {
+  if (heldByRestart()) return state.settingsSaveChain;
   state.settings.entries = state.settings.entries.filter((entry) => (
     entry.key !== key || !sameSettingsScope(entry.scope, scope)
   ));
@@ -322,7 +324,7 @@ function saveSettingChange(scope, key, value) {
       applySettingsPayload(await readJsonResponse(response, 'Settings save'));
       hideStatus('settings');
     } catch (error) {
-      state.settingsSaveFailed = true;
+      state.saveFailed = true;
       console.error('Settings could not be saved:', error);
       showStatus('SETTINGS COULD NOT BE SAVED — CHECK THE settings/ FOLDER.', { scope: 'settings' });
       await loadSettings();

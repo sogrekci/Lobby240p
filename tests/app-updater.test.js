@@ -411,3 +411,15 @@ test('a newer download takes the place of one never started, and the running ver
   assert.deepEqual(kept(), ['1.2.0', '1.4.0']);
   assert.equal(next.status().earlier, '1.2.0');
 });
+
+test('a release that comes before a failed and withdrawn one can be started', async () => {
+  const hub = await github({ version: '1.1.1' });
+  const { app, root, kept } = place(hub, { installed: ['1.2.0'], chosen: '1.2.0', failedVersion: '1.2.0' });
+  app.started();
+  assert.equal(app.status().failed, '1.2.0');
+  const status = await installed(app, '1.1.1');
+  assert.equal(status.ready, '1.1.1');
+  app.restart('1.1.1');
+  assert.equal(versions.chosenVersion(root), '1.1.1');
+  assert.deepEqual(kept(), ['1.1.1']);
+});

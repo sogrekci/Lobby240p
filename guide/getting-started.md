@@ -98,7 +98,7 @@ Open SETTINGS → **ABOUT** (the last section). It shows the version you have.
 Your games, settings and saves stay where they are. The version before is
 kept: **GO BACK TO** starts it again. (Settings that came with the newer
 version are then ignored.) If a new version does not start, Lobby240p starts
-the one before by itself and ABOUT says so.
+the one before by itself (after a minute at most) and ABOUT says so.
 
 The new version is kept in `runtime/lobby240p/`; start Lobby240p as before.
 Started without its start script, Lobby240p cannot restart by itself: ABOUT

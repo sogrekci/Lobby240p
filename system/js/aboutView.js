@@ -6,7 +6,7 @@
 
 const UPDATE_POLL_MS = 500;
 const RESTART_POLL_MS = 500;
-const RESTART_TRIES = 60;
+const RESTART_TRIES = 150; // longer than start.js gives a version that hangs
 // Tells the page after a restart which version was asked for.
 const RESTART_NOTE_KEY = 'lobby240p_restarted_with';
 const GIT_CLONE_HELP = 'This folder is a git clone: update it with git pull, then start Lobby240p again.';

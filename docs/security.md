@@ -191,7 +191,11 @@ Reviewed 2026-12-18, the whole update path (check, download, signature,
 unpacking, restart, what a page may ask for). Two changes came of it: the
 point above (a release without a signature had been offered for installing by
 hand), and a version that does not start now gives way to the one before it.
-Left as they are:
+The independent review of the same day ([code-review.md](code-review.md),
+part 5) found no way past the signature; from it, a version that hangs
+gives way too, and the `.sig` file may hold a signature by each of several
+keys ([maintenance.md](maintenance.md), `tools/sign-release.js`). Left as
+they are:
 
 - **An account thief can hold updates back,** or offer genuine older
   releases that are still newer than the installed one; neither runs code

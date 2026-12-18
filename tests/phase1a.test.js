@@ -6868,7 +6868,9 @@ test('GO BACK TO the version before; a server that stays away is said', async ()
   pressKey(harness, 'Enter');
   await flushAsync(10);
   harness.updateServer.down = true;
-  for (let tries = 0; tries < 65; tries += 1) await poll();
+  for (let tries = 0; tries < 130; tries += 1) await poll();
+  assert.doesNotMatch(harness.elements.get('es-status-text').textContent, /DID NOT COME BACK/, 'start.js may still wait for it');
+  for (let tries = 0; tries < 25; tries += 1) await poll();
   assert.equal(reloads(), 0);
   assert.match(harness.elements.get('es-status-text').textContent, /DID NOT COME BACK/);
 });

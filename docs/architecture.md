@@ -213,12 +213,14 @@ stay as they are in later versions.
    next start. A version downloaded before and not running is removed: the
    running one stays the one to go back to.
 5. RESTART WITH (`POST /api/update/restart`): the launcher saves what is
-   waiting (it stays when a setting could not be saved); the server writes `current.txt`, answers, finishes the requests
-   under way (at most 1.5 seconds) and ends with exit code 75. The page
-   asks `/api/update` until another server process answers (`processId`),
-   at most about 30 seconds, then reloads and goes on in ABOUT, past the
-   start screen (a note in `sessionStorage`). It is refused while a popup
-   game opened from this page is open, or EmulatorJS is being installed.
+   waiting (it stays when a setting could not be saved); the server writes
+   `current.txt`, answers, finishes the requests under way (at most 1.5
+   seconds) and ends with exit code 75. The page asks `/api/update` until
+   another server process answers (`processId`), at most 75 seconds (longer
+   than the starter waits for a version that hangs), then reloads and goes
+   on in ABOUT, past the start screen (a note in `sessionStorage`). It is
+   refused while a popup game opened from this page is open, or EmulatorJS
+   is being installed.
 
 GO BACK TO names the version before the running one, an installed one or the
 folder's own, and restarts the same way; the newer one stays, for RESTART

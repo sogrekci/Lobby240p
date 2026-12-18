@@ -6279,8 +6279,11 @@ test('LIBRARY FOLDERS chooses the library folder with a folder browser, and Esca
   pressKey(harness, 'Enter');
   await flushAsync();
   rows = screenRowTexts(harness);
-  assert.deepEqual(rows.map((row) => row.split(/\s{2,}|(?<=\/)\s*OPEN|\s*(ENTER|BACK|NOT HERE)$/)[0].trim()), ['USE THIS FOLDER', '‹ UP', 'Games/', 'Lobby240p/', 'Super Nintendo/']);
-  assert.match(screenBannerText(harness), /\/home\/you/);
+  assert.deepEqual(rows.map((row) => row.split(/\s{2,}|(?<=\/)\s*OPEN|\s*(ENTER|BACK|NOT HERE)$/)[0].trim()), ['USE you/', '‹ UP', 'Games/', 'Lobby240p/', 'Super Nintendo/']);
+  assert.match(screenBannerText(harness), /NOW IN: \/home\/you/);
+  assert.match(screenDetailText(harness), /USE chooses you\/, the folder open now/);
+  selectScreenRow(harness, /^Games\//);
+  assert.match(screenDetailText(harness), /Opens Games\/; USE Games\/ then chooses it\./);
 
   // Into Games/, then Escape comes back with Games/ selected.
   selectScreenRow(harness, /^Games\//);
@@ -6296,7 +6299,7 @@ test('LIBRARY FOLDERS chooses the library folder with a folder browser, and Esca
   selectScreenRow(harness, /^Lobby240p\//);
   pressKey(harness, 'Enter');
   await flushAsync();
-  assert.match(screenRowTexts(harness)[0], /USE THIS FOLDER\s*NOT HERE/);
+  assert.match(screenRowTexts(harness)[0], /USE Lobby240p\/\s*NOT HERE/);
   pressKey(harness, 'Enter');
   await flushAsync();
   assert.deepEqual(harness.settingsServer.requests, []);
@@ -6343,7 +6346,7 @@ test('LIBRARY FOLDERS adds a folder of any name for one system, suggested by its
   // Back to the folder, and forward again.
   pressKey(harness, 'Escape');
   await flushAsync();
-  assert.match(screenRowTexts(harness)[0], /USE THIS FOLDER/);
+  assert.match(screenRowTexts(harness)[0], /USE Super Nintendo\//);
   pressKey(harness, 'Enter');
   await flushAsync();
   pressKey(harness, 'Enter');

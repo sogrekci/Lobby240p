@@ -236,8 +236,9 @@ picked up.
   folder, each system's own folder and ADD A FOLDER FOR ONE SYSTEM; at THIS
   SYSTEM one row for the system's folder. A folder is chosen with a folder
   browser in the same columns: the places first (HOME and the drives), then
-  USE THIS FOLDER, ‹ UP and the folders inside, with a line above the rows
-  saying what is being chosen and where; the detail says what Lobby240p
+  USE <the open folder>/, ‹ UP and the folders inside, with a line above
+  the rows saying what is being chosen and where (NOW IN: the path; USE
+  chooses the folder open now, a folder below is opened first); the detail says what Lobby240p
   would find there (`/api/folders`, [library.md](library.md#choosing-a-folder-in-settings)).
   A folder of one system is then given its system, the one suggested by the
   folder's name first. A chosen folder's row offers CHOOSE ANOTHER FOLDER

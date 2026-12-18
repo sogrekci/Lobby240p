@@ -335,11 +335,14 @@ function libraryFolderBrowseRows(view) {
   const here = describeBrowsedFolder(listing, target);
   const usable = libraryFolderUsable(listing, target);
   const more = listing.more ? ` ${listing.more} more folders are not listed.` : '';
+  // USE names the folder open now: a folder below is chosen by opening it
+  // first, and its row says so.
+  const name = `${folderName(listing.path)}/`;
   const rows = [folderAction({
-    label: 'USE THIS FOLDER',
+    label: `USE ${name}`,
     value: usable ? 'ENTER' : 'NOT HERE',
-    className: usable ? 'is-folder-use' : 'is-folder-warn',
-    help: `${here.text}${more}`,
+    className: usable ? 'is-folder-use' : 'is-folder-use-not',
+    help: `${here.text}${more} USE chooses ${name}, the folder open now; a folder below is chosen after opening it.`,
     path: listing.path,
     tone: here.tone,
     error: view.error,
@@ -362,7 +365,7 @@ function libraryFolderBrowseRows(view) {
       label: `${name}/`,
       value: 'OPEN',
       className: 'is-folder-name',
-      help: 'Opens this folder.',
+      help: `Opens ${name}/; USE ${name}/ then chooses it.`,
       error: view.error,
       run: () => openLibraryFolder(`${listing.path.replace(/[\\/]+$/, '')}${listing.path.includes('\\') ? '\\' : '/'}${name}`),
     }));
@@ -428,7 +431,7 @@ function libraryFolderRows(level, context) {
 function libraryFolderBanner(level) {
   const view = state.settingsScreen?.folders;
   if (level !== 'global' || !view || view.mode === 'list') return null;
-  if (view.mode === 'browse') return { title: `CHOOSING ${folderTargetName(view.target)}`, text: view.listing?.path || 'HOME OR A DRIVE' };
+  if (view.mode === 'browse') return { title: `CHOOSING ${folderTargetName(view.target)}`, text: view.listing ? `NOW IN: ${view.listing.path}` : 'HOME OR A DRIVE' };
   if (view.mode === 'pick') return { title: 'WHICH SYSTEM IS IT?', text: `${folderName(view.listing.path)}/` };
   const folder = view.target === 'library' ? view.info?.chosen.library : view.info?.chosen.systems[view.target];
   return { title: view.target === 'library' ? 'LIBRARY FOLDER' : `${view.target.toUpperCase()} FOLDER`, text: folder?.configured || '' };

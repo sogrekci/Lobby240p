@@ -404,7 +404,11 @@ function importLibraryData() {
 
 // Merges exported library data into the current state and saves it; its
 // collections join the current ones (LobbyCustomCollections.mergeDocuments).
-async function importLibraryDataText(text) {
+function importLibraryDataText(text) {
+  return withoutRestart(() => mergeLibraryDataText(text));
+}
+
+async function mergeLibraryDataText(text) {
   let imported = null;
   let importedCollections = null;
   try {

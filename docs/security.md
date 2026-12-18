@@ -192,7 +192,7 @@ unpacking, restart, what a page may ask for). Two changes came of it: the
 point above (a release without a signature had been offered for installing by
 hand), and a version that does not start now gives way to the one before it.
 The independent review of the same day ([code-review.md](code-review.md),
-part 5) found no way past the signature; from it, a version that hangs
+part 5, three rounds) found no way past the signature; from it, a version that hangs
 gives way too, and the `.sig` file may hold a signature by each of several
 keys ([maintenance.md](maintenance.md), `tools/sign-release.js`). Left as
 they are:

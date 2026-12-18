@@ -214,7 +214,8 @@ stay as they are in later versions.
    running one stays the one to go back to.
 5. RESTART WITH (`POST /api/update/restart`): the launcher saves what is
    waiting and holds back new changes and PLAY meanwhile (it stays when a
-   setting or collection could not be saved); the server writes
+   setting or collection could not be saved, and during an import or a
+   change of the demo); the server writes
    `current.txt`, answers, finishes the requests under way (at most 1.5
    seconds) and ends with exit code 75. The page asks `/api/update` until
    another server process answers (`processId`), at most 75 seconds (longer

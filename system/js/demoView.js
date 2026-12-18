@@ -75,7 +75,11 @@ async function changeDemo(action) {
   }
 }
 
-async function installDemo() {
+function installDemo() {
+  return withoutRestart(addDemo);
+}
+
+async function addDemo() {
   if (!await changeDemo('install')) return false;
   state.demo.offered = true;
   if (isScreenOpen()) closeScreen();
@@ -138,7 +142,11 @@ async function forgetDemoSettings() {
 
 // resetSettings: the user's settings go back to the defaults too (RESET ALL
 // SETTINGS, which keeps the old file as a backup).
-async function removeDemo({ resetSettings = false } = {}) {
+function removeDemo(options) {
+  return withoutRestart(() => dropDemo(options));
+}
+
+async function dropDemo({ resetSettings = false } = {}) {
   if (!await changeDemo('remove')) return false;
   // Before init(): state.detectedSystems still names the demo systems.
   await forgetDemoRecords();

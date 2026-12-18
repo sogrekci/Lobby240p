@@ -357,8 +357,24 @@ function heldByRestart() {
   return true;
 }
 
+// For work that saves several times in a row (an import, adding or removing
+// the demo): it is not started during a restart, nor a restart during it.
+async function withoutRestart(work) {
+  if (heldByRestart()) return false;
+  state.about.works += 1;
+  try {
+    return await work();
+  } finally {
+    state.about.works -= 1;
+  }
+}
+
 async function restartWithVersion(version) {
   if (state.about.restarting) return;
+  if (state.about.works) {
+    showStatus('LOBBY240P IS STILL SAVING — TRY AGAIN IN A MOMENT.', { scope: 'settings', transient: true });
+    return;
+  }
   // A popup game could not save while the server is away.
   if (state.playerOpen) {
     showStatus('A GAME IS OPEN IN THE PLAYER WINDOW — CLOSE IT FIRST.', { scope: 'settings' });

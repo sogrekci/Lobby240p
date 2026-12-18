@@ -6863,6 +6863,35 @@ test('RESTART WITH stays when a collection could not be saved, and no game start
   assert.match(screenRowTexts(harness)[1], /^RESTART WITH 1\.2\.0/);
 });
 
+test('RESTART WITH does not cut an import in two, and no import starts during a restart', async () => {
+  const { harness } = await restartHarness({ ready: '1.2.0' }, {
+    realLibraryState: true, localStorage: new FakeLocalStorage(), console: QUIET_CONSOLE,
+  });
+  const { api, updateServer: server, collectionsServer } = harness;
+  const restarts = () => server.requests.filter((entry) => entry.includes('/restart')).length;
+  const statusText = () => harness.elements.get('es-status-text').textContent;
+  await api.loadLibraryState();
+  const text = JSON.stringify({
+    version: 3, selection: null, games: {},
+    collections: { version: 1, collections: [{ id: 'ccc333', name: 'PUZZLE', games: [['A', '/games/roms/A/alpha.zip']] }] },
+  });
+
+  const importing = api.importLibraryDataText(text); // its first save is under way
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'Enter');
+  assert.match(statusText(), /STILL SAVING — TRY AGAIN/);
+  assert.equal(await importing, true);
+  assert.equal(collectionsServer.puts.length, 1, 'all of it was saved');
+  assert.equal(restarts(), 0);
+
+  pressKey(harness, 'Enter');
+  assert.equal(await api.importLibraryDataText(text), false);
+  assert.match(statusText(), /IS RESTARTING/);
+  await flushAsync(12);
+  assert.equal(restarts(), 1);
+  assert.equal(collectionsServer.puts.length, 1);
+});
+
 test('a report keeps its scroll position while a download goes on', async () => {
   const harness = createHarness();
   await harness.api.openSettingsScreen({ section: 'statistics' });

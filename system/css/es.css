@@ -372,6 +372,10 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-screen-row:is(.is-folder-use, .is-folder-use-not) .es-screen-row-label{ overflow-wrap: anywhere; }
 .es-screen-row.is-folder-use-not .es-screen-run{ color: var(--status-warn); }
 .es-screen-row.is-folder-name .es-screen-row-label{ overflow-wrap: anywhere; }
+/* ABOUT: what the check found, and the row that goes on from it. */
+.es-screen-row.is-about-ok .es-screen-run{ color: var(--status-ok); }
+.es-screen-row.is-about-warn .es-screen-run{ color: var(--status-warn); }
+.es-screen-row.is-about-next .es-screen-row-label{ color: var(--status-ok); }
 /* ABOUT → WHAT'S NEW: an entry of the changelog, its kind in the value. */
 .es-screen-row.is-about-news .es-screen-row-label{ text-transform: none; line-height: 1.7; }
 .es-screen-row.is-about-news .es-screen-run{ color: var(--screen-muted); cursor: default; }

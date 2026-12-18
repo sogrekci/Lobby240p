@@ -20,11 +20,9 @@ const os = require('os');
 const path = require('path');
 const { PUBLIC_KEYS, signRelease, verifyRelease } = require('../system/releaseSignature');
 const { isVersion } = require('../system/versions');
-const { parseChangelog } = require('../system/aboutInfo');
-const { listZip, readZipMember } = require('../system/zipReader');
+const { packageName, packageFiles } = require('../system/releasePackage');
 
 const KEY_FILE = path.join(os.homedir(), '.config', 'lobby240p', 'release-key.pem');
-const NEEDED_FILES = Object.freeze(['CHANGELOG.md', 'system/start.js', 'system/server.js', 'system/index.html']);
 
 function publicKeyText(privateKey) {
   return crypto.createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).toString('base64');
@@ -39,27 +37,16 @@ function makeKey(keyFile = KEY_FILE) {
   return publicKeyText(privateKey);
 }
 
-// Why the ZIP is not the user package of this version, or null.
-function packageProblem(version, zipFile) {
-  if (path.basename(zipFile) !== `Lobby240p-${version}.zip`) return `the file must be named Lobby240p-${version}.zip`;
-  const prefix = `Lobby240p-${version}/`;
-  const members = listZip(zipFile);
-  const stray = members.find((member) => !member.name.startsWith(prefix));
-  if (stray) return `${stray.name} is not in ${prefix}`;
-  for (const name of NEEDED_FILES) {
-    if (!members.some((member) => member.name === prefix + name)) return `${name} is missing`;
-  }
-  const changelog = readZipMember(zipFile, members.find((member) => member.name === `${prefix}CHANGELOG.md`));
-  const named = parseChangelog(changelog.toString('utf8')).find((release) => release.version)?.version;
-  return named === version ? null : `its CHANGELOG.md names version ${named || '(none)'}`;
-}
-
 // Signs the package, checks the signature as the application will, and
 // writes it beside the ZIP. Returns the .sig file's path.
 function signPackage(version, zipFile, { keyFile = KEY_FILE, publicKeys = PUBLIC_KEYS } = {}) {
   if (!isVersion(version)) throw new Error(`Not a version: ${version}`);
-  const problem = packageProblem(version, zipFile);
-  if (problem) throw new Error(`Not the package of ${version}: ${problem}`);
+  if (path.basename(zipFile) !== packageName(version)) throw new Error(`The file must be named ${packageName(version)}`);
+  try {
+    packageFiles(version, zipFile);
+  } catch (error) {
+    throw new Error(`Not the package of ${version}: ${error.message}`);
+  }
   if (process.platform !== 'win32' && (fs.statSync(keyFile).mode & 0o077) !== 0) {
     throw new Error(`Other users can read the private key: chmod 600 ${keyFile}`);
   }
@@ -97,4 +84,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { makeKey, packageProblem, signPackage };
+module.exports = { makeKey, signPackage };

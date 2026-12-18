@@ -28,7 +28,9 @@ systems (see [Saves](saves.md#battery-saves)).
 - In the AUTO and ONLINE modes, EmulatorJS and its cores load from the
   EmulatorJS servers (`cdn.emulatorjs.org`), an ordinary download from a
   third party. Installing EmulatorJS downloads from there too.
-- CHECK FOR NEW VERSIONS asks GitHub, only when you choose it.
+- CHECK FOR NEW VERSIONS (of EmulatorJS) and CHECK FOR UPDATES (of
+  Lobby240p) ask GitHub, only when you choose them. UPDATE TO downloads the
+  new version from GitHub.
 - In the **OFFLINE** mode nothing goes to the network: the player page is
   not even allowed to reach anything but your computer.
 

@@ -139,6 +139,7 @@ exists in the library.
 | What | From | Verified by |
 |---|---|---|
 | EmulatorJS runtime files | `https://cdn.emulatorjs.org/<version>/data/…` (versioned path, never `stable`) | size + SHA-256 from `system/data/emulatorjs/<version>.json`; installed files are re-verified and remembered |
+| A new version of Lobby240p | `https://github.com/sogrekci/Lobby240p/releases/download/vX.Y.Z/…`, an address made in the code | the maintainer's signature ([below](#signed-releases)) |
 
 Downloads start only on the user's request, go to a temporary folder or
 temporary files, and are moved into place only after verification. A
@@ -147,7 +148,9 @@ expected size; one that does not finish in 2 minutes is tried again. The
 GitHub release check reads at most 8 MB. Size limits count the decoded
 bytes (a gzip answer's `Content-Length` counts the compressed ones). A
 redirect is followed only within the same HTTPS origin (at most 3), never
-to another address. An answer refused for its size or status is closed
+to another address; only a release of Lobby240p may also come from
+`https://*.githubusercontent.com`, where GitHub keeps release files. Such a
+package is at most 128 MB, and no larger than GitHub's answer said. An answer refused for its size or status is closed
 before the next attempt. In AUTO, the player falls back to
 the installed files only when the launcher knows them to be complete and
 verified for the game's core; a failed refresh of `/api/runtime` forgets
@@ -175,7 +178,11 @@ so it is accepted only with a valid Ed25519 signature by a key in
 `PUBLIC_KEYS`. The private key is on the maintainer's computer and in no
 repository or service, so access to the GitHub account alone is not enough
 to make an update. The signature is over the version and the ZIP's SHA-256:
-an older signed package cannot be offered as a newer one. It does not
+an older signed package cannot be offered as a newer one. It is checked
+before anything in the ZIP is read; after it, each file's path goes through
+`dataStore.js`, so nothing is written outside `runtime/`. Of GitHub's
+answer only the version, date and sizes are used, never its text or links.
+The signature does not
 protect a first download, or an update made by hand from a ZIP: those rest
 on GitHub and HTTPS.
 

@@ -308,7 +308,7 @@ Steps:
 - [x] **3. The signature.** `tools/sign-release.js`, the public key in the
   code, the `.sig` file in the release steps
   ([maintenance.md](maintenance.md)).
-- [ ] **4. CHECK FOR UPDATES and UPDATE NOW.** The latest release, the
+- [x] **4. CHECK FOR UPDATES and UPDATE NOW.** The latest release, the
   download with its limits, the signature check, unpacking.
 - [ ] **5. RESTART, choosing a version, removing old ones.**
 - [ ] **6. Security review** ([security.md](security.md)), docs and the

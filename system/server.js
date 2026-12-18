@@ -38,6 +38,7 @@ const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, rootFor } = require('./versions');
+const { createAppUpdater, UpdateError } = require('./appUpdater');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -97,6 +98,13 @@ const runtimeInventory = createRuntimeInventory({
 const runtimeInstaller = createRuntimeInstaller({ inventory: runtimeInventory, dataStore });
 // CHECK FOR NEW VERSIONS: GitHub's release list, read on request only.
 const releaseChecker = createReleaseChecker({ dataStore, fetchImpl: (...args) => globalThis.fetch(...args) });
+// CHECK FOR UPDATES and UPDATE NOW (SETTINGS → ABOUT), on request only.
+const appUpdater = createAppUpdater({
+  dataStore,
+  root: DATA_ARCHIVE_ROOT,
+  about: () => aboutInfo.read(),
+  fetchImpl: (...args) => globalThis.fetch(...args),
+});
 const MAX_INSTALL_BODY_BYTES = 16 * 1024;
 
 // The frontend currently checks ROMs in chunks of 300. These limits leave
@@ -1046,6 +1054,40 @@ function startRuntimeInstall(req, res) {
   });
 }
 
+// ---------- updates of Lobby240p itself (appUpdater.js) ----------
+
+// Every answer holds the status: { version, git, latest, ready, job }; a
+// refusal or failure adds { error, code }.
+function sendUpdateError(res, error) {
+  if (!(error instanceof UpdateError)) {
+    console.error('Update error:', error);
+    return sendJson(res, 500, { error: 'server error' });
+  }
+  const status = error.code === 'check-failed' ? 502 : 409;
+  return sendJson(res, status, { ...appUpdater.status(), error: error.message, code: error.code });
+}
+
+async function checkForUpdate(req, res) {
+  try {
+    sendJson(res, 200, await appUpdater.check());
+  } catch (error) {
+    sendUpdateError(res, error);
+  }
+}
+
+// Body: { version }, the one the last check found. Answers 202; progress is
+// read with GET /api/update.
+function startUpdate(req, res) {
+  readJsonBody(req, res, MAX_INSTALL_BODY_BYTES, '/api/update/install', (payload) => {
+    if (typeof payload?.version !== 'string') return sendJson(res, 400, { error: 'invalid request' });
+    try {
+      sendJson(res, 202, appUpdater.install(payload.version));
+    } catch (error) {
+      sendUpdateError(res, error);
+    }
+  });
+}
+
 // ---------- whole documents saved by the launcher ----------
 
 // The library state and the collections are saved whole, so a launcher page
@@ -1499,6 +1541,22 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/about') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return sendJson(res, 200, aboutInfo.read());
+    }
+
+    if (requestPath === '/api/update') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return sendJson(res, 200, appUpdater.status());
+    }
+
+    if (requestPath === '/api/update/check') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return checkForUpdate(req, res);
+    }
+
+    if (requestPath === '/api/update/install') {
+      if (req.method === 'POST') return startUpdate(req, res);
+      if (req.method === 'DELETE') return sendJson(res, 200, appUpdater.cancel());
+      return methodNotAllowed(res, ['POST', 'DELETE']);
     }
 
     if (requestPath === '/api/demo') {

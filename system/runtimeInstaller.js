@@ -48,8 +48,9 @@ function discardBody(response) {
 
 // Fetches from a pinned HTTPS origin and follows a redirect only to the same
 // origin (at most 3): a redirect elsewhere, even to a service on the user's
-// network, is never requested.
-async function fetchPinned(fetchImpl, url, options = {}) {
+// network, is never requested. mayFollow(URL) can allow one more place
+// (GitHub's file servers, appUpdater.js).
+async function fetchPinned(fetchImpl, url, options = {}, mayFollow = () => false) {
   const origin = new URL(url).origin;
   let current = url;
   for (let hop = 0; hop <= 3; hop++) {
@@ -58,15 +59,16 @@ async function fetchPinned(fetchImpl, url, options = {}) {
     discardBody(response);
     const location = response.headers?.get?.('location');
     const next = location ? new URL(location, current) : null;
-    if (!next || next.origin !== origin) throw new Error(`redirect to another address (HTTP ${response.status})`);
+    if (!next || (next.origin !== origin && !mayFollow(next))) throw new Error(`redirect to another address (HTTP ${response.status})`);
     current = next.href;
   }
   throw new Error('too many redirects');
 }
 
 // Reads a response body, giving up as soon as it passes maxBytes: a wrong or
-// endless answer is never held in memory whole.
-async function readLimited(response, maxBytes) {
+// endless answer is never held in memory whole. onProgress(total) is called
+// as the bytes come.
+async function readLimited(response, maxBytes, onProgress = () => {}) {
   // With Content-Encoding (gzip, br), Content-Length counts the compressed
   // bytes and says nothing about the file; the decoded stream is counted.
   const encoding = String(response.headers?.get?.('content-encoding') || 'identity').toLowerCase();
@@ -92,6 +94,7 @@ async function readLimited(response, maxBytes) {
       throw new Error(`more than ${maxBytes} bytes`);
     }
     chunks.push(value);
+    onProgress(total);
   }
   return Buffer.concat(chunks, total);
 }

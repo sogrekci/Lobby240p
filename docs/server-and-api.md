@@ -83,6 +83,9 @@ default browser once the server listens.
 |---|---|
 | `GET /api/systems` | Every folder in `games/roms/` and the systems of the library folders: `[{ id, hasGamelist, hasGames }]`, sorted by id; a system from a library folder adds `source` (`library` or `system`), and one whose own folder is not there `folder` (`missing` or `refused`) with no games ([library.md](library.md#library-folders)). `hasGames` is true with a `gamelist.xml` or when the fallback scan finds at least one game file. An installed demo adds `{ id, hasGamelist: true, hasGames: true, demo: true }` per demo system, unless a folder of that id has games ([library.md](library.md#the-demo-library)). |
 | `GET /api/about` | Lobby240p's own version (`aboutInfo.js`), from the first release heading of `CHANGELOG.md`: `{ version, date, git, unreleased, news: [{ kind, title, text }], node, platform, startedFrom }`. `news` is the version's list as plain text, or what stands under *Unreleased* when there is any (`unreleased`); `git` says the copy is a git clone; `version` is null when the file names none. |
+| `GET /api/update` | One-click updates (`appUpdater.js`): `{ version, git, latest, ready, job }`. `latest` is what the last check found, `{ version, date, size, oneClick, newer }` (null before one; forgotten when the server stops); `ready` the installed version that starts next time; `job` `{ version, status, doneBytes, totalBytes, doneFiles, totalFiles, sha256, error }` with the status `downloading`, `verifying`, `unpacking`, `done`, `failed` or `cancelled`. |
+| `POST /api/update/check` | Asks GitHub for the latest release now; answers the same. 502 with `error` (the reason) when GitHub cannot be read, 409 in a git clone. |
+| `POST /api/update/install` | Body `{ version }`, the newer one the last check found. Starts the download and answers 202; 409 when there is no such version, while another runs and in a git clone. `DELETE` cancels it while it downloads. |
 | `GET /api/demo` | The demo library: `{ installed, systems: { id: games }, poolEntries, installedAt }`. |
 | `POST /api/demo` | Body `{ action: "install" }` writes a new demo into `runtime/demo/` (replacing one installed), `{ action: "remove" }` deletes `runtime/demo/`; both answer the new status. 400 for another action. |
 | `GET /api/folders` | The folder browser of SETTINGS → LIBRARY FOLDERS ([library.md](library.md#choosing-a-folder-in-settings)): `{ places: [{ label, path }], chosen: { library, systems }, systems: [id] }`; reads the library folders again first. `chosen.library.unknown` names the folders in its `roms/` that no known system is named, `[{ name, suggested }]`. `?chosen` answers `{ chosen }` only (no drives, which can be slow to look at); the launcher asks that at every `init()` before `/api/systems`, so LOOK AGAIN and a new start see a drive plugged in or taken out ([library.md](library.md#a-folder-that-is-not-there)). |
@@ -111,7 +114,7 @@ Format and semantics: [settings.md](settings.md), [library.md](library.md).
 |---|---|
 | `GET /api/runtime` | `{ reference, downloadable: [{ version, totalBytes, sharedBytes, coreBytes }], installed: [ … inventory entries … ], coreTables: { version: { system: [cores] } }, job, releases }`. |
 | `GET /api/runtime/releases` | `{ releases: { checkedAt, versions: [{ version, publishedAt }] } }`: what the last CHECK FOR NEW VERSIONS found (`checkedAt` null before the first). |
-| `POST /api/runtime/releases` | Asks GitHub now (the only request Lobby240p makes to GitHub). 200 with `releases`; 502 with `error` (the reason) and the last `releases` when GitHub cannot be read. |
+| `POST /api/runtime/releases` | Asks GitHub now. 200 with `releases`; 502 with `error` (the reason) and the last `releases` when GitHub cannot be read. |
 | `GET /api/runtime/install` | The current install job, or `null`. |
 | `POST /api/runtime/install` | Body `{ version, scope: "mine" \| "all", systems: [EmulatorJS system ids or core names] }` (16 KB). Starts a job and answers 202; 409 while another job runs, 404 for a version without a manifest. |
 | `DELETE /api/runtime/install` | Cancels the running job. |
@@ -159,6 +162,8 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | `biosCheck.js`, `zipReader.js` | BIOS verification (see [bios.md](bios.md)). |
 | `runtimeInventory.js`, `runtimeInstaller.js` | Installed EmulatorJS versions and the installer (see [emulatorjs.md](emulatorjs.md)). |
 | `emulatorjsReleases.js` | CHECK FOR NEW VERSIONS: GitHub's release list, on request (see [emulatorjs.md](emulatorjs.md#check-for-new-versions)). |
+| `appUpdater.js`, `releasePackage.js`, `releaseSignature.js` | One-click updates of Lobby240p: check, download, verify, unpack (see [architecture.md](architecture.md#updating-with-one-click)). |
+| `aboutInfo.js`, `versions.js`, `start.js` | The running version; which installed version starts (see [architecture.md](architecture.md#which-version-starts)). |
 | `demoLibrary.js` | The demo library: the pool, the random plan, the generated gamelists, install and remove (see [library.md](library.md#the-demo-library)). |
 
 ## Adding an endpoint

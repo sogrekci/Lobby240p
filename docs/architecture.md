@@ -25,8 +25,9 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
    only; browser files are served exactly as written.
 2. **Local-first, single user.** The server binds to `127.0.0.1` only.
    Network access happens only for EmulatorJS from its CDN (unless an offline
-   runtime is installed), for downloads the user starts and for CHECK FOR
-   NEW VERSIONS (GitHub's release list, when the user asks).
+   runtime is installed), for downloads the user starts (EmulatorJS, a new
+   version of Lobby240p) and for CHECK FOR NEW VERSIONS and CHECK FOR
+   UPDATES (GitHub, when the user asks).
 3. **The filesystem is the source of truth for the library.** ROMs,
    gamelists, media and BIOS files are read, never written, moved or deleted.
 4. **Writes only in the data areas** `settings/`, `saves/` and `runtime/`,
@@ -60,7 +61,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── system/                      the application (served at /system/)
 │   ├── start.js                 starts the chosen version's server (and again)
 │   ├── versions.js, aboutInfo.js            versions of Lobby240p; its own version
-│   ├── releaseSignature.js      is a release signed with the maintainer's key
+│   ├── appUpdater.js            CHECK FOR UPDATES, UPDATE TO (one-click updates)
+│   ├── releasePackage.js, releaseSignature.js   what a release's ZIP must hold; its signature
 │   ├── server.js                HTTP server and API routes
 │   ├── dataStore.js             the only code that writes to disk
 │   ├── pathSafety.js            path containment and symlink checks
@@ -187,6 +189,29 @@ runs is the one first unpacked, whatever version it starts. The names in
 `runtime/lobby240p/`, the exit codes, the `listening` message and the two
 variables it sets (`LOBBY240P_STARTER`, `LOBBY240P_OPEN_BROWSER`) must stay
 as they are in later versions.
+
+### Updating with one click
+
+(1.1, `system/appUpdater.js`; SETTINGS → ABOUT, `aboutView.js`.)
+
+1. CHECK FOR UPDATES: the server asks GitHub's API for the latest release
+   and keeps its version, date and package size while it runs. Nothing is
+   asked without the user, and the release's text is not used.
+2. UPDATE TO downloads `Lobby240p-X.Y.Z.zip.sig` and `Lobby240p-X.Y.Z.zip`
+   (one job at a time; it can be cancelled while it downloads, and ends when
+   nothing comes for 30 seconds).
+3. The signature is checked over the whole ZIP before anything in it is read
+   ([security.md](security.md#signed-releases)), then that it is this
+   version's package (`releasePackage.js`).
+4. Its files are unpacked into `runtime/lobby240p/<version>/`, without the
+   data folders and start scripts; `installed.json` is written last, then
+   `current.txt`. The running version goes on; the new one starts with the
+   next start.
+
+Anything that fails leaves nothing to start: the half-written folder is
+removed, and without `installed.json` it would not be started either. A
+release without a signature is offered as GET X.Y.Z · BY HAND; in a git
+clone the row says GIT PULL.
 
 ### Launching a game
 

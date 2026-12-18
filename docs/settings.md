@@ -254,7 +254,12 @@ picked up.
   read once per page). WHAT'S NEW lists the entries of the version's own
   `CHANGELOG.md`, a row each, its text in the detail column; Esc / B goes
   back to the section. A git clone shows `1.1.0 + GIT` and the entries
-  under *Unreleased*.
+  under *Unreleased*. CHECK FOR UPDATES (NOT CHECKED, UP TO DATE, `1.2.0 IS
+  OUT`, NOT REACHED; GIT PULL in a git clone) asks GitHub when chosen; a
+  newer release adds the row UPDATE TO `1.2.0` with its size, then
+  DOWNLOADING with a bar (Enter cancels), CHECKING THE SIGNATURE, UNPACKING
+  and `1.2.0 IS READY` · START AGAIN
+  ([architecture.md](architecture.md#updating-with-one-click)).
 - The sections list keeps the current section in view when the window is
   too low for all of them.
 - Changes are applied locally first (so quick presses build on each other)

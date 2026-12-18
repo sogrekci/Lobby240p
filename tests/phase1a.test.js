@@ -448,6 +448,32 @@ function createHarness(options = {}) {
       ...(options.about || {}),
     },
   };
+  // In-memory /api/update: answers for the next requests are set by a test.
+  const updateServer = {
+    requests: [],
+    status: { version: '1.1.0', git: false, latest: null, ready: null, job: null },
+    error: null,
+    onCheck: null,
+    handle(url, request) {
+      const method = request.method || 'GET';
+      this.requests.push(`${method} ${url}${request.body ? ` ${request.body}` : ''}`);
+      if (method !== 'GET' && this.error) {
+        return { ok: false, status: 502, json: async () => ({ ...this.status, error: this.error }) };
+      }
+      if (url === '/api/update/check') this.status = { ...this.status, latest: this.onCheck };
+      if (url === '/api/update/install') {
+        this.status = {
+          ...this.status,
+          job: {
+            version: '1.2.0', status: method === 'DELETE' ? 'cancelled' : 'downloading', error: null,
+            doneBytes: 0, totalBytes: 24 * 1048576, doneFiles: 0, totalFiles: 0,
+          },
+        };
+      }
+      const status = this.status;
+      return { ok: true, status: 200, json: async () => status };
+    },
+  };
   // In-memory /api/collections, validated like the server.
   const collectionsServer = {
     doc: options.collections ?? null,
@@ -567,6 +593,7 @@ function createHarness(options = {}) {
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/demo') return demoServer.handle(request);
+    if (url.startsWith('/api/update')) return updateServer.handle(url, request);
     if (url === '/api/about') {
       aboutServer.reads++;
       if (aboutServer.fail) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
@@ -673,7 +700,7 @@ function createHarness(options = {}) {
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
-    pollRuntimeInstall, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
+    pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
@@ -687,6 +714,7 @@ function createHarness(options = {}) {
     collectionsServer,
     demoServer,
     aboutServer,
+    updateServer,
     runtimeServer,
     elements,
     video,
@@ -6575,8 +6603,9 @@ test('SETTINGS → ABOUT names the version, and WHAT\'S NEW lists the changelog\
   await harness.api.openSettingsScreen({ section: 'about' });
   await flushAsync(6);
   assert.match(screenBannerText(harness), /LOBBY240P 1\.1\.0\s*RELEASED 2027-01-20/);
-  assert.match(screenRowTexts(harness)[0], /^WHAT'S NEW\s*ENTER$/);
+  assert.match(screenRowTexts(harness)[1], /^WHAT'S NEW\s*ENTER$/);
 
+  pressKey(harness, 'ArrowDown');
   pressKey(harness, 'Enter');
   assert.match(screenBannerText(harness), /WHAT'S NEW IN 1\.1\.0/);
   let rows = screenRowTexts(harness);
@@ -6592,7 +6621,8 @@ test('SETTINGS → ABOUT names the version, and WHAT\'S NEW lists the changelog\
   pressKey(harness, 'Escape');
   assert.equal(harness.api.isScreenOpen('settings'), true);
   rows = screenRowTexts(harness);
-  assert.match(rows[0], /^WHAT'S NEW/);
+  assert.match(rows[1], /^WHAT'S NEW/);
+  assert.equal(harness.api.state.settingsScreen.row, 1, 'back on its row');
   pressKey(harness, 'Escape');
   assert.equal(harness.api.isScreenOpen('settings'), false);
 
@@ -6615,8 +6645,102 @@ test('ABOUT says when the copy is a git clone, and can be read again after a fai
   pressKey(harness, 'Enter');
   await flushAsync(6);
   assert.match(screenBannerText(harness), /LOBBY240P 1\.0\.1 \+ GIT\s*A GIT CLONE, WITH CHANGES AFTER 1\.0\.1/);
+  assert.match(screenRowTexts(harness)[0], /^CHECK FOR UPDATES\s*GIT PULL$/);
+  pressKey(harness, 'ArrowUp');
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.deepEqual(harness.updateServer.requests, ['GET /api/update'], 'a git clone does not ask GitHub');
+  assert.match(harness.elements.get('es-status-text').textContent, /GIT PULL/);
+  pressKey(harness, 'ArrowDown');
   pressKey(harness, 'Enter');
   assert.match(screenBannerText(harness), /WHAT'S NEW AFTER 1\.0\.1\s*NOT RELEASED YET/);
+});
+
+test('ABOUT checks for updates on request, downloads one and says when it is ready', async () => {
+  const harness = createHarness();
+  const server = harness.updateServer;
+  const rows = () => screenRowTexts(harness);
+  const statusText = () => harness.elements.get('es-status-text').textContent;
+  await harness.api.openSettingsScreen({ section: 'about' });
+  await flushAsync(6);
+  assert.match(rows()[0], /^CHECK FOR UPDATES\s*NOT CHECKED$/);
+  assert.equal(rows().length, 2);
+  assert.deepEqual(server.requests, ['GET /api/update'], 'nothing is checked by itself');
+
+  // No internet.
+  server.error = 'could not reach GitHub';
+  pressKey(harness, 'Enter');
+  assert.match(rows()[0], /CHECKING…$/);
+  await flushAsync(6);
+  assert.match(rows()[0], /NOT REACHED$/);
+  assert.match(statusText(), /COULD NOT CHECK FOR UPDATES — COULD NOT REACH GITHUB\./);
+  server.error = null;
+
+  // Nothing newer.
+  server.onCheck = { version: '1.1.0', date: '2027-01-20', size: 1, oneClick: true, newer: false };
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(rows()[0], /UP TO DATE$/);
+  assert.equal(rows().length, 2);
+
+  // A release without its signature is for installing by hand.
+  server.onCheck = { version: '1.2.0', date: '2027-03-05', size: null, oneClick: false, newer: true };
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(rows()[1], /^GET 1\.2\.0\s*BY HAND$/);
+
+  server.onCheck = { version: '1.2.0', date: '2027-03-05', size: 24 * 1048576, oneClick: true, newer: true };
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(rows()[0], /1\.2\.0 IS OUT$/);
+  assert.match(screenDetailText(harness), /1\.2\.0 was released on 2027-03-05/);
+  assert.match(rows()[1], /^UPDATE TO 1\.2\.0\s*24\.0 MB$/);
+
+  pressKey(harness, 'ArrowDown');
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.equal(server.requests.at(-1), 'POST /api/update/install {"version":"1.2.0"}');
+  assert.match(rows()[1], /^DOWNLOADING 1\.2\.0\s*0% · CANCEL$/);
+  server.status = { ...server.status, job: { ...server.status.job, doneBytes: 6 * 1048576 } };
+  await harness.api.pollUpdate();
+  assert.match(rows()[1], /25% · CANCEL$/);
+  assert.match(screenDetailText(harness), /6\.0 MB of 24\.0 MB/);
+
+  // Enter cancels; the offer is back.
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.equal(server.requests.at(-1), 'DELETE /api/update/install');
+  assert.match(rows()[1], /^UPDATE TO 1\.2\.0/);
+
+  // Again, up to a failure, and then to the end.
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  server.status = { ...server.status, job: { ...server.status.job, status: 'failed', error: 'the signature is not valid, so it was not installed' } };
+  await harness.api.pollUpdate();
+  assert.match(statusText(), /THE UPDATE TO 1\.2\.0 FAILED — THE SIGNATURE IS NOT VALID.*NOTHING WAS CHANGED\./);
+  assert.match(rows()[1], /^UPDATE TO 1\.2\.0/);
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  server.status = { ...server.status, job: { ...server.status.job, status: 'verifying' } };
+  await harness.api.pollUpdate();
+  assert.match(rows()[1], /^CHECKING THE SIGNATURE/);
+  server.status = { ...server.status, job: { ...server.status.job, status: 'unpacking', doneFiles: 5, totalFiles: 10 } };
+  await harness.api.pollUpdate();
+  assert.match(rows()[1], /^UNPACKING 1\.2\.0/);
+  server.status = { ...server.status, ready: '1.2.0', job: { ...server.status.job, status: 'done' } };
+  await harness.api.pollUpdate();
+  assert.match(rows()[1], /^1\.2\.0 IS READY\s*START AGAIN$/);
+  assert.match(statusText(), /1\.2\.0 IS DOWNLOADED AND CHECKED/);
+  assert.match(rows()[2], /^WHAT'S NEW/);
+});
+
+test('ABOUT shows an update that a page before started', async () => {
+  const harness = createHarness();
+  harness.updateServer.status = { ...harness.updateServer.status, ready: '1.2.0' };
+  await harness.api.loadAbout(); // as LIBRARY HEALTH does
+  await harness.api.openSettingsScreen({ section: 'about' });
+  await flushAsync(6);
+  assert.match(screenRowTexts(harness)[1], /^1\.2\.0 IS READY\s*START AGAIN$/);
 });
 
 test('LIBRARY HEALTH starts with the version', () => {

@@ -451,12 +451,14 @@ function createHarness(options = {}) {
   // In-memory /api/update: answers for the next requests are set by a test.
   const updateServer = {
     requests: [],
-    status: { version: '1.1.0', git: false, latest: null, ready: null, job: null },
+    status: { version: '1.1.0', git: false, latest: null, ready: null, earlier: null, failed: null, canRestart: false, processId: 'p1', job: null },
+    down: false,
     error: null,
     onCheck: null,
     handle(url, request) {
       const method = request.method || 'GET';
       this.requests.push(`${method} ${url}${request.body ? ` ${request.body}` : ''}`);
+      if (this.down) throw new TypeError('fetch failed');
       if (method !== 'GET' && this.error) {
         return { ok: false, status: 502, json: async () => ({ ...this.status, error: this.error }) };
       }
@@ -6732,6 +6734,87 @@ test('ABOUT checks for updates on request, downloads one and says when it is rea
   assert.match(rows()[1], /^1\.2\.0 IS READY\s*START AGAIN$/);
   assert.match(statusText(), /1\.2\.0 IS DOWNLOADED AND CHECKED/);
   assert.match(rows()[2], /^WHAT'S NEW/);
+});
+
+// A harness whose timers the test runs itself, opened on ABOUT.
+async function restartHarness(status, options = {}) {
+  const timers = [];
+  const harness = createHarness({ setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; }, ...options });
+  harness.updateServer.status = { ...harness.updateServer.status, canRestart: true, ...status };
+  const notes = new Map();
+  harness.window.sessionStorage = {
+    getItem: (key) => notes.get(key) ?? null,
+    setItem: (key, value) => notes.set(key, value),
+    removeItem: (key) => notes.delete(key),
+  };
+  let reloads = 0;
+  harness.window.location.reload = () => { reloads += 1; };
+  await harness.api.openSettingsScreen({ section: 'about' });
+  await flushAsync(6);
+  return {
+    harness,
+    notes,
+    reloads: () => reloads,
+    poll: async () => {
+      for (const timer of timers.splice(0).filter((entry) => entry.ms === 500)) timer.callback();
+      await flushAsync(10);
+    },
+  };
+}
+
+test('RESTART WITH restarts the server and reloads the page when the other version answers', async () => {
+  const { harness, notes, reloads, poll } = await restartHarness({ ready: '1.2.0' });
+  const server = harness.updateServer;
+  assert.match(screenRowTexts(harness)[1], /^RESTART WITH 1\.2\.0\s*ENTER$/);
+  pressKey(harness, 'ArrowDown');
+
+  // Not while a game is open in its own window.
+  harness.api.state.playerOpen = true;
+  pressKey(harness, 'Enter');
+  await flushAsync(6);
+  assert.match(harness.elements.get('es-status-text').textContent, /CLOSE IT FIRST/);
+  assert.equal(server.requests.length, 1);
+  harness.api.state.playerOpen = false;
+
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  assert.equal(server.requests.at(-1), 'POST /api/update/restart {"version":"1.2.0"}');
+  assert.match(screenBannerText(harness), /STARTING LOBBY240P 1\.2\.0…\s*THIS PAGE COMES BACK BY ITSELF/);
+  assert.equal(screenRowTexts(harness).length, 1);
+  await poll(); // the old server still answers
+  assert.equal(reloads(), 0);
+  server.down = true;
+  await poll();
+  assert.equal(reloads(), 0);
+  server.down = false;
+  server.status = { ...server.status, processId: 'p2', version: '1.2.0' };
+  await poll();
+  assert.equal(reloads(), 1);
+  assert.deepEqual([...notes.values()], ['1.2.0'], 'the page after it knows');
+});
+
+test('GO BACK TO the version before; a server that stays away is said', async () => {
+  const { harness, reloads, poll } = await restartHarness({ earlier: '1.0.9' });
+  assert.match(screenRowTexts(harness)[1], /^GO BACK TO 1\.0\.9/);
+  pressKey(harness, 'ArrowDown');
+  harness.updateServer.error = 'EmulatorJS is being installed';
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  assert.match(harness.elements.get('es-status-text').textContent, /COULD NOT RESTART — EMULATORJS IS BEING INSTALLED/);
+  assert.match(screenRowTexts(harness)[1], /^GO BACK TO/, 'the rows are back');
+  harness.updateServer.error = null;
+
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  harness.updateServer.down = true;
+  for (let tries = 0; tries < 65; tries += 1) await poll();
+  assert.equal(reloads(), 0);
+  assert.match(harness.elements.get('es-status-text').textContent, /DID NOT COME BACK/);
+});
+
+test('ABOUT says when a version did not start', async () => {
+  const { harness } = await restartHarness({ failed: '1.2.0' });
+  assert.match(screenRowTexts(harness)[1], /^1\.2\.0 DID NOT START\s*REMOVED$/);
 });
 
 test('ABOUT shows an update that a page before started', async () => {

@@ -37,7 +37,7 @@ const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createAboutInfo } = require('./aboutInfo');
-const { EXIT_PORT_IN_USE, rootFor } = require('./versions');
+const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
 
 const PORT = process.env.PORT || 8080;
@@ -103,6 +103,8 @@ const appUpdater = createAppUpdater({
   dataStore,
   root: DATA_ARCHIVE_ROOT,
   about: () => aboutInfo.read(),
+  canRestart: startedByStarter,
+  failedVersion: process.env.LOBBY240P_FAILED_VERSION,
   fetchImpl: (...args) => globalThis.fetch(...args),
 });
 const MAX_INSTALL_BODY_BYTES = 16 * 1024;
@@ -1088,6 +1090,34 @@ function startUpdate(req, res) {
   });
 }
 
+// Body: { version }: the status's ready or earlier one. Answers 202, then
+// the server ends, and start.js starts that version.
+function restartWith(req, res) {
+  readJsonBody(req, res, MAX_INSTALL_BODY_BYTES, '/api/update/restart', (payload) => {
+    if (typeof payload?.version !== 'string') return sendJson(res, 400, { error: 'invalid request' });
+    if (['running', 'finishing'].includes(runtimeInstaller.status()?.status)) {
+      return sendJson(res, 409, { ...appUpdater.status(), error: 'EmulatorJS is being installed', code: 'busy' });
+    }
+    try {
+      const status = appUpdater.restart(payload.version);
+      res.once('close', endForRestart);
+      sendJson(res, 202, status, { Connection: 'close' });
+    } catch (error) {
+      sendUpdateError(res, error);
+    }
+  });
+}
+
+// Requests under way are finished first (a save being written), for a
+// moment: a page may hold a video's connection open.
+const RESTART_WAIT_MS = 1500;
+function endForRestart() {
+  const end = () => process.exit(EXIT_RESTART);
+  server.close(end);
+  server.closeIdleConnections?.();
+  setTimeout(end, RESTART_WAIT_MS);
+}
+
 // ---------- whole documents saved by the launcher ----------
 
 // The library state and the collections are saved whole, so a launcher page
@@ -1559,6 +1589,11 @@ const server = http.createServer((req, res) => {
       return methodNotAllowed(res, ['POST', 'DELETE']);
     }
 
+    if (requestPath === '/api/update/restart') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return restartWith(req, res);
+    }
+
     if (requestPath === '/api/demo') {
       if (req.method === 'GET') return sendJson(res, 200, demoLibrary.status());
       if (req.method === 'POST') return postDemo(req, res);
@@ -1718,6 +1753,7 @@ function startServer() {
       console.log(`Lobby240p server running: ${url}`);
       console.log(`Archive root: ${ARCHIVE_ROOT}`);
       if (startedByStarter()) process.send({ type: 'listening' });
+      appUpdater.started();
       if (process.env.LOBBY240P_OPEN_BROWSER === '1') openBrowser(url);
     });
   } catch (error) {

@@ -310,7 +310,7 @@ Steps:
   ([maintenance.md](maintenance.md)).
 - [x] **4. CHECK FOR UPDATES and UPDATE NOW.** The latest release, the
   download with its limits, the signature check, unpacking.
-- [ ] **5. RESTART, choosing a version, removing old ones.**
+- [x] **5. RESTART, choosing a version, removing old ones.**
 - [ ] **6. Security review** ([security.md](security.md)), docs and the
   guide's Updating section, and a real try.
 

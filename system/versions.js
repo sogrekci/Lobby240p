@@ -78,6 +78,22 @@ function isInstalled(root, version) {
   });
 }
 
+// The versions in runtime/lobby240p/, oldest first: [{ version, whole }]. A
+// folder that is not whole is what an interrupted update left.
+function installedVersions(root) {
+  const dir = path.join(root, 'runtime', VERSIONS_DIR);
+  if (!isPathSymlinkFree(root, dir)) return [];
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    return [];
+  }
+  return entries.filter((entry) => entry.isDirectory() && isVersion(entry.name))
+    .map((entry) => ({ version: entry.name, whole: isInstalled(root, entry.name) }))
+    .sort((a, b) => compareVersions(a.version, b.version));
+}
+
 // The version to start: the chosen one, or null for the folder's own. The
 // folder's own also wins when it is not older (a newer ZIP was unpacked
 // since) and always in a git clone.
@@ -102,5 +118,6 @@ module.exports = {
   rootFor,
   versionOf,
   isInstalled,
+  installedVersions,
   chosenVersion,
 };

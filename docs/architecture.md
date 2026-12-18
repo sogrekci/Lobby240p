@@ -186,9 +186,10 @@ unpacked folder (`rootFor`).
 
 **An update never changes the unpacked folder**, so the `start.js` that
 runs is the one first unpacked, whatever version it starts. The names in
-`runtime/lobby240p/`, the exit codes, the `listening` message and the two
-variables it sets (`LOBBY240P_STARTER`, `LOBBY240P_OPEN_BROWSER`) must stay
-as they are in later versions.
+`runtime/lobby240p/`, the exit codes, the `listening` message and the
+variables it sets (`LOBBY240P_STARTER`, `LOBBY240P_OPEN_BROWSER`,
+`LOBBY240P_FAILED_VERSION`: the version this one starts in place of) must
+stay as they are in later versions.
 
 ### Updating with one click
 
@@ -207,6 +208,23 @@ as they are in later versions.
    data folders and start scripts; `installed.json` is written last, then
    `current.txt`. The running version goes on; the new one starts with the
    next start.
+5. RESTART WITH (`POST /api/update/restart`): the launcher saves what is
+   waiting; the server writes `current.txt`, answers, finishes the requests
+   under way (at most 1.5 seconds) and ends with exit code 75. The page
+   asks `/api/update` until another server process answers (`processId`),
+   at most about 30 seconds, then reloads and goes on in ABOUT, past the
+   start screen (a note in `sessionStorage`). It is refused while a popup
+   game is open or EmulatorJS is being installed.
+
+GO BACK TO names the version before the running one, an installed one or the
+folder's own, and restarts the same way; the newer one stays, for RESTART
+WITH. Once a version started by `start.js` listens, the installed versions
+that are no longer needed are removed: all but the running one, the one
+before it and newer ones; with a newer ZIP unpacked by hand, also those that
+are not newer than it. A version that did not start is removed too, and
+ABOUT says so. Started without a start script, there is no RESTART and no
+GO BACK TO: ABOUT says to start Lobby240p again. Other launcher tabs are
+not reloaded (they already say OPEN IN ANOTHER TAB).
 
 Anything that fails leaves nothing to start: the half-written folder is
 removed, and without `installed.json` it would not be started either. A

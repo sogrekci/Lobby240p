@@ -52,7 +52,7 @@ function choose(root, version) {
 // What a pretended server does: say its name and whether it would open the
 // browser, then listen (or not) and end with an exit code.
 const pretended = (name, { listen = true, code = 0 } = {}) => `
-console.log('${name} browser=' + process.env.LOBBY240P_OPEN_BROWSER);
+console.log('${name} browser=' + process.env.LOBBY240P_OPEN_BROWSER + (process.env.LOBBY240P_FAILED_VERSION ? ' failed=' + process.env.LOBBY240P_FAILED_VERSION : ''));
 const end = () => process.exit(${code});
 ${listen ? "process.send({ type: 'listening' }, end);" : 'end();'}
 `;
@@ -149,11 +149,11 @@ test('an update that does not start is left for the folder\'s own version', asyn
   const broken = await run(root);
   assert.equal(broken.code, 0);
   assert.match(broken.output, /broken update/);
-  assert.match(broken.output, /Lobby240p 1\.2\.0 did not start; starting the version in this folder instead\.\nown browser=1\n$/);
+  assert.match(broken.output, /Lobby240p 1\.2\.0 did not start; starting the version in this folder instead\.\nown browser=1 failed=1\.2\.0\n$/);
 
   // Asking for a restart before it ever answered is no start either.
   install(root, '1.2.0', pretended('update', { listen: false, code: versions.EXIT_RESTART }));
-  assert.match((await run(root)).output, /did not start; .*\nown browser=1\n$/);
+  assert.match((await run(root)).output, /did not start; .*\nown browser=1 failed=1\.2\.0\n$/);
 
   // A port in use is no fault of the version: said once.
   install(root, '1.2.0', pretended('update', { listen: false, code: versions.EXIT_PORT_IN_USE }));
@@ -161,6 +161,15 @@ test('an update that does not start is left for the folder\'s own version', asyn
 });
 
 // ---------- the real server ----------
+
+function copySystem(dir) {
+  fs.cpSync(SYSTEM, path.join(dir, 'system'), {
+    recursive: true,
+    filter: (source) => !['demo', 'themes', 'img', 'fonts', 'mockups'].includes(path.relative(SYSTEM, source)),
+  });
+  fs.mkdirSync(path.join(dir, 'system', 'demo'));
+  fs.writeFileSync(path.join(dir, 'system', 'demo', 'pool.txt'), '');
+}
 
 async function freePort() {
   const holder = http.createServer();
@@ -186,12 +195,7 @@ async function answers(url) {
 test('the real server runs from runtime/lobby240p/ with the folder\'s games and settings, and stops with start.js', { timeout: 60000 }, async () => {
   const root = folder();
   const dir = install(root, '9.9.9');
-  fs.cpSync(SYSTEM, path.join(dir, 'system'), {
-    recursive: true,
-    filter: (source) => !['demo', 'themes', 'img', 'fonts', 'mockups'].includes(path.relative(SYSTEM, source)),
-  });
-  fs.mkdirSync(path.join(dir, 'system', 'demo'));
-  fs.writeFileSync(path.join(dir, 'system', 'demo', 'pool.txt'), '');
+  copySystem(dir);
   write(path.join(root, 'games', 'roms', 'nes', 'Game.nes'), 'x');
   choose(root, '9.9.9');
 
@@ -230,6 +234,58 @@ test('the real server runs from runtime/lobby240p/ with the folder\'s games and 
     assert.ok(gone, 'no server stays behind');
   } finally {
     child.kill('SIGKILL');
+  }
+});
+
+test('RESTART WITH and GO BACK TO: the server ends and the other version answers on the same address', { timeout: 60000 }, async () => {
+  const root = folder();
+  copySystem(root);
+  copySystem(install(root, '1.2.0'));
+  install(root, '1.0.5'); // older than the folder's own: not needed
+  const port = await freePort();
+  const child = spawn(process.execPath, [path.join(root, 'system', 'start.js')], {
+    env: { ...process.env, LOBBY240P_TEST_ARCHIVE_ROOT: '', LOBBY240P_OPEN_BROWSER: '0', PORT: String(port) },
+    stdio: 'ignore',
+  });
+  const closed = once(child, 'close');
+  const url = `http://127.0.0.1:${port}/api/update`;
+  const another = async (processId) => {
+    for (let tries = 0; tries < 100; tries += 1) {
+      const status = await fetch(url).then((response) => response.json(), () => null);
+      if (status && status.processId !== processId) return status;
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+    }
+    throw new Error('no other server answered');
+  };
+  const restart = (version) => fetch(`${url}/restart`, { method: 'POST', body: JSON.stringify({ version }) });
+  try {
+    let status = await another(null);
+    assert.equal(status.version, '1.1.0');
+    assert.equal(status.canRestart, true);
+    assert.equal(status.ready, '1.2.0');
+    assert.deepEqual(versions.installedVersions(root).map((entry) => entry.version), ['1.2.0']);
+    assert.equal((await restart('1.0.5')).status, 409);
+
+    assert.equal((await restart('1.2.0')).status, 202);
+    status = await another(status.processId);
+    assert.equal(status.version, '1.2.0');
+    assert.equal(status.earlier, '1.1.0');
+
+    assert.equal((await restart('1.1.0')).status, 202);
+    status = await another(status.processId);
+    assert.equal(status.version, '1.1.0');
+    assert.equal(status.ready, '1.2.0', 'kept, to go forward again');
+
+    // A version that cannot start: the folder's own comes back and says so.
+    fs.writeFileSync(path.join(versions.versionDir(root, '1.2.0'), 'system', 'server.js'), 'throw new Error("broken");');
+    assert.equal((await restart('1.2.0')).status, 202);
+    status = await another(status.processId);
+    assert.equal(status.version, '1.1.0');
+    assert.equal(status.failed, '1.2.0');
+    assert.deepEqual(versions.installedVersions(root), []);
+  } finally {
+    child.kill('SIGTERM');
+    await closed;
   }
 });
 

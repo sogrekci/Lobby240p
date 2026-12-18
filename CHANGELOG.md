@@ -17,9 +17,10 @@
 - **SETTINGS → ABOUT** shows the version of Lobby240p you have and, in
   WHAT'S NEW, what changed in it. LIBRARY HEALTH starts with the version too.
 - **One-click updates:** SETTINGS → ABOUT → CHECK FOR UPDATES asks GitHub for
-  a newer version, only when you choose it, and UPDATE TO downloads it. Only
-  a version signed by Lobby240p's maintainer is installed; your games,
-  settings and saves stay where they are.
+  a newer version, only when you choose it, and UPDATE TO downloads it.
+  RESTART WITH starts it and the page comes back by itself; GO BACK TO starts
+  the version before again. Only a version signed by Lobby240p's maintainer
+  is installed; your games, settings and saves stay where they are.
 - **In-game saves on disk:** what a game saves by itself (save points, memory
   cards) is copied into `saves/` automatically, on exit and once a minute
   when it has changed, and put back in a browser that does not have it. When

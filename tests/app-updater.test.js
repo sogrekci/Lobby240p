@@ -122,7 +122,9 @@ function assertNothingInstalled({ root, at }) {
 test('CHECK FOR UPDATES tells the latest release, and goes online only when asked', async () => {
   const hub = await github();
   const { app } = updater(hub);
-  assert.deepEqual(app.status(), { version: '1.1.0', git: false, latest: null, ready: null, job: null });
+  const { processId, ...status } = app.status();
+  assert.match(processId, /^[0-9a-f]{16}$/);
+  assert.deepEqual(status, { version: '1.1.0', git: false, latest: null, ready: null, earlier: null, failed: null, canRestart: false, job: null });
   assert.equal(hub.requests.length, 0);
   const { latest } = await app.check();
   assert.deepEqual(latest, { version: '1.2.0', date: '2027-03-05', size: hub.zip.length, oneClick: true, newer: true });
@@ -290,7 +292,7 @@ test('/api/update answers for this copy; nothing here goes online', async () => 
   try {
     const url = `http://${HOST}:${server.address().port}/api/update`;
     const status = await (await fetch(url)).json();
-    assert.deepEqual(Object.keys(status), ['version', 'git', 'latest', 'ready', 'job']);
+    assert.deepEqual(Object.keys(status), ['version', 'git', 'latest', 'ready', 'earlier', 'failed', 'canRestart', 'processId', 'job']);
     const post = (body) => fetch(`${url}/install`, { method: 'POST', body: JSON.stringify(body) });
     assert.equal((await post({})).status, 400);
     const refused = await post({ version: '9999.0.0' });
@@ -299,10 +301,81 @@ test('/api/update answers for this copy; nothing here goes online', async () => 
     assert.equal((await fetch(`${url}/install`, { method: 'DELETE' })).status, 200);
     assert.equal((await fetch(url, { method: 'POST' })).status, 405);
     assert.equal((await fetch(`${url}/check`)).status, 405);
-    for (const route of ['check', 'install']) {
+    assert.equal((await fetch(`${url}/restart`, { method: 'POST', body: '{}' })).status, 400);
+    assert.equal((await fetch(`${url}/restart`, { method: 'POST', body: '{"version":"1.0.0"}' })).status, 409, 'not started by start.js');
+    for (const route of ['check', 'install', 'restart']) {
       assert.equal((await fetch(`${url}/${route}`, { method: 'POST', headers: { Origin: 'http://example.com' } })).status, 403);
     }
   } finally {
     await new Promise((resolve) => { server.close(resolve); });
   }
+});
+
+// An updater as version `running` sees it, with `installed` in runtime/.
+function place(hub, { own = '1.1.0', running = own, installed: there = [], broken = [], chosen = null, ...options }) {
+  const result = updater(hub, { own, canRestart: () => true, about: () => ({ version: running, git: false }), ...options });
+  for (const version of [...there, ...broken]) {
+    fs.mkdirSync(result.at('lobby240p', version, 'system'), { recursive: true });
+    fs.writeFileSync(result.at('lobby240p', version, 'system', 'server.js'), '');
+    if (there.includes(version)) fs.writeFileSync(result.at('lobby240p', version, 'installed.json'), '{}');
+  }
+  if (chosen) fs.writeFileSync(result.at('lobby240p', 'current.txt'), chosen);
+  result.kept = () => versions.installedVersions(result.root).map((entry) => entry.version);
+  return result;
+}
+
+test('RESTART chooses the newer version or the one before, and nothing else', async () => {
+  const hub = await github();
+  const first = place(hub, { installed: ['1.2.0'] });
+  assert.equal(first.app.status().ready, '1.2.0');
+  assert.equal(first.app.status().earlier, null, 'nothing before the folder\'s own');
+  first.app.restart('1.2.0');
+  assert.equal(versions.chosenVersion(first.root), '1.2.0');
+
+  const second = place(hub, { running: '1.2.0', installed: ['1.2.0'], chosen: '1.2.0' });
+  assert.equal(second.app.status().ready, null);
+  assert.equal(second.app.status().earlier, '1.1.0');
+  for (const version of ['1.2.0', '1.3.0', '../x', '', null]) {
+    assert.throws(() => second.app.restart(version), { code: 'not-found' }, String(version));
+  }
+  second.app.restart('1.1.0');
+  assert.equal(versions.chosenVersion(second.root), null, 'the folder\'s own');
+
+  const third = place(hub, { running: '1.3.0', installed: ['1.2.0', '1.3.0'], chosen: '1.3.0' });
+  assert.equal(third.app.status().earlier, '1.2.0', 'the one before, not the oldest');
+
+  const manual = place(hub, { installed: ['1.2.0'], chosen: '1.2.0', canRestart: () => false });
+  assert.equal(manual.app.status().ready, '1.2.0');
+  assert.throws(() => manual.app.restart('1.2.0'), { code: 'no-starter' });
+  const notChosen = place(hub, { installed: ['1.2.0'], canRestart: () => false });
+  assert.equal(notChosen.app.status().ready, null, 'a start by hand would not start it');
+});
+
+test('versions no longer needed are removed once a version has started', async () => {
+  const hub = await github();
+  const after = (options) => {
+    const result = place(hub, options);
+    result.app.started();
+    return result.kept();
+  };
+  assert.deepEqual(after({ running: '1.4.0', installed: ['1.2.0', '1.3.0', '1.4.0'], broken: ['1.5.0'] }), ['1.3.0', '1.4.0'],
+    'the running one and the one before');
+  assert.deepEqual(after({ running: '1.2.0', installed: ['1.2.0', '1.3.0'] }), ['1.2.0', '1.3.0'], 'gone back: the newer one stays');
+  assert.deepEqual(after({ own: '1.3.0', installed: ['1.2.0', '1.3.0', '1.4.0'] }), ['1.4.0'], 'a newer ZIP was unpacked by hand');
+  assert.deepEqual(after({ running: '1.2.0', installed: ['1.2.0'], broken: ['1.1.5'] }), ['1.2.0']);
+  assert.deepEqual(after({ running: '1.4.0', installed: ['1.2.0', '1.3.0', '1.4.0'], canRestart: () => false }), ['1.2.0', '1.3.0', '1.4.0'],
+    'only when start.js runs');
+});
+
+test('a version that did not start is said, removed and not tried again, and can be downloaded anew', async () => {
+  const hub = await github();
+  const { app, root, kept } = place(hub, { installed: ['1.2.0'], chosen: '1.2.0', failedVersion: '1.2.0' });
+  assert.equal(app.status().failed, '1.2.0');
+  assert.equal(app.status().ready, null);
+  app.started();
+  assert.deepEqual(kept(), []);
+  assert.equal(versions.chosenVersion(root), null);
+  const status = await installed(app);
+  assert.equal(status.ready, '1.2.0');
+  assert.equal(status.failed, null);
 });

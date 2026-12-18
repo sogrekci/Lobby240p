@@ -5,6 +5,10 @@
 // server (system/appUpdater.js), which alone talks to GitHub.
 
 const UPDATE_POLL_MS = 500;
+const RESTART_POLL_MS = 500;
+const RESTART_TRIES = 60;
+// Tells the page after a restart which version was asked for.
+const RESTART_NOTE_KEY = 'lobby240p_restarted_with';
 const GIT_CLONE_HELP = 'This folder is a git clone: update it with git pull, then start Lobby240p again.';
 
 let aboutRequest = null;
@@ -62,6 +66,7 @@ function aboutShowsNews() {
 function aboutBanner(level) {
   const about = state.about.info;
   if (level !== 'global' || !about) return null;
+  if (state.about.restarting) return { title: `STARTING LOBBY240P ${state.about.restarting}…`, text: 'THIS PAGE COMES BACK BY ITSELF' };
   if (!aboutShowsNews()) return { title: `LOBBY240P ${aboutVersionText(about)}`, text: aboutReleaseText(about) };
   return about.unreleased
     ? { title: `WHAT'S NEW AFTER ${about.version || 'THE LAST RELEASE'}`, text: 'NOT RELEASED YET' }
@@ -75,6 +80,15 @@ function aboutRows(level) {
   if (!state.about.updateAsked) {
     state.about.updateAsked = true;
     Promise.resolve().then(loadUpdateStatus).then(() => refreshSettingsScreen());
+  }
+  if (state.about.restarting) {
+    return [{
+      type: 'action',
+      label: 'RESTARTING',
+      value: '…',
+      help: 'Lobby240p stops and starts again. This page comes back by itself in a few seconds.',
+      run: () => {},
+    }];
   }
   if (aboutShowsNews()) {
     return about.news.map((entry) => ({
@@ -126,7 +140,8 @@ function aboutBack() {
 // ---------- CHECK FOR UPDATES, UPDATE TO ----------
 
 // { version, git, latest: { version, date, size, oneClick, newer } | null,
-//   ready: version | null, job } (GET /api/update), or null before it is read.
+//   ready, earlier, failed: version | null, canRestart, processId, job }
+// (GET /api/update), or null before it is read.
 function applyUpdateStatus(payload) {
   if (!payload || typeof payload !== 'object' || !('latest' in payload) || !('job' in payload)) return;
   state.about.update = payload;
@@ -168,8 +183,35 @@ function updateCheckRow(about) {
     : { ...row, value: 'UP TO DATE', className: 'is-about-ok', help: `${online} ${about.version} is the latest.` };
 }
 
-// What can be done with the update found, or downloaded before.
+// What can be done with the update found or downloaded, and the version
+// before.
 function updateRows(about) {
+  const rows = updateStepRows(about);
+  const { earlier, failed } = state.about.update || {};
+  if (about.git || updateJobActive()) return rows;
+  if (failed) {
+    rows.push({
+      type: 'action',
+      label: `${failed} DID NOT START`,
+      value: 'REMOVED',
+      className: 'is-about-warn',
+      help: `Lobby240p started ${about.version} in its place. The window Lobby240p was started from says why. CHECK FOR UPDATES offers it again, or a newer one.`,
+      run: () => {},
+    });
+  }
+  if (earlier) {
+    rows.push({
+      type: 'action',
+      label: `GO BACK TO ${earlier}`,
+      value: 'ENTER',
+      help: `The version before is kept. Lobby240p stops and starts again with ${earlier}; your games, settings and saves stay.`,
+      run: () => restartWithVersion(earlier),
+    });
+  }
+  return rows;
+}
+
+function updateStepRows(about) {
   const update = state.about.update;
   if (!update || about.git) return [];
   const { job, latest, ready } = update;
@@ -206,12 +248,22 @@ function updateRows(about) {
       label: `UPDATE TO ${latest.version}`,
       value: formatMegabytes(latest.size),
       className: 'is-about-next',
-      help: `Downloads ${latest.version} from GitHub into runtime/ and checks its signature. Nothing changes until you start Lobby240p again. Your games, settings and saves stay where they are, and ${about.version} is kept.`,
+      help: `Downloads ${latest.version} from GitHub into runtime/ and checks its signature. Nothing changes until Lobby240p starts again. Your games, settings and saves stay where they are, and ${about.version} is kept: you can go back to it here.`,
       run: () => startUpdate(latest.version),
     }];
   }
   if (!ready) return [];
-  const help = `${ready} is downloaded and its signature is checked. Stop Lobby240p, then start it with its start script (start.command, start.bat or start.sh): it starts ${ready}. Your games, settings and saves stay where they are.`;
+  if (update.canRestart) {
+    return [{
+      type: 'action',
+      label: `RESTART WITH ${ready}`,
+      value: 'ENTER',
+      className: 'is-about-next',
+      help: `${ready} is downloaded and its signature was checked. Lobby240p stops and starts again with it; this page comes back by itself. Your games, settings and saves stay where they are.`,
+      run: () => restartWithVersion(ready),
+    }];
+  }
+  const help = `${ready} is downloaded and its signature is checked. Stop Lobby240p, then start it with its start script (start.command, start.bat or start.sh): it starts ${ready}. It cannot restart by itself, because it was started without the script.`;
   return [{ type: 'action', label: `${ready} IS READY`, value: 'START AGAIN', className: 'is-about-next', help, run: () => showStatus(`START LOBBY240P AGAIN TO USE ${ready}.`, { scope: 'settings', transient: true }) }];
 }
 
@@ -274,7 +326,7 @@ async function pollUpdate() {
   } else {
     const job = state.about.update?.job;
     if (job?.status === 'done') {
-      showStatus(`LOBBY240P ${job.version} IS DOWNLOADED AND CHECKED — START LOBBY240P AGAIN TO USE IT.`, { scope: 'update', transient: true });
+      showStatus(`LOBBY240P ${job.version} IS DOWNLOADED AND CHECKED — ${state.about.update.canRestart ? 'SETTINGS → ABOUT → RESTART' : 'START LOBBY240P AGAIN TO USE IT'}.`, { scope: 'update', transient: true });
     } else if (job?.status === 'failed') {
       showStatus(`THE UPDATE TO ${job.version} FAILED — ${String(job.error || 'unknown error').toUpperCase()}. NOTHING WAS CHANGED.`, { scope: 'update' });
     } else if (job?.status === 'cancelled') {
@@ -282,6 +334,89 @@ async function pollUpdate() {
     }
   }
   refreshSettingsScreen();
+}
+
+// ---------- RESTART WITH, GO BACK TO ----------
+
+async function restartWithVersion(version) {
+  if (state.about.restarting) return;
+  // A popup game could not save while the server is away.
+  if (state.playerOpen) {
+    showStatus('A GAME IS OPEN IN THE PLAYER WINDOW — CLOSE IT FIRST.', { scope: 'settings' });
+    return;
+  }
+  const processId = state.about.update?.processId;
+  const row = state.settingsScreen?.row;
+  state.about.restarting = version;
+  hideStatus('update');
+  refreshSettingsScreen();
+  try {
+    await flushLibraryState();
+    await requestUpdate('/api/update/restart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version }),
+    });
+  } catch (error) {
+    console.error('Lobby240p could not restart:', error);
+    state.about.restarting = null;
+    if (state.settingsScreen?.section === 'about') state.settingsScreen.row = row; // RESTARTING was the only one
+    showStatus(`LOBBY240P COULD NOT RESTART — ${String(error.message || 'unknown error').toUpperCase()}.`, { scope: 'settings' });
+    refreshSettingsScreen();
+    return;
+  }
+  await waitForRestart(version, processId);
+}
+
+// Until another server process answers; the page is then that version's.
+async function waitForRestart(version, processId) {
+  for (let tries = 0; tries < RESTART_TRIES; tries += 1) {
+    await new Promise((resolve) => { setTimeout(resolve, RESTART_POLL_MS); });
+    try {
+      const response = await fetch('/api/update');
+      const status = response.ok ? await response.json() : null;
+      if (status?.processId && status.processId !== processId) {
+        try { window.sessionStorage.setItem(RESTART_NOTE_KEY, version); } catch (error) { /* no note */ }
+        window.location.reload();
+        return;
+      }
+    } catch (error) { /* not back yet */ }
+  }
+  state.about.restarting = null;
+  showStatus('LOBBY240P DID NOT COME BACK — START IT AGAIN WITH ITS START SCRIPT, THEN RELOAD THIS PAGE.', { scope: 'settings' });
+  refreshSettingsScreen();
+}
+
+// After a restart the page goes on where the user was: past the start
+// screen, to ABOUT, which says which version is running.
+function takeRestartNote() {
+  try {
+    const version = window.sessionStorage.getItem(RESTART_NOTE_KEY);
+    window.sessionStorage.removeItem(RESTART_NOTE_KEY);
+    return version;
+  } catch (error) {
+    return null;
+  }
+}
+
+async function showRestartResult(asked) {
+  while (state.initializing) await new Promise((resolve) => { setTimeout(resolve, 100); });
+  await openSettingsScreen({ section: 'about' });
+  const about = await loadAbout();
+  if (!about) return;
+  if (about.version === asked) showStatus(`LOBBY240P ${asked} IS RUNNING.`, { scope: 'settings', transient: true });
+  else showStatus(`LOBBY240P ${asked} DID NOT START — ${about.version} IS RUNNING.`, { scope: 'settings' });
+}
+
+const restartNote = takeRestartNote();
+if (restartNote) {
+  // splash.js, the last script, must have found its elements first.
+  document.addEventListener('DOMContentLoaded', () => {
+    state.demo.offered = true; // not now
+    window.addEventListener('lobby:entered', () => showRestartResult(restartNote));
+    document.getElementById('fullscreen-prompt')?.remove();
+    document.getElementById('splash-screen')?.click();
+  });
 }
 
 // LIBRARY HEALTH starts with it: what a report of a problem needs to say.

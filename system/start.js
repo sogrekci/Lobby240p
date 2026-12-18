@@ -15,14 +15,20 @@ const SIGNALS = Object.freeze({ SIGINT: 130, SIGTERM: 143, SIGHUP: 129 });
 let child = null;
 let stopping = null;
 
-function start(version, { openBrowser }) {
+// failed: the version that did not start, when this one starts in its place.
+function start(version, { openBrowser, failed = '' }) {
   const appDir = version ? versionDir(ROOT, version) : ROOT;
   let listening = false;
   child = spawn(process.execPath, [path.join(appDir, 'system', 'server.js')], {
     // The channel (ipc) says when the server listens, and lets the server
     // stop when this process is gone.
     stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
-    env: { ...process.env, LOBBY240P_STARTER: '1', LOBBY240P_OPEN_BROWSER: openBrowser ? '1' : '0' },
+    env: {
+      ...process.env,
+      LOBBY240P_STARTER: '1',
+      LOBBY240P_OPEN_BROWSER: openBrowser ? '1' : '0',
+      LOBBY240P_FAILED_VERSION: failed,
+    },
   });
   child.on('message', (message) => {
     if (message?.type === 'listening') listening = true;
@@ -38,7 +44,7 @@ function start(version, { openBrowser }) {
       start(chosenVersion(ROOT), { openBrowser: false });
     } else if (version && !listening && code !== EXIT_PORT_IN_USE) {
       console.error(`Lobby240p ${version} did not start${error ? ` (${error.message})` : ''}; starting the version in this folder instead.`);
-      start(null, { openBrowser });
+      start(null, { openBrowser, failed: version });
     } else {
       if (error) console.error(`Lobby240p could not start: ${error.message}`);
       process.exit(signal || code === null ? 1 : code);

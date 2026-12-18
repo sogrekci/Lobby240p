@@ -258,7 +258,10 @@ picked up.
   OUT`, NOT REACHED; GIT PULL in a git clone) asks GitHub when chosen; a
   newer release adds the row UPDATE TO `1.2.0` with its size, then
   DOWNLOADING with a bar (Enter cancels), CHECKING THE SIGNATURE, UNPACKING
-  and `1.2.0 IS READY` · START AGAIN
+  and RESTART WITH `1.2.0` (`1.2.0 IS READY` · START AGAIN when Lobby240p was
+  started without its start script). GO BACK TO `1.1.0` starts the version
+  before again; `1.2.0 DID NOT START` says that the one before runs in its
+  place
   ([architecture.md](architecture.md#updating-with-one-click)).
 - The sections list keeps the current section in view when the window is
   too low for all of them.

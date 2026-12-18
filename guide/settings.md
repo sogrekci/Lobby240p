@@ -68,7 +68,8 @@ DATA has the export, import and demo rows (below). **STATISTICS** and
 [Library Health](library-health.md). **ABOUT**, the last section, shows
 the version of Lobby240p you have; its WHAT'S NEW lists what changed in it.
 CHECK FOR UPDATES there asks GitHub for a newer version, and UPDATE TO
-downloads it; it starts the next time you start Lobby240p.
+downloads it; RESTART WITH then starts it, and GO BACK TO starts the
+version before again.
 
 ## Resetting
 

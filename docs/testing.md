@@ -84,8 +84,8 @@ extend the older files where the behaviour belongs.
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
 | `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |
-| `start.test.js` | the starter (`start.js`, `versions.js`): which version starts, starting again, an update that fails, an occupied port; the real server from `runtime/lobby240p/` |
-| `app-updater.test.js` | one-click updates against a pretended GitHub: the check, the download and its limits, refused signatures and packages, cancelling, what is written |
+| `start.test.js` | the starter (`start.js`, `versions.js`): which version starts, starting again, an update that fails, an occupied port; the real server from `runtime/lobby240p/`, restarting to another version and back |
+| `app-updater.test.js` | one-click updates against a pretended GitHub: the check, the download and its limits, refused signatures and packages, cancelling, what is written; restarting, going back, removing old versions |
 | `release-signature.test.js` | signed releases: what a signature holds for, the public keys in the code, `tools/sign-release.js` (with keys of its own) |
 | `library-folders.test.js` | library folders outside `games/`: systems, files, scans, BIOS, refusals and links; the folder browser (`/api/folders`) and the system a folder's name suggests |
 | `battery-saves.test.js` | the game's own saves between browser and disk: copying, restoring, which one wins, failures |

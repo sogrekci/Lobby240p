@@ -78,6 +78,7 @@ also how to [update](guide/getting-started.md#updating) to a new version
 |---|---|---|
 | Choose a game | ↑ ↓ | D-pad |
 | Change system | PageUp PageDown (or , .) | L1 R1 |
+| All systems | B | B |
 | Play | Enter | A |
 | Continue from the last save | Space | L2 |
 | Search | / | R2 |

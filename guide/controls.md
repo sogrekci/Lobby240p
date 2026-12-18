@@ -27,13 +27,14 @@ bar off, it shows only while you move the mouse.
 | First / last game | Home / End | — | scroll |
 | Jump to a letter | Shift+letter | R2 → JUMP | — |
 | Change system | PageUp / PageDown, or , and . | L1 / R1 | the arrows beside the logo |
+| All systems | B | B | the system's logo |
 | Play | Enter | A | PLAY |
 | Continue from the newest save | Space | L2 | CONTINUE |
 | Choose a save | hold Space, or L | hold L2 | ▼ beside CONTINUE |
 | Favorite | F | Y | the star |
 | Surprise (a random game) | R | X | help bar |
 | Search | / | R2 (on-screen keyboard) | the search box |
-| Clear the search | Escape | B | — |
+| Clear the search | Escape | B (pressed again: all systems) | — |
 | GAME MENU | G | Select | help bar |
 | Sort and filters (LIST) | O | Select, then L1/R1 to LIST | help bar |
 | SETTINGS | M | Start | help bar |

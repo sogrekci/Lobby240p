@@ -267,7 +267,7 @@ after another in the global scope, in the order of `index.html`:
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
    `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `aboutView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
-   `searchKeyboard.js`, `playerHost.js`,
+   `searchKeyboard.js`, `systemPicker.js`, `playerHost.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
 3. Independent: `splash.js`, then `crtVideoEffect.js` (an ES module).
 

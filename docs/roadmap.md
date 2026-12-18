@@ -372,7 +372,7 @@ own.
   with the help bar off the start screen has no strip, as before. Not
   taken: both at the left, all in the middle, a larger name in a higher
   strip.
-- [ ] **(mockup) A system picker:** all systems and collections on one screen,
+- [x] **(mockup) A system picker:** all systems and collections on one screen,
   beside the carousel, which stays. It needs a key, a gamepad button and a
   place to click.
   **Agreed (2026-12-19), A of the mockup:** the picker covers the whole

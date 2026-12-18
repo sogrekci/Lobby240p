@@ -132,7 +132,7 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-body.has-help-bar .fs-dont-ask{ bottom: 56px; }
 /* ui.helpBar=false: the bar lies over the page while the mouse moves; lists
    scroll clear of it and messages move up. */
-.es-body:not(.has-help-bar) :is(.es-sidebar-list, .es-screen-sections, .es-screen-rows, .es-screen-detail, .es-screen-report){ padding-bottom: 40px; }
+.es-body:not(.has-help-bar) :is(.es-sidebar-list, .es-screen-sections, .es-screen-rows, .es-screen-detail, .es-screen-report, .es-picker-body){ padding-bottom: 40px; }
 .es-body.peeks-help-bar .es-status{ bottom: 68px; }
 
 #app-view{
@@ -336,6 +336,33 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   box-shadow: 0 0 30px rgba(0, 0, 0, 0.6);
 }
 .es-screen[hidden]{ display: none; }
+/* The system picker covers the list too. */
+#app-view.has-screen .es-screen[data-screen="system-picker"]{
+  position: fixed; inset: 20px 20px calc(var(--help-bar-height) + 20px); height: auto; margin: 0; background: #150924;
+}
+.es-picker-body{ overflow-y: auto; padding: 16px 20px 20px; scrollbar-color: var(--card-red) rgba(0, 0, 0, 0.15); }
+.es-picker-grid{ display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 14vw, 300px), 1fr)); }
+.es-picker-title{ margin: 20px 0 12px; font-size: 12px; font-weight: normal; letter-spacing: 3px; color: var(--card-ink-muted); }
+.es-picker-tile{
+  aspect-ratio: 16 / 9; min-width: 0; box-sizing: border-box; padding: 10px 9% 9px; cursor: pointer; scroll-margin: 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, 0.04); border: 2px solid transparent; border-radius: 6px;
+  font-family: 'Press Start 2P', var(--body-font); text-align: center;
+}
+.es-picker-tile:hover{ background: rgba(255, 255, 255, 0.08); }
+.es-picker-tile.active{
+  background: rgba(232, 121, 249, 0.14); border-color: var(--accent-glow); box-shadow: 0 0 22px rgba(232, 121, 249, 0.35);
+}
+.es-picker-name{
+  flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; line-height: 1.5; text-transform: uppercase; overflow-wrap: anywhere; color: var(--card-ink);
+}
+.es-picker-name.is-logo{ background: center / contain no-repeat; opacity: 0.85; }
+.es-picker-tile.active .es-picker-name{ opacity: 1; }
+.es-picker-tile.is-gone .es-picker-name{ opacity: 0.3; }
+.es-picker-count{ flex: none; min-height: 1.3em; font-size: 9px; line-height: 1.3; letter-spacing: 1px; color: var(--card-ink-muted); }
+.es-picker-tile.active .es-picker-count{ color: #fff; }
+.es-picker-tile.is-gone .es-picker-count{ color: var(--status-warn); }
 .es-screen-head{
   display: flex; align-items: center; gap: 18px; padding: 16px 20px;
   border-bottom: 1px solid var(--screen-line);
@@ -564,6 +591,9 @@ span.es-screen-level{ cursor: default; }
   display: none; width: 66%; height: 100%;
   background-size: contain; background-position: center; background-repeat: no-repeat;
 }
+/* A click opens the system picker. */
+.es-system-logo, .es-system-logo-fallback{ cursor: pointer; transition: filter 0.2s, transform 0.2s; }
+.es-system-logo:hover, .es-system-logo-fallback:hover{ transform: scale(1.04); filter: drop-shadow(0 0 12px var(--accent-glow)); }
 .es-system-logo.visible{ display: block; }
 .es-system-logo-fallback{
   margin: 0 60px; text-align: center; color: var(--accent-glow);

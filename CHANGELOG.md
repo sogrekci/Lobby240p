@@ -16,6 +16,9 @@
   first (CHOOSE MY GAMES FOLDER), then offers the demo.
 - **SETTINGS → ABOUT** shows the version of Lobby240p you have and, in
   WHAT'S NEW, what changed in it. LIBRARY HEALTH starts with the version too.
+- **All systems on one screen:** the key B, the gamepad's B or a click on
+  the system's logo shows every system and collection with its number of
+  games; choose one to go straight to it.
 - **One-click updates:** SETTINGS → ABOUT → CHECK FOR UPDATES asks GitHub for
   a newer version, only when you choose it, and UPDATE TO downloads it.
   RESTART WITH starts it and the page comes back by itself; GO BACK TO starts

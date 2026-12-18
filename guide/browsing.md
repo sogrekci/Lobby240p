@@ -19,7 +19,9 @@ them are listed in [Controls](controls.md).
 ## Systems
 
 **PageUp/PageDown** (or **,** and **.**), **L1/R1**, or a click on the
-arrows change the system. Your systems come first, then the
+arrows change the system. **B** (the gamepad's B too), or a click on the
+system's logo, shows **all systems** on one screen with their numbers of
+games: choose one with the arrows and Enter (A), or click it. Your systems come first, then the
 [collection cards](#collections). Lobby240p remembers the system
 and the game you had selected.
 

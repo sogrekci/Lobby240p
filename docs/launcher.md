@@ -3,7 +3,7 @@
 **Covers:** `system/index.html`, `system/js/appState.js`,
 `system/js/systemView.js`, `system/js/gamePanel.js`,
 `system/js/collectionCards.js`, `system/js/listView.js`, `system/js/virtualList.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
-`system/js/searchKeyboard.js`,
+`system/js/searchKeyboard.js`, `system/js/systemPicker.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`, `system/js/uiSounds.js`,
 `system/js/helpBar.js`, `system/js/splash.js`,
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
@@ -79,6 +79,22 @@ and the empty library's demo question
 So are the save picker ([saves.md](saves.md)) and the on-screen keyboard.
 Beside a small picture a screen reaches over the dimmed list, to 670 px;
 the keyboard does not, so its results stay in view.
+
+### The system picker
+
+`systemPicker.js` (1.1): every system and, under COLLECTIONS, the cards, a
+tile each with its logo (its name without one) and its number of games, over
+the whole window. The key B, the gamepad's B when there is no search to
+clear, a click on the system logo and the help bar's ALL SYSTEMS open it on
+the current system. ← → go through the tiles, ↑ ↓ to the nearest tile of the
+next row (`tileInNextRow`); Enter, A or a click opens the system; B or Esc
+closes. It holds what the carousel would show now (`buildCarousel`), so
+hidden and empty cards are left out, whatever `collections.position` says
+the collections come last, and a folder that is not there reads NOT
+CONNECTED. The numbers need every game list: a list read before has its
+number at once, the others are read one after another
+(`readSystemCounts`) until the picker closes, and stay in memory as any
+list does. A list that cannot be read has no number.
 
 ### The on-screen keyboard
 
@@ -415,6 +431,7 @@ All three input methods call the same semantic operations (`input.js`).
 | First / last game | Home / End | hold ↑ ↓ | wheel, scrollbar |
 | Page up / down the list (in a grid: the previous / next tile) | ← → | D-pad / either stick ← → | scroll the list |
 | Previous / next system (a list and a grid alike; Phase 7.5b) | PageUp / PageDown, `,` / `.` | L1 / R1 (4 / 5) | ◀ ▶ |
+| All systems (the system picker; toggle) | B | B (1), with no search to clear | the system logo, help bar |
 | Play | Enter | A (0) | PLAY |
 | Back (close a screen; clear a search) | Esc | B (1) | help bar |
 | Favorite | F | Y (3) | ☆ after the title |
@@ -519,8 +536,8 @@ game and the pause menu, which have buttons of their own
 The text is 16 px (a size the pixel font is drawn sharp at) in one centred
 row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
 
-- On the **main screen** (list and grid) page 1 starts with SYSTEM · SEARCH ·
-  GAME MENU, a thin divider, then what suits the selected game
+- On the **main screen** (list and grid) page 1 starts with SYSTEM · ALL
+  SYSTEMS · SEARCH · GAME MENU, a thin divider, then what suits the selected game
   (`helpBarGameState`, `HELP_BAR_GAME_STATES`): with saves PLAY · CONTINUE ·
   HOLD SAVES; without saves PLAY · FAVORITE · SETTINGS; a favourite without
   saves PLAY · SETTINGS; a game that cannot start (PLAY disabled: no core,

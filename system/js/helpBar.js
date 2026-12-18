@@ -77,6 +77,10 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }],
       ['SELECT', 'LEVEL', { action: 'level' }], ['B', 'BACK', { action: 'back' }]],
   },
+  'system-picker': {
+    keyboard: [['↑↓←→', 'CHOOSE'], ['ENTER', 'OPEN', { action: 'primary' }], ['B', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'OPEN', { action: 'primary' }], ['B', 'BACK', { action: 'back' }]],
+  },
   'search-keyboard': {
     keyboard: [['A-Z 0-9', 'TYPE'], ['BACKSPACE', 'DELETE', { action: 'delete' }], ['ESC', 'DONE', { action: 'back' }]],
     gamepad: [['D-PAD', 'KEY'], ['A', 'TYPE', { action: 'primary' }], ['X', 'DELETE', { action: 'delete' }],
@@ -96,6 +100,7 @@ const HELP_BAR_TEXT = Object.freeze({
 // no key there) and the action of a click.
 const HELP_BAR_LAUNCHER_ITEMS = Object.freeze({
   SYSTEM: { keyboard: 'PGUP/PGDN', gamepad: 'L1/R1', action: 'nextSystem' },
+  'ALL SYSTEMS': { keyboard: 'B', gamepad: 'B', action: 'systems' },
   SEARCH: { keyboard: '/', gamepad: 'R2', action: 'search' },
   'GAME MENU': { keyboard: 'G', gamepad: 'SELECT', action: 'gameMenu' },
   PLAY: { keyboard: 'ENTER', gamepad: 'A', action: 'play' },
@@ -110,9 +115,9 @@ const HELP_BAR_LAUNCHER_ITEMS = Object.freeze({
   LIST: { keyboard: 'O', gamepad: null, action: 'list' },
   STATISTICS: { keyboard: 'T', gamepad: null, action: 'statistics' },
 });
-// Page 1 starts with the same three items on every game; after the divider
+// Page 1 starts with the same four items on every game; after the divider
 // comes what suits the selected game. Page 2 holds the rest.
-const HELP_BAR_CORE = Object.freeze(['SYSTEM', 'SEARCH', 'GAME MENU']);
+const HELP_BAR_CORE = Object.freeze(['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU']);
 const HELP_BAR_GAME_STATES = Object.freeze({
   saves: { first: ['PLAY', 'CONTINUE', 'SAVES'], second: ['SETTINGS', 'FAVORITE'] },
   plain: { first: ['PLAY', 'FAVORITE', 'SETTINGS'], second: [] },
@@ -148,7 +153,7 @@ function helpBarLauncherPages(context, device, gameState, favorite) {
     : [['↑↓', 'GAME'], ['←→', 'PAGE']];
   return [
     // The card of a folder that is not there has no games to search.
-    [...(gameState === 'gone' ? ['SYSTEM'] : HELP_BAR_CORE).map(item), HELP_BAR_DIVIDER, ...rows.first.map(item)].filter(Boolean),
+    [...(gameState === 'gone' ? ['SYSTEM', 'ALL SYSTEMS'] : HELP_BAR_CORE).map(item), HELP_BAR_DIVIDER, ...rows.first.map(item)].filter(Boolean),
     [...[...rows.second, ...HELP_BAR_LATER].map(item).filter(Boolean), ...hints],
   ];
 }
@@ -184,6 +189,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   health: () => toggleSettingsShortcut('library-health'),
   clearSearch: () => clearSearchShortcut(),
   nextSystem: () => stepSystem(1),
+  systems: () => openSystemPicker(),
   back: () => screenCommand('back'),
   primary: () => screenCommand('primary'),
   section: () => screenCommand('nextSection'),
@@ -262,6 +268,7 @@ function helpBarContext() {
   if (isScreenOpen('save-picker')) return 'save-picker';
   if (screenHost.active?.choiceDialog) return 'choice';
   if (isScreenOpen('search-keyboard')) return 'search-keyboard';
+  if (isScreenOpen('system-picker')) return 'system-picker';
   if (!state.gridColumns) return 'launcher';
   return state.gridMode === 'search' ? 'search-grid' : 'grid';
 }

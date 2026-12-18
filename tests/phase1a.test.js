@@ -22,7 +22,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -704,7 +704,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -3957,24 +3957,24 @@ test('the main screen\'s help bar pages follow the selected game', () => {
   const { api } = createHarness();
   const pages = (...args) => Array.from(api.helpBarLauncherPages(...args), pageLabels);
   assert.deepEqual(pages('launcher', 'keyboard', 'saves', false), [
-    ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'CONTINUE', 'SAVES'],
+    ['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'CONTINUE', 'SAVES'],
     ['SETTINGS', 'FAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
   ]);
-  assert.deepEqual(pages('launcher', 'keyboard', 'plain', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'FAVORITE', 'SETTINGS']);
+  assert.deepEqual(pages('launcher', 'keyboard', 'plain', false)[0], ['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'FAVORITE', 'SETTINGS']);
   assert.deepEqual(pages('launcher', 'keyboard', 'favorite', true), [
-    ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'SETTINGS'],
+    ['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU', '|', 'PLAY', 'SETTINGS'],
     ['UNFAVORITE', 'SURPRISE', 'LIST', 'STATISTICS', 'GAME', 'PAGE'],
   ]);
   assert.deepEqual(pages('launcher', 'keyboard', 'saves', true)[1].slice(0, 2), ['SETTINGS', 'UNFAVORITE'], 'a favourite with saves');
-  assert.deepEqual(pages('launcher', 'keyboard', 'unplayable', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS', 'LIBRARY HEALTH']);
-  assert.deepEqual(pages('launcher', 'keyboard', 'none', false)[0], ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS']);
+  assert.deepEqual(pages('launcher', 'keyboard', 'unplayable', false)[0], ['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU', '|', 'SETTINGS', 'LIBRARY HEALTH']);
+  assert.deepEqual(pages('launcher', 'keyboard', 'none', false)[0], ['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU', '|', 'SETTINGS']);
   // The gamepad has no LIST, STATISTICS or LIBRARY HEALTH key; a grid has one direction hint.
   assert.deepEqual(pages('grid', 'gamepad', 'unplayable', false), [
-    ['SYSTEM', 'SEARCH', 'GAME MENU', '|', 'SETTINGS'],
+    ['SYSTEM', 'ALL SYSTEMS', 'SEARCH', 'GAME MENU', '|', 'SETTINGS'],
     ['FAVORITE', 'SURPRISE', 'GAME'],
   ]);
   const keys = Array.from(api.helpBarLauncherPages('grid', 'gamepad', 'saves', false).flat().filter((entry) => typeof entry !== 'string'), ([key]) => key);
-  assert.deepEqual(keys, ['L1/R1', 'R2', 'SELECT', 'A', 'L2', 'HOLD L2', 'START', 'Y', 'X', 'D-PAD']);
+  assert.deepEqual(keys, ['L1/R1', 'B', 'R2', 'SELECT', 'A', 'L2', 'HOLD L2', 'START', 'Y', 'X', 'D-PAD']);
   assert.equal(api.helpBarLauncherPages('launcher', 'keyboard', 'plain', false)[0][0][0], 'PGUP/PGDN', ', and . are left to the docs');
 });
 
@@ -4919,6 +4919,81 @@ test('a collections change in SETTINGS rebuilds the carousel at once', async () 
   await flushAsync(10);
   assert.deepEqual(ids(), ['A', 'B', 'auto-neverplayed']);
   assert.equal(harness.api.state.systems[harness.api.state.currentIndex].id, 'A');
+});
+
+test('the system picker shows systems, then collections, with their numbers, and opens the chosen one', async () => {
+  const harness = await collectionHarness({ games: collectionGames() });
+  const { api } = harness;
+  const { systemPicker, state } = api;
+  const ids = () => [...systemPicker.entries.map((entry) => entry.id)];
+  const chosen = () => systemPicker.entries[systemPicker.index].id;
+  const counts = () => [...systemPicker.tiles.map((tile) => tile.children[1].textContent)];
+  await openCard(harness, 'B');
+
+  pressKey(harness, 'b');
+  assert.ok(api.isScreenOpen('system-picker'));
+  assert.equal(api.helpBarContext(), 'system-picker');
+  assert.deepEqual(ids(), ['A', 'B', 'auto-allgames', 'auto-neverplayed'], 'the collections below; empty ones stay hidden');
+  assert.equal(chosen(), 'B', 'it starts on the current system');
+  assert.equal(counts()[1], '2 GAMES', 'a list read before has its number at once');
+  await flushAsync(20);
+  assert.deepEqual(counts(), ['2 GAMES', '2 GAMES', '4 GAMES', '4 GAMES']);
+
+  pressKey(harness, 'ArrowRight');
+  assert.equal(chosen(), 'auto-allgames');
+  assert.equal(systemPicker.tiles[2].getAttribute('aria-selected'), 'true');
+  assert.equal(systemPicker.tiles[1].getAttribute('aria-selected'), 'false');
+  pressKey(harness, 'Enter');
+  await flushAsync(12);
+  assert.equal(api.isScreenOpen(), false);
+  assert.equal(state.systems[state.currentIndex].id, 'auto-allgames');
+
+  // At the first tile ← stays; B and Esc close without a change.
+  harness.elements.get('es-system-logo').click();
+  for (let step = 0; step < 4; step += 1) pressKey(harness, 'ArrowLeft');
+  assert.equal(chosen(), 'A');
+  pressKey(harness, 'b');
+  assert.equal(api.isScreenOpen(), false);
+  assert.equal(state.systems[state.currentIndex].id, 'auto-allgames');
+
+  // The mouse: a click on a tile opens it.
+  harness.elements.get('es-system-logo-fallback').click();
+  systemPicker.tiles[0].click();
+  await flushAsync(12);
+  assert.equal(api.isScreenOpen(), false);
+  assert.equal(state.systems[state.currentIndex].id, 'A');
+
+  // The current one just comes back: the game stays selected.
+  const generation = state.systemGeneration;
+  pressKey(harness, 'b');
+  pressKey(harness, 'Enter');
+  assert.equal(state.systemGeneration, generation);
+});
+
+test('the gamepad\'s B clears a search first, then opens and closes the system picker', async () => {
+  const harness = await collectionHarness({ games: collectionGames(), gamepad: true });
+  const { api } = harness;
+  harness.elements.get('es-search-input').value = 'al';
+  harness.gamepadActions.onBack();
+  assert.equal(harness.elements.get('es-search-input').value, '');
+  assert.equal(api.isScreenOpen(), false);
+  harness.gamepadActions.onBack();
+  assert.ok(api.isScreenOpen('system-picker'));
+  harness.gamepadActions.onBack();
+  assert.equal(api.isScreenOpen(), false);
+});
+
+test('the system picker\'s ↑ ↓ go to the nearest tile of the next row', () => {
+  const { tileInNextRow } = createHarness().api;
+  // Two rows of three tiles, the second with two, then a collection.
+  const box = (column, top) => ({ left: column * 200, top, width: 190 });
+  const boxes = [box(0, 0), box(1, 0), box(2, 0), box(0, 100), box(1, 100), box(0, 240)];
+  assert.equal(tileInNextRow(boxes, 1, 1), 4);
+  assert.equal(tileInNextRow(boxes, 2, 1), 4, 'no tile below it: the nearest');
+  assert.equal(tileInNextRow(boxes, 4, 1), 5);
+  assert.equal(tileInNextRow(boxes, 5, 1), 5, 'the last row');
+  assert.equal(tileInNextRow(boxes, 5, -1), 3);
+  assert.equal(tileInNextRow(boxes, 1, -1), 1, 'the first row');
 });
 
 test('stepping the carousel shows a card that filled and skips one that emptied', async () => {
@@ -6626,12 +6701,21 @@ test('a system whose own folder is not there keeps its card with LOOK AGAIN, and
   assert.ok(el.systemLogo.classList.contains('is-gone'));
   assert.equal(harness.api.helpBarGameState(), 'gone');
   assert.deepEqual([...harness.api.helpBarLauncherPages('list', 'keyboard', 'gone', false)[0]].map((item) => (typeof item === 'string' ? item : item[1])),
-    ['SYSTEM', '|', 'LOOK AGAIN', 'SETTINGS']);
+    ['SYSTEM', 'ALL SYSTEMS', '|', 'LOOK AGAIN', 'SETTINGS']);
   assert.equal(state.demo.libraryEmpty, false);
   // Its games are no game of the library meanwhile, and nothing is written.
   assert.equal(fetches.some((url) => url.includes('system=snes')), false, 'the missing folder is not read');
   assert.deepEqual(harness.libraryStateCalls, [], 'the remembered game stays remembered');
   assert.deepEqual(harness.favoriteCalls, []);
+
+  // The system picker shows it too, marked the same way.
+  harness.api.openSystemPicker();
+  await flushAsync(20);
+  const tile = harness.api.systemPicker.tiles[harness.api.systemPicker.index];
+  assert.ok(tile.classList.contains('is-gone'));
+  assert.equal(collectElementText(tile).trim(), 'NOT CONNECTED');
+  assert.equal(fetches.some((url) => url.includes('system=snes')), false, 'nor is it read for its number');
+  harness.api.closeScreen();
 
   // ◀ ▶ step over it like any system.
   harness.api.stepSystem(-1);

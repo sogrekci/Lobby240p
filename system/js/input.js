@@ -74,13 +74,19 @@ function toggleSettingsShortcut(section = null) {
   });
 }
 
-// Esc outside the search box, the gamepad's B: clears a search.
+// Esc outside the search box, the gamepad's B: clears a search. False when
+// there is none.
 function clearSearchShortcut() {
   if (!el.searchInput.value) return false;
   el.searchInput.value = '';
   applySearch('');
   playUiSound('back');
   return true;
+}
+
+// The gamepad's B: clears a search, or opens the system picker.
+function backShortcut() {
+  if (!clearSearchShortcut()) openSystemPicker();
 }
 
 function toggleFavoriteShortcut() {
@@ -100,6 +106,7 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   // A Mac keyboard has no PgUp/PgDn without Fn.
   ',': () => systemAction(-1),
   '.': () => systemAction(1),
+  b: () => openSystemPicker(),
   f: toggleFavoriteShortcut,
   r: surpriseShortcut,
   h: () => toggleSettingsShortcut('library-health'),
@@ -219,7 +226,7 @@ function initializeGamepadNavigation() {
       onLeft: () => screenCommand('left') || (focusLauncherList(), horizontalAction(-1)),
       onRight: () => screenCommand('right') || (focusLauncherList(), horizontalAction(1)),
       onPrimary: () => screenCommand('primary') || (focusLauncherList(), activateCurrentAction('gamepad')),
-      onBack: () => screenCommand('back') || (focusLauncherList(), clearSearchShortcut()),
+      onBack: () => screenCommand('back') || (focusLauncherList(), backShortcut()),
       onFavorite: () => screenCommand('favorite') || (focusLauncherList(), toggleFavoriteShortcut()),
       onSurprise: () => screenCommand('delete') || (focusLauncherList(), surpriseShortcut()),
       onContinue: () => screenCommand('continue') || (focusLauncherList(), continueActiveGame()),

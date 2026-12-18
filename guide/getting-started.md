@@ -70,11 +70,16 @@ or use the browser's own fullscreen (F11, or Ctrl+Cmd+F on macOS).
 
 ## The first run
 
-With no games yet, Lobby240p offers the [demo library](demo.md): fictional
-games on ten systems, with pictures and preview videos, to try the
-interface. Choose **TRY THE DEMO**, **NOT NOW** or **NEVER ASK**.
+With no games yet, Lobby240p asks where your games are:
 
-To add your own games, put them in `games/roms/`, one folder per system
+- **CHOOSE MY GAMES FOLDER** opens a folder browser: pick the folder your
+  games are in, on a USB stick, another drive or anywhere on the computer.
+  Lobby240p plays them where they are and only reads them.
+- **TRY THE DEMO** installs the [demo library](demo.md): fictional games on
+  ten systems, with pictures and preview videos, to try the interface.
+- **NOT NOW** or **NEVER ASK**.
+
+You can also put your games in `games/roms/`, one folder per system
 (for example `games/roms/snes/`), and reload the page. [Your
 library](library.md) explains the folders, and [BIOS files](bios.md) the
 systems that need one.

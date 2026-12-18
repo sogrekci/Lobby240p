@@ -291,6 +291,8 @@ test('the folder browser starts at the home folder and lists what is chosen', as
   const { status, body } = await folders();
   assert.equal(status, 200);
   assert.deepEqual(body.places[0], { label: 'HOME', path: os.homedir() });
+  // macOS's own volumes are no place to browse from.
+  assert.ok(!body.places.some((place) => /^\/Volumes\/(Recovery|Preboot|VM|Update)$/.test(place.path)));
   assert.equal(body.chosen.library.configured, STICK);
   assert.equal(body.chosen.library.available, true);
   assert.deepEqual(body.chosen.library.systems, ['gba', 'snes']);

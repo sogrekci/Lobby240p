@@ -129,7 +129,7 @@ lines only with RESET ALL SETTINGS.
 | `emulatorjs.core` | `default` or a core name (default) | system, game | the core of a system or game (see [emulatorjs.md](emulatorjs.md#choosing-a-core)); the only setting without a global value, documented in the default file as `<system>.emulatorjs.core=default` |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar; off: only while the mouse moves |
-| `ui.demoPrompt` | on/off (on) | global | offer the demo library when the library has no games (SETTINGS → LIBRARY DATA; see [library.md](library.md#the-demo-library)) |
+| `ui.demoPrompt` | on/off (on) | global | ask for the games folder, and offer the demo library, when the library has no games (SETTINGS → LIBRARY DATA; see [library.md](library.md#the-demo-library)) |
 | `ui.searchGrid` | on/off (on) | global | a search that fits shows a grid of pictures (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `ui.sounds` | on/off (on) | global | the interface sounds (see [launcher.md](launcher.md#interface-sounds)) |
 | `ui.soundVolume` | 0–100, step 10 (40) | global | how loud they are |

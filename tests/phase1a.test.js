@@ -2580,7 +2580,7 @@ test('SETTINGS offers library data export and import at the global level only', 
   await openSettings(harness, 'library-data');
 
   // The DEMO LIBRARY row needs the server's demo status (init() loads it).
-  assert.deepEqual(screenRowTexts(harness), ['DEMO PROMPT ◀ ON ▶', 'EXPORT LIBRARY DATA ENTER', 'IMPORT LIBRARY DATA ENTER']);
+  assert.deepEqual(screenRowTexts(harness), ['EMPTY LIBRARY QUESTION ◀ ON ▶', 'EXPORT LIBRARY DATA ENTER', 'IMPORT LIBRARY DATA ENTER']);
   pressKey(harness, 'ArrowDown');
   assert.match(screenDetailText(harness), /Save Favorites, play history/);
   pressKey(harness, 'Tab'); // THIS SYSTEM
@@ -5847,15 +5847,15 @@ test('an empty library offers the demo once the user enters; NEVER ASK turns the
   await harness.api.init();
   await flushAsync();
   assert.equal(harness.api.isScreenOpen(), false, 'not before the splash is gone');
-  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /SETTINGS → LIBRARY DATA has a demo library/);
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /SETTINGS → LIBRARY FOLDERS chooses the folder your games are in; SETTINGS → LIBRARY DATA has a demo library/);
 
   enterLauncher(harness);
   assert.equal(harness.api.isScreenOpen('demo-prompt'), true);
   assert.equal(harness.api.helpBarContext(), 'choice');
-  assert.match(collectElementText(harness.elements.get('es-screen')), /NO GAMES YET.*games\/roms\/readme\.txt/);
-  assert.deepEqual(demoChoiceTexts(harness), ['TRY THE DEMO *', 'NOT NOW', 'NEVER ASK']);
+  assert.match(collectElementText(harness.elements.get('es-screen')), /NO GAMES YET.*Choose the folder your games are in.*games\/roms\/readme\.txt.*demo library/);
+  assert.deepEqual(demoChoiceTexts(harness), ['CHOOSE MY GAMES FOLDER *', 'TRY THE DEMO', 'NOT NOW', 'NEVER ASK']);
   pressKey(harness, 'ArrowUp');
-  assert.deepEqual(demoChoiceTexts(harness), ['TRY THE DEMO', 'NOT NOW', 'NEVER ASK *'], 'the choice wraps');
+  assert.deepEqual(demoChoiceTexts(harness), ['CHOOSE MY GAMES FOLDER', 'TRY THE DEMO', 'NOT NOW', 'NEVER ASK *'], 'the choice wraps');
   pressKey(harness, 'Enter');
   await harness.api.state.settingsSaveChain;
   assert.equal(harness.api.isScreenOpen(), false);
@@ -5876,6 +5876,7 @@ test('NOT NOW closes the question; the gamepad and the mouse answer it too', asy
   await flushAsync();
   enterLauncher(harness);
   harness.api.screenCommand('down');
+  harness.api.screenCommand('down');
   harness.api.screenCommand('primary');
   assert.equal(harness.api.isScreenOpen(), false);
   assert.deepEqual(harness.settingsServer.requests, [], 'NOT NOW saves nothing');
@@ -5887,12 +5888,12 @@ test('NOT NOW closes the question; the gamepad and the mouse answer it too', asy
 
   harness.api.state.demo.offered = false;
   harness.api.maybeOfferDemo();
-  const [, notNow] = findNodes(harness.elements.get('es-screen'), hasClass('es-demo-choice'));
+  const [, , notNow] = findNodes(harness.elements.get('es-screen'), hasClass('es-demo-choice'));
   notNow.listeners.click[0]({});
   assert.equal(harness.api.isScreenOpen(), false);
 });
 
-test('a library with games, an installed demo or an unknown demo status asks nothing', async () => {
+test('a library with games asks nothing; without a demo to install, the question has no TRY THE DEMO', async () => {
   const own = demoHarness({ own: [{ id: 'snes', hasGamelist: true, hasGames: true }] });
   await own.harness.api.init();
   await flushAsync();
@@ -5903,7 +5904,25 @@ test('a library with games, an installed demo or an unknown demo status asks not
   await empty.harness.api.init();
   await flushAsync();
   enterLauncher(empty.harness);
-  assert.equal(empty.harness.api.isScreenOpen(), false, 'no pool, no demo');
+  assert.equal(empty.harness.api.isScreenOpen('demo-prompt'), true, 'no pool: still asked for the folder');
+  assert.deepEqual(demoChoiceTexts(empty.harness), ['CHOOSE MY GAMES FOLDER *', 'NOT NOW', 'NEVER ASK']);
+  assert.doesNotMatch(collectElementText(empty.harness.elements.get('es-screen')), /demo library/);
+});
+
+test('CHOOSE MY GAMES FOLDER opens SETTINGS → LIBRARY FOLDERS with the folder browser', async () => {
+  const { harness } = demoHarness();
+  await harness.api.init();
+  await flushAsync();
+  enterLauncher(harness);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.api.isScreenOpen('demo-prompt'), false);
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  const screen = harness.api.state.settingsScreen;
+  assert.equal(screen.section, 'library-folders');
+  assert.equal(screen.folders.mode, 'browse');
+  assert.equal(screen.folders.target, 'library');
+  assert.deepEqual(harness.demoServer.posts, [], 'nothing installed');
+  assert.deepEqual(harness.settingsServer.requests, [], 'nothing saved');
 });
 
 test('TRY THE DEMO installs it and the library shows the demo systems from their own folder', async () => {
@@ -5911,6 +5930,7 @@ test('TRY THE DEMO installs it and the library shows the demo systems from their
   await harness.api.init();
   await flushAsync();
   enterLauncher(harness);
+  pressKey(harness, 'ArrowDown');
   pressKey(harness, 'Enter');
   await flushAsync(12);
   assert.deepEqual(harness.demoServer.posts, ['install']);

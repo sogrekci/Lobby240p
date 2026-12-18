@@ -85,7 +85,7 @@ async function init({ cardId = null } = {}) {
     if (state.systems.length === 0 && state.goneCards.length === 0) {
       clearSystemPanel();
       el.sidebarTitle.textContent = '0 GAMES';
-      showListMessage('<p class="es-sidebar-hint">The ROM shelves are empty. SETTINGS → LIBRARY DATA has a demo library to look around with.</p>');
+      showListMessage('<p class="es-sidebar-hint">The ROM shelves are empty. SETTINGS → LIBRARY FOLDERS chooses the folder your games are in; SETTINGS → LIBRARY DATA has a demo library to look around with.</p>');
       await settingsReady;
       await demoReady;
       if (initializationGeneration === state.initializationGeneration) maybeOfferDemo();

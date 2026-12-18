@@ -295,6 +295,20 @@ own.
 
 ### Small additions
 
+- [x] **First start: choose your games folder.** The empty library's
+  question (NO GAMES YET) offers the library folder first, before the
+  demo: CHOOSE MY GAMES FOLDER (selected) / TRY THE DEMO / NOT NOW / NEVER
+  ASK. It opens SETTINGS → LIBRARY FOLDERS with the folder browser at the
+  places (HOME, drives); a chosen folder is read at once. The text names
+  both ways (a folder anywhere, or `games/roms/`), and the empty list's
+  hint names LIBRARY FOLDERS too. Idea from 2026-12-18, after the library
+  folders; mockup approved (`system/mockups/first-start.html`).
+  Decided: ESC in the browser goes to the LIBRARY FOLDERS list (it explains
+  the folders); without a demo to install the question is asked anyway,
+  without TRY THE DEMO; the setting's label becomes Empty library question
+  (`ui.demoPrompt` keeps its key); macOS's own volumes (Recovery…) are not
+  listed among the places.
+
 - [ ] **Live shader switching in the pause menu.** A SHADER row in
   Lobby240p's pause menu that changes the shader while the game runs, so
   the user sees the real effect on their own game (the settings screen

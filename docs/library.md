@@ -105,7 +105,7 @@ keyboard or a gamepad alone. `GET /api/folders` (`system/folderBrowser.js`)
 answers it:
 
 - Without `path`: the **places** to start from (HOME, and the drives:
-  `/Volumes/*` on macOS, `/media/<user>/*`, `/run/media/<user>/*` and
+  `/Volumes/*` on macOS but its own volumes such as Recovery, `/media/<user>/*`, `/run/media/<user>/*` and
   `/mnt/*` on Linux, the drive letters on Windows), what is chosen (the
   report of `libraryFolders.js`, read again first: a stick may have been
   plugged in) and the systems to choose from (one id per playable system,
@@ -205,10 +205,14 @@ empty folder does not). The launcher loads a demo system's gamelist from
 
 **In the launcher** (`demoView.js`):
 
-- An empty library asks once per page, after the splash: TRY THE DEMO /
-  NOT NOW / NEVER ASK (a screen; arrows or the D-pad choose, Enter / A
-  confirms, Esc / B is NOT NOW). NEVER ASK sets `ui.demoPrompt` to off;
-  the sidebar's empty message points to SETTINGS either way.
+- An empty library asks once per page, after the splash: CHOOSE MY GAMES
+  FOLDER / TRY THE DEMO / NOT NOW / NEVER ASK (a screen; arrows or the
+  D-pad choose, Enter / A confirms, Esc / B is NOT NOW). CHOOSE MY GAMES
+  FOLDER opens SETTINGS → LIBRARY FOLDERS with the folder browser at the
+  places ([choosing a folder](#choosing-a-folder-in-settings)); TRY THE
+  DEMO is left out when the demo cannot be installed. NEVER ASK sets
+  `ui.demoPrompt` to off; the sidebar's empty message points to LIBRARY
+  FOLDERS and LIBRARY DATA either way.
 - SETTINGS → LIBRARY DATA → DEMO LIBRARY: INSTALL, or REMOVE, which asks
   first (a question screen like the one above): with settings of the
   user's own, REMOVE · KEEP MY SETTINGS / REMOVE · RESET MY SETTINGS /

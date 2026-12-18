@@ -8,9 +8,10 @@ systems (Arcade, Atari 5200, Game Boy, Game Boy Advance, Master System, Mega
 Drive, Nintendo DS, NES, PlayStation and SNES), 20 per system, with pictures
 and preview videos.
 
-- When your library has no games, Lobby240p offers it once you enter:
-  **TRY THE DEMO**, **NOT NOW** or **NEVER ASK** (SETTINGS → LIBRARY DATA →
-  Demo prompt asks again).
+- When your library has no games, Lobby240p offers it once you enter,
+  after **CHOOSE MY GAMES FOLDER**: **TRY THE DEMO**, **NOT NOW** or
+  **NEVER ASK** (SETTINGS → LIBRARY DATA → Empty library question asks
+  again).
 - **SETTINGS → LIBRARY DATA → DEMO LIBRARY** installs it, or removes it.
 - Favorites, play history, collections and statistics work in the demo.
 - **PLAY** shows the game's preview video with a DEMO label instead of a

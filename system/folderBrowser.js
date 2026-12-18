@@ -127,6 +127,9 @@ function readFolders(dir) {
   return { folders: folders.slice(0, MAX_FOLDERS), more: Math.max(0, folders.length - MAX_FOLDERS), files };
 }
 
+// macOS's own volumes: never a place to browse from.
+const MACOS_SYSTEM_VOLUMES = Object.freeze(['Recovery', 'Preboot', 'VM', 'Update', 'xarts', 'iSCPreboot', 'Hardware']);
+
 // isOwnData(realPath), containsOwnFolder(realPath): from libraryFolders.js.
 function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir() }) {
   // Where browsing starts: the home folder and the drives.
@@ -148,8 +151,11 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     if (platform === 'win32') {
       for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') add(`${letter}:`, `${letter}:\\`);
     } else if (platform === 'darwin') {
-      // The start disk is a link in /Volumes; the others are folders.
-      for (const name of children('/Volumes')) add(name.toUpperCase(), path.join('/Volumes', name));
+      // The start disk is a link in /Volumes; the others are folders, but
+      // for macOS's own volumes (Recovery, shown while it is mounted).
+      for (const name of children('/Volumes')) {
+        if (!MACOS_SYSTEM_VOLUMES.includes(name)) add(name.toUpperCase(), path.join('/Volumes', name));
+      }
     } else {
       const user = path.basename(home);
       for (const parent of [path.join('/media', user), path.join('/run/media', user), '/mnt']) {

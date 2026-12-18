@@ -231,8 +231,8 @@
       default: true,
       levels: ['global'],
       category: 'library-data',
-      label: 'Demo prompt',
-      help: 'Offer the demo library when the library has no games.',
+      label: 'Empty library question',
+      help: 'Ask for your games folder, and offer the demo library, when the library has no games.',
     },
     {
       key: 'ui.searchGrid',

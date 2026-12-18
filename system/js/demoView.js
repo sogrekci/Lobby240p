@@ -1,7 +1,8 @@
 // The demo library (Phase 7.4b; the server side is system/demoLibrary.js):
 // fictional games on ten systems, for looking around Lobby240p before adding
-// games of your own. An empty library offers it once the user enters (TRY
-// THE DEMO / NOT NOW / NEVER ASK; NEVER ASK turns ui.demoPrompt off), and
+// games of your own. An empty library asks once the user enters (CHOOSE MY
+// GAMES FOLDER / TRY THE DEMO / NOT NOW / NEVER ASK; the demo only when it
+// can be installed; NEVER ASK turns ui.demoPrompt off), and
 // SETTINGS → LIBRARY DATA → DEMO LIBRARY installs or removes it. Removing it
 // also forgets the demo games' plays, Favorites, collection entries and
 // settings lines (their paths all start with /games/demo/), and asks whether
@@ -9,6 +10,7 @@
 
 const DEMO_ROM_PREFIX = '/games/demo/';
 const DEMO_PROMPT_CHOICES = Object.freeze([
+  Object.freeze({ id: 'folder', label: 'CHOOSE MY GAMES FOLDER' }),
   Object.freeze({ id: 'try', label: 'TRY THE DEMO' }),
   Object.freeze({ id: 'later', label: 'NOT NOW' }),
   Object.freeze({ id: 'never', label: 'NEVER ASK' }),
@@ -327,24 +329,39 @@ function renderChoiceScreen() {
 
 // ---------- the empty library's question ----------
 
-// Asked once per page, after the splash, when the library is empty, the
-// demo can be installed and ui.demoPrompt is on.
+// CHOOSE MY GAMES FOLDER: SETTINGS → LIBRARY FOLDERS with the folder
+// browser at the places; a folder chosen there is read at once.
+function chooseGamesFolder() {
+  closeScreen();
+  openSettingsScreen({ section: 'library-folders' });
+  startLibraryFolderBrowser('library');
+}
+
+// Asked once per page, after the splash, when the library is empty and
+// ui.demoPrompt is on; TRY THE DEMO only when the demo can be installed.
 function maybeOfferDemo() {
   const demo = state.demo;
   if (demo.offered || !demo.entered || !demo.libraryEmpty || isScreenOpen()) return;
   if (!state.settings.loaded || effectiveSetting('ui.demoPrompt') === false) return;
-  if (!demo.status || demo.status.installed || !demo.status.poolEntries) return;
+  if (demo.status?.installed) return;
+  const withDemo = !!demo.status?.poolEntries;
   demo.offered = true;
   openChoiceScreen({
     id: 'demo-prompt',
     title: 'NO GAMES YET',
     paragraphs: [
-      'Lobby240p found no games. Put each system\'s games in its own folder in games/roms/ (games/roms/readme.txt lists the folder names), then reload this page.',
-      'Or look around first: the demo library has fictional games on ten systems, with pictures and preview videos. Nothing is downloaded, and SETTINGS → LIBRARY DATA removes it again.',
+      'Lobby240p found no games. Choose the folder your games are in: a USB stick, another drive or any folder, with the system folders (nes, snes…) or a roms/ folder inside. Lobby240p plays them where they are and only reads them.',
+      withDemo
+        ? 'Or put them in games/roms/ (games/roms/readme.txt lists the folder names), or look around first: the demo library has fictional games on ten systems, with pictures and preview videos. Nothing is downloaded, and SETTINGS → LIBRARY DATA removes it again.'
+        : 'Or put them in games/roms/ (games/roms/readme.txt lists the folder names), then reload this page.',
     ],
-    choices: DEMO_PROMPT_CHOICES,
+    choices: withDemo ? DEMO_PROMPT_CHOICES : DEMO_PROMPT_CHOICES.filter((choice) => choice.id !== 'try'),
     busyChoice: 'try',
     onChoice: (id) => {
+      if (id === 'folder') {
+        chooseGamesFolder();
+        return;
+      }
       if (id === 'try') {
         installDemo().catch((error) => console.error('Demo install failed:', error));
         return;

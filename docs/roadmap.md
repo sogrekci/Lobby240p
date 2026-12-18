@@ -414,16 +414,25 @@ own.
   (`ui.demoPrompt` keeps its key); macOS's own volumes (Recovery…) are not
   listed among the places.
 
-- [ ] **Live shader switching in the pause menu.** A SHADER row in
-  Lobby240p's pause menu that changes the shader while the game runs, so
-  the user sees the real effect on their own game (the settings screen
-  shows fixed previews, see `tools/shader-previews.js`). EmulatorJS's own
-  menu already does this, and the adapter reads the shader in use (7.8's
-  performance readout); setting it is a new adapter capability
-  **(verify)**. Idea from 2026-09-26.
-  To decide: whether the choice stays for that game. EmulatorJS 4.2.3
-  changes the shader with `enableShader`; a choice made in its own menu is
-  kept in the browser and wins over `player.shader`.
+- [ ] **Live shader switching in the pause menu.** The user sees the real
+  effect on their own game (the settings screen shows fixed previews, see
+  `tools/shader-previews.js`). Idea from 2026-09-26.
+  **Agreed (2026-12-19), after two mockups:** the pause menu stays as it is
+  and gets one more button, last, that names the shader in use: SHADER: CRT
+  ZFAST. It takes the menu and its dimming away and shows a strip at the
+  bottom, ◀ CRT ZFAST ▶ OK: ← → change the shader on the paused game at
+  once, Enter / A / OK keeps it, Esc / B puts the old one back; both return
+  to the menu. The help bar names these keys.
+  The kept shader is the game's own setting (`player.shader`, THIS GAME);
+  keeping what the game would have anyway removes its own line. A choice made
+  earlier in EmulatorJS's menu, which would win, is cleared then. Without the
+  EmulatorJS functions it needs the button is not shown. The popup window's
+  menu does not have it (a known limit for now).
+  Tried with EmulatorJS 4.2.3: a paused game draws nothing, so one frame
+  runs after each change. The same frame repairs the black picture left
+  when the window changes its size while the game is paused.
+  Not taken: the menu moved to the side (asymmetric), a shader row in the
+  menu itself.
 - [ ] **Recently added:** a sort by the file's date (its limit: copying a
   file can change it).
 

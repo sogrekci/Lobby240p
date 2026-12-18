@@ -81,7 +81,7 @@ test('the tool signs the user package of the version, and nothing else', () => {
   const publicKeys = [makeKey(keyFile)];
   const options = { keyFile, publicKeys };
   const changelog = '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2027-02-01\n\n### Added\n\n- **New:** x.\n';
-  const names = { 'CHANGELOG.md': changelog, 'system/start.js': '', 'system/server.js': '', 'system/index.html': '' };
+  const names = { 'CHANGELOG.md': changelog, 'system/start.js': '', 'system/server.js': '', 'system/index.html': '', 'start.command': '', 'start.sh': '', 'start.bat': '' };
   const pack = (name, files, prefix = 'Lobby240p-1.2.0/') => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, createStoredZip(Object.entries(files).map(([entry, text]) => ({ name: prefix + entry, data: Buffer.from(text) }))));
@@ -95,14 +95,34 @@ test('the tool signs the user package of the version, and nothing else', () => {
   assert.equal(verifyRelease({ version: '1.2.0', sha256: sha256(fs.readFileSync(zip)), signature }, publicKeys), true);
   fs.rmSync(signatureFile);
 
-  assert.throws(() => signPackage('1.2.0', zip, { keyFile, publicKeys: [keyPair().publicKey] }), /not one that Lobby240p accepts/);
+  assert.throws(() => signPackage('1.2.0', zip, { keyFile, publicKeys: [keyPair().publicKey] }), /release-key\.pem is not a key that Lobby240p accepts/);
   assert.throws(() => signPackage('1.3.0', zip, options), /must be named Lobby240p-1\.3\.0\.zip/);
   assert.throws(() => signPackage('v1.2.0', zip, options), /Not a version/);
   const refused = (files, reason, prefix) => assert.throws(
     () => signPackage('1.2.0', pack('Lobby240p-1.2.0.zip', files, prefix), options), reason);
   refused({ ...names, 'CHANGELOG.md': changelog.replace('1.2.0', '1.1.0') }, /names version 1\.1\.0/);
   refused({ 'CHANGELOG.md': changelog }, /system\/start\.js is missing/);
+  for (const script of ['start.command', 'start.sh', 'start.bat']) {
+    const { [script]: left, ...others } = names;
+    refused(others, new RegExp(`${script.replace('.', '\\.')} is missing`));
+  }
   refused(names, /is not in Lobby240p-1\.2\.0\//, 'Lobby240p-1.1.0/');
+
+  // After a change of keys both sign: a copy that knows only the old one, or
+  // only the new one, accepts the release.
+  const oldFile = path.join(dir, 'sign', 'release-key-old.pem');
+  fs.renameSync(keyFile, oldFile);
+  const both = [makeKey(keyFile), ...publicKeys];
+  pack('Lobby240p-1.2.0.zip', names);
+  assert.throws(() => signPackage('1.2.0', zip, { keyFile, publicKeys: [both[0]] }), /release-key-old\.pem is not a key/);
+  const twice = fs.readFileSync(signPackage('1.2.0', zip, { keyFile, publicKeys: both }), 'utf8');
+  assert.equal(twice.trim().split('\n').length, 2);
+  for (const key of both) {
+    assert.equal(verifyRelease({ version: '1.2.0', sha256: sha256(fs.readFileSync(zip)), signature: twice }, [key]), true);
+    assert.equal(verifyRelease({ version: '1.3.0', sha256: sha256(fs.readFileSync(zip)), signature: twice }, [key]), false);
+  }
+  fs.rmSync(`${zip}.sig`);
+
   if (process.platform !== 'win32') {
     fs.chmodSync(keyFile, 0o644);
     pack('Lobby240p-1.2.0.zip', names);

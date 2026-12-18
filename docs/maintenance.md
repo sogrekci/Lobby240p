@@ -83,9 +83,9 @@ node tools/sign-release.js X.Y.Z ../Lobby240p-X.Y.Z.zip
 
 - It writes `Lobby240p-X.Y.Z.zip.sig` beside the ZIP: an Ed25519 signature
   (base64) of the version and the ZIP's SHA-256
-  (`system/releaseSignature.js`).
+  (`system/releaseSignature.js`), one line for each key.
 - It refuses a file that is not that version's package (its name, its
-  folder, the version its `CHANGELOG.md` names, missing start files) and a
+  folder, the version its `CHANGELOG.md` names, missing start scripts or server files) and a
   key the application would not accept.
 - **The private key** is `~/.config/lobby240p/release-key.pem` on the
   maintainer's computer, readable by its owner only, with a copy in the
@@ -93,10 +93,12 @@ node tools/sign-release.js X.Y.Z ../Lobby240p-X.Y.Z.zip
   printed. Made once, with `--new-key` (2026-12-18); an existing key is never
   overwritten.
 - **The public key** is in `PUBLIC_KEYS` in `system/releaseSignature.js`.
-- **A new key** (the old one still safe): move the old key file aside, run
-  `--new-key`, add the new public key to `PUBLIC_KEYS` beside the old one,
-  and sign that release with the *old* key (put its file back for it);
-  later releases may use the new one.
+- **A new key** (the old one still safe): rename the old key file to
+  `release-key-old.pem` in the same folder, run `--new-key` and add the new
+  public key to `PUBLIC_KEYS` beside the old one. The tool then signs every
+  release with both, so a copy that skipped the releases in between still
+  accepts the latest. Keep the old key for as long as such copies should be
+  updated with one click; without it they update by hand.
 - **The key is lost, or someone else has it:** remove its public key and put
   a new one in. Installed copies then refuse the next release, so it has to
   be installed by hand from its ZIP; say so in the release notes. If someone

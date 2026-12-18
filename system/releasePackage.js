@@ -2,12 +2,15 @@
 
 // What a release's ZIP (Lobby240p-X.Y.Z.zip, docs/maintenance.md) must hold.
 // The maintainer's signing tool refuses to sign anything else, and the
-// one-click update (appUpdater.js) to unpack anything else.
+// one-click update (appUpdater.js) to unpack anything else. Installed copies
+// ask for NEEDED_FILES with the code they have, so the tool alone asks for
+// more (START_SCRIPTS: an update does not use them, a first download does).
 
 const { parseChangelog } = require('./aboutInfo');
 const { listZip, readZipMember } = require('./zipReader');
 
 const NEEDED_FILES = Object.freeze(['CHANGELOG.md', 'system/start.js', 'system/server.js', 'system/index.html']);
+const START_SCRIPTS = Object.freeze(['start.command', 'start.sh', 'start.bat']);
 // Far above a real package (about 760 files, 25 MB).
 const MAX_FILES = 10000;
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
@@ -39,4 +42,4 @@ function packageFiles(version, zipFile) {
   return files;
 }
 
-module.exports = { packageName, packageFiles };
+module.exports = { START_SCRIPTS, packageName, packageFiles };

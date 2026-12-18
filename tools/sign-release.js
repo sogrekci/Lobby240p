@@ -12,7 +12,8 @@
 //
 // The private key is ~/.config/lobby240p/release-key.pem, readable by its
 // owner only. It is never printed and never belongs in a repository. An
-// existing key is never overwritten. Zero dependencies, no network.
+// existing key is never overwritten. After a change of keys the one before is
+// release-key-old.pem beside it, and signs too. Zero dependencies, no network.
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -20,7 +21,7 @@ const os = require('os');
 const path = require('path');
 const { PUBLIC_KEYS, signRelease, verifyRelease } = require('../system/releaseSignature');
 const { isVersion } = require('../system/versions');
-const { packageName, packageFiles } = require('../system/releasePackage');
+const { START_SCRIPTS, packageName, packageFiles } = require('../system/releasePackage');
 
 const KEY_FILE = path.join(os.homedir(), '.config', 'lobby240p', 'release-key.pem');
 
@@ -37,27 +38,38 @@ function makeKey(keyFile = KEY_FILE) {
   return publicKeyText(privateKey);
 }
 
-// Signs the package, checks the signature as the application will, and
-// writes it beside the ZIP. Returns the .sig file's path.
+const oldKeyFile = (keyFile) => path.join(path.dirname(keyFile), 'release-key-old.pem');
+
+function readKey(keyFile) {
+  if (process.platform !== 'win32' && (fs.statSync(keyFile).mode & 0o077) !== 0) {
+    throw new Error(`Other users can read the private key: chmod 600 ${keyFile}`);
+  }
+  return crypto.createPrivateKey(fs.readFileSync(keyFile));
+}
+
+// Signs the package with the key, and with the one before it if there is
+// one, checks each signature as the application will, and writes them beside
+// the ZIP. Returns the .sig file's path.
 function signPackage(version, zipFile, { keyFile = KEY_FILE, publicKeys = PUBLIC_KEYS } = {}) {
   if (!isVersion(version)) throw new Error(`Not a version: ${version}`);
   if (path.basename(zipFile) !== packageName(version)) throw new Error(`The file must be named ${packageName(version)}`);
   try {
-    packageFiles(version, zipFile);
+    const files = packageFiles(version, zipFile);
+    const missing = START_SCRIPTS.find((name) => !files.some((file) => file.path === name));
+    if (missing) throw new Error(`${missing} is missing`);
   } catch (error) {
     throw new Error(`Not the package of ${version}: ${error.message}`);
   }
-  if (process.platform !== 'win32' && (fs.statSync(keyFile).mode & 0o077) !== 0) {
-    throw new Error(`Other users can read the private key: chmod 600 ${keyFile}`);
-  }
-  const privateKey = crypto.createPrivateKey(fs.readFileSync(keyFile));
   const sha256 = crypto.createHash('sha256').update(fs.readFileSync(zipFile)).digest('hex');
-  const signature = signRelease(privateKey, version, sha256);
-  if (!verifyRelease({ version, sha256, signature }, publicKeys)) {
-    throw new Error('The key is not one that Lobby240p accepts (PUBLIC_KEYS in system/releaseSignature.js)');
-  }
+  const signatures = [keyFile, oldKeyFile(keyFile)].filter((file) => file === keyFile || fs.existsSync(file)).map((file) => {
+    const signature = signRelease(readKey(file), version, sha256);
+    if (!verifyRelease({ version, sha256, signature }, publicKeys)) {
+      throw new Error(`${path.basename(file)} is not a key that Lobby240p accepts (PUBLIC_KEYS in system/releaseSignature.js)`);
+    }
+    return signature;
+  });
   const signatureFile = `${zipFile}.sig`;
-  fs.writeFileSync(signatureFile, `${signature}\n`);
+  fs.writeFileSync(signatureFile, `${signatures.join('\n')}\n`);
   return signatureFile;
 }
 

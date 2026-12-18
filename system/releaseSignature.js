@@ -9,12 +9,14 @@
 // The signature (Ed25519, base64) is over the version and the ZIP's SHA-256,
 // not the ZIP alone, so an older signed package cannot pass as a newer one.
 // Versions already installed check with this code: what is signed, and the
-// file's form, must stay as they are.
+// file's form, must stay as they are. The file may hold several signatures,
+// one on a line: after a change of keys a release is signed with the old one
+// too, for copies that know only that.
 
 const crypto = require('crypto');
 
-// Base64 of the public keys (SPKI, DER). A new key is added here in a
-// release signed with an old one; see docs/maintenance.md.
+// Base64 of the public keys (SPKI, DER). For a new one see
+// docs/maintenance.md.
 const PUBLIC_KEYS = Object.freeze([
   'MCowBQYDK2VwAyEAcEpYkBF71wrFmfgtsYnuxxtarcmuf2OO+7dLzM5BCH4=',
 ]);
@@ -34,17 +36,18 @@ function signRelease(privateKey, version, sha256) {
   return crypto.sign(null, signedMessage(version, sha256), privateKey).toString('base64');
 }
 
-// True only for a signature of exactly this version and ZIP by one of the keys.
+// True only when one of the lines is a signature of exactly this version and
+// ZIP by one of the keys. Lines of another form are passed over.
 function verifyRelease({ version, sha256, signature }, publicKeys = PUBLIC_KEYS) {
-  const text = typeof signature === 'string' ? signature.trim() : '';
-  if (!SIGNATURE_PATTERN.test(text)) return false;
   const message = signedMessage(version, sha256);
-  return publicKeys.some((key) => crypto.verify(
+  const signatures = String(signature ?? '').split(/\r?\n/).map((line) => line.trim())
+    .filter((line) => SIGNATURE_PATTERN.test(line));
+  return signatures.some((text) => publicKeys.some((key) => crypto.verify(
     null,
     message,
     { key: Buffer.from(key, 'base64'), format: 'der', type: 'spki' },
     Buffer.from(text, 'base64'),
-  ));
+  )));
 }
 
 module.exports = { PUBLIC_KEYS, signRelease, verifyRelease };

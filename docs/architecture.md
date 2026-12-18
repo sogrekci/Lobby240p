@@ -171,8 +171,10 @@ the folder's own when
 
 - nothing is chosen, or the chosen version is not whole or is behind a link;
 - the folder's own version is not older (a newer ZIP was unpacked by hand);
-- the folder is a git clone;
-- the chosen version stopped before it answered.
+- the folder is a git clone.
+
+A chosen version that stops before it answers is left for the newest
+installed one before it, and in the end for the folder's own.
 
 The server runs as a child process. Its exit code 75 asks for another
 start (the choice is read again, no new browser tab), 76 says the port is
@@ -228,7 +230,7 @@ not reloaded (they already say OPEN IN ANOTHER TAB).
 
 Anything that fails leaves nothing to start: the half-written folder is
 removed, and without `installed.json` it would not be started either. A
-release without a signature is offered as GET X.Y.Z · BY HAND; in a git
+release without a signature is not offered: X.Y.Z IS NOT SIGNED. In a git
 clone the row says GIT PULL.
 
 ### Launching a game

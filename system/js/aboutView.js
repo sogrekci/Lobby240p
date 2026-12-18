@@ -240,8 +240,16 @@ function updateStepRows(about) {
   }
   if (latest?.newer && latest.version !== ready) {
     if (!latest.oneClick) {
-      const help = `${latest.version} has no signed package, so it cannot be installed with one click. Download its ZIP from github.com/sogrekci/Lobby240p/releases; the guide's Updating section says how to go on.`;
-      return [{ type: 'action', label: `GET ${latest.version}`, value: 'BY HAND', help, run: () => showStatus(help.toUpperCase(), { scope: 'settings' }) }];
+      // Not a word about getting it elsewhere: every release since 1.1 is
+      // signed, so one that is not may not be the maintainer's.
+      return [{
+        type: 'action',
+        label: `${latest.version} IS NOT SIGNED`,
+        value: 'NOT OFFERED',
+        className: 'is-about-warn',
+        help: `Every release of Lobby240p is signed by its maintainer, and ${latest.version} has no signature, so Lobby240p does not install it. It may still be on its way: check again later.`,
+        run: () => {},
+      }];
     }
     return [{
       type: 'action',

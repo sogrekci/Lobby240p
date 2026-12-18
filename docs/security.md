@@ -184,7 +184,25 @@ before anything in the ZIP is read; after it, each file's path goes through
 answer only the version, date and sizes are used, never its text or links.
 The signature does not
 protect a first download, or an update made by hand from a ZIP: those rest
-on GitHub and HTTPS.
+on GitHub and HTTPS. ABOUT therefore never sends the user to download a
+release by hand when its signature is missing or wrong.
+
+Reviewed 2026-12-18, the whole update path (check, download, signature,
+unpacking, restart, what a page may ask for). Two changes came of it: the
+point above (a release without a signature had been offered for installing by
+hand), and a version that does not start now gives way to the one before it.
+Left as they are:
+
+- **An account thief can hold updates back,** or offer genuine older
+  releases that are still newer than the installed one; neither runs code
+  the maintainer did not sign.
+- **Installed versions are not checked again** when they start: who can
+  change `runtime/lobby240p/` can change `system/` too.
+- **Code in the player page** (EmulatorJS, same origin) could ask for a
+  check, an update or a restart. It gets only signed versions, and no API
+  writes into `runtime/lobby240p/`.
+- **Two servers on one folder** (two ports): one may remove a version or a
+  download the other uses. Not a supported use.
 
 ## Known limits
 

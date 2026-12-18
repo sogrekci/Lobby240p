@@ -378,4 +378,10 @@ test('a version that did not start is said, removed and not tried again, and can
   const status = await installed(app);
   assert.equal(status.ready, '1.2.0');
   assert.equal(status.failed, null);
+
+  // The one before runs in its place, from runtime/.
+  const later = place(hub, { running: '1.2.0', installed: ['1.2.0', '1.3.0'], chosen: '1.3.0', failedVersion: '1.3.0' });
+  later.app.started();
+  assert.deepEqual(later.kept(), ['1.2.0']);
+  assert.equal(versions.chosenVersion(later.root), '1.2.0');
 });

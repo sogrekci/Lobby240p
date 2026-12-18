@@ -1058,8 +1058,8 @@ function startRuntimeInstall(req, res) {
 
 // ---------- updates of Lobby240p itself (appUpdater.js) ----------
 
-// Every answer holds the status: { version, git, latest, ready, job }; a
-// refusal or failure adds { error, code }.
+// Every answer holds the status (appUpdater.js); a refusal or failure adds
+// { error, code }.
 function sendUpdateError(res, error) {
   if (!(error instanceof UpdateError)) {
     console.error('Update error:', error);

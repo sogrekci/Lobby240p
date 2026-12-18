@@ -2,12 +2,13 @@
 // of the version chosen in runtime/lobby240p/ (versions.js), else of this
 // folder, and starts it again when the server asks for it with its exit
 // code (after an update, or going back to an earlier version). A chosen
-// version that stops before it answers is left for this folder's own, so a
-// broken update cannot keep Lobby240p from starting.
+// version that stops before it answers is left for the one before it, in the
+// end this folder's own, so a broken update cannot keep Lobby240p from
+// starting.
 
 const path = require('path');
 const { spawn } = require('child_process');
-const { EXIT_RESTART, EXIT_PORT_IN_USE, chosenVersion, versionDir } = require('./versions');
+const { EXIT_RESTART, EXIT_PORT_IN_USE, chosenVersion, versionBefore, versionDir } = require('./versions');
 
 const ROOT = path.resolve(__dirname, '..');
 const SIGNALS = Object.freeze({ SIGINT: 130, SIGTERM: 143, SIGHUP: 129 });
@@ -15,7 +16,8 @@ const SIGNALS = Object.freeze({ SIGINT: 130, SIGTERM: 143, SIGHUP: 129 });
 let child = null;
 let stopping = null;
 
-// failed: the version that did not start, when this one starts in its place.
+// failed: the version asked for that did not start, when this one starts in
+// its place.
 function start(version, { openBrowser, failed = '' }) {
   const appDir = version ? versionDir(ROOT, version) : ROOT;
   let listening = false;
@@ -43,8 +45,9 @@ function start(version, { openBrowser, failed = '' }) {
       console.log('Lobby240p starts again…');
       start(chosenVersion(ROOT), { openBrowser: false });
     } else if (version && !listening && code !== EXIT_PORT_IN_USE) {
-      console.error(`Lobby240p ${version} did not start${error ? ` (${error.message})` : ''}; starting the version in this folder instead.`);
-      start(null, { openBrowser, failed: version });
+      const before = versionBefore(ROOT, version);
+      console.error(`Lobby240p ${version} did not start${error ? ` (${error.message})` : ''}; starting ${before || 'the version in this folder'} instead.`);
+      start(before, { openBrowser, failed: failed || version });
     } else {
       if (error) console.error(`Lobby240p could not start: ${error.message}`);
       process.exit(signal || code === null ? 1 : code);

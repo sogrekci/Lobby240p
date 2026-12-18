@@ -29,7 +29,7 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
 - **Links are not followed.** Games must be in real folders inside
   `games/`, and `games/` itself must be a real folder. A symbolic link, a macOS alias or a Windows junction (to a
   folder on another drive, for example) is ignored, for security: Lobby240p
-  never reads outside its own folder.
+  reads only its own folder and the folders you chose in LIBRARY FOLDERS.
 - **No scraping or editing.** Lobby240p reads gamelists and media made by a
   scraper (Skraper, ES-DE, Batocera …); it does not download metadata,
   pictures or videos, and does not change your gamelists.

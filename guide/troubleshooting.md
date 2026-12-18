@@ -19,6 +19,14 @@ names most problems with your library and says what to do.
   opened in another tab, window or browser, which is the one in use now.
   Close this page, or press **USE HERE** (Enter, A or a click) to use this
   one instead; it then shows what the other one saved.
+- **Lobby240p does not work any more after an update:** SETTINGS → ABOUT →
+  GO BACK TO starts the version before. If the page is not usable at all,
+  stop Lobby240p, delete the folder `runtime/lobby240p/` and start it again
+  ([Updating](getting-started.md#updating)).
+- **"THE UPDATE … FAILED":** nothing was changed; try again later. "The
+  signature is not valid" or "IS NOT SIGNED" means that what GitHub offers is
+  not a finished release by Lobby240p's maintainer: do not install it by
+  hand either.
 - **"421 Misdirected Request":** Lobby240p answers only at
   `http://127.0.0.1:8080/` or `http://localhost:8080/`, not under another
   name for your computer.

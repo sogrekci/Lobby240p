@@ -160,6 +160,22 @@ test('an update that does not start is left for the folder\'s own version', asyn
   assert.deepEqual(await run(root), { code: versions.EXIT_PORT_IN_USE, output: 'update browser=1\n' });
 });
 
+test('a version that does not start is left for the one before it, not the oldest', async () => {
+  const root = folder({ server: pretended('own') });
+  install(root, '1.2.0', pretended('second'));
+  install(root, '1.3.0', 'process.exit(1);');
+  choose(root, '1.3.0');
+  const once = await run(root);
+  assert.match(once.output, /Lobby240p 1\.3\.0 did not start; starting 1\.2\.0 instead\.\nsecond browser=1 failed=1\.3\.0\n$/);
+
+  // That one neither: the folder's own, and the version asked for is named.
+  install(root, '1.2.0', 'process.exit(1);');
+  install(root, '1.4.0', pretended('never asked for'));
+  const twice = await run(root);
+  assert.match(twice.output, /1\.2\.0 did not start; starting the version in this folder instead\.\nown browser=1 failed=1\.3\.0\n$/);
+  assert.doesNotMatch(twice.output, /never asked for/);
+});
+
 // ---------- the real server ----------
 
 function copySystem(dir) {

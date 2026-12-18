@@ -6685,11 +6685,14 @@ test('ABOUT checks for updates on request, downloads one and says when it is rea
   assert.match(rows()[0], /UP TO DATE$/);
   assert.equal(rows().length, 2);
 
-  // A release without its signature is for installing by hand.
+  // A release without its signature is not offered, nor sent to elsewhere.
   server.onCheck = { version: '1.2.0', date: '2027-03-05', size: null, oneClick: false, newer: true };
   pressKey(harness, 'Enter');
   await flushAsync(6);
-  assert.match(rows()[1], /^GET 1\.2\.0\s*BY HAND$/);
+  assert.match(rows()[1], /^1\.2\.0 IS NOT SIGNED\s*NOT OFFERED$/);
+  pressKey(harness, 'ArrowDown');
+  assert.doesNotMatch(screenDetailText(harness), /github|download/i);
+  pressKey(harness, 'ArrowUp');
 
   server.onCheck = { version: '1.2.0', date: '2027-03-05', size: 24 * 1048576, oneClick: true, newer: true };
   pressKey(harness, 'Enter');

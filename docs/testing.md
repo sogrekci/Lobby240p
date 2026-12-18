@@ -283,6 +283,21 @@ n/a.
 6. Stopping (closing the window or Ctrl+C) and starting again keeps
    settings, Favorites, history and saves.
 
+### One-click update
+
+From the release before, in a copy started with its start script; on macOS
+and on Windows (`start.bat`).
+
+1. SETTINGS → ABOUT shows the version; CHECK FOR UPDATES with the network
+   off says COULD NOT CHECK…, with it on `X.Y.Z IS OUT`.
+2. UPDATE TO: the bar moves, Enter cancels; again, to RESTART WITH.
+3. RESTART WITH: the page comes back to ABOUT by itself, no new tab opens,
+   the window with the server stays; games, settings, Favorites and saves are
+   there. Once with the mouse alone, once with a gamepad alone.
+4. GO BACK TO and RESTART WITH again. Stop and start: the version chosen
+   last starts.
+5. Started in full screen: what the browser does with it on the reload.
+
 ### Gamepad (standard mapping)
 
 1. D-pad, left stick and right stick navigate (an arcade stick on DP, LS

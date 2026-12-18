@@ -11,7 +11,7 @@ media are only read. It writes only to three folders beside it:
 |---|---|
 | `settings/` | settings (`lobby240p.conf`), library data (Favorites, play history, the last selection), your collections |
 | `saves/` | save states and the games' own saves (see [Saves](saves.md)) |
-| `runtime/` | installed EmulatorJS versions and the [demo library](demo.md) |
+| `runtime/` | installed EmulatorJS versions, newer versions of Lobby240p and the [demo library](demo.md) |
 
 Every write is atomic: an interrupted write keeps the previous file. Back
 up `settings/` and `saves/` if they matter to you; they move with the

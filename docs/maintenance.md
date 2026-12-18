@@ -260,8 +260,24 @@ Making a release:
 
    The README and the guide link to `releases/latest`, and name the file
    `Lobby240p-<version>.zip`.
-9. After the first push: upload `docs/brand/social-preview.png` in the
+9. Try the one-click update from the release before, on macOS and Windows
+   (SETTINGS → ABOUT: CHECK FOR UPDATES, UPDATE TO, RESTART WITH, GO BACK
+   TO). `X.Y.Z IS NOT SIGNED` there means the `.sig` file was not uploaded.
+10. After the first push: upload `docs/brand/social-preview.png` in the
    repository's Settings → Social preview (again whenever it changes).
+
+### What an update cannot change
+
+An installed copy keeps the start scripts and `system/start.js` it was first
+unpacked with, and checks the next release with the code it has. So, in
+every later version:
+
+- the names and codes listed in
+  [architecture.md](architecture.md#which-version-starts), the package's
+  name and folder and the form of its signature stay as they are;
+- a higher Node.js requirement is checked at the start of `server.js`, with
+  a clear message and an exit before it listens: the copy then goes back to
+  the version before by itself.
 
 ## What belongs where
 

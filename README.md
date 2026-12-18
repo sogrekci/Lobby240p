@@ -69,7 +69,8 @@ installed for offline play.
 
 No games yet? Lobby240p offers a [demo library](guide/demo.md) of fictional
 games to try the interface. More in [Getting started](guide/getting-started.md),
-also how to [update](guide/getting-started.md#updating) to a new version.
+also how to [update](guide/getting-started.md#updating) to a new version
+(one click, from 1.1 on).
 
 ## The basics
 

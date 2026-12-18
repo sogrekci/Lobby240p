@@ -106,6 +106,15 @@ function chosenVersion(root) {
   return own && compareVersions(chosen, own) <= 0 ? null : chosen;
 }
 
+// What to start in place of a version that did not start: the newest
+// installed one before it, or null for the folder's own.
+function versionBefore(root, version) {
+  const own = versionOf(root);
+  return installedVersions(root).filter((entry) => entry.whole).map((entry) => entry.version)
+    .filter((entry) => compareVersions(entry, version) < 0 && (!own || compareVersions(entry, own) > 0))
+    .at(-1) || null;
+}
+
 module.exports = {
   VERSIONS_DIR,
   CURRENT_FILE,
@@ -120,4 +129,5 @@ module.exports = {
   isInstalled,
   installedVersions,
   chosenVersion,
+  versionBefore,
 };

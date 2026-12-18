@@ -86,10 +86,35 @@ systems that need one.
 
 ## Updating
 
-Everything of yours is in four folders: `games/` (games and BIOS files),
-`settings/` (settings, Favorites, play history, collections), `saves/` and
-`runtime/` (installed EmulatorJS versions and the demo). A new version is a
-new folder, and these four move into it:
+Open SETTINGS → **ABOUT** (the last section). It shows the version you have.
+
+1. **CHECK FOR UPDATES** asks GitHub for a newer version. Lobby240p goes
+   online for this only when you choose it.
+2. **UPDATE TO** downloads it (about 25 MB; you can go on using Lobby240p).
+   Only a version signed by Lobby240p's maintainer is installed.
+3. **RESTART WITH** starts it. The page comes back by itself after a few
+   seconds; **WHAT'S NEW** lists what changed.
+
+Your games, settings and saves stay where they are. The version before is
+kept: **GO BACK TO** starts it again. (Settings that came with the newer
+version are then ignored.) If a new version does not start, Lobby240p starts
+the one before by itself and ABOUT says so.
+
+The new version is kept in `runtime/lobby240p/`; start Lobby240p as before.
+Started without its start script, Lobby240p cannot restart by itself: ABOUT
+then asks you to stop it and start it again.
+
+If Lobby240p opens but is not usable after an update, stop it, delete the
+folder `runtime/lobby240p/` and start it again: it starts the version you
+unpacked first.
+
+### From 1.0, or by hand
+
+Version 1.0 has no CHECK FOR UPDATES yet, so the step to 1.1 is made by hand
+once. Everything of yours is in four folders: `games/` (games and BIOS
+files), `settings/` (settings, Favorites, play history, collections),
+`saves/` and `runtime/` (installed EmulatorJS versions and the demo). A new
+version is a new folder, and these four move into it:
 
 1. Stop Lobby240p (close its Terminal or Command Prompt window) and its
    browser tab.

@@ -311,8 +311,12 @@ Steps:
 - [x] **4. CHECK FOR UPDATES and UPDATE NOW.** The latest release, the
   download with its limits, the signature check, unpacking.
 - [x] **5. RESTART, choosing a version, removing old ones.**
-- [ ] **6. Security review** ([security.md](security.md)), docs and the
-  guide's Updating section, and a real try.
+- [x] **6. Security review** ([security.md](security.md#signed-releases)),
+  docs and the guide's Updating section, and a real try (2026-12-18, macOS:
+  three signed packages from a pretended GitHub, one of them broken; nothing
+  outside `runtime/` changed). Left for the release checks
+  ([testing.md](testing.md#one-click-update)): Windows, full screen, a
+  gamepad; the first update from the real GitHub is 1.1 → 1.1.1.
 
 ### The look (mockup)
 

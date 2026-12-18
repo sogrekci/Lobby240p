@@ -305,7 +305,7 @@ Steps:
   `system/start.js`: it starts the version chosen in `runtime/lobby240p/`,
   else the folder's own, and starts the server again when it asks for it
   with its exit code. The server finds the data folders from either place.
-- [ ] **3. The signature.** `tools/sign-release.js`, the public key in the
+- [x] **3. The signature.** `tools/sign-release.js`, the public key in the
   code, the `.sig` file in the release steps
   ([maintenance.md](maintenance.md)).
 - [ ] **4. CHECK FOR UPDATES and UPDATE NOW.** The latest release, the

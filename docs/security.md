@@ -20,7 +20,8 @@ protects against:
 - **Symlink tricks:** a link inside `games/` or a data area must not lead
   elsewhere.
 - **Tampered downloads:** EmulatorJS runtimes are accepted only when they
-  match pinned SHA-256 checksums.
+  match pinned SHA-256 checksums; a new version of Lobby240p only when it is
+  signed with the maintainer's key ([below](#signed-releases)).
 - **Crashes from bad input:** malformed URLs, `%` in file names, huge bodies.
 
 Out of scope: other programs running as the same user (they can read the
@@ -166,6 +167,17 @@ the earlier answer (AUTO uses the CDN alone, OFFLINE blocks PLAY). See
   answered locally by `player.js` and never reaches the network.
 - The in-page player is a same-origin iframe; the launcher reads its keys
   (to exit and pause) but the game receives every other key.
+
+## Signed releases
+
+(1.1, `system/releaseSignature.js`.) A one-click update runs downloaded code,
+so it is accepted only with a valid Ed25519 signature by a key in
+`PUBLIC_KEYS`. The private key is on the maintainer's computer and in no
+repository or service, so access to the GitHub account alone is not enough
+to make an update. The signature is over the version and the ZIP's SHA-256:
+an older signed package cannot be offered as a newer one. It does not
+protect a first download, or an update made by hand from a ZIP: those rest
+on GitHub and HTTPS.
 
 ## Known limits
 

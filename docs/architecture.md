@@ -60,6 +60,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── system/                      the application (served at /system/)
 │   ├── start.js                 starts the chosen version's server (and again)
 │   ├── versions.js, aboutInfo.js            versions of Lobby240p; its own version
+│   ├── releaseSignature.js      is a release signed with the maintainer's key
 │   ├── server.js                HTTP server and API routes
 │   ├── dataStore.js             the only code that writes to disk
 │   ├── pathSafety.js            path containment and symlink checks

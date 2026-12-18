@@ -72,6 +72,37 @@ node tools/check-emulatorjs.js 4.2.3 [4.3.0-pre …]
 - It checks names, not behaviour: a version that has them all can still
   work differently (the rest of the checklist).
 
+### `tools/sign-release.js`
+
+Signs the [user package](#a-user-package) of a release, so that the
+one-click update of installed copies accepts it.
+
+```sh
+node tools/sign-release.js X.Y.Z ../Lobby240p-X.Y.Z.zip
+```
+
+- It writes `Lobby240p-X.Y.Z.zip.sig` beside the ZIP: an Ed25519 signature
+  (base64) of the version and the ZIP's SHA-256
+  (`system/releaseSignature.js`).
+- It refuses a file that is not that version's package (its name, its
+  folder, the version its `CHANGELOG.md` names, missing start files) and a
+  key the application would not accept.
+- **The private key** is `~/.config/lobby240p/release-key.pem` on the
+  maintainer's computer, readable by its owner only, with a copy in the
+  maintainer's password manager. It is in no repository and is never
+  printed. Made once, with `--new-key` (2026-12-18); an existing key is never
+  overwritten.
+- **The public key** is in `PUBLIC_KEYS` in `system/releaseSignature.js`.
+- **A new key** (the old one still safe): move the old key file aside, run
+  `--new-key`, add the new public key to `PUBLIC_KEYS` beside the old one,
+  and sign that release with the *old* key (put its file back for it);
+  later releases may use the new one.
+- **The key is lost, or someone else has it:** remove its public key and put
+  a new one in. Installed copies then refuse the next release, so it has to
+  be installed by hand from its ZIP; say so in the release notes. If someone
+  else has it, also say that copies which have not been updated by hand
+  still accept that key.
+
 ### `tools/shader-previews.js`
 
 Renders the preview pictures of the in-game shaders that the settings
@@ -213,13 +244,18 @@ Making a release:
 7. Make the [user package](#a-user-package) from the tag and try it: unpacked
    with Finder on macOS (`start.command`) and with Explorer on Windows
    (`start.bat`).
+   Then sign it, as the last change to the file:
+
+   ```sh
+   node tools/sign-release.js X.Y.Z ../Lobby240p-X.Y.Z.zip
+   ```
 8. With the maintainer's OK: push `main` and the tag, then make the GitHub
-   release with the package (its notes: the version's part of
+   release with the package and its signature (its notes: the version's part of
    `CHANGELOG.md`, saved to a file):
 
    ```sh
    git push origin main vX.Y.Z
-   gh release create vX.Y.Z ../Lobby240p-X.Y.Z.zip --title "Lobby240p X.Y.Z" --notes-file ../notes.md
+   gh release create vX.Y.Z ../Lobby240p-X.Y.Z.zip ../Lobby240p-X.Y.Z.zip.sig --title "Lobby240p X.Y.Z" --notes-file ../notes.md
    ```
 
    The README and the guide link to `releases/latest`, and name the file

@@ -344,9 +344,26 @@ own.
     smaller; the star stays beside the title's last word.
   - Not taken: a lower panel over the game (A, B), a blurred picture at the
     sides, a list only a little wider.
-- [ ] **(mockup) A plain font for the game's description,** as an option. A
-  plain font everywhere was declined on 2026-12-05 and stays declined; the
-  settings' help texts already use one.
+- [ ] **(mockup) The two sides aligned** (maintainer, 2026-12-18). The picture
+  starts at another height than the list's parts, and moves with the length
+  of the game's name.
+  **Agreed (2026-12-18):**
+  - The name's row is as high as the logo's, with the same ground and line,
+    and the name stands in its middle. Both rows are a little lower than the
+    logo's is today (12 % of the window instead of 14).
+  - The picture starts 12 pixels below the line, level with the search box,
+    whatever the name. The panel keeps its width, because SETTINGS needs it:
+    in a laptop's window a 4:3 video is stretched by 7 to 8 %, in a large
+    one not at all.
+  - The number of games moves from its own line into the search box, at its
+    right end. It stays while one types and counts along.
+  - The star of a name that just fits its line stays beside it (it fell
+    alone to the next line).
+  - Not taken: the picture level with the tiles, a narrower panel, the count
+    beside the box.
+- **Not taken (maintainer, 2026-12-18): a plain font for the game's
+  description.** The pixel font reads well there. A plain font everywhere
+  was declined on 2026-12-05.
 - [ ] **(mockup) The name on the start screen:** LOBBY240P and the version in
   the strip at the bottom, the picture unchanged.
 - [ ] **(mockup) A system picker:** all systems and collections on one screen,

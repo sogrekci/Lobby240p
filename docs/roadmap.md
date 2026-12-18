@@ -165,35 +165,46 @@ use and asking for donations.
 on another drive or in another folder are played where they are, without
 copying them into `games/`.
 
-- [ ] A setting names the folder; `games/` stays the default. The library
-  stays **read-only**, as `games/` is.
-- [ ] The folder's own layout is accepted: `roms/` and `bios/` side by side
-  (Batocera, RetroPie), or the system folders directly.
-- [ ] Game paths keep their form (`/games/roms/<system>/…`), mapped to the
-  folder by the server, so Favorites, history, settings and saves stay with
-  their games when the library moves.
-- [ ] **A folder that is not there** (the stick is not plugged in) is said so,
-  with a way to look again. It is not an empty library: no demo offer, and
-  nothing is forgotten.
-- [ ] The security model grows on purpose: Lobby240p then reads outside its
-  own folder, only in the folders the user named. The no-link rule holds
-  inside them; [security.md](security.md) is updated and the change is
-  reviewed.
-- To decide:
-  - **One folder, or one per system as well?** One was the first answer
-    (2026-12-13). But the maintainer's own archive names its folders
-    `Nintendo - SNES (Set) - [Scraped]`, which no system id matches, so one
-    folder alone would not free them from copying. Proposal: both, with the
-    levels SETTINGS already has: a folder for everything, and for a single
-    system a folder of its own, whatever its name.
-  - How the folder is chosen: typed in SETTINGS, picked from a list of
-    folders the server shows, or only in `settings/lobby240p.conf`. A
-    browser's own folder picker does not tell the path. Listing folders
-    shows more of the disk to the page, so it needs care.
-  - BIOS files: from the chosen folder, from `games/bios/`, or both.
+**Agreed (maintainer, 2026-12-18):**
+
+1. **Both:** one **library folder** for everything, and for a single system
+   a **folder of its own**, whatever its name (the maintainer's archive names
+   them `Nintendo - SNES (Set) - [Scraped]`). The library folder may hold
+   `roms/` and `bios/` side by side (Batocera, RetroPie) or the system
+   folders directly. Stored as settings: `global.library.folder` and
+   `<system>.library.folder`.
+2. **Chosen with a folder browser** in SETTINGS, which works with the mouse,
+   the keyboard or a gamepad alone: the home folder and the drives, folder
+   names only (no files, no hidden folders), shown only when opened. Typing
+   the path into `settings/lobby240p.conf` always works too.
+3. **BIOS files from both:** `games/bios/` first, then the library folder's
+   `bios/` (the user's own goes first, as with `hiscore.dat`).
+4. **A chosen folder replaces** the same system in `games/roms/`; the two are
+   never mixed (one game in two places, saves of which one?).
+
+What stays as it is: game paths keep their form (`/games/roms/<system>/…`),
+mapped to the folder by the server, so Favorites, history, settings and saves
+stay with their games when the library moves. Chosen folders are read-only,
+as `games/` is, and the no-link rule holds inside them. A folder that is not
+there (the stick is not plugged in) is said so, with a way to look again; it
+is not an empty library: no demo offer, and nothing is forgotten.
+
+**Steps,** a commit each:
+
+- [ ] **1. The server maps the folders:** games, pictures and videos, game
+  lists, the existence check and the fallback scan; then BIOS files (1b).
+- [ ] **2. SETTINGS:** a section for the folders and the folder browser
+  (mockup first).
+- [ ] **3. A folder that is not there:** shown as such, LOOK AGAIN, and in
+  LIBRARY HEALTH.
+- [ ] **4. Security review**, [security.md](security.md), docs, and a real
+  try with a USB stick and the maintainer's downloaded library.
+
 - **(verify)** macOS asks for permission to read removable drives (for
   Terminal); drive letters change on Windows; `._` files on exFAT sticks;
-  the speed of a scan on a slow stick.
+  the speed of a scan on a slow stick. Online-only cloud files (Dropbox) are
+  downloaded when they are read: such a library is not used for tests
+  (maintainer, 2026-12-18).
 
 ### Easier updates
 

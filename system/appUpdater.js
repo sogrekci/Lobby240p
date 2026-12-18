@@ -97,6 +97,14 @@ function createAppUpdater({
     return !!job && ['downloading', 'verifying', 'unpacking'].includes(job.status);
   }
 
+  // The version start.js was asked for, and those between it and the running
+  // one: it tried them in turn (versionBefore in versions.js).
+  function didNotStart(version) {
+    const running = about().version;
+    return !!failed && !!running && versions.compareVersions(version, running) > 0
+      && versions.compareVersions(version, failed) <= 0;
+  }
+
   // The folder's own version and the installed ones that are newer than it
   // (versions.js starts no other), oldest first.
   function startableVersions() {
@@ -111,7 +119,7 @@ function createAppUpdater({
   // one before the running one.
   function otherVersions({ version, git }) {
     if (!version || git) return { ready: null, earlier: null };
-    const startable = startableVersions().filter((entry) => entry !== failed);
+    const startable = startableVersions().filter((entry) => !didNotStart(entry));
     const newer = startable.filter((entry) => versions.compareVersions(entry, version) > 0);
     const older = startable.filter((entry) => versions.compareVersions(entry, version) < 0);
     const ready = newer.at(-1) || null;
@@ -235,6 +243,19 @@ function createAppUpdater({
       version, sha256: current.sha256, installedAt: new Date().toISOString(),
     }, null, 2)}\n`);
     choose(version);
+    // Versions downloaded before and not running: this one takes their place,
+    // and the running one stays the one before it.
+    for (const { version: other } of versions.installedVersions(root)) {
+      if (other !== version && versions.compareVersions(other, about().version) > 0) removeVersion(other);
+    }
+  }
+
+  function removeVersion(version) {
+    try {
+      dataStore.removeDirectory('runtime', `${versions.VERSIONS_DIR}/${version}`);
+    } catch (error) {
+      console.error(`Lobby240p ${version} could not be removed:`, error);
+    }
   }
 
   async function run(current) {
@@ -320,14 +341,9 @@ function createAppUpdater({
     const own = versions.versionOf(root);
     for (const { version: installed, whole } of versions.installedVersions(root)) {
       if (installed === version && version !== own) continue; // running from there
-      const needed = whole && installed !== failed && (!own || versions.compareVersions(installed, own) > 0)
+      const needed = whole && !didNotStart(installed) && (!own || versions.compareVersions(installed, own) > 0)
         && (versions.compareVersions(installed, version) > 0 || installed === earlier);
-      if (needed) continue;
-      try {
-        dataStore.removeDirectory('runtime', `${versions.VERSIONS_DIR}/${installed}`);
-      } catch (error) {
-        console.error(`Lobby240p ${installed} could not be removed:`, error);
-      }
+      if (!needed) removeVersion(installed);
     }
     // The next start does not try it again.
     if (failed) {

@@ -176,6 +176,23 @@ test('a version that does not start is left for the one before it, not the oldes
   assert.doesNotMatch(twice.output, /never asked for/);
 });
 
+test('a version that hangs before it answers is stopped and left', async () => {
+  const root = folder({ server: pretended('own') });
+  const starter = path.join(root, 'system', 'start.js');
+  const code = fs.readFileSync(starter, 'utf8');
+  fs.writeFileSync(starter, code.replace('START_TIMEOUT_MS = 60000', 'START_TIMEOUT_MS = 1000'));
+  assert.notEqual(fs.readFileSync(starter, 'utf8'), code);
+  install(root, '1.2.0', "process.on('SIGTERM', () => {}); for (;;);");
+  choose(root, '1.2.0');
+  const hanging = await run(root);
+  assert.equal(hanging.code, 0);
+  assert.match(hanging.output, /^Lobby240p 1\.2\.0 did not start \(no answer for 1 seconds\); .*\nown browser=1 failed=1\.2\.0\n$/);
+
+  // One that answered may run as long as it likes.
+  install(root, '1.2.0', "process.send({ type: 'listening' }); setTimeout(() => { console.log('still here'); process.exit(0); }, 1800);");
+  assert.deepEqual(await run(root), { code: 0, output: 'still here\n' });
+});
+
 // ---------- the real server ----------
 
 function copySystem(dir) {

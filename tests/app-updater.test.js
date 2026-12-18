@@ -385,3 +385,29 @@ test('a version that did not start is said, removed and not tried again, and can
   assert.deepEqual(later.kept(), ['1.2.0']);
   assert.equal(versions.chosenVersion(later.root), '1.2.0');
 });
+
+test('every version start.js tried in vain is left out, not only the one asked for', async () => {
+  const hub = await github();
+  const { app, kept } = place(hub, {
+    running: '1.2.0', installed: ['1.2.0', '1.3.0', '1.4.0', '1.5.0'], chosen: '1.4.0', failedVersion: '1.4.0',
+  });
+  assert.equal(app.status().ready, '1.5.0', 'it was not tried');
+  app.started();
+  assert.deepEqual(kept(), ['1.2.0', '1.5.0']);
+});
+
+test('a newer download takes the place of one never started, and the running version stays', async () => {
+  const hub = await github({ version: '1.4.0' });
+  const { app, root, kept } = place(hub, { running: '1.2.0', installed: ['1.2.0', '1.3.0'], chosen: '1.3.0' });
+  const status = await installed(app, '1.4.0');
+  assert.equal(status.ready, '1.4.0');
+  assert.deepEqual(kept(), ['1.2.0', '1.4.0']);
+
+  // What 1.4.0 then does when it starts.
+  const next = createAppUpdater({
+    dataStore: createDataStore(root), root, about: () => ({ version: '1.4.0', git: false }), canRestart: () => true,
+  });
+  next.started();
+  assert.deepEqual(kept(), ['1.2.0', '1.4.0']);
+  assert.equal(next.status().earlier, '1.2.0');
+});

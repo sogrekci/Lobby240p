@@ -2,15 +2,17 @@
 // of the version chosen in runtime/lobby240p/ (versions.js), else of this
 // folder, and starts it again when the server asks for it with its exit
 // code (after an update, or going back to an earlier version). A chosen
-// version that stops before it answers is left for the one before it, in the
-// end this folder's own, so a broken update cannot keep Lobby240p from
-// starting.
+// version that stops before it answers, or does not answer in time, is left
+// for the one before it, in the end this folder's own, so a broken update
+// cannot keep Lobby240p from starting.
 
 const path = require('path');
 const { spawn } = require('child_process');
 const { EXIT_RESTART, EXIT_PORT_IN_USE, chosenVersion, versionBefore, versionDir } = require('./versions');
 
 const ROOT = path.resolve(__dirname, '..');
+// Far longer than a start takes, also from a slow drive.
+const START_TIMEOUT_MS = 60000;
 const SIGNALS = Object.freeze({ SIGINT: 130, SIGTERM: 143, SIGHUP: 129 });
 
 let child = null;
@@ -36,10 +38,18 @@ function start(version, { openBrowser, failed = '' }) {
     if (message?.type === 'listening') listening = true;
   });
 
+  let late = null;
+  const timer = version && setTimeout(() => {
+    if (listening) return;
+    late = new Error(`no answer for ${START_TIMEOUT_MS / 1000} seconds`);
+    child.kill('SIGKILL'); // it may not be able to react to another one
+  }, START_TIMEOUT_MS);
+
   let ended = false;
   const end = (code, signal, error) => {
     if (ended) return;
     ended = true;
+    clearTimeout(timer);
     if (stopping) process.exit(SIGNALS[stopping]);
     if (listening && code === EXIT_RESTART) {
       console.log('Lobby240p starts again…');
@@ -54,7 +64,7 @@ function start(version, { openBrowser, failed = '' }) {
     }
   };
   child.on('error', (error) => end(null, null, error));
-  child.on('exit', (code, signal) => end(code, signal, null));
+  child.on('exit', (code, signal) => end(code, signal, late));
 }
 
 // Ctrl+C reaches the server by itself; a signal sent to this process alone

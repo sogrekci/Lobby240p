@@ -327,6 +327,23 @@ own.
   its logo takes about a third of the height; the preview picture about a
   twentieth of the screen. Variants with a lower panel and a larger
   preview.
+  **Agreed (2026-12-18), layout D of the mockup:**
+  - The logo with its arrows and badges heads the list; the whole right side
+    is the game's: title, picture, then PLAY and the facts beside the
+    description.
+  - The picture sets the width of the right side (4:3), so it fills its area
+    from edge to edge; the list takes the rest, with more columns in a wide
+    window (3 at 1440, 5 at 1920, 6 at 2560 pixels).
+  - The picture is at most 600 pixels high, up to 720 in a window higher
+    than 1200: the videos have 480 lines and get soft beyond that.
+  - A video up to 15 % off the area's shape is stretched to fill it (nobody
+    sees it); another one (an upright arcade game, the Game Boy) keeps its
+    own shape on a dark ground. Today the CRT effect stretches every video
+    to whatever the area is.
+  - The description's font grows with the window; a long title is written
+    smaller; the star stays beside the title's last word.
+  - Not taken: a lower panel over the game (A, B), a blurred picture at the
+    sides, a list only a little wider.
 - [ ] **(mockup) A plain font for the game's description,** as an option. A
   plain font everywhere was declined on 2026-12-05 and stays declined; the
   settings' help texts already use one.

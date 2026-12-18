@@ -140,7 +140,12 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
      leaves: less the help bar, the margins (40), the panel's padding and
      border (42), the gaps and PLAY (84), a title of one line and the facts.
      At most 600, up to 720 in a window higher than 1200: preview videos have
-     480 lines and get soft beyond that. The list keeps 560. */
+     480 lines and get soft beyond that. The list keeps 560.
+     The name's row is higher than one line (as high as the logo's), so in a
+     laptop's window the picture is up to 8 % lower than 4:3, which a video
+     fills unseen. The panel keeps its width: the screens need it. */
+  --head-height: clamp(84px, calc((100vh - var(--help-bar-height) - 42px) * 0.12), 120px);
+  --head-gap: 12px;
   --title-size: clamp(20px, 3vh, 34px);
   --facts-height: max(67px, calc(clamp(104px, 17vh, 170px) - 70px));
   --picture-height: min(clamp(600px, 50vh, 720px), calc(100vh - var(--help-bar-height) - 166px - var(--title-size) * 1.3 - var(--facts-height)));
@@ -179,20 +184,20 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   z-index: 2;
 }
 
-.es-sidebar-title{
-  flex-shrink: 0; padding: 10px 10px 0; text-align: center;
-  font-size: 12px; letter-spacing: 3px;
+/* The search box: what one types, then the number of games. */
+.es-sidebar-search{
+  flex-shrink: 0; margin: var(--head-gap) 12px 4px; padding: 0 14px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 24px; cursor: text;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(232, 121, 249, 0.2); border-radius: 4px;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 12px; color: var(--card-ink-muted);
 }
-
-.es-sidebar-search{ flex-shrink: 0; padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 8px; }
+.es-sidebar-search:focus-within{ border-color: var(--accent-glow); background: rgba(255,255,255,0.12); }
 .es-sidebar-search input{
-  width: 100%; min-width: 0; box-sizing: border-box;
-  background: rgba(255,255,255,0.08); border: 1px solid rgba(232, 121, 249, 0.2);
-  color: var(--card-ink); padding: 13px 14px; border-radius: 4px;
-  font-family: 'Press Start 2P', var(--body-font); font-size: 12px;
+  flex: 1 1 0; min-width: 0; padding: 13px 0; background: none; border: 0; color: var(--card-ink); font: inherit;
 }
 .es-sidebar-search input::placeholder{ color: var(--card-ink-muted); }
-.es-sidebar-search input:focus{ outline: none; border-color: var(--accent-glow); background: rgba(255,255,255,0.12); }
+.es-sidebar-search input:focus{ outline: none; }
+.es-sidebar-title{ flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 1px; }
 
 .es-sidebar-list{
   flex: 1; min-height: 0; overflow-y: auto; padding: 12px;
@@ -529,7 +534,7 @@ span.es-screen-level{ cursor: default; }
 /* The system's logo heads the list. The foot is left free for the badges. */
 .es-system-panel{
   position: relative;
-  flex: 0 0 clamp(84px, 14%, 140px); overflow: hidden;
+  flex: 0 0 var(--head-height); overflow: hidden;
   background: rgba(0, 0, 0, 0.3);
   border-bottom: 1px solid rgba(232, 121, 249, 0.2);
   display: flex; align-items: center; justify-content: center; padding: 12px 14px 20px; box-sizing: border-box;
@@ -573,19 +578,25 @@ span.es-screen-level{ cursor: default; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(232, 121, 249, 0.15);
   border-radius: 8px;
-  display: flex; flex-direction: column; gap: 16px; padding: 20px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--head-gap); padding: 0 20px 20px; box-sizing: border-box;
 }
-/* The title and its star. The title keeps the star's room behind its last
+/* The name's row: as high as the logo's, with its ground and line. The title and its star. The title keeps the star's room behind its last
    word and the star moves into it, so the star is never alone on a line. */
-.es-game-title-row{ --star-size: clamp(18px, 2.6vh, 28px); --star-room: calc(var(--star-size) * 1.2 + 14px); flex-shrink: 0; text-align: center; }
+.es-game-title-row{
+  --star-size: clamp(18px, 2.6vh, 28px); --star-room: calc(var(--star-size) * 1.2 + 14px);
+  flex: none; height: var(--head-height); margin: 0 -20px; padding: 0 20px; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+  background: rgba(0, 0, 0, 0.3); border-bottom: 1px solid rgba(232, 121, 249, 0.2);
+}
 .es-game-title{
   display: inline; margin: 0; padding-right: var(--star-room); text-align: center; color: white;
   text-shadow: 0 0 20px var(--accent-glow);
   font-weight: 400; text-transform: uppercase;
   font-size: var(--title-size); line-height: 1.3; letter-spacing: 0.5px;
 }
-/* A name of more than two lines (gamePanel.js). */
+/* A name too high for its row (fitGameTitle in gamePanel.js). */
 .es-game-title.is-long{ font-size: clamp(13px, 1.8vh, 20px); }
+.es-game-title.is-longest{ font-size: clamp(9.5px, 1.2vh, 13px); }
 /* The picture takes what it can up to its height; PLAY and the facts stand
    beside the description, which takes the rest. The two column boxes of the
    markup give their children to this grid. */
@@ -705,7 +716,7 @@ span.es-screen-level{ cursor: default; }
 .meta-chip-value .stars .dim{ color: rgba(255,255,255,0.25); }
 
 @media (max-width: 1100px){
-  #app-view{ flex-direction: column; overflow-y: auto; }
+  #app-view{ flex-direction: column; overflow-y: auto; --head-height: 84px; }
   .es-sidebar{ flex: none; margin: 20px; height: 46vh; }
   .es-main{ flex: none; width: auto; margin: 0 20px 20px; }
   .es-game-panel, .es-screen{ flex: none; }

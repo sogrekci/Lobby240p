@@ -36,7 +36,10 @@
 - **A larger preview:** the picture or video of the selected game is
   several times as large as before and fills the right side from edge to
   edge. The system's logo is above the game list, and a wide window
-  gives the list the room that is left, with more columns of pictures.
+  gives the list the room that is left, with more columns of pictures. The
+  game's name is level with the logo and the picture with the search box.
+- The number of games stands in the search box and counts along while you
+  type.
 
 ### Fixed
 

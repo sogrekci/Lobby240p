@@ -243,12 +243,27 @@ function stopPreviewMedia() {
   hidePreviewVideo();
 }
 
-// The title; a name too long for two lines is written smaller.
-const LONG_TITLE = 46;
+// The title. Its row keeps the height of the logo's (es.css), so a name that
+// is too high for it is written smaller, and once more if needed.
+const TITLE_ROOM = 8;
+
+function fitGameTitle() {
+  const tooHigh = () => el.gameTitleLine.offsetHeight > el.gameTitleRow.clientHeight - TITLE_ROOM;
+  el.gameTitle.classList.remove('is-long', 'is-longest');
+  if (!tooHigh()) return;
+  el.gameTitle.classList.add('is-long');
+  if (tooHigh()) el.gameTitle.classList.add('is-longest');
+}
+// The window's size and the pixel font's arrival change how it breaks.
+if (typeof window.ResizeObserver === 'function') {
+  const titleObserver = new window.ResizeObserver(fitGameTitle);
+  titleObserver.observe(el.gameTitleRow);
+  titleObserver.observe(el.gameTitleLine);
+}
 
 function setGameTitle(text) {
   el.gameTitle.textContent = text;
-  el.gameTitle.classList.toggle('is-long', text.length > LONG_TITLE);
+  fitGameTitle();
 }
 
 function selectGame(game, systemGeneration = state.systemGeneration) {

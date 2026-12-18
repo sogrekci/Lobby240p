@@ -179,7 +179,7 @@ function createHarness(options = {}) {
   const ids = [
     'arrow-left', 'arrow-right', 'es-sidebar-title', 'es-search-input',
     'es-sidebar-list', 'app-view', 'es-screen', 'es-runtime-badge', 'es-system-logo', 'es-system-logo-fallback',
-    'es-bios-badge', 'es-game-media-wrap', 'es-game-media', 'es-game-title', 'es-game-desc',
+    'es-bios-badge', 'es-game-media-wrap', 'es-game-media', 'es-game-title', 'es-game-title-line', 'es-game-title-row', 'es-game-desc',
     'es-game-meta', 'es-play-btn', 'es-favorite-btn', 'es-status', 'es-status-text',
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
@@ -960,15 +960,25 @@ test('the artwork hides only while a video shows a picture, and comes back when 
   assert.equal(wrap.dataset.video, undefined, 'the next selection starts with its artwork');
 });
 
-test('a title too long for two lines is written smaller', () => {
+test('a title too high for its row is written smaller, in two steps', () => {
   const harness = createHarness();
   const title = harness.elements.get('es-game-title');
-  harness.api.setGameTitle('Andre Agassi Tennis (Japan)');
-  assert.equal(title.classList.contains('is-long'), false);
-  harness.api.setGameTitle('Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2');
-  assert.equal(title.classList.contains('is-long'), true);
-  harness.api.setGameTitle('1942');
-  assert.equal(title.classList.contains('is-long'), false);
+  const line = harness.elements.get('es-game-title-line');
+  harness.elements.get('es-game-title-row').clientHeight = 98;
+  // 25 characters a line at first, 40 and 65 when smaller.
+  Object.defineProperty(line, 'offsetHeight', { get: () => {
+    const [chars, height] = title.classList.contains('is-longest') ? [65, 15] : title.classList.contains('is-long') ? [40, 22] : [25, 35];
+    return Math.ceil(title.textContent.length / chars) * height;
+  } });
+  const classes = (text) => {
+    harness.api.setGameTitle(text);
+    return ['is-long', 'is-longest'].filter((name) => title.classList.contains(name));
+  };
+  assert.deepEqual(classes('1942'), []);
+  assert.deepEqual(classes('Alex Kidd in Miracle World (USA, Europe)'), [], 'two lines fit');
+  assert.deepEqual(classes('Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2'), ['is-long']);
+  assert.deepEqual(classes('Dragon Quest Monsters 2 '.repeat(8)), ['is-long', 'is-longest']);
+  assert.deepEqual(classes('1942'), [], 'the next name starts large again');
 });
 
 test('the logo heads the list, the CRT layer keeps the video\'s shape and the star its title', () => {
@@ -977,7 +987,15 @@ test('the logo heads the list, the CRT layer keeps the video\'s shape and the st
   for (const id of ['arrow-left', 'arrow-right', 'es-system-logo', 'es-bios-badge', 'es-runtime-badge']) {
     assert.ok(sidebar.includes(`id="${id}"`), id);
   }
+  // The count is in the search box: a click on it goes to the search.
+  assert.match(sidebar, /<label class="es-sidebar-search">\s*<input[^>]*id="es-search-input"[^>]*>\s*<span[^>]*id="es-sidebar-title"/);
   const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  // The two rows share one height; what is below them starts after one gap.
+  assert.match(css, /\.es-system-panel\{[^}]*flex: 0 0 var\(--head-height\);/);
+  assert.match(css, /\.es-game-title-row\{[^}]*height: var\(--head-height\);/);
+  assert.match(css, /\.es-sidebar-search\{[^}]*margin: var\(--head-gap\) /);
+  assert.match(css, /\.es-game-panel\{[^}]*gap: var\(--head-gap\);/);
+  assert.match(html, /id="es-game-title"><\/h2><button class="es-favorite-btn"/, 'no space could push the star to the next line');
   assert.match(css, /\.es-game-media-wrap canvas\{[^}]*object-fit: contain;/);
   assert.match(css, /\.es-game-media-wrap\[data-video="fill"\] :is\(video, canvas\)\{ object-fit: fill; \}/);
   assert.match(css, /\.es-main\{\s*flex: 0 0 var\(--panel-width\);/);

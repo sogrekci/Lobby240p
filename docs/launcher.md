@@ -16,9 +16,11 @@
 ```
 ┌──────────────────────┬──────────────────────────────────────┐
 │  ◀  [system logo]  ▶ │  title ☆                             │
-│  runtime, BIOS badge │  ┌────────────────────────────────┐  │
-├──────────────────────┤  │ preview video or artwork (CRT) │  │
-│  title / search      │  └────────────────────────────────┘  │
+│  runtime, BIOS badge │                                      │
+├──────────────────────┼──────────────────────────────────────┤
+│  search      n GAMES │  ┌────────────────────────────────┐  │
+│                      │  │ preview video or artwork (CRT) │  │
+│                      │  └────────────────────────────────┘  │
 │  game list           │  PLAY  CONTINUE ▼ │ description      │
 │                      │  meta chips       │                  │
 ├──────────────────────┴──────────────────────────────────────┤
@@ -37,9 +39,15 @@
   (`PSX · REQUIRED BIOS MISSING`). Each step rebuilds the carousel first,
   so a card that filled or emptied since (`collections.hideEmpty`) appears
   or is stepped over; a collections setting rebuilds it at once.
-- The **sidebar** shows the card's logo with the arrows and the badges, its
-  title (the game count), the search box (case-insensitive substring of the
-  name) and the game list.
+- The **sidebar** shows the card's logo with the arrows and the badges, the
+  search box (case-insensitive substring of the name) and the game list. Its
+  title, the number of games, stands in the search box at the right end and
+  counts along while one types.
+- **The two sides are level:** the logo's row and the title's are one height
+  (`--head-height`, 12 % of the window, 84 to 120 px), and the search box and
+  the picture start 12 px (`--head-gap`) below their line. The title's row
+  never grows: a name too high for it is written smaller, in two steps
+  (`fitGameTitle`).
 - **The picture sets the widths** (1.1, `#app-view` in `es.css`). Its height
   (`--picture-height`) is what the window leaves beside a title of one line,
   PLAY and the meta chips, at most 600 px, up to 720 in a window higher than
@@ -47,8 +55,10 @@
   panel is as wide as a 4:3 picture of that height (`--panel-width`), so the
   picture fills its area from edge to edge, and the sidebar takes the rest,
   at least 560 px: 580 at 1440×900, 1028 at 1920×1080, 1508 at 2560×1440.
-  The description takes the height that is left and scrolls. A name of more
-  than 46 characters is written smaller (`setGameTitle`).
+  The title's row is higher than one line, so in a laptop's window the
+  picture is 7 to 8 % lower than 4:3, which a video fills unseen; the panel
+  keeps its width, because the screens need it. The description takes the
+  height that is left and scrolls.
 - Up to 1100 px wide the page is one column that scrolls: the sidebar, then
   the game panel.
 - A **screen** (SETTINGS) covers the right column; see [Screens](#screens).

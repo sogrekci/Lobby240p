@@ -129,6 +129,8 @@ const el = {
   gameVideo: document.getElementById('es-game-video'),
   soundHint: document.getElementById('es-sound-hint'),
   gameTitle: document.getElementById('es-game-title'),
+  gameTitleLine: document.getElementById('es-game-title-line'),
+  gameTitleRow: document.getElementById('es-game-title-row'),
   gameDesc: document.getElementById('es-game-desc'),
   gameMeta: document.getElementById('es-game-meta'),
   playBtn: document.getElementById('es-play-btn'),

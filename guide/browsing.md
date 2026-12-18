@@ -47,7 +47,7 @@ and the letter shows over the list.
 ![Searching with the on-screen keyboard](img/search-keyboard.webp)
 
 Press **/** (or click the search box) and type; the list keeps only the
-matching games and its title shows how many (`12 / 2744 GAMES`). On a
+matching games and the box shows how many (`12 / 2744 GAMES`). On a
 gamepad, **R2** opens an on-screen keyboard: A types, X deletes, Y adds a
 space, B or R2 closes it, and JUMP jumps to a letter instead of searching.
 

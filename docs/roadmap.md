@@ -344,7 +344,7 @@ own.
     smaller; the star stays beside the title's last word.
   - Not taken: a lower panel over the game (A, B), a blurred picture at the
     sides, a list only a little wider.
-- [ ] **(mockup) The two sides aligned** (maintainer, 2026-12-18). The picture
+- [x] **(mockup) The two sides aligned** (maintainer, 2026-12-18). The picture
   starts at another height than the list's parts, and moves with the length
   of the game's name.
   **Agreed (2026-12-18):**

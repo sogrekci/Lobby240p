@@ -58,8 +58,11 @@ as it does `games/`.
 
 A folder's row offers **CHOOSE ANOTHER FOLDER** and **REMOVE**; removing it
 deletes nothing from the folder. A folder that is not there, such as a
-stick that is not plugged in, shows as **NOT CONNECTED**: plug it in and
-open the section again. In `settings/lobby240p.conf` the same settings are
+stick that is not plugged in, keeps its card in the carousel, dimmed and
+marked **NOT CONNECTED**; your library is not empty because of it. Plug
+the stick in and choose **LOOK AGAIN** on the card (Enter, A or a click),
+or at the top of SETTINGS → LIBRARY FOLDERS. Favorites, play history,
+settings and saves of its games are kept meanwhile. In `settings/lobby240p.conf` the same settings are
 `global.library.folder=/Volumes/USB STICK` and, for one system,
 `snes.library.folder=/path/to/the/folder`.
 

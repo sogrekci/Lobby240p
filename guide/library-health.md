@@ -27,6 +27,9 @@ It reports:
   you have games of your own.
 - **Settings:** lines of `settings/lobby240p.conf` that were ignored, with
   their line numbers, and problems with the library data files.
+- **Library folders:** the folders chosen in SETTINGS → LIBRARY FOLDERS,
+  each with its path and whether it is connected (see
+  [Games in another folder](library.md#games-in-another-folder)).
 
 A game that cannot start shows **LIBRARY HEALTH** in the help bar, which
 opens the report.

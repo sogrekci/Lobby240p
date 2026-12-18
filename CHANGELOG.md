@@ -10,6 +10,8 @@
   folders; a folder of one system may have any name
   (`Nintendo - SNES (Set) - [Scraped]`). A folder browser chooses it with
   the mouse, the keyboard or a gamepad. Lobby240p only reads these folders.
+  A stick that is not plugged in keeps its card, marked NOT CONNECTED, with
+  LOOK AGAIN; nothing about its games is forgotten.
 - **In-game saves on disk:** what a game saves by itself (save points, memory
   cards) is copied into `saves/` automatically, on exit and once a minute
   when it has changed, and put back in a browser that does not have it. When

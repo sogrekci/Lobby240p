@@ -99,6 +99,7 @@ const HELP_BAR_LAUNCHER_ITEMS = Object.freeze({
   SEARCH: { keyboard: '/', gamepad: 'R2', action: 'search' },
   'GAME MENU': { keyboard: 'G', gamepad: 'SELECT', action: 'gameMenu' },
   PLAY: { keyboard: 'ENTER', gamepad: 'A', action: 'play' },
+  'LOOK AGAIN': { keyboard: 'ENTER', gamepad: 'A', action: 'play' },
   CONTINUE: { keyboard: 'SPACE', gamepad: 'L2', action: 'continue' },
   SAVES: { keyboard: 'HOLD SPACE', gamepad: 'HOLD L2', action: 'saves' },
   FAVORITE: { keyboard: 'F', gamepad: 'Y', action: 'favorite' },
@@ -119,11 +120,14 @@ const HELP_BAR_GAME_STATES = Object.freeze({
   // No core, BIOS or EmulatorJS: SETTINGS and LIBRARY HEALTH say why.
   unplayable: { first: ['SETTINGS', 'LIBRARY HEALTH'], second: ['FAVORITE'] },
   none: { first: ['SETTINGS'], second: [] },
+  // The card of a folder that is not there (libraryFoldersView.js).
+  gone: { first: ['LOOK AGAIN', 'SETTINGS'], second: [] },
 });
 const HELP_BAR_LATER = Object.freeze(['SURPRISE', 'LIST', 'STATISTICS']);
 
 // The selected game, as the main screen's pages see it.
 function helpBarGameState() {
+  if (isGoneCard(state.systems[state.currentIndex])) return 'gone';
   if (!state.activeGame?.romPath) return 'none';
   if (el.playBtn.disabled) return 'unplayable';
   if (state.saves.states.length > 0) return 'saves';
@@ -139,11 +143,12 @@ function helpBarLauncherPages(context, device, gameState, favorite) {
     const spec = HELP_BAR_LAUNCHER_ITEMS[name];
     return spec[device] ? [spec[device], name, { action: spec.action }] : null;
   };
-  const hints = context === 'grid'
+  const hints = gameState === 'gone' ? [] : context === 'grid'
     ? [[device === 'gamepad' ? 'D-PAD' : '↑↓←→', 'GAME']]
     : [['↑↓', 'GAME'], ['←→', 'PAGE']];
   return [
-    [...HELP_BAR_CORE.map(item), HELP_BAR_DIVIDER, ...rows.first.map(item)].filter(Boolean),
+    // The card of a folder that is not there has no games to search.
+    [...(gameState === 'gone' ? ['SYSTEM'] : HELP_BAR_CORE).map(item), HELP_BAR_DIVIDER, ...rows.first.map(item)].filter(Boolean),
     [...[...rows.second, ...HELP_BAR_LATER].map(item).filter(Boolean), ...hints],
   ];
 }

@@ -15,6 +15,11 @@ function focusLauncherList() {
 
 function activateCurrentAction(source = 'keyboard') {
   if (isLauncherInputBlocked()) return;
+  // The card of a folder that is not there: Enter / A looks again.
+  if (isGoneCard(state.systems[state.currentIndex])) {
+    lookAgain();
+    return;
+  }
   // A search that found nothing here: Enter / A runs it on ALL GAMES.
   if (!state.activeGame) {
     searchAllGames();

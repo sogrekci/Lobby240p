@@ -286,6 +286,7 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-diagnostic-line,
 .es-diagnostic-detail{
   margin: 4px 0; color: var(--card-ink-muted); font-size: 9px; line-height: 1.55;
+  overflow-wrap: anywhere; /* long folder paths */
 }
 .es-diagnostic-detail{ color: #ffd6f8; padding-left: 10px; }
 .es-diagnostic-toggle{
@@ -540,6 +541,12 @@ span.es-screen-level{ cursor: default; }
   font-size: clamp(20px, 3.4vh, 32px); letter-spacing: 1px; text-transform: uppercase;
 }
 .es-system-logo-fallback.hidden{ display: none; }
+/* The card of a chosen folder that is not there (libraryFoldersView.js). */
+.es-system-logo.is-gone, .es-system-logo-fallback.is-gone{ opacity: 0.3; filter: grayscale(1); }
+.es-game-title.is-gone{ color: var(--status-warn); }
+.es-game-desc.is-gone{ overflow-wrap: anywhere; }
+.es-gone-folder{ font-size: 10px; color: var(--card-ink-muted); overflow-wrap: anywhere; }
+.es-gone-folder b{ display: block; color: var(--status-warn); font-weight: normal; margin-bottom: 4px; }
 
 /* bottom 2/3: selected game */
 .es-game-panel{

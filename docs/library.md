@@ -45,7 +45,9 @@ A system's games are in its own folder, else in the library folder, else
 in `games/roms/`: the first found replaces the others, they are never mixed.
 A system's own folder that is not there (a stick not plugged in) still
 replaces `games/roms/<system>/`: the system is listed with `folder:
-'missing'` and no games. A library folder that is not there adds nothing.
+'missing'` and no games. A library folder that is not there adds nothing:
+a system in `games/roms/` then shows its games there (a game of the same
+name in both places shares its saves, a known limit).
 
 Paths keep their form: a game in a library folder is
 `/games/roms/<system>/<file>` like any other, so Favorites, history,
@@ -60,6 +62,29 @@ refused, `games/` excepted; a system folder may not contain Lobby240p's
 folder either. A library folder may (a stick with Lobby240p and `roms/` on
 it), and Lobby240p's folder is then no system. The setting is read again
 when the settings file changes.
+
+#### A folder that is not there
+
+A chosen folder that is not there is no empty library and no missing
+games (1.1, `libraryFoldersView.js`). It stays in the carousel as a card
+of its own, its logo dimmed: the system's card for a system's own folder,
+among the systems by its id, and one LIBRARY FOLDER card after the systems
+for the library folder (which systems it holds cannot be known). The card's
+list says NOT CONNECTED (NOT USED for a refused folder) with the folder's
+path, and has one row, **LOOK AGAIN**; Enter, A, a click on the row or the
+panel's ↻ LOOK AGAIN button, and the help bar's LOOK AGAIN do the same.
+Such a card keeps the library from counting as empty: no demo offer.
+
+LOOK AGAIN clears the cached game lists and reads the library again;
+`init()` always asks `GET /api/folders` first, which makes the server look
+at the folders again (`libraryFolders.reload()`), so a drive plugged in or
+taken out since is seen, at every start too. The same card is shown again
+when its folder is still not there; when it came back, the system's games,
+with the remembered game selected. The card writes no selection, Favorite
+or history: the games of a missing folder keep everything, and the
+collection cards only leave them out meanwhile. SETTINGS → LIBRARY FOLDERS
+starts with a LOOK AGAIN row once a folder is chosen (how many are NOT
+CONNECTED, or ALL HERE), and LIBRARY HEALTH lists the chosen folders.
 
 #### Choosing a folder in SETTINGS
 
@@ -497,7 +522,12 @@ information and the settings issues:
 - EmulatorJS: source, version, installed runtimes, offline readiness per
   system;
 - settings: ignored lines of the settings file, library-state problems;
-- the demo library, when installed (above).
+- the demo library, when installed (above);
+- the chosen library folders (1.1): each with its path and state
+  (CONNECTED, NOT CONNECTED, NOT USED), the library folder's systems and
+  whether it has `bios/`; a system whose own folder is not there is counted
+  as NOT CONNECTED under systems and is not read
+  ([above](#a-folder-that-is-not-there)).
 
 It reads metadata and file existence only; it never reads ROM contents,
 builds an index or changes anything, and it loads only when opened.

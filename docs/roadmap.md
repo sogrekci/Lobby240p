@@ -200,8 +200,28 @@ is not an empty library: no demo offer, and nothing is forgotten.
   (mockup approved 2026-12-18; [settings.md](settings.md#the-settings-screen),
   [library.md](library.md#choosing-a-folder-in-settings)). The folder of one
   system is given its system from a list, the one its name suggests first.
-- [ ] **3. A folder that is not there:** shown as such, LOOK AGAIN, and in
-  LIBRARY HEALTH.
+- [x] **3. A folder that is not there:** shown as such, LOOK AGAIN, and in
+  LIBRARY HEALTH (mockup approved 2026-12-18;
+  [library.md](library.md#a-folder-that-is-not-there)). Agreed (maintainer,
+  2026-12-18):
+  - **A card in the carousel** for each folder that is not there: the
+    system's own card with its logo dimmed, or one LIBRARY FOLDER card when
+    the library folder is missing (which systems it holds cannot be known).
+    Its list says NOT CONNECTED with the folder's path and has one row,
+    LOOK AGAIN (click, Enter or A). Not a status line: its button is for the
+    mouse only. Such a card keeps the library from counting as empty: no
+    demo offer.
+  - **LOOK AGAIN** clears the server's remembered folder states and reads
+    the library again; the same row heads SETTINGS → LIBRARY FOLDERS.
+    Nothing looks by itself when the window comes back to the front.
+  - **LIBRARY HEALTH** gets a LIBRARY FOLDERS section: each chosen folder,
+    its path and state (CONNECTED, NOT CONNECTED, NOT ALLOWED), and for the
+    library folder its systems and whether it has `bios/`.
+  - **Without its library folder** a system in `games/roms/` shows its
+    games there, as before (`games/` is always there); a game with the same
+    name in both places shares its saves: a known limit.
+  - Favorites, history, settings and saves of the missing games are kept
+    as they are (nothing is written about them); a test holds it.
 - [ ] **4. Security review**, [security.md](security.md), docs, and a real
   try with a USB stick and the maintainer's downloaded library.
 

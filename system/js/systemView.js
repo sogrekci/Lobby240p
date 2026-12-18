@@ -41,7 +41,9 @@ function clearSystemPanel() {
   el.sidebarList.style.gridTemplateColumns = '';
 }
 
-async function init() {
+// cardId: the card to show if it is still in the carousel (LOOK AGAIN on
+// the card of a folder that is not there).
+async function init({ cardId = null } = {}) {
   if (state.initializing) return;
   state.initializing = true;
   const initializationGeneration = ++state.initializationGeneration;
@@ -62,6 +64,9 @@ async function init() {
   const demoReady = loadDemoStatus();
 
   try {
+    // The chosen folders are looked at again first (the server forgets what
+    // it found), so a drive plugged in since shows its games.
+    const chosenFolders = await readChosenFolders();
     const response = await fetch('/api/systems');
     const all = validateSystemsPayload(await readJsonResponse(response, 'Library request'));
     if (initializationGeneration !== state.initializationGeneration) return;
@@ -71,9 +76,12 @@ async function init() {
     state.reservedFolders = all.filter((system) => isReservedCardId(system.id)).map((system) => system.id);
     state.detectedSystems = all.filter((system) => !isReservedCardId(system.id));
     const systems = state.detectedSystems.filter((system) => system.hasGames);
+    state.chosenFolders = chosenFolders;
+    state.goneCards = goneFolderCards(state.detectedSystems, chosenFolders);
     state.systems = systems;
-    state.demo.libraryEmpty = systems.length === 0;
-    if (state.systems.length === 0) {
+    // A folder that is not there is no empty library: no demo offer.
+    state.demo.libraryEmpty = systems.length === 0 && state.goneCards.length === 0;
+    if (state.systems.length === 0 && state.goneCards.length === 0) {
       clearSystemPanel();
       el.sidebarTitle.textContent = '0 GAMES';
       showListMessage('<p class="es-sidebar-hint">The ROM shelves are empty. SETTINGS → LIBRARY DATA has a demo library to look around with.</p>');
@@ -89,7 +97,7 @@ async function init() {
     // them only logged 404s.
     registerCollectionCardLabels();
     await Promise.all([
-      loadSystemLabels(systems.map((system) => system.id)),
+      loadSystemLabels([...systems, ...state.goneCards.filter((card) => card.gone === 'system')].map((system) => system.id)),
       loadBiosManifest(),
     ]);
     await settingsReady;
@@ -112,16 +120,20 @@ async function init() {
     const savedSystemIndex = savedSelection
       ? state.systems.findIndex((system) => system.id === savedSelection.systemId)
       : -1;
-    const firstSystemIndex = Math.max(0, state.systems.findIndex((system) => !isCollectionCard(system)));
-    const initialIndex = savedSystemIndex >= 0 ? savedSystemIndex : firstSystemIndex;
-    renderSystem(initialIndex, {
-      restoreRomPath: savedSystemIndex >= 0 ? savedSelection.romPath : null,
-      restoreGameSystemId: savedSystemIndex >= 0 ? savedSelection.gameSystemId || null : null,
+    const askedIndex = cardId ? state.systems.findIndex((system) => system.id === cardId) : -1;
+    const realIndex = state.systems.findIndex((system) => !isCollectionCard(system) && !isGoneCard(system));
+    const firstSystemIndex = Math.max(0, realIndex >= 0 ? realIndex : state.systems.findIndex((system) => !isCollectionCard(system)));
+    const chosenIndex = askedIndex >= 0 ? askedIndex : savedSystemIndex;
+    const restore = chosenIndex >= 0 && chosenIndex === savedSystemIndex;
+    renderSystem(chosenIndex >= 0 ? chosenIndex : firstSystemIndex, {
+      restoreRomPath: restore ? savedSelection.romPath : null,
+      restoreGameSystemId: restore ? savedSelection.gameSystemId || null : null,
     });
   } catch (error) {
     if (initializationGeneration !== state.initializationGeneration) return;
     state.systems = [];
     state.detectedSystems = [];
+    state.goneCards = [];
     state.activeGames = [];
     state.filteredGames = [];
     ++state.systemGeneration;
@@ -204,9 +216,14 @@ function pageGameList(delta) {
 }
 
 function renderSystem(index, options = {}) {
+  const sys = state.systems[index];
+  resetGoneCard();
+  if (isGoneCard(sys)) {
+    renderGoneCard(index, sys);
+    return;
+  }
   state.currentIndex = index;
   state.biosResults = {};
-  const sys = state.systems[index];
   const collection = isCollectionCard(sys) ? collectionCardFor(sys.id) : null;
   const info = getSystemInfo(sys.id);
   const generation = ++state.systemGeneration;

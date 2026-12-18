@@ -245,7 +245,9 @@ picked up.
   level and reads the library again. Esc / B goes back a step (a folder up,
   the places, the list) before it closes the screen (a section's `back`).
   Values are green for a folder in use, yellow for one that is NOT
-  CONNECTED or NOT USED.
+  CONNECTED or NOT USED. Once a folder is chosen the list starts with LOOK
+  AGAIN, which looks for the folders again and reads the library again
+  ([library.md](library.md#a-folder-that-is-not-there)).
 - Changes are applied locally first (so quick presses build on each other)
   and saved in order (`PUT /api/settings`); the server's answer replaces
   the local copy. A failed save shows a message and reloads the file.

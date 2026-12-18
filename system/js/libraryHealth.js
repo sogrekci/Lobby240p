@@ -222,7 +222,11 @@ function appendDiagnosticSection(root, heading, lines, details = []) {
 // Collects the report: every detected system (onProgress(done, total) after
 // each), the BIOS check, and fresh settings and runtime information.
 async function collectLibraryHealth(onProgress = null) {
-  const systems = (state.detectedSystems.length ? state.detectedSystems : state.systems).slice();
+  // A system whose own folder is not there is counted, not read; the
+  // chosen folders are asked for fresh (libraryFoldersView.js).
+  const detected = (state.detectedSystems.length ? state.detectedSystems : librarySystems()).slice();
+  const systems = detected.filter((system) => !GONE_FOLDER_ERRORS.includes(system.folder));
+  const folders = await readChosenFolders();
   let completed = 0;
   onProgress?.(0, systems.length);
   const systemResults = await Promise.all(systems.map(async (system) => {
@@ -240,21 +244,28 @@ async function collectLibraryHealth(onProgress = null) {
     biosKeyFor: (id) => getSystemInfo(id).biosKey || id,
     labelFor: (id) => getSystemInfo(id).label,
   });
-  return { ...report, reservedFolders: state.reservedFolders.slice() };
+  return {
+    ...report,
+    reservedFolders: state.reservedFolders.slice(),
+    folders,
+    notConnected: detected.length - systems.length,
+  };
 }
 
 // The report as a DOM tree.
 function renderLibraryHealth(report) {
   const root = document.createElement('div');
   root.className = 'es-diagnostics';
+  const notConnected = report.notConnected || 0;
   appendDiagnosticSection(root, 'SYSTEMS', [
-    `${report.systems.detected} DETECTED`,
-    toned(`${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE`, report.systems.errors ? 'warn' : 'ok'),
+    `${report.systems.detected + notConnected} DETECTED`,
+    toned(`${report.systems.playable} PLAYABLE · ${report.systems.empty} EMPTY · ${report.systems.errors} UNAVAILABLE${notConnected ? ` · ${notConnected} NOT CONNECTED` : ''}`, report.systems.errors || notConnected ? 'warn' : 'ok'),
   ], [
     ...report.systems.errorSystems.map((system) => toned(`${system.label}: ${system.message}`, 'error')),
     // auto-… and custom-… belong to the collection cards.
     ...(report.reservedFolders || []).map((id) => toned(`games/roms/${id}: NOT SHOWN — THE NAME IS RESERVED FOR COLLECTIONS, RENAME THE FOLDER`, 'warn')),
   ]);
+  if ('folders' in report) appendLibraryFolderDiagnostics(root, report.folders);
   appendDiagnosticSection(root, 'ROM CHECK', [
     countOf(report.roms.playableGames, 'PLAYABLE GAME'),
     `${countOf(report.roms.ignoredFiles, 'IGNORED FILE')} · ${countOf(report.roms.unsupportedFiles, 'UNSUPPORTED FILE')}`,

@@ -112,8 +112,10 @@ async function loadCollectionGames(cardId) {
 // ---------- the carousel ----------
 
 // Every entry the carousel can hold, in order: the cards before or after the
-// real systems (collections.position).
+// real systems (collections.position), among which the cards of folders that
+// are not there have their places (libraryFoldersView.js).
 function carouselOrder(systems) {
+  const shelf = withGoneCards(systems);
   const cards = [
     ...COLLECTION_CARDS.map((card) => ({ id: card.id, collection: true, hasGames: true })),
     // The custom collections follow the automatic cards, named as the user
@@ -124,7 +126,7 @@ function carouselOrder(systems) {
       return { id, collection: true, custom: true, hasGames: true };
     }),
   ];
-  return effectiveSetting('collections.position') === 'end' ? [...systems, ...cards] : [...cards, ...systems];
+  return effectiveSetting('collections.position') === 'end' ? [...shelf, ...cards] : [...cards, ...shelf];
 }
 
 // Known without loading any game list: the library state tells whether a
@@ -264,7 +266,7 @@ async function surpriseMe(random = Math.random) {
 
   const supportedSystems = state.systems
     .map((system, systemIndex) => ({ system, systemIndex, info: getSystemInfo(system.id) }))
-    .filter(({ system, info }) => !isCollectionCard(system) && !!info.core);
+    .filter(({ system, info }) => !isCollectionCard(system) && !isGoneCard(system) && !!info.core);
 
   const loaded = await Promise.all(supportedSystems.map(async ({ system, systemIndex }) => {
     try {

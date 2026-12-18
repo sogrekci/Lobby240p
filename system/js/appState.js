@@ -51,6 +51,10 @@ const state = {
   gridColumns: 0,
   gridMode: null,
   layoutColumns: null, // the columns that fitted when the list was drawn
+  // Chosen folders that are not there (libraryFoldersView.js): a card each
+  // in the carousel, and the chosen folders as the last init() read them.
+  goneCards: [],
+  chosenFolders: null,
   // The demo library (demoView.js): the server's status (null: unknown),
   // whether an install or removal runs, whether the library was empty at
   // the last init(), whether the user entered (past the splash) and whether
@@ -223,9 +227,15 @@ function isCollectionCard(card) {
   return card?.collection === true;
 }
 
-// The real systems of the library, without the collection cards.
+// The card of a chosen folder that is not there (libraryFoldersView.js).
+function isGoneCard(card) {
+  return !!card?.gone;
+}
+
+// The real systems of the library, without the collection cards and the
+// cards of folders that are not there.
 function librarySystems() {
-  return state.systems.filter((system) => !isCollectionCard(system));
+  return state.systems.filter((system) => !isCollectionCard(system) && !isGoneCard(system));
 }
 
 // A system's folder URL: games/roms/<id>, or for a demo system (Phase 7.4b)

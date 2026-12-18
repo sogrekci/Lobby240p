@@ -132,12 +132,17 @@ function libraryFoldersBack() {
 
 // Back to the list, on the row of the folder that was being changed.
 function backToLibraryFolderList(target = null) {
-  const view = libraryFoldersView();
-  const systems = Object.keys(view.info?.chosen.systems || {}).sort((a, b) => a.localeCompare(b));
-  const index = target && target !== 'library' ? systems.indexOf(target) : -1;
   setLibraryFoldersMode('list');
-  state.settingsScreen.row = index >= 0 ? index + 1 : 0;
+  state.settingsScreen.row = libraryFolderListRow(target);
   renderSettingsScreen();
+}
+
+// The list's row of a folder (the library folder's when it has none).
+function libraryFolderListRow(target) {
+  const rows = libraryFolderListRows(libraryFoldersView());
+  const label = target && target !== 'library' ? `${target.toUpperCase()} FOLDER` : 'LIBRARY FOLDER';
+  const index = rows.findIndex((row) => row.label === label);
+  return index >= 0 ? index : Math.max(0, rows.findIndex((row) => row.label === 'LIBRARY FOLDER'));
 }
 
 // Saves the folder (null removes it) and reads the library again.
@@ -154,8 +159,21 @@ async function saveLibraryFolder(target, dir) {
   for (const id of Object.keys(state.cache)) delete state.cache[id];
   await loadLibraryFolders(view);
   view.busy = false;
+  state.settingsScreen.row = libraryFolderListRow(target);
   await init();
   refreshSettingsScreen();
+}
+
+// LOOK AGAIN in the section: the rows say what is there now, and the
+// library behind SETTINGS is read again.
+async function lookAgainFromSettings(view) {
+  if (view.busy) return;
+  view.busy = true;
+  refreshSettingsScreen();
+  await loadLibraryFolders(view);
+  view.busy = false;
+  refreshSettingsScreen();
+  await lookAgain();
 }
 
 // ---------- describing folders ----------
@@ -224,12 +242,24 @@ function libraryFolderListRows(view) {
   const rows = [];
   const library = info.chosen.library;
   const shown = folderState(library);
+  // LOOK AGAIN heads the list once a folder is chosen.
+  const chosen = [library, ...Object.values(info.chosen.systems)].filter(Boolean);
+  if (chosen.length) {
+    const gone = chosen.filter((folder) => !folder.available).length;
+    rows.push(folderAction({
+      label: 'LOOK AGAIN',
+      value: view.busy ? '…' : gone ? `${gone} NOT CONNECTED` : 'ALL HERE',
+      className: gone ? 'is-folder-warn' : 'is-folder-ok',
+      help: 'Looks for the chosen folders again and reads the library again: after plugging a drive in or taking it out.',
+      run: () => lookAgainFromSettings(view),
+    }));
+  }
   let libraryHelp = 'Games outside the Lobby240p folder, played where they are: a USB stick, another drive or folder, with roms/ and bios/ inside or the system folders themselves. Lobby240p only reads it. ENTER chooses the folder.';
   if (library && library.available) {
     const systems = library.systems.length ? `${library.systems.length} systems (${library.systems.map(folderSystemLabel).join(', ')})` : 'no system folders';
     libraryHelp = `${library.configured}: ${systems}${library.hasBios ? ', and bios/' : ''}. A system found here replaces the same system in games/roms/. ENTER changes or removes it.`;
   } else if (library?.error === 'refused') libraryHelp = refusedFolderText(library.configured);
-  else if (library) libraryHelp = `${library.configured} is not there: plug the drive in, then open this section again. Its systems are left out until then; their Favorites, history and saves are kept.`;
+  else if (library) libraryHelp = `${library.configured} is not there: plug the drive in, then LOOK AGAIN. Its systems are left out until then; their Favorites, history and saves are kept.`;
   rows.push(folderAction({
     label: 'LIBRARY FOLDER',
     value: view.busy ? '…' : shown.value,
@@ -241,7 +271,7 @@ function libraryFolderListRows(view) {
     const own = folderState(folder);
     let help = `${folderSystemLabel(id)} games are read from ${folder.configured}. A system's own folder goes before the library folder and games/roms/. ENTER changes or removes it.`;
     if (folder.error === 'refused') help = refusedFolderText(folder.configured);
-    else if (!folder.available) help = `${folder.configured} is not there: plug the drive in, then open this section again. ${folderSystemLabel(id)} is left out until then; its Favorites, history and saves are kept.`;
+    else if (!folder.available) help = `${folder.configured} is not there: plug the drive in, then LOOK AGAIN. ${folderSystemLabel(id)} is left out until then; its Favorites, history and saves are kept.`;
     rows.push(folderAction({
       label: `${id.toUpperCase()} FOLDER`,
       value: own.value,
@@ -270,7 +300,7 @@ function libraryFolderSystemRows(view, context) {
   let help = `${label} games are read from ${fromLibrary ? `the library folder (${info.chosen.library.configured})` : `games/roms/${id}`}. ENTER chooses a folder of its own, whatever its name; it replaces that one.`;
   if (folder) help = `${label} games are read from ${folder.configured}. ENTER changes or removes it.`;
   if (folder?.error === 'refused') help = refusedFolderText(folder.configured);
-  else if (folder && !folder.available) help = `${folder.configured} is not there: plug the drive in, then open this section again.`;
+  else if (folder && !folder.available) help = `${folder.configured} is not there: plug the drive in, then LOOK AGAIN on its card or in GLOBAL.`;
   return [folderAction({
     label: `${id.toUpperCase()} FOLDER`,
     value: own.value,
@@ -400,4 +430,209 @@ function libraryFolderBanner(level) {
   if (view.mode === 'pick') return { title: 'WHICH SYSTEM IS IT?', text: `${folderName(view.listing.path)}/` };
   const folder = view.target === 'library' ? view.info?.chosen.library : view.info?.chosen.systems[view.target];
   return { title: view.target === 'library' ? 'LIBRARY FOLDER' : `${view.target.toUpperCase()} FOLDER`, text: folder?.configured || '' };
+}
+
+// ---------- the launcher: folders that are not there ----------
+//
+// A chosen folder that is not there (a stick that is not plugged in) is no
+// empty library and no missing games: it stays in the carousel as a card
+// of its own, its logo dimmed, with LOOK AGAIN (click, Enter or A). The
+// card of a system's own folder takes the system's place; a missing
+// library folder is one LIBRARY FOLDER card, since which systems it holds
+// cannot be known. Favorites, history, settings and saves of its games are
+// not touched: nothing is written about them.
+
+// The reserved prefix: no system folder can be named so (collectionCards.js).
+const LIBRARY_FOLDER_CARD_ID = 'auto-library-folder';
+const GONE_FOLDER_ERRORS = Object.freeze(['missing', 'refused']);
+const PLAY_BUTTON_LABEL = el.playBtn.textContent;
+
+function validChosenFolder(folder) {
+  return !!folder && typeof folder === 'object' && typeof folder.configured === 'string' && typeof folder.available === 'boolean';
+}
+
+// What is chosen ({ library, systems }), or null when the server could not
+// say; asking also makes the server look at the folders again.
+async function readChosenFolders() {
+  try {
+    const response = await fetch('/api/folders');
+    if (!response.ok) return null;
+    const chosen = (await response.json())?.chosen;
+    if (!chosen || typeof chosen !== 'object' || !chosen.systems || typeof chosen.systems !== 'object') return null;
+    if (chosen.library !== null && !validChosenFolder(chosen.library)) return null;
+    const systems = Object.fromEntries(Object.entries(chosen.systems).filter(([, folder]) => validChosenFolder(folder)));
+    return { library: chosen.library, systems };
+  } catch (error) {
+    console.error('The chosen folders could not be read:', error);
+    return null;
+  }
+}
+
+// The cards: a system the server names with a folder error, and the
+// library folder when it is not there.
+function goneFolderCards(detectedSystems, chosen) {
+  const cards = detectedSystems
+    .filter((system) => GONE_FOLDER_ERRORS.includes(system.folder))
+    .map((system) => ({ id: system.id, gone: 'system', error: system.folder, configured: chosen?.systems[system.id]?.configured || null }));
+  const library = chosen?.library;
+  if (library && !library.available) {
+    setFallbackSystemLabel(LIBRARY_FOLDER_CARD_ID, 'Library Folder');
+    cards.push({ id: LIBRARY_FOLDER_CARD_ID, gone: 'library', error: library.error === 'refused' ? 'refused' : 'missing', configured: library.configured });
+  }
+  return cards;
+}
+
+// The carousel's systems with the cards in their places: a system's card
+// among the systems by its name, the library folder's after them.
+function withGoneCards(systems) {
+  const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const systemCards = state.goneCards.filter((card) => card.gone === 'system' && !systems.some((system) => system.id === card.id));
+  return [
+    ...[...systems, ...systemCards].sort(byId),
+    ...state.goneCards.filter((card) => card.gone === 'library'),
+  ];
+}
+
+// What the card says: { state, heading, text }.
+function goneCardText(card) {
+  const library = card.gone === 'library';
+  const name = library ? 'LIBRARY FOLDER' : `${card.id.toUpperCase()} FOLDER`;
+  const where = card.configured || 'its folder';
+  const kept = library
+    ? 'The systems in it are left out until then; their Favorites, history, settings and saves are kept.'
+    : 'Their Favorites, history, settings and saves are kept.';
+  if (card.error === 'refused') {
+    return {
+      state: 'NOT USED',
+      heading: `THE ${name} IS NOT USED:`,
+      text: `${refusedFolderText(where)} SETTINGS → LIBRARY FOLDERS changes it. ${kept}`,
+    };
+  }
+  return {
+    state: 'NOT CONNECTED',
+    heading: `THE ${name} IS NOT THERE:`,
+    text: library
+      ? `Lobby240p reads the library from ${where}, and that folder is not there. Plug the drive in, then LOOK AGAIN. ${kept}`
+      : `Lobby240p reads ${getSystemInfo(card.id).label} games from ${where}, and that folder is not there. Plug the drive in, then LOOK AGAIN. ${kept}`,
+  };
+}
+
+// What a card changed on the shared panels goes back (renderSystem).
+function resetGoneCard() {
+  el.systemLogo.classList.remove('is-gone');
+  el.systemLogoFallback.classList.remove('is-gone');
+  el.gameTitle.classList.remove('is-gone');
+  el.gameDesc.classList.remove('is-gone');
+  el.playBtn.textContent = PLAY_BUTTON_LABEL;
+}
+
+// The card itself (renderSystem hands it over). The last selection is left
+// as it was: the card is no game to come back to.
+function renderGoneCard(index, card) {
+  state.currentIndex = index;
+  state.biosResults = {};
+  const generation = ++state.systemGeneration;
+  state.pendingQuery = null;
+  hideStatus('system');
+  hideStatus('bios');
+  clearBiosCheck();
+  el.searchInput.value = '';
+  el.searchInput.disabled = true;
+  state.activeGames = [];
+  state.filteredGames = [];
+  state.gridColumns = 0;
+  state.gridMode = null;
+  el.sidebarList.classList.remove('is-grid');
+  el.sidebarList.style.gridTemplateColumns = '';
+  el.runtimeBadge.hidden = true;
+  el.systemLogo.style.backgroundImage = '';
+  el.systemLogo.classList.remove('visible');
+  clearGamePanel();
+  state.activeLoadSource = null;
+  state.activeEmptyMessage = '';
+
+  const text = goneCardText(card);
+  const info = getSystemInfo(card.id);
+  el.systemLogo.setAttribute('aria-label', `${info.label}: ${text.state}`);
+  el.systemLogoFallback.textContent = info.label;
+  el.systemLogoFallback.classList.toggle('hidden', card.gone !== 'library');
+  if (card.gone === 'system') applyThemeAssets(card.id, info, generation);
+  el.systemLogo.classList.add('is-gone');
+  el.systemLogoFallback.classList.add('is-gone');
+  el.biosBadge.textContent = `⚠ ${text.state}`;
+  el.biosBadge.hidden = false;
+
+  el.sidebarTitle.textContent = text.state;
+  showListMessage('');
+  const where = document.createElement('p');
+  where.className = 'es-sidebar-hint es-gone-folder';
+  const heading = document.createElement('b');
+  heading.textContent = text.heading;
+  const path = document.createElement('span');
+  path.textContent = card.configured || '';
+  where.appendChild(heading);
+  where.appendChild(path);
+  const row = createGameRow('↻ LOOK AGAIN', 0, () => lookAgain());
+  row.classList.add('active');
+  row.setAttribute('aria-selected', 'true');
+  el.sidebarList.appendChild(where);
+  el.sidebarList.appendChild(row);
+  el.sidebarList.setAttribute('aria-activedescendant', row.id);
+
+  el.gameTitle.textContent = text.state;
+  el.gameTitle.classList.add('is-gone');
+  el.gameDesc.classList.add('is-gone');
+  el.gameDesc.textContent = text.text;
+  el.playBtn.textContent = '↻ LOOK AGAIN';
+  el.playBtn.disabled = false;
+  el.playBtn.onclick = () => lookAgain();
+  renderHelpBar();
+}
+
+// LOOK AGAIN: the server looks at the folders again (init asks it first)
+// and the library is read again; the same card is shown if it is still
+// there, the system's games if its folder came back.
+function lookAgain() {
+  const card = state.systems[state.currentIndex];
+  for (const id of Object.keys(state.cache)) delete state.cache[id];
+  if (isGoneCard(card)) {
+    el.sidebarTitle.textContent = 'LOOKING…';
+    showListMessage('<p class="es-sidebar-hint">Looking for the folder…</p>');
+  }
+  return init({ cardId: card?.id || null });
+}
+
+// LIBRARY HEALTH: every chosen folder, its path and its state. folders:
+// readChosenFolders()'s answer (null: the server could not say).
+function appendLibraryFolderDiagnostics(root, folders) {
+  if (!folders) {
+    appendDiagnosticSection(root, 'LIBRARY FOLDERS', [toned('THE CHOSEN FOLDERS COULD NOT BE READ — CHECK THE SERVER.', 'error')]);
+    return;
+  }
+  const chosen = [];
+  if (folders.library) chosen.push(['LIBRARY FOLDER', folders.library]);
+  for (const id of Object.keys(folders.systems).sort((a, b) => a.localeCompare(b))) chosen.push([`${id.toUpperCase()} FOLDER`, folders.systems[id]]);
+  if (chosen.length === 0) {
+    appendDiagnosticSection(root, 'LIBRARY FOLDERS', ['NO FOLDER CHOSEN — GAMES COME FROM games/roms/']);
+    return;
+  }
+  const missing = chosen.filter(([, folder]) => !folder.available && folder.error !== 'refused').length;
+  const refused = chosen.filter(([, folder]) => !folder.available && folder.error === 'refused').length;
+  let headline = toned(`${countOf(chosen.length, 'CHOSEN FOLDER')} · ALL CONNECTED`, 'ok');
+  if (missing || refused) {
+    const parts = [countOf(chosen.length, 'CHOSEN FOLDER')];
+    if (missing) parts.push(`${missing} NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN`);
+    if (refused) parts.push(`${refused} NOT USED`);
+    headline = toned(parts.join(' · '), 'warn');
+  }
+  const details = chosen.map(([label, folder]) => {
+    if (folder.error === 'refused') return toned(`${label}: NOT USED (LOBBY240P'S OWN FOLDER) — ${folder.configured}`, 'error');
+    if (!folder.available) return toned(`${label}: NOT CONNECTED — ${folder.configured}`, 'warn');
+    const extra = Array.isArray(folder.systems)
+      ? ` · ${countOf(folder.systems.length, 'SYSTEM')}${folder.hasBios ? ' · BIOS/' : ''}`
+      : '';
+    return toned(`${label}: CONNECTED — ${folder.configured}${extra}`, 'ok');
+  });
+  if (missing || refused) details.push(toned('THEIR FAVORITES, HISTORY, SETTINGS AND SAVES ARE KEPT', 'hint'));
+  appendDiagnosticSection(root, 'LIBRARY FOLDERS', [headline], details);
 }

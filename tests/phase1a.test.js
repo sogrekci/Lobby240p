@@ -650,7 +650,7 @@ function createHarness(options = {}) {
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
-    maybeOfferDemo, installDemo, removeDemo, requestDemoRemoval, demoLibraryRows, isDemoRomPath, systemFolderUrl,
+    maybeOfferDemo, lookAgain, installDemo, removeDemo, requestDemoRemoval, demoLibraryRows, isDemoRomPath, systemFolderUrl,
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
@@ -6295,7 +6295,9 @@ test('LIBRARY FOLDERS chooses the library folder with a folder browser, and Esca
   assert.match(harness.settingsServer.text, /^global\.library\.folder=\/home\/you\/Games$/m);
   assert.equal(systemsRequests.length, 1, 'the library is read again');
   assert.equal(harness.api.isScreenOpen('settings'), true);
-  assert.match(screenRowTexts(harness)[0], /^LIBRARY FOLDER\s*Games$/);
+  rows = screenRowTexts(harness);
+  assert.match(rows[0], /^LOOK AGAIN\s*ALL HERE$/, 'LOOK AGAIN heads the list once a folder is chosen');
+  assert.match(rows[harness.api.state.settingsScreen.row], /^LIBRARY FOLDER\s*Games$/, 'the saved folder stays selected');
   assert.match(screenDetailText(harness), /2 systems \(GBA, SNES\)/);
 
   // Escape in the list closes SETTINGS.
@@ -6330,7 +6332,7 @@ test('LIBRARY FOLDERS adds a folder of any name for one system, suggested by its
   assert.deepEqual(harness.settingsServer.requests.at(-1), {
     changes: [{ level: 'system', systemId: 'snes', key: 'library.folder', value: '/home/you/Super Nintendo' }],
   });
-  assert.match(screenRowTexts(harness)[1], /^SNES FOLDER\s*Super Nintendo$/);
+  assert.match(screenRowTexts(harness)[harness.api.state.settingsScreen.row], /^SNES FOLDER\s*Super Nintendo$/);
 
   // THIS SYSTEM (NES) shows its own row; the SNES folder is changed from GLOBAL.
   harness.api.selectSettingsLevel('system');
@@ -6357,6 +6359,166 @@ test('LIBRARY FOLDERS adds a folder of any name for one system, suggested by its
 
 test('LIBRARY FOLDERS names a folder that is not there', async () => {
   const { harness } = await libraryFoldersHarness({ settingsText: 'global.library.folder=/Volumes/STICK\n' });
-  assert.match(screenRowTexts(harness)[0], /^LIBRARY FOLDER\s*NOT CONNECTED$/);
-  assert.match(screenDetailText(harness), /\/Volumes\/STICK is not there: plug the drive in/);
+  assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN\s*1 NOT CONNECTED$/);
+  assert.match(screenRowTexts(harness)[1], /^LIBRARY FOLDER\s*NOT CONNECTED$/);
+  selectScreenRow(harness, /^LIBRARY FOLDER/);
+  assert.match(screenDetailText(harness), /\/Volumes\/STICK is not there: plug the drive in, then LOOK AGAIN/);
+});
+
+// ---------- a chosen folder that is not there (1.1) ----------
+
+// A library with NES and a SNES folder on a stick; `plugged` says whether
+// the stick is there (the server's answer for snes changes with it).
+function goneFolderHarness(options = {}) {
+  const snesGame = game('Super Game', { romPath: '/games/roms/snes/Super Game.sfc' });
+  const nesGame = game('Plain Game', { romPath: '/games/roms/nes/Plain Game.nes' });
+  const stick = { plugged: false };
+  const fetches = [];
+  const ok = (body) => ({ ok: true, status: 200, json: async () => body });
+  const harness = createHarness({
+    settingsText: 'snes.library.folder=/Volumes/STICK/snes\n',
+    folders: { '/home/you': [] },
+    ...options,
+    fetch: async (url) => {
+      fetches.push(url);
+      if (url === '/api/systems') {
+        if (options.systems) return ok(options.systems(stick));
+        return ok([
+          { id: 'nes', hasGamelist: false, hasGames: true },
+          stick.plugged
+            ? { id: 'snes', hasGamelist: false, hasGames: true, source: 'system' }
+            : { id: 'snes', hasGamelist: false, hasGames: false, source: 'system', folder: 'missing' },
+        ]);
+      }
+      if (url.includes('system=snes')) return ok({ games: [snesGame] });
+      if (url.includes('system=nes')) return ok({ games: [nesGame] });
+      if (url === '/api/exists') return ok({});
+      return ok({ games: [] });
+    },
+  });
+  const plugIn = () => {
+    stick.plugged = true;
+    harness.foldersServer.disk['/Volumes/STICK/snes'] = [];
+  };
+  return { harness, snesGame, nesGame, fetches, plugIn };
+}
+
+function currentCard(harness) {
+  return harness.api.state.systems[harness.api.state.currentIndex];
+}
+
+test('a system whose own folder is not there keeps its card with LOOK AGAIN, and its games come back with the drive', async () => {
+  const { harness, snesGame, fetches, plugIn } = goneFolderHarness({
+    savedSelection: { systemId: 'snes', romPath: '/games/roms/snes/Super Game.sfc' },
+    favoriteKeys: [JSON.stringify(['snes', '/games/roms/snes/Super Game.sfc'])],
+  });
+  await harness.api.init();
+  await flushAsync(10);
+  const { state, el } = harness.api;
+
+  // The remembered card is the SNES card, NOT CONNECTED.
+  assert.equal(currentCard(harness).id, 'snes');
+  assert.equal(currentCard(harness).gone, 'system');
+  assert.equal(el.sidebarTitle.textContent, 'NOT CONNECTED');
+  const list = collectElementText(harness.elements.get('es-sidebar-list'));
+  assert.match(list, /THE SNES FOLDER IS NOT THERE:\s*\/Volumes\/STICK\/snes/);
+  assert.match(list, /LOOK AGAIN/);
+  assert.equal(el.playBtn.textContent, '↻ LOOK AGAIN');
+  assert.equal(el.playBtn.disabled, false);
+  assert.match(el.gameDesc.textContent, /Plug the drive in, then LOOK AGAIN\. Their Favorites, history, settings and saves are kept\./);
+  assert.equal(el.biosBadge.hidden, false);
+  assert.equal(el.biosBadge.textContent, '⚠ NOT CONNECTED');
+  assert.ok(el.systemLogo.classList.contains('is-gone'));
+  assert.equal(harness.api.helpBarGameState(), 'gone');
+  assert.deepEqual([...harness.api.helpBarLauncherPages('list', 'keyboard', 'gone', false)[0]].map((item) => (typeof item === 'string' ? item : item[1])),
+    ['SYSTEM', '|', 'LOOK AGAIN', 'SETTINGS']);
+  assert.equal(state.demo.libraryEmpty, false);
+  // Its games are no game of the library meanwhile, and nothing is written.
+  assert.equal(fetches.some((url) => url.includes('system=snes')), false, 'the missing folder is not read');
+  assert.deepEqual(harness.libraryStateCalls, [], 'the remembered game stays remembered');
+  assert.deepEqual(harness.favoriteCalls, []);
+
+  // ◀ ▶ step over it like any system.
+  harness.api.stepSystem(-1);
+  await flushAsync(10);
+  assert.equal(currentCard(harness).id, 'nes');
+  harness.api.stepSystem(1);
+  await flushAsync(10);
+  assert.equal(currentCard(harness).id, 'snes');
+  assert.equal(el.sidebarTitle.textContent, 'NOT CONNECTED');
+
+  // Enter looks again while the stick is still out: the same card.
+  const asked = harness.foldersServer.requests.length;
+  pressKey(harness, 'Enter');
+  await flushAsync(20);
+  assert.ok(harness.foldersServer.requests.length > asked, 'the server is asked to look again');
+  assert.equal(currentCard(harness).gone, 'system');
+
+  // With the stick in, LOOK AGAIN shows its games, the remembered one selected.
+  plugIn();
+  pressKey(harness, 'Enter');
+  await flushAsync(20);
+  assert.equal(currentCard(harness).id, 'snes');
+  assert.equal(currentCard(harness).gone, undefined);
+  assert.equal(state.activeGame, snesGame);
+  assert.doesNotMatch(el.playBtn.textContent, /LOOK AGAIN/, 'PLAY is PLAY again');
+  assert.equal(el.systemLogo.classList.contains('is-gone'), false);
+  assert.deepEqual(harness.favoriteCalls, []);
+});
+
+test('a library folder that is not there is one card and no empty library: no demo offer', async () => {
+  const { harness } = goneFolderHarness({
+    settingsText: 'global.library.folder=/Volumes/RETRO\n',
+    systems: () => [],
+  });
+  await harness.api.init();
+  await flushAsync(10);
+  const { state, el } = harness.api;
+  assert.deepEqual([...state.systems.map((system) => system.id)], ['auto-library-folder']);
+  assert.equal(currentCard(harness).gone, 'library');
+  assert.equal(state.demo.libraryEmpty, false);
+  assert.doesNotMatch(harness.elements.get('es-sidebar-list').innerHTML, /ROM shelves are empty/);
+  assert.match(collectElementText(harness.elements.get('es-sidebar-list')), /THE LIBRARY FOLDER IS NOT THERE:\s*\/Volumes\/RETRO/);
+  assert.match(el.gameDesc.textContent, /reads the library from \/Volumes\/RETRO.*The systems in it are left out until then/);
+  enterLauncher(harness);
+  assert.equal(harness.api.isScreenOpen(), false, 'no demo offer');
+  // A click on LOOK AGAIN looks again.
+  const asked = harness.foldersServer.requests.length;
+  el.playBtn.click();
+  await flushAsync(20);
+  assert.ok(harness.foldersServer.requests.length > asked);
+  assert.equal(currentCard(harness).gone, 'library');
+});
+
+test('LIBRARY HEALTH lists the chosen folders and counts a system that is not connected', async () => {
+  const { harness } = goneFolderHarness();
+  await harness.api.init();
+  await flushAsync(10);
+  const report = {
+    ...LibraryDiagnostics.deriveReport([], null, { biosKeyFor: (id) => id, labelFor: (id) => id }),
+    reservedFolders: [],
+    folders: {
+      library: { configured: '/home/you/Games', available: true, error: null, hasRoms: true, hasBios: true, systems: ['gba', 'nes'] },
+      systems: {
+        snes: { configured: '/Volumes/STICK/snes', available: false, error: 'missing' },
+        psx: { configured: '/opt/Lobby240p/saves', available: false, error: 'refused' },
+      },
+    },
+    notConnected: 1,
+  };
+  const text = collectElementText(harness.api.renderLibraryHealth(report));
+  assert.match(text, /1 DETECTED/);
+  assert.match(text, /· 1 NOT CONNECTED/);
+  assert.match(text, /LIBRARY FOLDERS\s*3 CHOSEN FOLDERS · 1 NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN · 1 NOT USED/);
+  assert.match(text, /LIBRARY FOLDER: CONNECTED — \/home\/you\/Games · 2 SYSTEMS · BIOS\//);
+  assert.match(text, /PSX FOLDER: NOT USED \(LOBBY240P'S OWN FOLDER\) — \/opt\/Lobby240p\/saves/);
+  assert.match(text, /SNES FOLDER: NOT CONNECTED — \/Volumes\/STICK\/snes/);
+  assert.match(text, /THEIR FAVORITES, HISTORY, SETTINGS AND SAVES ARE KEPT/);
+  assert.match(collectElementText(harness.api.renderLibraryHealth({ ...report, folders: { library: null, systems: {} }, notConnected: 0 })),
+    /NO FOLDER CHOSEN — GAMES COME FROM games\/roms\//);
+
+  // Collecting skips the missing folder and asks for the folders afresh.
+  const collected = await harness.api.collectLibraryHealth();
+  assert.equal(collected.notConnected, 1);
+  assert.equal(collected.folders.systems.snes.available, false);
 });

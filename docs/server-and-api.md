@@ -17,9 +17,11 @@ One Node.js file, built-in modules only (`http`, `fs`, `path`, `crypto`,
 - never crashes on a bad request: every handler runs inside `try/catch`, and
   a failure answers 500 and is logged while the server keeps running.
 
-Paths are computed from the file's own location
-(`ARCHIVE_ROOT = path.resolve(__dirname, '..')`), never from the folder
-name. The test-only environment variable `LOBBY240P_TEST_ARCHIVE_ROOT`
+Paths are computed from the file's own location, never from the folder
+name: `APP_DIR` is the running version's folder (one up from `server.js`),
+`ARCHIVE_ROOT` the unpacked folder with the data areas. They are the same
+unless an update runs from `runtime/lobby240p/<version>/`
+([architecture.md](architecture.md#which-version-starts)). The test-only environment variable `LOBBY240P_TEST_ARCHIVE_ROOT`
 redirects `games/` and the data areas to a fixture archive; production never
 sets it. `LOBBY240P_OPEN_BROWSER=1` (set by the start scripts) opens the
 default browser once the server listens.
@@ -32,7 +34,7 @@ default browser once the server listens.
 | `/games/demo/roms/` | `runtime/demo/roms/` | an installed demo library's gamelists and placeholders |
 | `/games/demo/media/` | `system/demo/media/` | the demo library's pictures and videos |
 | `/games/` | `games/` (or the test archive) | ROMs, gamelists, media, BIOS |
-| `/runtime/` | `runtime/` | installed EmulatorJS versions and the demo library, read-only |
+| `/runtime/emulatorjs/` | `runtime/emulatorjs/` | installed EmulatorJS versions, read-only; nothing else of `runtime/` is served |
 
 - `GET /` redirects (302) to `/system/`; a path ending in `/` serves its
   `index.html`. Anything else, including project files, `.git`, `settings/`

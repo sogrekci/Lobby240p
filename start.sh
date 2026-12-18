@@ -14,5 +14,6 @@ if [ "$major" -lt 18 ]; then
   exit 1
 fi
 
-# The server opens the browser once it listens (LOBBY240P_OPEN_BROWSER=0: not).
-LOBBY240P_OPEN_BROWSER="${LOBBY240P_OPEN_BROWSER:-1}" exec node server.js
+# start.js starts the chosen version's server, which opens the browser once
+# it listens (LOBBY240P_OPEN_BROWSER=0: not).
+LOBBY240P_OPEN_BROWSER="${LOBBY240P_OPEN_BROWSER:-1}" exec node start.js

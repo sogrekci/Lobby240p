@@ -37,17 +37,20 @@ const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createAboutInfo } = require('./aboutInfo');
+const { EXIT_PORT_IN_USE, rootFor } = require('./versions');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
 
-// server.js lives in <project root>/system/, so the project root
-// (containing both system/ and games/) is one level up — computed
+// server.js lives in <version's folder>/system/. That folder is the project
+// root (containing both system/ and games/) itself, or for an update
+// <project root>/runtime/lobby240p/<version>/ (versions.js) — computed
 // relative to this file, never hardcoded by name.
-const ARCHIVE_ROOT = path.resolve(__dirname, '..');
-const SYSTEM_DIR = path.join(ARCHIVE_ROOT, 'system');
+const APP_DIR = path.resolve(__dirname, '..');
+const ARCHIVE_ROOT = rootFor(APP_DIR);
+const SYSTEM_DIR = path.join(APP_DIR, 'system');
 // Lobby240p's own version, from CHANGELOG.md.
-const aboutInfo = createAboutInfo({ appDir: ARCHIVE_ROOT });
+const aboutInfo = createAboutInfo({ appDir: APP_DIR, rootDir: ARCHIVE_ROOT });
 // Tests can point only game content at the deterministic fixture archive. The
 // application assets still come from this repository; production never sets
 // this test-only override and therefore retains root-rename independence.
@@ -59,9 +62,11 @@ const ROMS_DIR = path.join(GAMES_DIR, 'roms');
 // Writable data areas (settings/, saves/, runtime/) live beside games/. They
 // are never served as static files; access goes only through dataStore.
 const dataStore = createDataStore(DATA_ARCHIVE_ROOT);
-// Downloaded EmulatorJS runtimes are served read-only at /runtime/…; the
-// settings/ and saves/ areas are never served.
+// Downloaded EmulatorJS runtimes are served read-only at
+// /runtime/emulatorjs/…; the rest of runtime/ (other versions of Lobby240p
+// among it) and the settings/ and saves/ areas are never served.
 const RUNTIME_DIR = dataStore.areaRoot('runtime');
+const EMULATORJS_DIR = path.join(RUNTIME_DIR, 'emulatorjs');
 // The demo library (Phase 7.4b): its pack ships in system/demo/, an install
 // lives in runtime/demo/. Both appear under /games/demo/ (media/ and roms/),
 // so the demo games have library paths; games/ is never written.
@@ -1380,7 +1385,7 @@ function staticRootFor(requestPath) {
     ['/games/demo/media', DEMO_MEDIA_DIR],
     ['/games/demo/roms', DEMO_ROMS_DIR],
     ['/games', GAMES_DIR],
-    ['/runtime', RUNTIME_DIR],
+    ['/runtime/emulatorjs', EMULATORJS_DIR],
   ]) {
     if (requestPath === prefix || requestPath.startsWith(`${prefix}/`)) return { prefix, root };
   }
@@ -1631,15 +1636,21 @@ function openBrowser(url) {
   }
 }
 
+// Started by system/start.js, which can start it again and stops with it.
+function startedByStarter() {
+  return process.env.LOBBY240P_STARTER === '1' && typeof process.send === 'function' && process.connected;
+}
+
 function startServer() {
   const url = `http://${HOST}:${PORT}/`;
   const handleStartupError = (error) => {
+    process.exitCode = 1;
     if (error?.code === 'EADDRINUSE') {
       console.error(`Lobby240p could not start: port ${HOST}:${PORT} is already in use.`);
+      process.exitCode = EXIT_PORT_IN_USE;
     } else {
       console.error(`Lobby240p listen error: ${error?.message || error}`);
     }
-    process.exitCode = 1;
   };
 
   server.once('error', handleStartupError);
@@ -1648,6 +1659,7 @@ function startServer() {
       server.removeListener('error', handleStartupError);
       console.log(`Lobby240p server running: ${url}`);
       console.log(`Archive root: ${ARCHIVE_ROOT}`);
+      if (startedByStarter()) process.send({ type: 'listening' });
       if (process.env.LOBBY240P_OPEN_BROWSER === '1') openBrowser(url);
     });
   } catch (error) {
@@ -1662,6 +1674,12 @@ if (require.main === module) {
   process.on('uncaughtException', (err) => {
     console.error('Unexpected error (last-resort safety net):', err);
   });
+
+  if (startedByStarter()) {
+    // start.js is gone (killed, its window closed): no server stays behind.
+    process.on('disconnect', () => process.exit());
+    process.channel?.unref?.();
+  }
 
   startServer();
 }

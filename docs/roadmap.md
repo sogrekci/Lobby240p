@@ -301,7 +301,7 @@ Steps:
   ABOUT with WHAT'S NEW, a version line in LIBRARY HEALTH. Mockup of the
   whole flow approved (`system/mockups/about.html`): CHECK FOR UPDATES,
   UPDATE TO, RESTART WITH and GO BACK TO rows come with steps 4 and 5.
-- [ ] **2. A starter that chooses the version.** The start scripts run
+- [x] **2. A starter that chooses the version.** The start scripts run
   `system/start.js`: it starts the version chosen in `runtime/lobby240p/`,
   else the folder's own, and starts the server again when it asks for it
   with its exit code. The server finds the data folders from either place.

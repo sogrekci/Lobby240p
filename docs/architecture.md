@@ -58,6 +58,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── guide/                       the user guide (and its screenshots)
 ├── docs/                        this documentation
 ├── system/                      the application (served at /system/)
+│   ├── start.js                 starts the chosen version's server (and again)
+│   ├── versions.js, aboutInfo.js            versions of Lobby240p; its own version
 │   ├── server.js                HTTP server and API routes
 │   ├── dataStore.js             the only code that writes to disk
 │   ├── pathSafety.js            path containment and symlink checks
@@ -88,8 +90,9 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │                                and runtime/demo/roms/: the demo library)
 ├── settings/                    written by Lobby240p (never served)
 ├── saves/                       written by Lobby240p (never served)
-├── runtime/                     written by Lobby240p (served read-only at /runtime/):
-│                                EmulatorJS versions, demo/
+├── runtime/                     written by Lobby240p: EmulatorJS versions (served
+│                                read-only at /runtime/emulatorjs/), demo/,
+│                                lobby240p/<version>/ (updates of Lobby240p)
 ├── tools/                       maintainer tools
 └── tests/                       Node test suite and fixtures
 ```
@@ -143,15 +146,46 @@ flowchart LR
 ### Start-up
 
 1. `start.command` (macOS, double-clicked; it runs `start.sh`), `start.sh`
-   or `start.bat` checks for Node.js and runs `node system/server.js`
-   (`LOBBY240P_OPEN_BROWSER=1` opens the browser; `=0` keeps it closed). `GET /` redirects to
-   `/system/`.
+   or `start.bat` checks for Node.js and runs `system/start.js`, which
+   starts the server of the version to run ([below](#which-version-starts);
+   `LOBBY240P_OPEN_BROWSER=1` opens the browser; `=0` keeps it closed).
+   `GET /` redirects to `/system/`.
 2. The splash screen shows; the launcher loads settings, library state,
    runtime information and `/api/systems` in parallel.
 3. The first system (or the remembered one) renders: its game list comes
    from `gamelist.xml` (filtered to files that exist) or from the fallback
    scan. Preview media and the CRT effect start only after the splash is
    dismissed.
+
+### Which version starts
+
+(1.1, `system/start.js` and `system/versions.js`.) The unpacked folder
+holds a version of Lobby240p in `system/`. An update is unpacked into
+`runtime/lobby240p/<version>/` (its own `system/`, `CHANGELOG.md`, …, and
+`installed.json`, written last), and `runtime/lobby240p/current.txt` names
+the version to start. The starter runs that version's `server.js`; it runs
+the folder's own when
+
+- nothing is chosen, or the chosen version is not whole or is behind a link;
+- the folder's own version is not older (a newer ZIP was unpacked by hand);
+- the folder is a git clone;
+- the chosen version stopped before it answered.
+
+The server runs as a child process. Its exit code 75 asks for another
+start (the choice is read again, no new browser tab), 76 says the port is
+in use, any other ends the starter too. The two are joined by Node's IPC
+channel: the server says on it when it listens, and stops when the starter
+is gone.
+
+A server in `runtime/lobby240p/<version>/` takes its pages and manifests
+from there and finds `games/`, `settings/`, `saves/` and `runtime/` in the
+unpacked folder (`rootFor`).
+
+**An update never changes the unpacked folder**, so the `start.js` that
+runs is the one first unpacked, whatever version it starts. The names in
+`runtime/lobby240p/`, the exit codes, the `listening` message and the two
+variables it sets (`LOBBY240P_STARTER`, `LOBBY240P_OPEN_BROWSER`) must stay
+as they are in later versions.
 
 ### Launching a game
 

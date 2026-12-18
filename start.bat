@@ -12,9 +12,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-rem The server opens the browser once it listens (set LOBBY240P_OPEN_BROWSER=0: not).
+rem start.js starts the chosen version's server, which opens the browser once
+rem it listens (set LOBBY240P_OPEN_BROWSER=0: not).
 if not defined LOBBY240P_OPEN_BROWSER set "LOBBY240P_OPEN_BROWSER=1"
-node "%~dp0system\server.js"
+node "%~dp0system\start.js"
 set "LOBBY240P_EXIT_CODE=%ERRORLEVEL%"
 pause
 exit /b %LOBBY240P_EXIT_CODE%

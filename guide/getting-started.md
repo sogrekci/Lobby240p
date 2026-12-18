@@ -48,10 +48,10 @@ Close that program, or start Lobby240p on another port from a terminal in
 the Lobby240p folder:
 
 ```sh
-PORT=18080 node system/server.js
+PORT=18080 ./start.sh
 ```
 
-(On Windows: `set PORT=18080` and then `node system\server.js`.)
+(On Windows: `set PORT=18080` and then `start.bat`.)
 
 ## The start screen
 

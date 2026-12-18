@@ -107,7 +107,7 @@ test('launch scripts delegate browser opening until the server listen callback',
   const command = fs.readFileSync(path.join(ROOT, 'start.command'), 'utf8');
   const server = fs.readFileSync(path.join(ROOT, 'system', 'server.js'), 'utf8');
 
-  assert.match(shell, /LOBBY240P_OPEN_BROWSER="\$\{LOBBY240P_OPEN_BROWSER:-1\}" exec node server\.js/);
+  assert.match(shell, /LOBBY240P_OPEN_BROWSER="\$\{LOBBY240P_OPEN_BROWSER:-1\}" exec node start\.js/);
   assert.match(shell, /command -v node/, 'a missing Node.js is explained');
   // macOS runs a double-clicked .command in Terminal (a .sh only opens in an editor).
   assert.match(command, /exec \.\/start\.sh/);
@@ -115,7 +115,7 @@ test('launch scripts delegate browser opening until the server listen callback',
     assert.ok(fs.statSync(path.join(ROOT, script)).mode & 0o111, `${script} is executable`);
   }
   assert.match(batch, /where node/);
-  assert.match(batch, /set "LOBBY240P_OPEN_BROWSER=1"[\s\S]*node "%~dp0system\\server\.js"/);
+  assert.match(batch, /set "LOBBY240P_OPEN_BROWSER=1"[\s\S]*node "%~dp0system\\start\.js"/);
   assert.match(batch, /cd \/d "%~dp0system" \|\| \(/, 'a missing system folder stops the script');
   assert.doesNotMatch(shell, /xdg-open|\bopen "\$URL"/);
   assert.doesNotMatch(batch, /start "" http/);

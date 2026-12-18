@@ -61,7 +61,8 @@ authentication: these checks only tell this browser's pages from others.
 
 ## Reading: containment and the no-symlink rule
 
-- **Static roots:** only `/system/`, `/games/` and `/runtime/` are served.
+- **Static roots:** only `/system/`, `/games/` and `/runtime/emulatorjs/`
+  are served (and the demo, under `/games/demo/`).
   `settings/` and `saves/` are never static.
 - **Two join helpers** in `pathSafety.js`:
   - `safeJoin(root, urlPath)` decodes a percent-encoded HTTP path (inside

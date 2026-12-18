@@ -1,14 +1,17 @@
 # Independent code review
 
-**Covers:** the review before a release: four briefs to give another tool
+**Covers:** the review before a release: five briefs to give another tool
 (Codex, Antigravity …), one at a time, and how its findings are handled.
 **Related:** [maintenance.md](maintenance.md#releases), [security.md](security.md),
 [testing.md](testing.md).
 
 ## How it runs
 
-1. The maintainer opens the repository in the reviewing tool and pastes
-   the common part below followed by one brief (part 1 first).
+1. The maintainer opens the repository in the reviewing tool, on the
+   branch to review, and asks for one part: *Read docs/code-review.md and
+   do the review it describes: the common part, then part 5 only.* (Or
+   pastes the two.) 1.0.0 was reviewed in parts 1–4; 1.1 gets part 5, and
+   parts 1 and 2 again for what it changed, once it is complete.
 2. The tool answers with a list of findings; it changes no files.
 3. The answer is given to Claude, which checks every finding against the
    code, says which are real, and fixes those on a branch with tests (one
@@ -24,11 +27,11 @@ Low findings are edge cases: they are written down as known limits (or
 not at all) rather than fixed, unless a fix is needed to keep the
 documentation true (maintainer, 2026-12-11).
 
-## Common part (paste before every brief)
+## Common part (goes before every brief)
 
 ```text
-You are reviewing Lobby240p before its first release (1.0.0). Read
-CLAUDE.md, docs/README.md and docs/architecture.md first.
+You are reviewing Lobby240p before a release. Read CLAUDE.md,
+docs/README.md and docs/architecture.md first.
 
 What it is: a local game launcher. A zero-dependency Node.js server
 (system/server.js) binds to 127.0.0.1:8080 and serves a browser UI made of
@@ -41,7 +44,8 @@ npm dependency.
 Rules for this review:
 - Do not change, create or delete any file. Do not start the server, run
   the start scripts or download anything. You may run the test suite:
-  node --test tests/*.test.js
+  node --test tests/*.test.js (it uses local ports and temporary folders).
+- Do not open ~/.config/lobby240p: the maintainer's private key is there.
 - Report only problems you can tie to specific code: a bug, a security
   hole, data loss, a race, a crash, a broken promise of the documentation.
   No style advice, no refactoring wishes, no "consider adding" without a
@@ -80,7 +84,7 @@ threat model.
 
 Look for:
 - Reading or serving anything outside the static roots (/system/,
-  /games/, /runtime/): path traversal, percent-encoding, Windows paths
+  /games/, /runtime/emulatorjs/): path traversal, percent-encoding, Windows paths
   (backslashes, drive letters, UNC, 8.3 names, trailing dots and spaces,
   alternate data streams), case folding, symlinks, junctions, races
   between a check and the use of a path.
@@ -174,4 +178,65 @@ Look for:
 - Large libraries (tens of thousands of games, docs/launcher.md):
   quadratic work, unbounded DOM, timers that never stop.
 - Settings that the UI shows but the code ignores, or the reverse.
+```
+
+## Part 5: one-click updates (1.1)
+
+```text
+Scope: the updates of Lobby240p itself, new in 1.1.
+- Server: system/start.js, system/versions.js, system/appUpdater.js,
+  system/releasePackage.js, system/releaseSignature.js,
+  system/aboutInfo.js; in system/server.js the /api/about and
+  /api/update… routes, restartWith, endForRestart, startServer, and how
+  APP_DIR and ARCHIVE_ROOT are used; in system/runtimeInstaller.js
+  fetchPinned and readLimited; what system/zipReader.js and
+  system/dataStore.js do for them.
+- Page: system/js/aboutView.js, and system/js/splash.js where it meets it.
+- Start scripts and tool: start.sh, start.command, start.bat,
+  tools/sign-release.js.
+- Tests: tests/start.test.js, tests/app-updater.test.js,
+  tests/release-signature.test.js.
+"git diff main...HEAD" shows the change. Read "Which version starts" and
+"Updating with one click" in docs/architecture.md, "Signed releases" in
+docs/security.md and "What an update cannot change" in
+docs/maintenance.md first.
+
+What makes this part different: an installed copy keeps the start scripts
+and system/start.js (with the system/versions.js, aboutInfo.js and
+pathSafety.js it loads) of the version first unpacked, for good, and it
+checks the next release with the code it already has. A mistake there
+cannot be repaired by an update. Say so for each finding it applies to,
+and rate it one level higher for that.
+
+Look for:
+- Code that runs without a valid signature: any way to a version in
+  runtime/lobby240p/ that was not verified, anything of a ZIP used before
+  the check, a signature accepted for another version or file, an older
+  release passed off as a newer one.
+- Downloads: redirects to another host, limits on size and time, an
+  answer from GitHub that is malformed or hostile, a cancelled or broken
+  download that leaves something which starts.
+- Unpacking: names that leave the version's folder (also on Windows:
+  backslashes, drive letters, reserved names), the version's folder or
+  current.txt being a link, a full disk, the program ending half-way.
+- A copy that can no longer start, or starts the wrong version: any state
+  of runtime/lobby240p/ and current.txt, a version that crashes before or
+  after it listens, a restart loop, a newer ZIP unpacked by hand over or
+  beside an old one, a git clone, a path with spaces or non-ASCII letters.
+- Removing versions: can it delete the running version, the only one that
+  works, or anything outside runtime/lobby240p/?
+- The two processes: exit codes, signals and Ctrl+C, closing the window,
+  a server left behind, the port still in use at the restart, on macOS,
+  Linux and Windows (cmd.exe, "Terminate batch job").
+- The restart and the user's data: a save, a setting or the library state
+  being written when the server ends; another tab or a popup game.
+- The page: waiting for the new server, the reload past the start screen,
+  each step with the mouse alone, the keyboard alone and a gamepad alone,
+  texts that promise what does not happen.
+- Data folders: anything that reads or writes games/, settings/, saves/
+  or runtime/ in the wrong place when the server runs from
+  runtime/lobby240p/<version>/.
+- What 1.1 fixes for good (file names, exit codes, environment variables,
+  the signed message, the package's layout): something missing that a
+  later version will need and could not add.
 ```

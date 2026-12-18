@@ -61,8 +61,11 @@ deletes nothing from the folder. A folder that is not there, such as a
 stick that is not plugged in, keeps its card in the carousel, dimmed and
 marked **NOT CONNECTED**; your library is not empty because of it. Plug
 the stick in and choose **LOOK AGAIN** on the card (Enter, A or a click),
-or at the top of SETTINGS → LIBRARY FOLDERS. Favorites, play history,
-settings and saves of its games are kept meanwhile. In `settings/lobby240p.conf` the same settings are
+or at the top of SETTINGS → LIBRARY FOLDERS. Lobby240p also notices it by
+itself when you go to another system or open SETTINGS. Favorites, play
+history, settings and saves of its games are kept meanwhile. On a Mac the
+first time, macOS asks whether Terminal may read files on a removable
+volume: allow it. In `settings/lobby240p.conf` the same settings are
 `global.library.folder=/Volumes/USB STICK` and, for one system,
 `snes.library.folder=/path/to/the/folder`.
 

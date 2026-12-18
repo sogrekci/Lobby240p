@@ -214,6 +214,10 @@ is not an empty library: no demo offer, and nothing is forgotten.
   - **LOOK AGAIN** clears the server's remembered folder states and reads
     the library again; the same row heads SETTINGS → LIBRARY FOLDERS.
     Nothing looks by itself when the window comes back to the front.
+    After the maintainer's try with a stick (2026-12-18): a step to another
+    system, SETTINGS → LIBRARY FOLDERS and LIBRARY HEALTH notice a change
+    too and read the library again, and LIBRARY HEALTH names a folder in
+    the library's `roms/` with no system's name (`roms/gameboy`).
   - **LIBRARY HEALTH** gets a LIBRARY FOLDERS section: each chosen folder,
     its path and state (CONNECTED, NOT CONNECTED, NOT ALLOWED), and for the
     library folder its systems and whether it has `bios/`.
@@ -222,15 +226,18 @@ is not an empty library: no demo offer, and nothing is forgotten.
     name in both places shares its saves: a known limit.
   - Favorites, history, settings and saves of the missing games are kept
     as they are (nothing is written about them); a test holds it.
-- [ ] **4. Security review**, [security.md](security.md), docs, and a real
+- [x] **4. Security review**, [security.md](security.md), docs, and a real
   try with a USB stick and the maintainer's downloaded library. The review
   is done (2026-12-18): a library folder without `roms/` gives only folders
   named after known systems, and the launcher's start asks only the chosen
-  folders' state (`/api/folders?chosen`). Still to do: the maintainer's
-  try with a USB stick.
+  folders' state (`/api/folders?chosen`). The maintainer's try with a USB
+  stick (2026-12-18): a full Game Boy set (1,613 games) on the stick
+  replaced the 100 in `games/`, and a system folder of any name worked;
+  what it found is fixed above (step 3).
 
 - **(verify)** macOS asks for permission to read removable drives (for
-  Terminal); drive letters change on Windows (the folder is NOT CONNECTED
+  Terminal; verified 2026-12-18: it asks once, "Terminal would like to
+  access files on a removable volume"); drive letters change on Windows (the folder is NOT CONNECTED
   until chosen again); `._` files on exFAT sticks (verified: names starting
   with `.` are neither scanned nor served); the speed of a scan on a slow
   stick. Online-only cloud files (Dropbox) are

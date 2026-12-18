@@ -26,6 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const { isPathContained } = require('./pathSafety');
 const { SYSTEM_DEFINITIONS } = require('./js/systemDefinitions');
+const { suggestSystem } = require('./folderBrowser');
 
 const SETTING_KEY = 'library.folder';
 const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
@@ -194,6 +195,12 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
         hasRoms: !library.error && library.romsDir !== library.dir,
         hasBios: !!library.biosDir,
         systems: library.error ? [] : plainSubdirectories(library.romsDir).filter((name) => SAFE_SYSTEM_ID.test(name) && libraryFolderFor(name)).sort(),
+        // Folders in roms/ named after no system Lobby240p knows (roms/gameboy
+        // rather than roms/gb), with the system their name suggests.
+        unknown: library.error || library.romsDir === library.dir ? [] : plainSubdirectories(library.romsDir)
+          .filter((name) => !Object.hasOwn(SYSTEM_DEFINITIONS, name) && name.toLowerCase() !== 'bios')
+          .sort()
+          .map((name) => ({ name, suggested: suggestSystem(name) })),
       } : null,
       systems: Object.fromEntries([...systems].map(([systemId, folder]) => [systemId, describe(folder)])),
     };

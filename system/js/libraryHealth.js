@@ -222,11 +222,13 @@ function appendDiagnosticSection(root, heading, lines, details = []) {
 // Collects the report: every detected system (onProgress(done, total) after
 // each), the BIOS check, and fresh settings and runtime information.
 async function collectLibraryHealth(onProgress = null) {
-  // A system whose own folder is not there is counted, not read; the
-  // chosen folders are asked for fresh (libraryFoldersView.js).
+  // The chosen folders are asked for fresh (libraryFoldersView.js); when
+  // they changed, the library is read again first. A system whose own
+  // folder is not there is counted, not read.
+  const folders = await readChosenFolders();
+  await noticeChosenFolders(folders);
   const detected = (state.detectedSystems.length ? state.detectedSystems : librarySystems()).slice();
   const systems = detected.filter((system) => !GONE_FOLDER_ERRORS.includes(system.folder));
-  const folders = await readChosenFolders();
   let completed = 0;
   onProgress?.(0, systems.length);
   const systemResults = await Promise.all(systems.map(async (system) => {

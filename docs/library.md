@@ -88,6 +88,15 @@ collection cards only leave them out meanwhile. SETTINGS → LIBRARY FOLDERS
 starts with a LOOK AGAIN row once a folder is chosen (how many are NOT
 CONNECTED, or ALL HERE), and LIBRARY HEALTH lists the chosen folders.
 
+Without LOOK AGAIN the launcher notices a change too, whenever the chosen
+folders are read for something else: a step to another system (◀ ▶ asks
+`/api/folders?chosen`), SETTINGS → LIBRARY FOLDERS and LIBRARY HEALTH. When
+they are not as at the library's last reading (a folder's state, or the
+library folder's systems), the library is read again as with LOOK AGAIN,
+so what SETTINGS shows the carousel shows too (`noticeChosenFolders`). Not
+while a game plays, and nothing looks by itself in between: a stick taken
+out while the list is shown keeps that list until one of these.
+
 #### Choosing a folder in SETTINGS
 
 SETTINGS → LIBRARY FOLDERS ([settings.md](settings.md#the-settings-screen))
@@ -529,7 +538,9 @@ information and the settings issues:
   (CONNECTED, NOT CONNECTED, NOT USED), the library folder's systems and
   whether it has `bios/`; a system whose own folder is not there is counted
   as NOT CONNECTED under systems and is not read
-  ([above](#a-folder-that-is-not-there)).
+  ([above](#a-folder-that-is-not-there)); a folder in the library's
+  `roms/` named after no system Lobby240p knows is named, with the system
+  its name suggests (`roms/gameboy`: rename it `gb`).
 
 It reads metadata and file existence only; it never reads ROM contents,
 builds an index or changes anything, and it loads only when opened.

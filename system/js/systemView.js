@@ -77,6 +77,7 @@ async function init({ cardId = null } = {}) {
     state.detectedSystems = all.filter((system) => !isReservedCardId(system.id));
     const systems = state.detectedSystems.filter((system) => system.hasGames);
     state.chosenFolders = chosenFolders;
+    state.chosenFoldersKey = chosenFolders ? chosenFoldersKey(chosenFolders) : null;
     state.goneCards = goneFolderCards(state.detectedSystems, chosenFolders);
     state.systems = systems;
     // A folder that is not there is no empty library: no demo offer.
@@ -157,6 +158,8 @@ function stepSystem(delta) {
   if (len === 0) return;
   renderSystem(state.collectionCarousel ? stepCarousel(delta) : (state.currentIndex + delta + len) % len);
   playUiSound('card');
+  // A drive plugged in or taken out since is noticed here (libraryFoldersView.js).
+  checkChosenFolders();
 }
 
 // tag: the game's source system on a collection card.

@@ -6400,7 +6400,11 @@ function goneFolderHarness(options = {}) {
     stick.plugged = true;
     harness.foldersServer.disk['/Volumes/STICK/snes'] = [];
   };
-  return { harness, snesGame, nesGame, fetches, plugIn };
+  const unplug = () => {
+    stick.plugged = false;
+    delete harness.foldersServer.disk['/Volumes/STICK/snes'];
+  };
+  return { harness, snesGame, nesGame, fetches, plugIn, unplug };
 }
 
 function currentCard(harness) {
@@ -6490,6 +6494,39 @@ test('a library folder that is not there is one card and no empty library: no de
   assert.equal(currentCard(harness).gone, 'library');
 });
 
+test('the launcher notices a drive plugged in or taken out when it steps to a system or SETTINGS reads the folders', async () => {
+  const { harness, plugIn, unplug, fetches } = goneFolderHarness();
+  await harness.api.init();
+  await flushAsync(10);
+  const gone = () => harness.api.state.systems.find((system) => system.id === 'snes')?.gone;
+  assert.equal(gone(), 'system');
+
+  // Plugged in: the next step to another system reads the library again.
+  plugIn();
+  const systemsBefore = harness.foldersServer.requests.length;
+  harness.api.stepSystem(1);
+  const steppedTo = currentCard(harness).id;
+  await flushAsync(20);
+  assert.ok(harness.foldersServer.requests.length > systemsBefore);
+  assert.equal(gone(), undefined, 'SNES has its games again');
+  assert.equal(currentCard(harness).id, steppedTo, 'on the card stepped to');
+
+  // A step with nothing changed reads nothing again.
+  const readings = fetches.filter((url) => url === '/api/systems').length;
+  const asked = harness.foldersServer.requests.length;
+  harness.api.stepSystem(1);
+  await flushAsync(20);
+  assert.ok(harness.foldersServer.requests.length > asked, 'the folders are asked');
+  assert.equal(fetches.filter((url) => url === '/api/systems').length, readings, 'the library is not read again');
+
+  // Taken out: SETTINGS → LIBRARY FOLDERS shows it, and the carousel too.
+  unplug();
+  harness.api.openSettingsScreen({ section: 'library-folders' });
+  await flushAsync(20);
+  assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN\s*1 NOT CONNECTED$/);
+  assert.equal(gone(), 'system');
+});
+
 test('LIBRARY HEALTH lists the chosen folders and counts a system that is not connected', async () => {
   const { harness } = goneFolderHarness();
   await harness.api.init();
@@ -6516,6 +6553,14 @@ test('LIBRARY HEALTH lists the chosen folders and counts a system that is not co
   assert.match(text, /THEIR FAVORITES, HISTORY, SETTINGS AND SAVES ARE KEPT/);
   assert.match(collectElementText(harness.api.renderLibraryHealth({ ...report, folders: { library: null, systems: {} }, notConnected: 0 })),
     /NO FOLDER CHOSEN — GAMES COME FROM games\/roms\//);
+  const unknown = collectElementText(harness.api.renderLibraryHealth({
+    ...report,
+    folders: { library: { ...report.folders.library, unknown: [{ name: 'gameboy', suggested: 'gb' }, { name: 'misc', suggested: null }] }, systems: {} },
+    notConnected: 0,
+  }));
+  assert.match(unknown, /1 CHOSEN FOLDER · ALL CONNECTED · 2 FOLDER NAMES NOT KNOWN/);
+  assert.match(unknown, /roms\/gameboy: NOT A SYSTEM NAME LOBBY240P KNOWS — RENAME IT gb/);
+  assert.match(unknown, /roms\/misc: NOT A SYSTEM NAME LOBBY240P KNOWS — SEE SYSTEM FOLDER NAMES IN THE GUIDE/);
 
   // Collecting skips the missing folder and asks for the folders afresh.
   const collected = await harness.api.collectLibraryHealth();

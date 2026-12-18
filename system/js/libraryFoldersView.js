@@ -43,6 +43,8 @@ async function loadLibraryFolders(view = libraryFoldersView()) {
     if (state.settingsScreen !== screen) return;
     view.info = info;
     view.failed = false;
+    // What the section shows, the carousel behind it shows too.
+    noticeChosenFolders(info.chosen);
     await loadSystemLabels(info.systems);
   } catch (error) {
     console.error('Library folders could not be read:', error);
@@ -589,6 +591,34 @@ function renderGoneCard(index, card) {
   renderHelpBar();
 }
 
+// What the chosen folders are like, in short: each folder's path and state
+// and the library folder's systems.
+function chosenFoldersKey(chosen) {
+  const one = (folder) => (folder
+    ? [folder.configured, folder.available, folder.error || '', ...(Array.isArray(folder.systems) ? folder.systems : [])].join('\u0001')
+    : '');
+  return JSON.stringify([one(chosen.library), Object.keys(chosen.systems).sort().map((id) => [id, one(chosen.systems[id])])]);
+}
+
+// Without LOOK AGAIN: when the chosen folders are read for something else
+// (SETTINGS → LIBRARY FOLDERS, LIBRARY HEALTH, a step to another system)
+// and are not as at the library's last reading, the library is read again.
+// Nothing looks by itself in between. Returns init's promise, or null.
+function noticeChosenFolders(chosen) {
+  if (!chosen || state.chosenFoldersKey === null || state.initializing || isInlinePlayerActive()) return null;
+  if (chosenFoldersKey(chosen) === state.chosenFoldersKey) return null;
+  return lookAgain();
+}
+
+let chosenFoldersCheck = null;
+function checkChosenFolders() {
+  if (chosenFoldersCheck || state.chosenFoldersKey === null) return chosenFoldersCheck;
+  chosenFoldersCheck = readChosenFolders()
+    .then((chosen) => noticeChosenFolders(chosen))
+    .finally(() => { chosenFoldersCheck = null; });
+  return chosenFoldersCheck;
+}
+
 // LOOK AGAIN: the server looks at the folders again (init asks it first)
 // and the library is read again; the same card is shown if it is still
 // there, the system's games if its folder came back.
@@ -618,13 +648,13 @@ function appendLibraryFolderDiagnostics(root, folders) {
   }
   const missing = chosen.filter(([, folder]) => !folder.available && folder.error !== 'refused').length;
   const refused = chosen.filter(([, folder]) => !folder.available && folder.error === 'refused').length;
-  let headline = toned(`${countOf(chosen.length, 'CHOSEN FOLDER')} · ALL CONNECTED`, 'ok');
-  if (missing || refused) {
-    const parts = [countOf(chosen.length, 'CHOSEN FOLDER')];
-    if (missing) parts.push(`${missing} NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN`);
-    if (refused) parts.push(`${refused} NOT USED`);
-    headline = toned(parts.join(' · '), 'warn');
-  }
+  const unknown = Array.isArray(folders.library?.unknown) ? folders.library.unknown : [];
+  const parts = [countOf(chosen.length, 'CHOSEN FOLDER')];
+  if (!missing && !refused) parts.push('ALL CONNECTED');
+  if (missing) parts.push(`${missing} NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN`);
+  if (refused) parts.push(`${refused} NOT USED`);
+  if (unknown.length) parts.push(countOf(unknown.length, 'FOLDER NAME', 'FOLDER NAMES') + ' NOT KNOWN');
+  const headline = toned(parts.join(' · '), missing || refused || unknown.length ? 'warn' : 'ok');
   const details = chosen.map(([label, folder]) => {
     if (folder.error === 'refused') return toned(`${label}: NOT USED (LOBBY240P'S OWN FOLDER) — ${folder.configured}`, 'error');
     if (!folder.available) return toned(`${label}: NOT CONNECTED — ${folder.configured}`, 'warn');
@@ -633,6 +663,11 @@ function appendLibraryFolderDiagnostics(root, folders) {
       : '';
     return toned(`${label}: CONNECTED — ${folder.configured}${extra}`, 'ok');
   });
+  // Folders in the library's roms/ that no system is named (roms/gameboy):
+  // their games are not played as that system.
+  for (const { name, suggested } of unknown) {
+    details.push(toned(`roms/${name}: NOT A SYSTEM NAME LOBBY240P KNOWS — ${suggested ? `RENAME IT ${suggested}` : 'SEE SYSTEM FOLDER NAMES IN THE GUIDE'}`, 'warn'));
+  }
   if (missing || refused) details.push(toned('THEIR FAVORITES, HISTORY, SETTINGS AND SAVES ARE KEPT', 'hint'));
   appendDiagnosticSection(root, 'LIBRARY FOLDERS', [headline], details);
 }

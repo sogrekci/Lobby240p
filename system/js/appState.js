@@ -55,6 +55,7 @@ const state = {
   // in the carousel, and the chosen folders as the last init() read them.
   goneCards: [],
   chosenFolders: null,
+  chosenFoldersKey: null, // what they were like (null: not known yet)
   // The demo library (demoView.js): the server's status (null: unknown),
   // whether an install or removal runs, whether the library was empty at
   // the last init(), whether the user entered (past the splash) and whether

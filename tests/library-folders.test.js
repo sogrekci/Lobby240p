@@ -299,6 +299,18 @@ test('the folder browser starts at the home folder and lists what is chosen', as
   // One id per system, the one with a theme logo.
   assert.ok(body.systems.includes('psx') && !body.systems.includes('ps1'));
   assert.ok(body.systems.includes('gb') && body.systems.includes('gbc'));
+  assert.deepEqual(body.chosen.library.unknown, []);
+  // A folder in roms/ that no system is named: reported, with the system
+  // its name suggests.
+  fs.mkdirSync(path.join(STICK, 'roms', 'gameboy'));
+  fs.mkdirSync(path.join(STICK, 'roms', 'misc'));
+  try {
+    const named = (await folders()).body.chosen.library;
+    assert.deepEqual(named.unknown, [{ name: 'gameboy', suggested: 'gb' }, { name: 'misc', suggested: null }]);
+  } finally {
+    fs.rmdirSync(path.join(STICK, 'roms', 'gameboy'));
+    fs.rmdirSync(path.join(STICK, 'roms', 'misc'));
+  }
   // ?chosen: only the state, for the launcher's start and LOOK AGAIN.
   const light = await (await fetch(`${baseUrl}/api/folders?chosen`)).json();
   assert.deepEqual(Object.keys(light), ['chosen']);

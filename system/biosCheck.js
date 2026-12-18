@@ -22,6 +22,10 @@
 // pack(file) builds it in memory (zipWriter.js) for /api/bios/pack/<file>;
 // nothing is ever written. A one-file BIOS found in a folder or under
 // another name is served the same way under its expected name.
+//
+// More BIOS folders (1.1): extraFolders() names folders read after
+// games/bios/, such as a library folder's bios/. A file name in an earlier
+// folder hides the same name (any capitals) in a later one.
 
 const fs = require('fs');
 const path = require('path');
@@ -54,12 +58,29 @@ function memberNames(member) {
   return [member.name, ...(member.aliases || [])];
 }
 
-function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesDir) }) {
+function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesDir), extraFolders = () => [] }) {
   const biosDir = path.join(gamesDir, 'bios');
   const romsDir = path.join(gamesDir, 'roms');
-  // A folder is listed only when no link leads to it from the archive root
-  // (games/bios/ itself may not be a link either).
-  const plainEntries = (dir) => (isPathSymlinkFree(trustRoot, dir) ? listPlainEntries(dir) : []);
+  // A folder is listed only when no link leads to it from its anchor (the
+  // archive root for games/: games/bios/ itself may not be a link either).
+  const plainEntries = (dir, anchor = trustRoot) => (isPathSymlinkFree(anchor, dir) ? listPlainEntries(dir) : []);
+  // The BIOS folders in order: { dir, anchor, label }.
+  const folders = () => [{ dir: biosDir, anchor: trustRoot, label: 'games/bios/' }, ...extraFolders()];
+  // The entries of every BIOS folder, the first folder's first: each with
+  // its folder (folder) and its path (filePath).
+  function biosListing() {
+    const seen = new Set();
+    const listing = [];
+    for (const folder of folders()) {
+      for (const dirent of plainEntries(folder.dir, folder.anchor)) {
+        const lower = dirent.name.toLowerCase();
+        if (seen.has(lower)) continue;
+        seen.add(lower);
+        listing.push(Object.assign(dirent, { folder, filePath: path.join(folder.dir, dirent.name) }));
+      }
+    }
+    return listing;
+  }
   const cache = new Map(); // key → { stamp, value }
   const plans = new Map(); // BIOS file → how to build it, for assembled ones
   const packs = new Map(); // BIOS file → { stamp, data } of the last pack
@@ -152,11 +173,11 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
     for (const dirent of biosEntries) {
       if (dirent.isFile()) {
         if (!manifestNames.has(dirent.name.toLowerCase())) {
-          pool.push({ name: dirent.name, filePath: path.join(biosDir, dirent.name), where: 'games/bios/' });
+          pool.push({ name: dirent.name, filePath: dirent.filePath, where: dirent.folder.label, top: true });
         }
       } else if (dirent.isDirectory()) {
-        for (const inner of plainEntries(path.join(biosDir, dirent.name))) {
-          if (inner.isFile()) pool.push({ name: inner.name, filePath: path.join(biosDir, dirent.name, inner.name), where: `games/bios/${dirent.name}/` });
+        for (const inner of plainEntries(dirent.filePath, dirent.folder.anchor)) {
+          if (inner.isFile()) pool.push({ name: inner.name, filePath: path.join(dirent.filePath, inner.name), where: `${dirent.folder.label}${dirent.name}/`, top: false });
         }
       }
     }
@@ -216,8 +237,8 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
       if (loose) {
         usedFiles.add(loose);
         take(member, result, { ...fileSource(loose.filePath), md5: fileMd5(loose.filePath) },
-          `${loose.name} is ${loose.where === 'games/bios/' ? 'loose in games/bios/' : `in ${loose.where}`} — Lobby240p adds it to ${entry.file} when a game starts.`,
-          loose.where === 'games/bios/' ? null : `${loose.where}${loose.name}`);
+          `${loose.name} is ${loose.top ? `loose in ${loose.where}` : `in ${loose.where}`} — Lobby240p adds it to ${entry.file} when a game starts.`,
+          loose.top ? null : `${loose.where}${loose.name}`);
       }
     }
     // Right BIOS, wrong name: an unused ZIP member or a file with a known MD5.
@@ -253,12 +274,12 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
     return { hints, plan: { kind: 'zip', entries } };
   }
 
-  // A one-file BIOS that is not in games/bios/ under its name: one folder
+  // A one-file BIOS that is not in a BIOS folder under its name: one folder
   // below, or under another name with its MD5.
   function assembleFile(entry, pool) {
     const member = entry.members[0];
     const lower = memberNames(member).map((name) => name.toLowerCase());
-    const byName = pool.find((file) => file.where !== 'games/bios/' && lower.includes(file.name.toLowerCase()));
+    const byName = pool.find((file) => !file.top && lower.includes(file.name.toLowerCase()));
     const byMd5 = byName || member.md5.length === 0 ? null
       : pool.find((file) => member.md5.includes(fileMd5(file.filePath).md5));
     const file = byName || byMd5;
@@ -365,7 +386,7 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
   }
 
   function check() {
-    const biosEntries = plainEntries(biosDir);
+    const biosEntries = biosListing();
     const pool = biosPool(biosEntries);
     const results = new Map();
     const hints = [];
@@ -376,7 +397,7 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
       const found = exact || variant;
       const result = { file: entry.file, kind: entry.kind, source: entry.source, present: !!found, caseVariant: variant?.name || null };
       if (found) {
-        const filePath = path.join(biosDir, found.name);
+        const filePath = found.filePath;
         const inspected = entry.kind === 'zip' ? checkZip(entry, filePath, found.name) : checkSingleFile(entry, filePath);
         if (entry.kind === 'zip' && !inspected.unreadable) {
           const assembly = assembleZip(entry, inspected, pool);
@@ -415,7 +436,7 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
       result.packUrl = result.assembled ? `/api/bios/pack/${encodeURIComponent(entry.file)}` : null;
       result.systems = Object.fromEntries(Object.entries(entry.systems).map(([systemId, rule]) => {
         const status = systemStatus(entry, result, rule.needs || []);
-        if (result.assembled) status.notes.unshift('assembled by Lobby240p from the files in games/bios/');
+        if (result.assembled) status.notes.unshift('assembled by Lobby240p from the BIOS files');
         return [systemId, { required: rule.required, ...status }];
       }));
       results.set(entry.file, result);
@@ -469,11 +490,11 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
   }
 
   // The user's own hiscore.dat (where arcade games keep their scores): loose
-  // in games/bios/ or in its fbneo folder, as RetroArch has it. The one in a
-  // mame2003 folder has another format. Null when there is none.
+  // in a BIOS folder or in its fbneo folder, as RetroArch has it. The one in
+  // a mame2003 folder has another format. Null when there is none.
   function hiscoreDat() {
-    for (const dir of [biosDir, path.join(biosDir, 'fbneo')]) {
-      const entry = plainEntries(dir).find((dirent) => dirent.isFile() && dirent.name.toLowerCase() === 'hiscore.dat');
+    for (const { dir, anchor } of folders().flatMap((folder) => [folder, { dir: path.join(folder.dir, 'fbneo'), anchor: folder.anchor }])) {
+      const entry = plainEntries(dir, anchor).find((dirent) => dirent.isFile() && dirent.name.toLowerCase() === 'hiscore.dat');
       if (!entry) continue;
       const filePath = path.join(dir, entry.name);
       if (fs.statSync(filePath).size <= MAX_HISCORE_BYTES) return fs.readFileSync(filePath);
@@ -481,7 +502,16 @@ function createBiosChecker({ gamesDir, manifest, trustRoot = path.dirname(gamesD
     return null;
   }
 
-  return Object.freeze({ check, pack, hiscoreDat });
+  // Where /games/bios/<name> is: the first BIOS folder with a plain file of
+  // exactly that name, as { dir, anchor }, or null.
+  function fileFolder(name) {
+    for (const folder of folders()) {
+      if (plainEntries(folder.dir, folder.anchor).some((dirent) => dirent.isFile() && dirent.name === name)) return folder;
+    }
+    return null;
+  }
+
+  return Object.freeze({ check, pack, hiscoreDat, fileFolder });
 }
 
 module.exports = { MAX_HASH_BYTES, loadBiosManifest, createBiosChecker };

@@ -204,3 +204,62 @@ test('the setting is a full path, and a change through SETTINGS applies at once'
   assert.equal((await put(null)).status, 200);
   assert.equal((await systems()).gba, undefined);
 });
+
+// Step 1b: BIOS files from the library folder's bios/, after games/bios/.
+test('BIOS files come from games/bios/ first, then from the library folder\'s bios/', async () => {
+  const stickBios = path.join(STICK, 'bios');
+  const gamesBios = path.join(ARCHIVE, 'games', 'bios');
+  write(path.join(stickBios, 'lynxboot.img'), 'lynx on the stick');
+  write(path.join(stickBios, 'bios_MD.bin'), 'md on the stick');
+  write(path.join(gamesBios, 'bios_MD.bin'), 'md in games');
+  write(path.join(stickBios, 'psx', 'scph5501.bin'), 'psx on the stick');
+  write(path.join(stickBios, 'hiscore.dat'), 'scores on the stick');
+  write(path.join(stickBios, '.hidden.bin'), 'hidden');
+  const bios = async (system) => (await fetch(`${baseUrl}/api/bios?system=${system}`)).json();
+  try {
+    settings();
+    assert.equal((await get('/games/bios/lynxboot.img')).status, 404);
+    assert.equal((await bios('lynx')).system.status, 'missing');
+
+    settings(`global.library.folder=${STICK}`);
+    assert.equal(await (await get('/games/bios/lynxboot.img')).text(), 'lynx on the stick');
+    assert.equal((await get('/games/bios/lynxboot.img')).headers.get('content-security-policy'), 'sandbox');
+    assert.equal(await (await get('/games/bios/bios_MD.bin')).text(), 'md in games');
+    assert.equal((await get('/games/bios/.hidden.bin')).status, 404);
+    assert.equal((await bios('lynx')).system.status, 'unknown-version');
+    // A file in a folder of the library's bios/ is used for psx.zip.
+    const psx = await bios('psx');
+    assert.equal(psx.file.packUrl, '/api/bios/pack/psx.zip');
+    assert.ok(psx.hints.some((hint) => hint.message.includes('<library folder>/bios/psx/')), JSON.stringify(psx.hints));
+    const pack = await fetch(`${baseUrl}/api/bios/pack/psx.zip`);
+    assert.equal(pack.status, 200);
+    assert.ok(Buffer.from(await pack.arrayBuffer()).includes(Buffer.from('psx on the stick')));
+    assert.equal(await (await fetch(`${baseUrl}/api/hiscore.dat`)).text(), 'scores on the stick');
+
+    // A system's own folder brings no BIOS folder.
+    settings(`snes.library.folder=${path.join(STICK, 'roms', 'snes')}`);
+    assert.equal((await get('/games/bios/lynxboot.img')).status, 404);
+  } finally {
+    fs.rmSync(gamesBios, { recursive: true, force: true });
+    for (const name of ['lynxboot.img', 'bios_MD.bin', 'psx', 'hiscore.dat', '.hidden.bin']) {
+      fs.rmSync(path.join(stickBios, name), { recursive: true, force: true });
+    }
+  }
+});
+
+test('a link in the library folder\'s bios/ is not followed', async (t) => {
+  const link = path.join(STICK, 'bios', 'lynxboot.img');
+  try {
+    fs.symlinkSync(path.join(ARCHIVE, 'saves', 'secret.txt'), link, 'file');
+  } catch (error) {
+    t.skip(`links cannot be made here: ${error.code}`);
+    return;
+  }
+  try {
+    settings(`global.library.folder=${STICK}`);
+    assert.equal((await get('/games/bios/lynxboot.img')).status, 404);
+    assert.equal((await (await fetch(`${baseUrl}/api/bios?system=lynx`)).json()).system.status, 'missing');
+  } finally {
+    fs.rmSync(link, { force: true });
+  }
+});

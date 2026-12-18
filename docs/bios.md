@@ -17,6 +17,14 @@ ZIP holding several files; the user may provide that ZIP, or just the
 files: loose, in a folder (`games/bios/psx/`) or under other names, and
 Lobby240p assembles the ZIP (see [Assembly](#assembly-from-loose-files)).
 
+**A library folder's `bios/`** (1.1, [library.md](library.md#library-folders))
+is a second BIOS folder, read after `games/bios/`: every check, the assembly
+and `hiscore.dat` look in both, in that order, and a name in `games/bios/`
+hides the same name (any capitals) in the other. `/games/bios/<file>` is
+served from the first folder that has it. Messages name the folder
+(`<library folder>/bios/psx/scph5501.bin`). A system's own folder brings no
+BIOS folder.
+
 At PLAY, the launcher passes the system's BIOS to EmulatorJS
 (`EJS_biosUrl`) only when the file exists and is readable. It never sends a
 URL that would 404: EmulatorJS then stops the start with "Network Error"

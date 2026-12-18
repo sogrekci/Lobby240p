@@ -194,7 +194,8 @@ is not an empty library: no demo offer, and nothing is forgotten.
 - [x] **1. The server maps the folders:** games, pictures and videos, game
   lists, the existence check and the fallback scan
   ([library.md](library.md#library-folders)).
-- [ ] **1b. BIOS files** from the library folder's `bios/`.
+- [x] **1b. BIOS files** from the library folder's `bios/`, after
+  `games/bios/` ([bios.md](bios.md#what-a-bios-is-here)).
 - [ ] **2. SETTINGS:** a section for the folders and the folder browser
   (mockup first).
 - [ ] **3. A folder that is not there:** shown as such, LOOK AGAIN, and in

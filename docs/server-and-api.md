@@ -83,7 +83,7 @@ default browser once the server listens.
 | `GET /api/demo` | The demo library: `{ installed, systems: { id: games }, poolEntries, installedAt }`. |
 | `POST /api/demo` | Body `{ action: "install" }` writes a new demo into `runtime/demo/` (replacing one installed), `{ action: "remove" }` deletes `runtime/demo/`; both answer the new status. 400 for another action. |
 | `GET /api/scan-folder?system=<id>` | The fallback game list of a folder without a usable gamelist. Scans up to 4 levels deep, skips folders named `media`, classifies files with `romPolicy.js` and matches media by base name in `media/images/` and `media/videos/`. Returns `{ games: [{ name, romPath, image, video, desc, rating, releaseDate, developer, publisher, genre, players }], diagnostics: { filesClassified, ignoredFiles, unsupportedFiles, ignoredByReason } }`, sorted by name. 400 for an invalid id, 403 for a symlinked folder, 404 when missing (with `folder` when the system's own folder is not there). |
-| `GET /api/bios/pack/<file>` (and `HEAD`) | An assembled BIOS ([bios.md](bios.md#assembly-from-loose-files)), built in memory from `games/bios/`: a ZIP or a one-file BIOS under its expected name. 404 when the file needs no assembly or is not a BIOS of the manifest. |
+| `GET /api/bios/pack/<file>` (and `HEAD`) | An assembled BIOS ([bios.md](bios.md#assembly-from-loose-files)), built in memory from the BIOS folders (`games/bios/`, then a library folder's `bios/`): a ZIP or a one-file BIOS under its expected name. 404 when the file needs no assembly or is not a BIOS of the manifest. |
 | `POST /api/exists` | Body `{ paths: [raw path, …] }` (at most 2 000 paths, 1 MB). Returns `{ [path]: true/false }`. Only paths under `/games/` can be true (`/games/demo/roms/` and `/games/demo/media/` are checked in the demo's folders); hidden segments and symlinks are false. Each folder's symlink and containment check runs once per request, then a file costs one `lstat` (40,000 ROMs of one folder: 0.8 s, was 2.6 s). Used to drop gamelist entries whose file is missing and to check media. |
 
 ### Settings and library state
@@ -135,7 +135,7 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 | `GET /api/saves/screenshot?id=` | The state's screenshot. |
 | `POST /api/saves/sav?file=&name=` | Stores an exported save file (16 MB). Returns `{ entry, savs }`. |
 | `GET /api/saves/sav?id=` | A stored save file. |
-| `GET /api/hiscore.dat` | Where arcade games keep their scores: the user's own from `games/bios/`, else the bundled one ([saves.md](saves.md#arcade-scores)). |
+| `GET /api/hiscore.dat` | Where arcade games keep their scores: the user's own from a BIOS folder, else the bundled one ([saves.md](saves.md#arcade-scores)). |
 | `POST /api/saves/battery?id=&at=&name=` | Copies the game's own save (64 MB): `[[name, bytes], …]` as JSON, `X-List-Bytes` long, then those files one after another. `id` replaces that copy; `at` (ms) dates one older than the newest. The newest 5 are kept. The game must exist. Returns `{ entry, battery }`. |
 | `GET /api/saves/battery?id=&file=` | One file of a copy (`file` counts from 0). |
 | `POST /api/saves/battery/use?id=` | Goes back to an older copy: the game starts with it the next time ([saves.md](saves.md#battery-saves-on-disk)). Returns `{ battery }`, the one in use first. |

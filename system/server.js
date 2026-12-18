@@ -120,7 +120,14 @@ const MAX_SETTINGS_CHANGES = 100;
 const saveStore = createSaveStore({ dataStore });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
 const HISCORE_DAT_PATH = path.join(SYSTEM_DIR, 'data', 'hiscore.dat');
-const biosChecker = createBiosChecker({ gamesDir: GAMES_DIR, trustRoot: DATA_ARCHIVE_ROOT, manifest: loadBiosManifest(BIOS_MANIFEST_PATH) });
+// BIOS files: games/bios/, then the library folder's bios/ (libraryFolders
+// is made below; extraFolders is called only when a request comes).
+const biosChecker = createBiosChecker({
+  gamesDir: GAMES_DIR,
+  trustRoot: DATA_ARCHIVE_ROOT,
+  manifest: loadBiosManifest(BIOS_MANIFEST_PATH),
+  extraFolders: () => libraryFolders.biosFolders().filter((folder) => folder.anchor),
+});
 // A raw PSP state is ~40 MB; it is gzip-compressed before it is written.
 const MAX_STATE_BODY_BYTES = 96 * 1024 * 1024;
 const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
@@ -655,6 +662,13 @@ function mapGamesTarget(target) {
     }
   }
   const segments = path.relative(GAMES_DIR, target).split(path.sep);
+  // A BIOS file is in the first BIOS folder that has it.
+  if (segments[0] === 'bios' && segments.length === 2) {
+    const folder = biosChecker.fileFolder(segments[1]);
+    if (folder?.anchor && folder.anchor !== DATA_ARCHIVE_ROOT) {
+      return { root: folder.dir, filePath: path.join(folder.dir, segments[1]), anchor: folder.anchor };
+    }
+  }
   if (segments[0] === 'roms' && segments.length >= 2) {
     const folder = libraryFolders.systemFolder(segments[1]);
     if (folder && folder.source !== 'games') {

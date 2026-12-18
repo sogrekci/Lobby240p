@@ -87,7 +87,8 @@ authentication: these checks only tell this browser's pages from others.
 - **Library folders (1.1):** the folders the user names with
   `library.folder` are read too, under `/games/roms/<system>/` only, with the
   same rules: no hidden segments, no link below the chosen folder (a link on
-  the way to it is resolved once). A folder inside Lobby240p's own data is
+  the way to it is resolved once); a library folder's `bios/` likewise under
+  `/games/bios/`. A folder inside Lobby240p's own data is
   refused, and Lobby240p's folder is never a system
   ([library.md](library.md#library-folders)). Still to be reviewed as a
   whole before 1.1 (roadmap, step 4).

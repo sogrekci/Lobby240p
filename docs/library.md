@@ -34,7 +34,8 @@ brings in games from elsewhere, read where they are (1.1;
 
 - **`global.library.folder`:** a library folder for everything. Its systems
   are `roms/<system id>/` when it has `roms/`, else its own folders
-  (`<system id>/`); BIOS files come from its `bios/` (step 1b).
+  (`<system id>/`); BIOS files come from its `bios/`, after `games/bios/`
+  ([bios.md](bios.md#what-a-bios-is-here)).
 - **`<system>.library.folder`:** a folder of one system, whatever its name
   (`snes.library.folder=/Volumes/USB/Nintendo - SNES (Set) - [Scraped]`).
   The id is the one written; a line for `megadrive` makes the system
@@ -62,7 +63,9 @@ when the settings file changes.
 
 Checked with the maintainer's library (2026-12-18, 14 systems, about
 33,000 files): `/api/systems` 0.03 s, the 7,521 arcade games of its
-gamelist checked by `/api/exists` in 0.35 s, an arcade game played.
+gamelist checked by `/api/exists` in 0.35 s, an arcade game played, and a
+PlayStation game with the BIOS from its `bios/`; the BIOS report found 18
+systems' files there.
 
 ## System ids and EmulatorJS cores
 

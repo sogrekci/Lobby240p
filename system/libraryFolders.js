@@ -175,7 +175,7 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     const folders = [{ dir: path.join(gamesDir, 'bios'), anchor: null, label: 'games/bios/' }];
     const { library } = current();
     if (library && !library.error && library.biosDir) {
-      folders.push({ dir: library.biosDir, anchor: library.dir, label: 'the library folder\'s bios/' });
+      folders.push({ dir: library.biosDir, anchor: library.dir, label: '<library folder>/bios/' });
     }
     return folders;
   }

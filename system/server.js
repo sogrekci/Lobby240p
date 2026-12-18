@@ -1542,13 +1542,16 @@ const server = http.createServer((req, res) => {
     }
 
     // SETTINGS → LIBRARY FOLDERS: without ?path= the places to start from
-    // and the chosen folders' state, with it the folders inside a folder.
+    // and the chosen folders' state, with it the folders inside a folder;
+    // ?chosen only the state (the launcher's start and LOOK AGAIN: looking
+    // at the drives can be slow, a lost network drive on Windows).
     if (requestPath === '/api/folders') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       const params = new URLSearchParams(req.url.split('?')[1] || '');
       if (!params.has('path')) {
-        // Opening the section looks again: a stick may have been plugged in.
+        // Asking looks again: a stick may have been plugged in.
         libraryFolders.reload();
+        if (params.has('chosen')) return sendJson(res, 200, { chosen: libraryFolders.report() });
         return sendJson(res, 200, { places: folderBrowser.places(), chosen: libraryFolders.report(), systems: folderBrowser.systemChoices() });
       }
       try {

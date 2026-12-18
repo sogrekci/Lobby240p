@@ -455,7 +455,7 @@ function validChosenFolder(folder) {
 // say; asking also makes the server look at the folders again.
 async function readChosenFolders() {
   try {
-    const response = await fetch('/api/folders');
+    const response = await fetch('/api/folders?chosen');
     if (!response.ok) return null;
     const chosen = (await response.json())?.chosen;
     if (!chosen || typeof chosen !== 'object' || !chosen.systems || typeof chosen.systems !== 'object') return null;

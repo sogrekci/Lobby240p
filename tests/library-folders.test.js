@@ -115,6 +115,21 @@ test('a library folder without roms/ holds the system folders itself', async () 
   assert.deepEqual(await exists('/games/roms/gba/Pocket.gba'), [true]);
 });
 
+test('without roms/ only folders named after a known system are systems (the home folder chosen by mistake)', async () => {
+  const home = path.join(TEMP_ROOT, 'home');
+  write(path.join(home, 'Documents', 'letter.txt'), 'private');
+  write(path.join(home, 'Documents', 'game.nes'));
+  write(path.join(home, 'nes', 'Home Game.nes'));
+  settings(`global.library.folder=${home}`);
+  const list = await systems();
+  assert.equal(list.Documents, undefined);
+  assert.equal(list.nes.source, 'library');
+  assert.equal((await get('/games/roms/Documents/letter.txt')).status, 404);
+  assert.deepEqual(await exists('/games/roms/Documents/game.nes', '/games/roms/nes/Home Game.nes'), [false, true]);
+  assert.deepEqual((await (await fetch(`${baseUrl}/api/folders?chosen`)).json()).chosen.library.systems, ['nes']);
+  settings();
+});
+
 test('a system folder of any name is that system, and wins over the library folder', async () => {
   settings(`global.library.folder=${STICK}`, `megadrive.library.folder=${OWN}`, `snes.library.folder=${path.join(STICK, 'roms', 'gba')}`);
   const list = await systems();
@@ -163,7 +178,7 @@ test('Lobby240p\'s own folder is never a library folder', async () => {
   settings(`global.library.folder=${TEMP_ROOT}`);
   const both = await systems();
   assert.equal(both.archive, undefined);
-  assert.equal(both.stick.source, 'library');
+  assert.equal(both.stick, undefined, 'without roms/ only a known system id is a system');
   assert.equal((await get('/games/roms/archive/saves/secret.txt')).status, 404);
   assert.deepEqual(await exists('/games/roms/archive/saves/secret.txt'), [false]);
 });
@@ -284,6 +299,10 @@ test('the folder browser starts at the home folder and lists what is chosen', as
   // One id per system, the one with a theme logo.
   assert.ok(body.systems.includes('psx') && !body.systems.includes('ps1'));
   assert.ok(body.systems.includes('gb') && body.systems.includes('gbc'));
+  // ?chosen: only the state, for the launcher's start and LOOK AGAIN.
+  const light = await (await fetch(`${baseUrl}/api/folders?chosen`)).json();
+  assert.deepEqual(Object.keys(light), ['chosen']);
+  assert.deepEqual(light.chosen, body.chosen);
   settings();
 });
 

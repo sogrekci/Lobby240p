@@ -223,11 +223,17 @@ is not an empty library: no demo offer, and nothing is forgotten.
   - Favorites, history, settings and saves of the missing games are kept
     as they are (nothing is written about them); a test holds it.
 - [ ] **4. Security review**, [security.md](security.md), docs, and a real
-  try with a USB stick and the maintainer's downloaded library.
+  try with a USB stick and the maintainer's downloaded library. The review
+  is done (2026-12-18): a library folder without `roms/` gives only folders
+  named after known systems, and the launcher's start asks only the chosen
+  folders' state (`/api/folders?chosen`). Still to do: the maintainer's
+  try with a USB stick.
 
 - **(verify)** macOS asks for permission to read removable drives (for
-  Terminal); drive letters change on Windows; `._` files on exFAT sticks;
-  the speed of a scan on a slow stick. Online-only cloud files (Dropbox) are
+  Terminal); drive letters change on Windows (the folder is NOT CONNECTED
+  until chosen again); `._` files on exFAT sticks (verified: names starting
+  with `.` are neither scanned nor served); the speed of a scan on a slow
+  stick. Online-only cloud files (Dropbox) are
   downloaded when they are read: such a library is not used for tests
   (maintainer, 2026-12-18).
 

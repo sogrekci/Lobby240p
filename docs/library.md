@@ -33,8 +33,9 @@ brings in games from elsewhere, read where they are (1.1;
 `system/libraryFolders.js`):
 
 - **`global.library.folder`:** a library folder for everything. Its systems
-  are `roms/<system id>/` when it has `roms/`, else its own folders
-  (`<system id>/`); BIOS files come from its `bios/`, after `games/bios/`
+  are `roms/<system id>/` when it has `roms/`, else its own folders named
+  after a system Lobby240p knows (`snes/`, not `Documents/`); BIOS files
+  come from its `bios/`, after `games/bios/`
   ([bios.md](bios.md#what-a-bios-is-here)).
 - **`<system>.library.folder`:** a folder of one system, whatever its name
   (`snes.library.folder=/Volumes/USB/Nintendo - SNES (Set) - [Scraped]`).
@@ -76,8 +77,9 @@ panel's ↻ LOOK AGAIN button, and the help bar's LOOK AGAIN do the same.
 Such a card keeps the library from counting as empty: no demo offer.
 
 LOOK AGAIN clears the cached game lists and reads the library again;
-`init()` always asks `GET /api/folders` first, which makes the server look
-at the folders again (`libraryFolders.reload()`), so a drive plugged in or
+`init()` always asks `GET /api/folders?chosen` first (the chosen folders'
+state only), which makes the server look at the folders again
+(`libraryFolders.reload()`), so a drive plugged in or
 taken out since is seen, at every start too. The same card is shown again
 when its folder is still not there; when it came back, the system's games,
 with the remembered game selected. The card writes no selection, Favorite

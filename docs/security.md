@@ -90,8 +90,13 @@ authentication: these checks only tell this browser's pages from others.
   the way to it is resolved once); a library folder's `bios/` likewise under
   `/games/bios/`. A folder inside Lobby240p's own data is
   refused, and Lobby240p's folder is never a system
-  ([library.md](library.md#library-folders)). Still to be reviewed as a
-  whole before 1.1 (roadmap, step 4).
+  ([library.md](library.md#library-folders)). A library folder without
+  `roms/` gives only its folders named after a system Lobby240p knows: the
+  home folder chosen by mistake does not serve `Documents/`. Reviewed as a
+  whole on 2026-12-18 (roadmap, step 4). Known limits: a hidden folder
+  written into the settings file by hand is used (the folder browser never
+  offers one); a library on a drive whose letter changes on Windows is NOT
+  CONNECTED until it is chosen again.
 - **The folder browser (1.1):** `GET /api/folders` lists the folders
   inside any folder the user's account may read, by name only (no files,
   no hidden folders, no contents), for SETTINGS → LIBRARY FOLDERS. It reads

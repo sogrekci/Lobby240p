@@ -10,7 +10,9 @@
 //      not there: a chosen folder replaces games/roms/<system>/, and a stick
 //      that is not plugged in must not show other games instead;
 //   2. <library folder>/roms/<system>/, or <library folder>/<system>/ when
-//      the library folder has no roms/ folder;
+//      the library folder has no roms/ folder: then only a folder named
+//      after a system Lobby240p knows counts (the home folder chosen as the
+//      library folder must not make Documents a system);
 //   3. games/roms/<system>/.
 // BIOS folders: games/bios/, then <library folder>/bios/.
 //
@@ -23,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isPathContained } = require('./pathSafety');
+const { SYSTEM_DEFINITIONS } = require('./js/systemDefinitions');
 
 const SETTING_KEY = 'library.folder';
 const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/;
@@ -136,8 +139,9 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     if (!library || library.error) return null;
     const dir = plainSubdirectory(library.romsDir, systemId);
     if (!dir || containsOwnFolder(dir)) return null;
-    // roms/ may be the library folder itself: its bios/ is no system.
-    if (library.romsDir === library.dir && systemId.toLowerCase() === 'bios') return null;
+    // Without roms/ the library folder's own folders are systems only by a
+    // known id (its bios/ is none).
+    if (library.romsDir === library.dir && !Object.hasOwn(SYSTEM_DEFINITIONS, systemId)) return null;
     return dir;
   }
 

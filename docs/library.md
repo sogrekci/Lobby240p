@@ -26,6 +26,44 @@ games/
 The library is read live on every request and never written. A system is
 a folder in `games/roms/`; its name is the **system id**.
 
+### Library folders
+
+The setting `library.folder` (see [settings.md](settings.md#the-settings))
+brings in games from elsewhere, read where they are (1.1;
+`system/libraryFolders.js`):
+
+- **`global.library.folder`:** a library folder for everything. Its systems
+  are `roms/<system id>/` when it has `roms/`, else its own folders
+  (`<system id>/`); BIOS files come from its `bios/` (step 1b).
+- **`<system>.library.folder`:** a folder of one system, whatever its name
+  (`snes.library.folder=/Volumes/USB/Nintendo - SNES (Set) - [Scraped]`).
+  The id is the one written; a line for `megadrive` makes the system
+  `megadrive`, not its other ids.
+
+A system's games are in its own folder, else in the library folder, else
+in `games/roms/`: the first found replaces the others, they are never mixed.
+A system's own folder that is not there (a stick not plugged in) still
+replaces `games/roms/<system>/`: the system is listed with `folder:
+'missing'` and no games. A library folder that is not there adds nothing.
+
+Paths keep their form: a game in a library folder is
+`/games/roms/<system>/<file>` like any other, so Favorites, history,
+settings and saves stay with it when the folder moves. The server maps the
+path to the folder for static files, `/api/exists`, `/api/scan-folder` and
+`/api/systems` (`mapGamesTarget` in `server.js`).
+
+A chosen folder is used by its real path: a link on the way to it (such as
+`~/Dropbox`) is fine, links inside it are refused as in `games/`. Folders
+inside Lobby240p's own (code, `settings/`, `saves/`, `runtime/`) are
+refused, `games/` excepted; a system folder may not contain Lobby240p's
+folder either. A library folder may (a stick with Lobby240p and `roms/` on
+it), and Lobby240p's folder is then no system. The setting is read again
+when the settings file changes.
+
+Checked with the maintainer's library (2026-12-18, 14 systems, about
+33,000 files): `/api/systems` 0.03 s, the 7,521 arcade games of its
+gamelist checked by `/api/exists` in 0.35 s, an arcade game played.
+
 ## System ids and EmulatorJS cores
 
 A folder id is a Lobby240p identity (it matches EmulationStation / Batocera

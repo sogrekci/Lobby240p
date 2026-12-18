@@ -84,6 +84,13 @@ authentication: these checks only tell this browser's pages from others.
   folder there can be made case-sensitive, and then `games` and `GAMES`
   are two folders.
 - **`/api/exists`** answers true only for regular files under `/games/`.
+- **Library folders (1.1):** the folders the user names with
+  `library.folder` are read too, under `/games/roms/<system>/` only, with the
+  same rules: no hidden segments, no link below the chosen folder (a link on
+  the way to it is resolved once). A folder inside Lobby240p's own data is
+  refused, and Lobby240p's folder is never a system
+  ([library.md](library.md#library-folders)). Still to be reviewed as a
+  whole before 1.1 (roadmap, step 4).
 
 ## Writing: the data areas
 

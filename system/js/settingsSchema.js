@@ -21,9 +21,10 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections', 'library-data']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections', 'library-folders', 'library-data']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
+  //       | folder (an absolute path, or empty for none)
   // labels: optional display names for enum values
   // step: for integers, the increment the menu cycles through (min..max)
 
@@ -309,6 +310,15 @@
       help: 'The version a grouped row shows when none was played: this region first, then World, then the other regions.',
     },
     {
+      key: 'library.folder',
+      type: 'folder',
+      default: '',
+      levels: ['global', 'system'],
+      category: 'library-folders',
+      label: 'Library folder',
+      help: 'Games outside the Lobby240p folder, played where they are (read only). Global: a folder with roms/ and bios/ side by side, or with the system folders directly. For one system: its folder, whatever its name. A system with a folder replaces the same system in games/roms/.',
+    },
+    {
       key: 'collections.show.allgames',
       type: 'boolean',
       default: true,
@@ -452,6 +462,15 @@
         if (value.length > maxLength) return { ok: false, error: `longer than ${maxLength} characters` };
         if (/[\0\r\n]/.test(value)) return { ok: false, error: 'contains control characters' };
         return { ok: true, value };
+      }
+      // An absolute path: /… (macOS, Linux), C:\… or \\server\share (Windows).
+      case 'folder': {
+        if (value === '') return { ok: true, value };
+        if (value.length > 1024) return { ok: false, error: 'longer than 1024 characters' };
+        if (/[\0-\x1f]/.test(value)) return { ok: false, error: 'contains control characters' };
+        return /^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\])/.test(value)
+          ? { ok: true, value }
+          : { ok: false, error: 'expected a full path such as /Volumes/USB/roms or D:\\roms' };
       }
       default:
         return { ok: false, error: 'unsupported setting type' };
@@ -612,7 +631,8 @@
         const values = definition.type === 'enum'
           ? definition.values.join(' | ')
           : definition.type === 'boolean' ? 'true | false'
-            : definition.type === 'core' ? 'default | a core name' : definition.type;
+            : definition.type === 'core' ? 'default | a core name'
+              : definition.type === 'folder' ? 'a full path, empty for none' : definition.type;
         const levels = definition.levels.join(', ');
         lines.push(`# ${definition.label}: ${definition.help} [${values}] (levels: ${levels})`);
         // A setting without a global value is shown for one system.

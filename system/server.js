@@ -34,6 +34,7 @@ const { createRuntimeInstaller } = require('./runtimeInstaller');
 const { createReleaseChecker, ReleaseCheckError } = require('./emulatorjsReleases');
 const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
+const { createLibraryFolders } = require('./libraryFolders');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -71,8 +72,8 @@ const demoLibrary = createDemoLibrary({ dataStore, packDir: DEMO_PACK_DIR });
 
 // Symlink checks start at the archive root, not at a served or scanned root:
 // games/, games/roms/, games/bios/ or runtime/ that is itself a link (or a
-// Windows junction) is refused like a link further down.
-const LIBRARY_STATIC_ROOTS = new Set([GAMES_DIR, DEMO_MEDIA_DIR, DEMO_ROMS_DIR]);
+// Windows junction) is refused like a link further down. A chosen library
+// folder is the anchor of its own files (libraryFolders.js).
 function trustAnchorFor(root) {
   return isPathContained(DATA_ARCHIVE_ROOT, root) ? DATA_ARCHIVE_ROOT : ARCHIVE_ROOT;
 }
@@ -97,6 +98,22 @@ const MAX_EXISTS_PATHS = 2000;
 
 const SETTINGS_FILE = 'lobby240p.conf';
 const SETTINGS_BACKUP_FILE = 'lobby240p.conf.bak';
+
+// Library folders outside games/ (the setting library.folder), read again
+// when the settings file changes.
+const libraryFolders = createLibraryFolders({
+  gamesDir: GAMES_DIR,
+  ownDirs: [ARCHIVE_ROOT, DATA_ARCHIVE_ROOT],
+  readEntries: () => loadSettings().entries,
+  stamp: () => {
+    try {
+      const stats = fs.statSync(path.join(DATA_ARCHIVE_ROOT, 'settings', SETTINGS_FILE));
+      return `${stats.size}:${stats.mtimeMs}`;
+    } catch (error) {
+      return 'none';
+    }
+  },
+});
 const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
 
@@ -212,13 +229,18 @@ function scanFolder(req, res, systemId) {
     return res.end(JSON.stringify({ error: 'invalid system id' }));
   }
 
-  const systemDir = path.resolve(ROMS_DIR, systemId);
+  // games/roms/<system>/, or a library folder (libraryFolders.js).
+  const folder = libraryFolders.systemFolder(systemId);
+  if (!folder) return sendJson(res, 400, { error: 'invalid system id' });
+  if (!folder.dir) return sendJson(res, 404, { error: 'system folder not found', folder: folder.error });
+  const systemDir = folder.source === 'games' ? path.resolve(ROMS_DIR, systemId) : folder.dir;
+  const anchor = folder.anchor || DATA_ARCHIVE_ROOT;
   const relativeSystemPath = path.relative(ROMS_DIR, systemDir);
-  if (
+  if (folder.source === 'games' && (
     !isPathContained(ROMS_DIR, systemDir) ||
     relativeSystemPath === '' ||
     relativeSystemPath.includes(path.sep)
-  ) {
+  )) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: 'invalid system id' }));
   }
@@ -234,7 +256,7 @@ function scanFolder(req, res, systemId) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: 'system folder could not be read' }));
   }
-  if (directoryStats.isSymbolicLink() || !isPathSymlinkFree(DATA_ARCHIVE_ROOT, systemDir)) {
+  if (directoryStats.isSymbolicLink() || !isPathSymlinkFree(anchor, systemDir)) {
     res.writeHead(403, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: 'system folder is outside the allowed boundary' }));
   }
@@ -296,6 +318,9 @@ function scanFolder(req, res, systemId) {
   }));
 }
 
+// The systems of games/roms/ and of the library folders. A system with a
+// folder of its own that is not there is listed with folder: 'missing'
+// (or 'refused'), no games, so that it is not forgotten.
 function listSystems(req, res) {
   if (!isPathSymlinkFree(DATA_ARCHIVE_ROOT, ROMS_DIR)) {
     let missing = false;
@@ -307,29 +332,38 @@ function listSystems(req, res) {
   }
   fs.readdir(ROMS_DIR, { withFileTypes: true }, (err, entries) => {
     if (res.destroyed) return;
-    if (err) {
+    const added = libraryFolders.addedSystemIds();
+    // Without games/roms/ the library folders may still have systems.
+    if (err && !(err.code === 'ENOENT' && added.length > 0)) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: 'ROM folder could not be read' }));
     }
     try {
-      const systems = entries
-        .filter((e) => e.isDirectory())
-        .map((e) => {
-          const systemDir = path.join(ROMS_DIR, e.name);
-          const gamelistPath = path.join(systemDir, 'gamelist.xml');
-          // A plain file, as static serving requires (a link is not one).
-          const hasGamelist = isPathSymlinkFree(DATA_ARCHIVE_ROOT, gamelistPath) && fs.lstatSync(gamelistPath).isFile();
-          // Without a gamelist.xml, quickly check for at least one ROM file so
-          // the system is shown with a file-name-derived list instead of
-          // disappearing entirely.
-          const hasGames = hasGamelist || discoverRomFiles(e.name, systemDir).romFiles.length > 0;
-          return { id: e.name, hasGamelist, hasGames };
-        });
+      const ids = new Set([...(entries || []).filter((e) => e.isDirectory()).map((e) => e.name), ...added]);
+      const systems = [];
+      for (const id of ids) {
+        const folder = libraryFolders.systemFolder(id);
+        if (!folder) continue;
+        if (!folder.dir) {
+          systems.push({ id, hasGamelist: false, hasGames: false, source: folder.source, folder: folder.error });
+          continue;
+        }
+        const systemDir = folder.dir;
+        const anchor = folder.anchor || DATA_ARCHIVE_ROOT;
+        const gamelistPath = path.join(systemDir, 'gamelist.xml');
+        // A plain file, as static serving requires (a link is not one).
+        const hasGamelist = isPathSymlinkFree(anchor, gamelistPath) && fs.lstatSync(gamelistPath).isFile();
+        // Without a gamelist.xml, quickly check for at least one ROM file so
+        // the system is shown with a file-name-derived list instead of
+        // disappearing entirely.
+        const hasGames = hasGamelist || discoverRomFiles(id, systemDir).romFiles.length > 0;
+        systems.push(folder.source === 'games' ? { id, hasGamelist, hasGames } : { id, hasGamelist, hasGames, source: folder.source });
+      }
       // An installed demo adds its systems; a system with games of its own
       // hides its demo.
       for (const id of demoLibrary.installedSystems().keys()) {
         const own = systems.findIndex((system) => system.id === id);
-        if (own >= 0 && systems[own].hasGames) continue;
+        if (own >= 0 && (systems[own].hasGames || systems[own].folder)) continue;
         const demo = { id, hasGamelist: true, hasGames: true, demo: true };
         if (own >= 0) systems[own] = demo;
         else systems.push(demo);
@@ -461,8 +495,10 @@ function isOfflinePlayerRequest(url) {
   return query.get('runtime') === 'local' && query.get('fallback') !== '1';
 }
 
-function serveStatic(req, res, filePath, staticRoot) {
-  if (!isPathSymlinkFree(trustAnchorFor(staticRoot), filePath)) {
+// target: { filePath, anchor, library } from resolveStaticTarget.
+function serveStatic(req, res, target) {
+  const { filePath } = target;
+  if (!isPathSymlinkFree(target.anchor, filePath)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('404 Not Found');
   }
@@ -533,7 +569,7 @@ function serveStatic(req, res, filePath, staticRoot) {
       // origin, so a script in it cannot reach /api/. (Pictures and videos
       // shown by the launcher are not documents; the header does not touch
       // them.)
-      if (LIBRARY_STATIC_ROOTS.has(staticRoot)) {
+      if (target.library) {
         crossOriginHeaders['Content-Security-Policy'] = 'sandbox';
         crossOriginHeaders['X-Content-Type-Options'] = 'nosniff';
         // Another site cannot load a library picture either (its loading or
@@ -607,17 +643,31 @@ function serveStatic(req, res, filePath, staticRoot) {
 // same boundary as static /games/ serving (lexical containment, no hidden
 // segments, no symlink components), so it cannot be used to probe project
 // files, dotfiles or targets reached through links.
-// Where a raw /games/ path lives: games/, or for /games/demo/media/ and
-// /games/demo/roms/ the demo pack and install. { root, filePath } or null.
-function libraryLocation(rawPath) {
-  const target = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
-  if (!target) return null;
+// Where a /games/ path (already inside GAMES_DIR) lives: games/; a library
+// folder for /games/roms/<system>/ (libraryFolders.js); the demo pack and
+// install for /games/demo/media/ and /games/demo/roms/. Returns
+// { root, filePath, anchor } or null: root is where hidden segments are
+// counted from, anchor where the no-link check starts.
+function mapGamesTarget(target) {
   for (const [virtualRoot, root] of DEMO_LIBRARY_ROOTS) {
     if (isPathContained(virtualRoot, target) && target !== virtualRoot) {
-      return { root, filePath: path.join(root, path.relative(virtualRoot, target)) };
+      return { root, filePath: path.join(root, path.relative(virtualRoot, target)), anchor: trustAnchorFor(root) };
     }
   }
-  return { root: GAMES_DIR, filePath: target };
+  const segments = path.relative(GAMES_DIR, target).split(path.sep);
+  if (segments[0] === 'roms' && segments.length >= 2) {
+    const folder = libraryFolders.systemFolder(segments[1]);
+    if (folder && folder.source !== 'games') {
+      if (!folder.dir) return null;
+      return { root: folder.dir, filePath: path.join(folder.dir, ...segments.slice(2)), anchor: folder.anchor };
+    }
+  }
+  return { root: GAMES_DIR, filePath: target, anchor: DATA_ARCHIVE_ROOT };
+}
+
+function libraryLocation(rawPath) {
+  const target = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
+  return target ? mapGamesTarget(target) : null;
 }
 
 // A checker for library files. The folder of a file is checked once per
@@ -633,10 +683,10 @@ function createLibraryFileCheck() {
     }
     const location = libraryLocation(rawPath);
     if (!location) return false;
-    const { root, filePath } = location;
+    const { root, filePath, anchor } = location;
     if (hasHiddenPathSegment(root, filePath)) return false;
     const folder = path.dirname(filePath);
-    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(trustAnchorFor(root), folder));
+    if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(anchor, folder));
     if (!folders.get(folder)) return false;
     try {
       const stats = fs.lstatSync(filePath);
@@ -850,6 +900,7 @@ function putSettings(req, res) {
 
     try {
       dataStore.writeText('settings', SETTINGS_FILE, settingsConf.serializeConf(model));
+      libraryFolders.reload();
     } catch (error) {
       console.error('Settings write error:', error);
       return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'settings could not be saved' });
@@ -881,6 +932,7 @@ function resetSettings(req, res) {
       if (scope.level === 'global') {
         if (loaded.exists) dataStore.writeText('settings', SETTINGS_BACKUP_FILE, settingsConf.serializeConf(loaded.model));
         dataStore.writeText('settings', SETTINGS_FILE, defaultText);
+        libraryFolders.reload();
       } else {
         const same = (entry) => settingsConf.scopeId(entry.scope) === settingsConf.scopeId(scope);
         const model = loaded.model;
@@ -891,6 +943,7 @@ function resetSettings(req, res) {
           settingsConf.setEntry(model, scope, entry.key, settingsSchema.formatValue(settingsSchema.getDefinition(entry.key), entry.value));
         }
         dataStore.writeText('settings', SETTINGS_FILE, settingsConf.serializeConf(model));
+        libraryFolders.reload();
       }
     } catch (error) {
       console.error('Settings reset error:', error);
@@ -1312,12 +1365,24 @@ function staticRootFor(requestPath) {
   return null;
 }
 
-function resolveStaticPath(requestPath) {
+// { filePath, anchor, library } for a static URL path, or null. /games/ paths
+// go through mapGamesTarget (library folders, the demo).
+function resolveStaticTarget(requestPath) {
   const match = staticRootFor(requestPath);
   if (!match) return null;
+  if (match.prefix.startsWith('/games')) {
+    const target = safeJoin(GAMES_DIR, requestPath.slice('/games'.length));
+    const location = target && mapGamesTarget(target);
+    if (!location || hasHiddenPathSegment(location.root, location.filePath)) return null;
+    return { filePath: location.filePath, anchor: location.anchor, library: true };
+  }
   const target = safeJoin(match.root, requestPath.slice(match.prefix.length));
   if (!target || hasHiddenPathSegment(match.root, target)) return null;
-  return target;
+  return { filePath: target, anchor: trustAnchorFor(match.root), library: false };
+}
+
+function resolveStaticPath(requestPath) {
+  return resolveStaticTarget(requestPath)?.filePath || null;
 }
 
 function methodNotAllowed(res, allowedMethods) {
@@ -1479,13 +1544,13 @@ const server = http.createServer((req, res) => {
     // Browsers ask for /favicon.ico on pages that name no icon.
     if (staticRequestPath === '/favicon.ico') staticRequestPath = '/system/img/icons/favicon.ico';
 
-    const filePath = resolveStaticPath(staticRequestPath);
-    if (!filePath) {
+    const target = resolveStaticTarget(staticRequestPath);
+    if (!target) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('404 Not Found');
     }
 
-    serveStatic(req, res, filePath, staticRootFor(staticRequestPath).root);
+    serveStatic(req, res, target);
   } catch (err) {
     console.error('Request handling error (server keeps running):', err);
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });

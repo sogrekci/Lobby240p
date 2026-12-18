@@ -68,6 +68,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── runtimeInventory.js, runtimeInstaller.js   EmulatorJS installs
 │   ├── emulatorjsReleases.js    CHECK FOR NEW VERSIONS (GitHub releases)
 │   ├── demoLibrary.js           the demo library: install and remove
+│   ├── libraryFolders.js        library folders outside games/ (read only)
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)

@@ -261,6 +261,8 @@ function pollPlayerPad(now) {
     playerSession.padHoldSince = pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START] ? Infinity : null;
     if (turned('up')) movePlayerDialogSelection(-1);
     if (turned('down')) movePlayerDialogSelection(1);
+    if (turned('left')) stepShader(-1);
+    if (turned('right')) stepShader(1);
     if (edge(0)) activatePlayerDialogSelection();
     if (edge(1)) closePlayerDialog();
     return;
@@ -280,9 +282,9 @@ function pollPlayerPad(now) {
 // ---------- pause menu ----------
 
 // Opened by holding Esc, pressing Select+Start, or with ✕. The game is paused
-// beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT · FULLSCREEN),
-// 'saving' (no items) and 'failed' (EXIT without saving · RESUME). ↑↓ walk
-// the items; a line under the menu explains the selected one.
+// beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT · FULLSCREEN ·
+// SHADER), 'shader' (the strip, below), 'saving' (no items) and 'failed'
+// (EXIT without saving · RESUME). ↑↓ walk the items; a line under the menu explains the selected one.
 
 function playerSetting(key) {
   return effectiveSetting(key, playerSession.systemId, playerSession.romPath);
@@ -307,7 +309,7 @@ function pauseMenuRows() {
   const visible = (button) => !button.hidden;
   const rows = playerSession.dialogMode === 'failed'
     ? [[el.playerDialogExit], [el.playerDialogResume]]
-    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen]];
+    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen], [el.playerDialogShader]];
   return rows.map((row) => row.filter(visible)).filter((row) => row.length > 0);
 }
 
@@ -324,6 +326,7 @@ function pauseMenuHelp(button) {
     case el.playerDialogFullscreen: return isPlayerFullscreen()
       ? 'Leave fullscreen: the game fills the window.'
       : 'Fullscreen: the game fills the whole screen.';
+    case el.playerDialogShader: return 'See each shader on the game and keep one for it.';
     default: return '';
   }
 }
@@ -341,6 +344,7 @@ function showPlayerDialog(mode) {
   el.playerDialogExit.hidden = mode === 'saving';
   el.playerDialogFullscreen.hidden = mode !== 'menu';
   el.playerDialogFullscreen.textContent = isPlayerFullscreen() ? 'LEAVE FULLSCREEN' : 'FULLSCREEN';
+  renderShaderButton(mode);
   if (!playerSession.dialogOpen) {
     playerSession.dialogOpen = true;
     // The game stands still beneath the menu (when EmulatorJS allows it).
@@ -413,7 +417,7 @@ function updatePlayerDialogSelection() {
   const rows = pauseMenuRows();
   playerSession.dialogRow = Math.max(0, Math.min(playerSession.dialogRow, rows.length - 1));
   const selected = rows[playerSession.dialogRow]?.[0] || null;
-  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen]) {
+  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen, el.playerDialogShader]) {
     button.classList.toggle('selected', button === selected);
   }
   el.playerDialogHelp.textContent = selected ? pauseMenuHelp(selected) : '';
@@ -421,6 +425,7 @@ function updatePlayerDialogSelection() {
 
 // ↑↓ walk the items and wrap around; the menu is one column (Phase 7.9a).
 function movePlayerDialogSelection(delta) {
+  if (playerSession.dialogMode === 'shader') return;
   const rows = pauseMenuRows();
   if (rows.length === 0) return;
   playerSession.dialogRow = (playerSession.dialogRow + delta + rows.length) % rows.length;
@@ -428,11 +433,19 @@ function movePlayerDialogSelection(delta) {
 }
 
 function activatePlayerDialogSelection() {
+  if (playerSession.dialogMode === 'shader') {
+    closeShaderStrip(true);
+    return;
+  }
   pauseMenuRows()[playerSession.dialogRow]?.[0]?.click();
 }
 
 function closePlayerDialog() {
   if (!playerSession.dialogOpen || playerSession.dialogMode === 'saving') return;
+  if (playerSession.dialogMode === 'shader') {
+    closeShaderStrip(false);
+    return;
+  }
   playerSession.dialogOpen = false;
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
@@ -454,7 +467,7 @@ function handlePlayerDialogKey(event) {
   }
   const moves = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
   if (event.key in moves) movePlayerDialogSelection(moves[event.key]);
-  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { /* one column: nothing to the side */ }
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') stepShader(event.key === 'ArrowLeft' ? -1 : 1);
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
   else if (event.key === 'Escape') closePlayerDialog();
   else {
@@ -465,6 +478,99 @@ function handlePlayerDialogKey(event) {
   // "Immediate": the LOAD STATE list listens on the same window.
   event.preventDefault?.();
   event.stopImmediatePropagation?.();
+}
+
+// ---------- SHADER (1.1) ----------
+// The menu's last button names the shader in use and puts a strip in the
+// menu's place, on the undimmed game: ← → show the next shader at once (the
+// game stands still meanwhile), Enter / A / OK keeps it for this game, Esc /
+// B puts the one before back. Both return to the menu.
+
+const SHADER_SETTING = 'player.shader';
+
+// The player's adapter when its EmulatorJS can change the shader, else null
+// (a demo game has none).
+function playerShaderAdapter() {
+  try {
+    const adapter = playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter;
+    return adapter?.capabilities?.().shader ? adapter : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// EmulatorJS's own menu has shaders the setting does not: those show their
+// file's name.
+function shaderLabel(name) {
+  const labels = LobbySettingsSchema.getDefinition(SHADER_SETTING).labels;
+  return labels[name] || String(name).replace(/\.glslp$/, '').toUpperCase();
+}
+
+function renderShaderButton(mode = playerSession.dialogMode) {
+  const adapter = mode === 'menu' ? playerShaderAdapter() : null;
+  el.playerDialogShader.hidden = !adapter;
+  if (adapter) el.playerDialogShader.textContent = `SHADER: ${shaderLabel(adapter.runningOptions().shader)}`;
+}
+
+function openShaderStrip() {
+  const adapter = playerShaderAdapter();
+  if (playerSession.dialogMode !== 'menu' || !adapter) return;
+  const { shader } = adapter.runningOptions();
+  // Where the menu comes back to, also after a click.
+  playerSession.dialogRow = pauseMenuRows().findIndex(([button]) => button === el.playerDialogShader);
+  playerSession.dialogMode = 'shader';
+  playerSession.shaderBefore = shader;
+  playerSession.shader = shader;
+  el.playerShaderName.textContent = shaderLabel(shader);
+  el.playerDialog.classList.add('choosing-shader');
+}
+
+// Returns whether this EmulatorJS has the shader.
+function showPlayerShader(name) {
+  const adapter = playerShaderAdapter();
+  if (!adapter?.showShader(name)) return false;
+  playerSession.shader = name;
+  el.playerShaderName.textContent = shaderLabel(name);
+  adapter.redrawPaused();
+  return true;
+}
+
+function stepShader(delta) {
+  if (playerSession.dialogMode !== 'shader') return;
+  const { values } = LobbySettingsSchema.getDefinition(SHADER_SETTING);
+  // From a shader of EmulatorJS's own menu: the first or the last one.
+  let index = values.indexOf(playerSession.shader);
+  if (index < 0) index = delta > 0 ? -1 : values.length;
+  for (let tried = 0; tried < values.length; tried++) {
+    index = (index + delta + values.length) % values.length;
+    if (showPlayerShader(values[index])) return;
+  }
+}
+
+function closeShaderStrip(keep) {
+  if (playerSession.dialogMode !== 'shader') return;
+  const { shader, shaderBefore } = playerSession;
+  if (shader !== shaderBefore) {
+    if (keep) keepPlayerShader(shader);
+    else showPlayerShader(shaderBefore);
+  }
+  playerSession.dialogMode = 'menu';
+  el.playerDialog.classList.remove('choosing-shader');
+  renderShaderButton();
+  updatePlayerDialogSelection();
+}
+
+// Kept as the game's own setting. What the game would have without one
+// needs none: its line goes.
+function keepPlayerShader(shader) {
+  const { systemId, romPath } = playerSession;
+  const gamePath = LobbySettingsSchema.gamePathFor(systemId, romPath);
+  playerShaderAdapter()?.forgetSavedShader();
+  if (!gamePath) return;
+  const scope = settingsScope('game', { systemId, gamePath });
+  const others = state.settings.entries.filter((entry) => !sameSettingsScope(entry.scope, scope));
+  const inherited = LobbySettingsSchema.resolveSettings(others, { systemId, gamePath })[SHADER_SETTING].value;
+  saveSettingChange(scope, SHADER_SETTING, shader === inherited ? null : shader);
 }
 
 // ---------- fullscreen ----------
@@ -506,6 +612,12 @@ function onPlayerFullscreenChange() {
     playerSession.leavingFullscreen = false;
     return;
   }
+  // Escape is UNDO on the shader strip, also the one that left fullscreen.
+  if (playerSession.active && playerSession.dialogMode === 'shader') {
+    playerSession.escapeGuardUntil = Date.now() + FULLSCREEN_ESCAPE_GUARD_MS;
+    closeShaderStrip(false);
+    return;
+  }
   if (!playerSession.active || playerSession.dialogOpen) return;
   playerSession.escapeGuardUntil = Date.now() + FULLSCREEN_ESCAPE_GUARD_MS;
   showPlayerDialog('menu');
@@ -545,7 +657,7 @@ function closeInlinePlayer() {
   playerSession.iframe = null;
 
   el.playerScreen.replaceChildren();
-  el.playerDialog.classList.remove('open');
+  el.playerDialog.classList.remove('open', 'choosing-shader');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');
   if (document.fullscreenElement === el.player) exitPlayerFullscreen();
@@ -565,6 +677,10 @@ el.playerDialogSave.addEventListener('click', saveAndExit);
 el.playerDialogExit.addEventListener('click', confirmPlayerExit);
 el.playerDialogResume.addEventListener('click', () => closePlayerDialog());
 el.playerDialogFullscreen.addEventListener('click', pauseMenuFullscreen);
+el.playerDialogShader.addEventListener('click', openShaderStrip);
+el.playerShaderPrevious.addEventListener('click', () => stepShader(-1));
+el.playerShaderNext.addEventListener('click', () => stepShader(1));
+el.playerShaderKeep.addEventListener('click', () => closeShaderStrip(true));
 el.player.addEventListener('mousemove', showPlayerControls);
 // Keys typed while focus is in the launcher document (e.g. after using the
 // corner buttons) follow the same rules as keys inside the game.

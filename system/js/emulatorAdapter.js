@@ -25,6 +25,9 @@
 //                                                          is not its place in the list (7.5d)
 //   disks      allSettings                                 a game of several discs starts (7.6a)
 //   running    preGetSetting(), config, webgl2Enabled      what the performance readout shows (7.8a)
+//   shader     changeSettingOption(), settings,            the shader changed while the game
+//              saveSettings(), config.shaders              stands still (1.1)
+//   redraw     paused, gameManager.toggleMainLoop()        one frame, so a paused game is drawn (1.1)
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
 
@@ -39,6 +42,10 @@
 
   // The longest an exit waits for the browser to store the game's saves.
   const STORE_SAVES_MS = 3000;
+
+  // The longest a paused game runs for the one frame that draws it again
+  // (a first use of a shader also compiles it).
+  const REDRAW_MS = 2000;
 
   // Where EmulatorJS keeps every game's own saves, in the emulator's file system.
   const SAVES_FOLDER = '/data/saves';
@@ -71,6 +78,8 @@
         gameSaves: isFunction(gm?.saveSaveFiles) && isFunction(gm?.getSaveFilePath) &&
           ['syncfs', 'analyzePath', 'mkdir', 'writeFile', 'readFile', 'stat'].every((name) => isFunction(gm?.FS?.[name])),
         core: isFunction(ejs?.getCore),
+        shader: isFunction(ejs?.changeSettingOption) && isFunction(ejs?.enableShader) && isFunction(ejs?.saveSettings) &&
+          isObject(ejs?.settings) && isObject(ejs?.config?.shaders) && ejs?.started === true,
         gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection) &&
           !!ejs.gamepad.listeners && typeof ejs.gamepad.listeners === 'object',
       };
@@ -348,6 +357,61 @@
       return true;
     }
 
+    // The shader of the running game, EmulatorJS's own menu included, or
+    // undefined where it does not say (4.2.0 has no allSettings; there the
+    // last one shown here counts, or the menu's choice).
+    let shownShader;
+    function shaderInUse(ejs) {
+      return ejs.allSettings?.shader || shownShader || ejs.settings?.shader || undefined;
+    }
+
+    // Shows the game with a shader ("none" for no shader), without saving
+    // it: EmulatorJS's own saved choice stays. Returns whether it could.
+    function showShader(name) {
+      if (!capabilities().shader) return false;
+      const ejs = emulator();
+      if (name !== 'none' && !ejs.config.shaders[name]) return false;
+      const value = name === 'none' ? 'disabled' : name;
+      ejs.changeSettingOption('shader', value, true); // true: not a choice to save
+      shownShader = value;
+      return true;
+    }
+
+    // Takes back a shader chosen in EmulatorJS's own menu, which it keeps for
+    // the game in the browser and which would win over player.shader.
+    function forgetSavedShader() {
+      if (!capabilities().shader) return;
+      const ejs = emulator();
+      delete ejs.settings.shader;
+      ejs.saveSettings();
+    }
+
+    // A paused game draws nothing: a new shader does not show, and a window
+    // of another size leaves the picture black. One frame runs; the game then
+    // stands still again, unless it was resumed meanwhile. Calls wait for
+    // each other. Does nothing while the game runs.
+    let redrawing = Promise.resolve();
+    function redrawPaused() {
+      redrawing = redrawing.then(runOneFrame).catch(() => {});
+      return redrawing;
+    }
+
+    async function runOneFrame() {
+      const ejs = emulator();
+      const gm = manager();
+      if (!ejs?.paused || ejs.started !== true || !capabilities().frames || !isFunction(gm?.toggleMainLoop)) return;
+      const from = frameCount();
+      const until = Date.now() + REDRAW_MS;
+      gm.toggleMainLoop(1);
+      try {
+        while (ejs.paused && frameCount() === from && Date.now() < until) {
+          await new Promise((resolve) => setTimeout(resolve, 4));
+        }
+      } finally {
+        if (ejs.paused) gm.toggleMainLoop(0);
+      }
+    }
+
     // The threads, renderer and shader the game runs with, as EmulatorJS
     // decides them: a choice saved in its own menu, else the page's options
     // (4.2.3 reads "ejs_threads" this way before it loads the core, and needs
@@ -366,7 +430,7 @@
       const threadsChoice = saved('ejs_threads');
       const threads = typeof globalThis.SharedArrayBuffer === 'function' &&
         (threadsChoice ? threadsChoice === 'enabled' : !!ejs.config?.threads);
-      const shader = saved('shader') || ejs.config?.defaultOptions?.shader || 'disabled';
+      const shader = shaderInUse(ejs) || saved('shader') || ejs.config?.defaultOptions?.shader || 'disabled';
       return { threads, webgl2: !!(ejs.supportsWebgl2 && ejs.webgl2Enabled), shader: shader === 'disabled' ? 'none' : String(shader) };
     }
 
@@ -636,7 +700,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, flushSaveFiles, isArcade, writeHiscoreDat });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, flushSaveFiles, isArcade, writeHiscoreDat });
   }
 
   return Object.freeze({ create });

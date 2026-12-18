@@ -19,11 +19,11 @@
       "about": "members of the EmulatorJS instance, its game manager and gamepad handler that emulatorAdapter.js and playerSaves.js use",
       "kind": "name",
       "names": [
-        "allSettings", "analyzePath", "callMain", "capture", "checkGamepadInputs", "config", "controls",
-        "defaultControllers", "defaultOptions", "disconnected", "fileName", "FS", "gameManager", "gamepad", "gamepads",
+        "allSettings", "analyzePath", "callMain", "capture", "changeSettingOption", "checkGamepadInputs", "config", "controls",
+        "defaultControllers", "defaultOptions", "disconnected", "enableShader", "fileName", "FS", "gameManager", "gamepad", "gamepads",
         "gamepadIndex", "gamepadSelection", "getCore", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
-        "listeners", "loadSaveFiles", "loadState", "mkdir", "Module", "on", "pause", "photo", "play", "preGetSetting", "readFile",
-        "saveSaveFiles", "shader", "startGame", "started", "stat", "supportsWebgl2", "syncfs", "takeScreenshot", "threads", "unlink", "unmount", "updateGamepadLabels",
+        "listeners", "loadSaveFiles", "loadState", "mkdir", "Module", "on", "pause", "paused", "photo", "play", "preGetSetting", "readFile",
+        "saveSaveFiles", "saveSettings", "settings", "shader", "shaders", "startGame", "started", "stat", "supportsWebgl2", "syncfs", "takeScreenshot", "threads", "toggleMainLoop", "unlink", "unmount", "updateGamepadLabels",
         "value2", "webgl2Enabled", "writeFile"
       ]
     },

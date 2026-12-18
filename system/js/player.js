@@ -140,6 +140,12 @@ if (demo) {
   // A pad that connects later gets a player from EmulatorJS itself; this
   // covers the cases its own listener misses (see emulatorAdapter.js).
   window.addEventListener('gamepadconnected', () => setTimeout(adoptGamepads, 50));
+  // A window of another size leaves a paused game's picture black.
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => emulatorAdapter?.redrawPaused?.(), 150);
+  });
   // "ready" comes before the game loads.
   window.EJS_ready = () => {
     emulatorAdapter?.prepareDisksMenu?.();

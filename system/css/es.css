@@ -833,6 +833,23 @@ span.es-screen-level{ cursor: default; }
   text-transform: none; color: var(--card-ink-muted);
 }
 
+/* SHADER: the strip takes the menu's place, and the game is not dimmed. */
+.es-player-shader{
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: none; align-items: center; gap: 6px;
+  padding: 8px; border-radius: 8px; border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.94);
+  font-family: 'Press Start 2P', var(--body-font); color: #fff;
+}
+.es-player-dialog.choosing-shader{ background: none; }
+.es-player-dialog.choosing-shader .es-player-dialog-card{ display: none; }
+.es-player-dialog.choosing-shader .es-player-shader{ display: flex; }
+.es-player-shader button{
+  height: 34px; min-width: 38px; border: 0; border-radius: 5px; cursor: pointer; background: none; color: inherit;
+  font: inherit; font-size: 11px;
+}
+.es-player-shader button:hover{ background: rgba(232, 121, 249, 0.28); }
+.es-player-shader-name{ width: 190px; overflow: hidden; text-align: center; text-overflow: ellipsis; font-size: 11px; white-space: nowrap; }
+.es-player-shader button.es-player-shader-keep{ margin-left: 4px; padding: 0 14px; font-size: 9px; background: var(--accent-gradient); }
+
 /* An older launcher tab once a newer one opened (launcher.js, tabGuard.js). */
 .other-tab-notice{
   position: fixed; inset: 0; z-index: 3000;

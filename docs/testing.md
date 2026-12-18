@@ -206,7 +206,9 @@ n/a.
     recorded.
 11. Repeated launch/exit (10×) of a heavy core does not grow memory.
 12. Hold Escape 0.8 s in a windowed game: the pause menu opens and stays;
-    ↑ ↓ reach every item. Safari after GO FULLSCREEN: ⛶ leaves fullscreen.
+    ↑ ↓ reach every item. SHADER: ← → change the picture of the paused game,
+    Escape puts it back, Enter keeps it and the next start has it; a window
+    resized during the pause keeps its picture. Safari after GO FULLSCREEN: ⛶ leaves fullscreen.
 13. Preview sound on in Safari: CLICK FOR SOUND appears; a click or key turns
     the sound on.
 14. Without a mouse: PageUp/PageDown, M, H, G, F, R, Space, L; the help bar
@@ -308,7 +310,8 @@ and on Windows (`start.bat`).
 2. A = PLAY, B = BACK, X = SURPRISE, Y = FAVORITE; in SETTINGS, Left/Right
    and A change values.
 3. A gamepad PLAY opens the in-page player; pressing Select+Start opens the
-   pause menu, D-pad chooses, A confirms, B resumes.
+   pause menu, D-pad chooses, A confirms, B resumes; on SHADER's strip
+   Left/Right change it, A keeps it, B puts the old one back.
 4. Start screen with a gamepad only: Up/Down and A in the fullscreen
    question, A enters; in the launcher L1/R1 (page the list), Start (SETTINGS;
    L1/R1 sections, Select levels), Select (GAME MENU), L2 (tap: CONTINUE,

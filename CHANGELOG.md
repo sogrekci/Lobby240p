@@ -19,6 +19,9 @@
 - **All systems on one screen:** the key B, the gamepad's B or a click on
   the system's logo shows every system and collection with its number of
   games; choose one to go straight to it.
+- **Shaders on your own game:** the pause menu's SHADER shows each shader on
+  the paused game as you go through them and keeps the one you choose for
+  that game.
 - **One-click updates:** SETTINGS → ABOUT → CHECK FOR UPDATES asks GitHub for
   a newer version, only when you choose it, and UPDATE TO downloads it.
   RESTART WITH starts it and the page comes back by itself; GO BACK TO starts
@@ -49,6 +52,8 @@
 
 - The CRT effect stretched preview videos to the shape of their area;
   upright arcade games and the Game Boy keep their own shape now.
+- A game's picture turned black when the window changed its size while the
+  game was paused.
 - In a window up to 1100 pixels wide the lower part of the page could not be
   reached.
 - **PSP games that seemed to hang on a grey screen** were waiting for an

@@ -112,8 +112,16 @@
               <button class="es-player-dialog-button" id="es-player-dialog-save" type="button" tabindex="-1" hidden>SAVE &amp; EXIT</button>
               <button class="es-player-dialog-button" id="es-player-dialog-exit" type="button" tabindex="-1">EXIT</button>
               <button class="es-player-dialog-button" id="es-player-dialog-fullscreen" type="button" tabindex="-1">FULLSCREEN</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-shader" type="button" tabindex="-1" hidden>SHADER</button>
             </div>
             <p class="es-player-dialog-help" id="es-player-dialog-help"></p>
+          </div>
+          <!-- SHADER: instead of the menu, on the undimmed game. -->
+          <div class="es-player-shader" role="group" aria-label="Game shader">
+            <button class="es-player-shader-step" id="es-player-shader-previous" type="button" tabindex="-1" aria-label="Previous shader">◀</button>
+            <span class="es-player-shader-name" id="es-player-shader-name" aria-live="polite"></span>
+            <button class="es-player-shader-step" id="es-player-shader-next" type="button" tabindex="-1" aria-label="Next shader">▶</button>
+            <button class="es-player-shader-keep" id="es-player-shader-keep" type="button" tabindex="-1">OK</button>
           </div>
         </div>
       </section>

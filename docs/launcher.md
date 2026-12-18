@@ -512,7 +512,7 @@ only turns controller state into callbacks; the launcher keeps all state.
 `helpBar.js` draws a strip at the bottom listing the controls of the
 current screen: fullscreen prompt, splash, launcher, SETTINGS and
 its LIBRARY HEALTH and STATISTICS sections, the GAME MENU, the save picker, the in-page
-game (hold for the pause menu) and the pause menu. It shows keyboard or gamepad
+game (hold for the pause menu), the pause menu and its shader strip. It shows keyboard or gamepad
 names depending on the last input used.
 
 Items that do something (PLAY, CONTINUE, SAVES, FAVORITE, SURPRISE,

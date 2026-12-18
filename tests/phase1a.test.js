@@ -184,7 +184,8 @@ function createHarness(options = {}) {
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
-    'es-player-dialog-help', 'es-sound-hint',
+    'es-player-dialog-help', 'es-sound-hint', 'es-player-dialog-shader',
+    'es-player-shader-name', 'es-player-shader-previous', 'es-player-shader-next', 'es-player-shader-keep',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge', 'es-sidebar',
   ];
@@ -3542,6 +3543,181 @@ test('the EmulatorJS state adapter is available only when gameManager provides b
   assert.equal(harness.api.playerEmulatorAdapter(), null, 'nothing after exit');
 });
 
+// ---------- 1.1: the shader in the pause menu ----------
+
+// The running game as EmulatorJS 4.2.3 keeps it: a shader shown without
+// saving is in allSettings only, one from its own menu also in settings.
+function attachFakeShaders(harness, { shader = 'crt-zfast', menuShader = null, missing = [] } = {}) {
+  const names = Object.keys(SettingsSchema.getDefinition('player.shader').labels).filter((name) => name !== 'none' && !missing.includes(name));
+  let frame = 100;
+  const emulator = {
+    started: true,
+    paused: false,
+    frames: 0,
+    stored: 0,
+    settings: menuShader ? { shader: menuShader } : {},
+    allSettings: { shader: menuShader || shader },
+    config: { shaders: Object.fromEntries(names.map((name) => [name, 'code'])), defaultOptions: { shader } },
+    pause() { this.paused = true; },
+    play() { this.paused = false; },
+    enableShader() {},
+    saveSettings() { this.stored++; },
+    changeSettingOption(name, value, startOnly) {
+      this.allSettings[name] = value;
+      if (startOnly !== true) this.settings[name] = value;
+    },
+    gameManager: {
+      getState: () => new Uint8Array([1]),
+      loadState() {},
+      getFrameNum: () => frame,
+      toggleMainLoop(on) { if (on) { frame++; emulator.frames++; } },
+    },
+  };
+  playerIframe(harness).contentWindow = { LobbyPlayerSaves: { adapter: EmulatorAdapter.create(() => emulator) } };
+  return emulator;
+}
+
+async function shaderHarness(settingsText, emulatorOptions, extra = {}) {
+  const harness = await inlinePlayerHarness({ settingsText, ...extra });
+  harness.elements.get('es-play-btn').click();
+  const emulator = attachFakeShaders(harness, emulatorOptions);
+  harness.api.requestPlayerExit();
+  const press = (key) => harness.documentListeners.keydown.forEach((listener) => listener({
+    key, repeat: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {},
+  }));
+  return {
+    harness, emulator, press,
+    button: harness.elements.get('es-player-dialog-shader'),
+    dialog: harness.elements.get('es-player-dialog'),
+    name: harness.elements.get('es-player-shader-name'),
+    changes: () => harness.settingsServer.requests.flatMap((request) => request.changes).filter((change) => change.key === 'player.shader'),
+  };
+}
+
+test('the pause menu names the shader; its strip shows the next one on the paused game and Enter keeps it for this game', async () => {
+  const { harness, emulator, press, button, dialog, name, changes } = await shaderHarness('global.player.shader=crt-zfast\n');
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, 'SHADER: CRT ZFAST');
+  press('ArrowUp'); // from RESUME to the last item
+  assert.ok(button.classList.contains('selected'));
+  assert.match(harness.elements.get('es-player-dialog-help').textContent, /keep one for it/);
+
+  press('Enter');
+  assert.ok(dialog.classList.contains('choosing-shader'), 'the strip is in the menu\'s place');
+  assert.equal(harness.api.helpBarContext(), 'pause-shader');
+  assert.equal(name.textContent, 'CRT ZFAST');
+  press('ArrowLeft');
+  assert.equal(name.textContent, 'CRT YEETRON');
+  assert.equal(emulator.allSettings.shader, 'crt-yeetron', 'at once');
+  await flushAsync();
+  assert.equal(emulator.frames, 1, 'one frame draws it');
+  assert.equal(emulator.paused, true);
+  assert.deepEqual(changes(), [], 'trying saves nothing');
+  press('ArrowRight');
+  press('ArrowRight');
+  assert.equal(name.textContent, 'NONE', 'the row wraps around');
+  assert.equal(emulator.allSettings.shader, 'disabled');
+
+  press('Enter');
+  await flushAsync();
+  assert.equal(dialog.classList.contains('choosing-shader'), false);
+  assert.ok(dialog.classList.contains('open'), 'back in the menu');
+  assert.ok(button.classList.contains('selected'));
+  assert.equal(button.textContent, 'SHADER: NONE');
+  assert.equal(harness.api.helpBarContext(), 'pause');
+  assert.deepEqual(changes(), [{ level: 'game', key: 'player.shader', value: 'none', systemId: 'nes', gamePath: 'Game.nes' }]);
+  press('Escape');
+  assert.equal(emulator.paused, false, 'and RESUME as always');
+});
+
+test('Escape on the shader strip puts the old shader back and saves nothing', async () => {
+  const { harness, emulator, press, button, dialog, changes } = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
+  assert.equal(button.textContent, 'SHADER: CRT LOTTES', 'the choice of EmulatorJS\'s own menu is the one in use');
+  button.click();
+  press('ArrowRight');
+  assert.equal(emulator.allSettings.shader, 'crt-yeetron');
+  press('Escape');
+  await flushAsync();
+  assert.equal(emulator.allSettings.shader, 'crt-lottes');
+  assert.deepEqual(emulator.settings, { shader: 'crt-lottes' }, 'EmulatorJS\'s own choice stays');
+  assert.ok(dialog.classList.contains('open'));
+  assert.ok(button.classList.contains('selected'), 'also after a click');
+  assert.deepEqual(changes(), []);
+  assert.equal(harness.api.isInlinePlayerActive(), true);
+});
+
+test('keeping the shader the game would have anyway removes its own line and EmulatorJS\'s choice', async () => {
+  const { harness, emulator, button, changes } = await shaderHarness(
+    'global.player.shader=crt-zfast\nnes.player.shader=crt-geom.glslp\nnes["Game.nes"].player.shader=crt-lottes\n', { menuShader: 'crt-easymode.glslp' },
+  );
+  button.click();
+  harness.elements.get('es-player-shader-next').click();
+  assert.equal(emulator.allSettings.shader, 'crt-geom.glslp');
+  harness.elements.get('es-player-shader-keep').click();
+  await flushAsync();
+  assert.deepEqual(changes(), [{ level: 'game', key: 'player.shader', value: null, systemId: 'nes', gamePath: 'Game.nes' }]);
+  assert.doesNotMatch(harness.settingsServer.text, /Game\.nes/);
+  assert.deepEqual(emulator.settings, {}, 'else it would win at the next start');
+  assert.ok(emulator.stored > 0);
+  assert.equal(button.textContent, 'SHADER: CRT GEOM');
+});
+
+test('a gamepad drives the shader strip: left and right, A keeps, B undoes', async () => {
+  let pad = standardPad([]);
+  const { harness, emulator, button, dialog, changes } = await shaderHarness(
+    'global.player.shader=crt-zfast\n', {}, { navigator: { getGamepads: () => [pad] } },
+  );
+  let now = 1000;
+  const tap = (index) => {
+    pad = standardPad([index]);
+    harness.api.pollPlayerPad(now += 50);
+    pad = standardPad([]);
+    harness.api.pollPlayerPad(now += 50);
+  };
+  tap(12);
+  tap(0);
+  assert.ok(dialog.classList.contains('choosing-shader'));
+  tap(14);
+  tap(1);
+  assert.equal(emulator.allSettings.shader, 'crt-zfast', 'B');
+  assert.ok(dialog.classList.contains('open'));
+  tap(0);
+  tap(14);
+  tap(0);
+  await flushAsync();
+  assert.equal(button.textContent, 'SHADER: CRT YEETRON');
+  assert.deepEqual(changes().map((change) => change.value), ['crt-yeetron']);
+});
+
+test('leaving fullscreen on the shader strip undoes, as its Escape does', async () => {
+  const { harness, emulator, press, button, dialog } = await shaderHarness('global.player.shader=crt-zfast\n');
+  button.click();
+  press('ArrowLeft');
+  harness.document.fullscreenElement = null;
+  for (const listener of harness.documentListeners.fullscreenchange) listener();
+  assert.equal(emulator.allSettings.shader, 'crt-zfast');
+  assert.ok(dialog.classList.contains('open'));
+  press('Escape');
+  assert.ok(dialog.classList.contains('open'), 'the same Escape, passed on, does not close the menu');
+});
+
+test('the strip skips a shader this EmulatorJS lacks; without its functions the menu has no SHADER', async () => {
+  const { harness, press, button, name } = await shaderHarness('global.player.shader=crt-zfast\n', { missing: ['crt-yeetron'] });
+  button.click();
+  press('ArrowLeft');
+  assert.equal(name.textContent, 'CRT LOTTES');
+  harness.api.closeInlinePlayer();
+  assert.equal(harness.elements.get('es-player-dialog').classList.contains('choosing-shader'), false);
+
+  const other = await inlinePlayerHarness();
+  other.elements.get('es-play-btn').click();
+  delete attachFakeShaders(other).changeSettingOption;
+  other.api.requestPlayerExit();
+  assert.equal(other.elements.get('es-player-dialog-shader').hidden, true);
+  other.api.movePlayerDialogSelection(-1);
+  assert.ok(other.elements.get('es-player-dialog-fullscreen').classList.contains('selected'));
+});
+
 // ---------- Phase 5a follow-up: tester feedback ----------
 
 test('informational status messages hide after 5 s unless replaced; actionable ones stay', () => {
@@ -6043,7 +6219,7 @@ test('every accent gradient is mostly the darker red, turning to the accent over
   const player = fs.readFileSync(path.join(__dirname, '..', 'system', 'player.html'), 'utf8');
   assert.match(css, /--accent-gradient: linear-gradient\(90deg, var\(--card-red\) 0%, var\(--card-red\) 70%, var\(--accent-glow\) 100%\);/);
   assert.equal(css.match(/linear-gradient\(90deg/g).length, 1, 'the variable is the only 90deg gradient in es.css');
-  assert.equal(css.match(/background: var\(--accent-gradient\)/g).length, 4);
+  assert.equal(css.match(/background: var\(--accent-gradient\)/g).length, 5);
   assert.match(player, /linear-gradient\(90deg, #c0266f 0%, #c0266f 70%, #e879f9 100%\)/);
   assert.doesNotMatch(player, /linear-gradient\(90deg, #c0266f, #e879f9\)/);
 });

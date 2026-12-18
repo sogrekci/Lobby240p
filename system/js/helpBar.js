@@ -22,7 +22,7 @@ const HELP_BAR_FADE_MS = 250;
 // With ui.helpBar=false: how long it stays after the mouse last moved, and
 // where it does not come, having buttons for the mouse there already.
 const HELP_BAR_PEEK_MS = 3000;
-const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause']);
+const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause', 'pause-shader']);
 // A thin line between the main screen's fixed items and the game's.
 const HELP_BAR_DIVIDER = '|';
 
@@ -93,6 +93,10 @@ const HELP_BAR_TEXT = Object.freeze({
   pause: {
     keyboard: [['↑↓', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'confirm' }], ['ESC', 'RESUME', { action: 'cancel' }]],
     gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM', { action: 'confirm' }], ['B', 'RESUME', { action: 'cancel' }]],
+  },
+  'pause-shader': {
+    keyboard: [['←→', 'SHADER', { action: 'nextShader' }], ['ENTER', 'KEEP', { action: 'confirm' }], ['ESC', 'UNDO', { action: 'cancel' }]],
+    gamepad: [['←→', 'SHADER', { action: 'nextShader' }], ['A', 'KEEP', { action: 'confirm' }], ['B', 'UNDO', { action: 'cancel' }]],
   },
 });
 
@@ -198,6 +202,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   exit: () => requestPlayerExit(),
   confirm: () => activatePlayerDialogSelection(),
   cancel: () => closePlayerDialog(),
+  nextShader: () => stepShader(1),
 });
 
 // The start screen's strip also names the program: LOBBY240P at its left end,
@@ -255,6 +260,7 @@ function helpBarContext() {
   if (prompt && !prompt.classList.contains('pending')) return 'prompt';
   if (document.getElementById('splash-screen')) return 'splash';
   if (isInlinePlayerActive()) {
+    if (playerSession.dialogMode === 'shader') return 'pause-shader';
     if (playerSession.dialogOpen) return 'pause';
     // In fullscreen (or the window-filling fallback) the game gets every pixel.
     return isPlayerFullscreen() ? null : 'player';

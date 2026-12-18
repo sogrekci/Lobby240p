@@ -32,7 +32,10 @@ The pause menu appears over the paused game:
 - **RESUME** goes back to the game (also Escape or B);
 - **SAVE & EXIT** stores a save state, then returns to the launcher;
 - **EXIT** returns to the launcher without saving;
-- **FULLSCREEN** switches fullscreen on or off.
+- **FULLSCREEN** switches fullscreen on or off;
+- **SHADER** names the shader in use and lets you try the others on your
+  game: Left/Right change it, Enter, A or OK keeps it for this game, Escape
+  or B puts the old one back.
 
 Up/Down or the D-pad choose, Enter or A confirms; a line under the menu
 explains each item. With **Autosave on exit** (SETTINGS → SAVES) EXIT
@@ -59,7 +62,8 @@ goes back.
   monitors: the default is **CRT ZFAST**, a light CRT effect, and the 8-bit
   consoles and older get the fuller **CRT GEOM**. The PSP had an LCD screen
   and gets none. The SHADERS section shows a picture of each; you can set
-  one for all systems, one system or one game.
+  one for all systems, one system or one game. While you play, the pause
+  menu's SHADER shows each one on the game itself.
 - **Game volume** (SETTINGS → PLAYER): the starting volume.
 - **Performance readout** (SETTINGS → PLAYER): the game's and the screen's
   frame rate, the core, threads and shader in a corner of the game.
@@ -93,8 +97,8 @@ Move the mouse over a game to show EmulatorJS's own bar at its bottom:
 save states, controls, the core's options and more. Its choices (shader,
 volume, controls, core options) are kept **per game in the browser**, and
 they win over Lobby240p's settings: if you change a game's shader there, a
-later change in SETTINGS does not reach that game until you reset it in the
-EmulatorJS menu. Clearing the browser's site data resets them.
+later change in SETTINGS does not reach that game until you choose a shader
+in the pause menu (SHADER) or reset it in the EmulatorJS menu. Clearing the browser's site data resets them.
 
 ## A popup window
 
@@ -102,6 +106,6 @@ SETTINGS → PLAYER → **Player window** → POPUP WINDOW plays in a separate
 window instead, for example on a second monitor. The browser must allow
 popups for `127.0.0.1`. It has the same pause menu (hold Escape, Select +
 Start, or move the mouse and click ✕), with RESUME, SAVE & EXIT, EXIT
-(which closes the window) and FULLSCREEN. A popup window is a new window,
+(which closes the window) and FULLSCREEN, but not SHADER. A popup window is a new window,
 so a browser may only go fullscreen there after your first click or key
 press in it.

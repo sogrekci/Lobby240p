@@ -47,7 +47,8 @@ What Lobby240p 1.0 does not do, or has not been tested to do.
 - **Fullscreen needs a mouse click or a key press:** browsers refuse it for
   a gamepad. A game started with a gamepad fills the window instead.
 - **The POPUP WINDOW player** may ask for one key or mouse press on PLAY
-  when started with a gamepad (a browser rule for popups).
+  when started with a gamepad (a browser rule for popups). Its pause menu
+  has no SHADER; choose the shader in SETTINGS.
 - **PSP games** can run below full speed (40–60 frames a second in busy
   scenes); the PSP emulator is heavy in a browser.
 - **A PSP game that shows a grey screen with two white lines** is asking

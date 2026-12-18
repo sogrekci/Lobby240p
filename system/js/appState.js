@@ -162,6 +162,11 @@ const el = {
   playerDialogResume: document.getElementById('es-player-dialog-resume'),
   playerDialogGame: document.getElementById('es-player-dialog-game'),
   playerDialogFullscreen: document.getElementById('es-player-dialog-fullscreen'),
+  playerDialogShader: document.getElementById('es-player-dialog-shader'),
+  playerShaderName: document.getElementById('es-player-shader-name'),
+  playerShaderPrevious: document.getElementById('es-player-shader-previous'),
+  playerShaderNext: document.getElementById('es-player-shader-next'),
+  playerShaderKeep: document.getElementById('es-player-shader-keep'),
   playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };
 

@@ -42,7 +42,8 @@ validated again:
 | `video` | the demo game's preview video, a raw `/games/…` path |
 
 `EJS_defaultOptions` are defaults only: a value the user saves in
-EmulatorJS's own menu (kept in the browser per game) wins.
+EmulatorJS's own menu (kept in the browser per game) wins, until a shader
+is kept in [the pause menu](#the-shader-strip).
 
 **The performance readout** (`perf=1`, Phase 7.8a) sits in the game's top
 left corner, above the game and under the pause menu, and is updated once
@@ -231,10 +232,12 @@ when the menu closes.
 - **menu:** PAUSED and the game's name, then RESUME · SAVE & EXIT (only
   when save states work for this core and `player.autosaveOnExit` is off,
   see [saves.md](saves.md)) · EXIT · FULLSCREEN (LEAVE FULLSCREEN when
-  fullscreen; the ⛶ corner button, reachable without a mouse). RESUME is
+  fullscreen; the ⛶ corner button, reachable without a mouse) · SHADER:
+  and the name of the one in use ([below](#the-shader-strip)). RESUME is
   selected first; ↑ ↓ walk the items and wrap around (one column since
   Phase 7.9a), and a line under the menu explains the selected item.
   FULLSCREEN closes the menu and switches fullscreen.
+- **shader:** the strip, in the menu's place.
 - **saving:** no items; the emulator is resumed first, because some cores
   (PSP) write states only between frames.
 - **failed:** SAVE FAILED, EXIT without saving · RESUME; the game is paused
@@ -267,6 +270,29 @@ an issue (`RETIRED_KEYS` in `settingsSchema.js`).
 On close the iframe is removed, the play time is recorded (from `started`,
 sessions under 3 s ignored; see [library.md](library.md)) and the launcher
 resumes.
+
+### The shader strip
+
+SHADER (1.1) takes the menu and its dimming away and shows a strip at the
+bottom of the paused game: ◀ CRT ZFAST ▶ OK. ← →, the D-pad or a stick
+show the next shader at once; Enter, A or OK keeps it; Esc or B (and the
+Escape that leaves fullscreen) puts the one before back. Both return to the
+menu, on SHADER. The choices are those of `player.shader`; one the running
+EmulatorJS lacks is skipped.
+
+- **Kept for this game:** as `player.shader` at the THIS GAME level, written
+  once, on OK. The shader the game would have without a line of its own
+  removes that line instead. A shader chosen in EmulatorJS's menu, which
+  would win at the next start, is cleared (`forgetSavedShader`).
+- **On a paused game** nothing is drawn, so the adapter lets one frame run
+  after each change (`redrawPaused`): the game moves on by a sixtieth of a
+  second. The same frame draws the picture again when the window changes
+  its size during a pause, which left it black before (`player.js`; also in
+  the popup and under the LOAD STATE list).
+- The button is there only when EmulatorJS has the functions
+  (`capabilities().shader`) and the game runs: not for demo games, and not
+  in a menu opened while the game loads. The popup's own menu does not have
+  it.
 
 ## Fullscreen
 

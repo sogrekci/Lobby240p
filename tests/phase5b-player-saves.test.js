@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, gamepads: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, shader: false, gamepads: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, gamepads: false });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, shader: false, gamepads: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -317,6 +317,62 @@ test('the adapter reports the threads and shader EmulatorJS runs with, its own m
   saved.shader = 'disabled';
   assert.deepEqual(adapter.runningOptions(), { threads: false, webgl2: true, shader: 'none' }, 'EmulatorJS\'s menu wins');
   assert.equal(EmulatorAdapter.create(() => null).runningOptions(), null);
+});
+
+test('the adapter shows a shader without saving it and forgets the one of EmulatorJS\'s menu', () => {
+  const calls = [];
+  const emulator = {
+    started: true,
+    settings: { shader: 'crt-beam', volume: 1 },
+    config: { shaders: { 'crt-lottes': 'code' }, defaultOptions: { shader: 'crt-zfast' } },
+    enableShader() {},
+    saveSettings() { calls.push({ ...this.settings }); },
+    changeSettingOption(...args) { calls.push(args); },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.runningOptions().shader, 'crt-beam');
+  assert.equal(adapter.showShader('crt-lottes'), true);
+  assert.equal(adapter.showShader('crt-unknown'), false, 'EmulatorJS would show none');
+  // 4.2.0 has no allSettings to ask.
+  assert.equal(adapter.runningOptions().shader, 'crt-lottes');
+  assert.equal(adapter.showShader('none'), true);
+  assert.equal(adapter.runningOptions().shader, 'none');
+  adapter.forgetSavedShader();
+  assert.deepEqual(calls, [['shader', 'crt-lottes', true], ['shader', 'disabled', true], { volume: 1 }]);
+
+  emulator.started = false;
+  assert.equal(adapter.capabilities().shader, false, 'not before the game runs');
+  assert.equal(adapter.showShader('crt-lottes'), false);
+});
+
+test('a paused game runs one frame to be drawn again, and stands still after it', async () => {
+  const loop = [];
+  let frame = 5;
+  let running = false;
+  const emulator = {
+    started: true,
+    paused: true,
+    gameManager: {
+      getFrameNum: () => { if (running) frame++; return frame; },
+      toggleMainLoop(on) { loop.push(on); running = on === 1; },
+    },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  await Promise.all([adapter.redrawPaused(), adapter.redrawPaused()]);
+  assert.deepEqual(loop, [1, 0, 1, 0], 'one after the other');
+
+  // Resumed meanwhile: the game goes on.
+  const getFrameNum = emulator.gameManager.getFrameNum;
+  emulator.gameManager.getFrameNum = () => frame;
+  const redraw = adapter.redrawPaused();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  emulator.paused = false;
+  await redraw;
+  assert.deepEqual(loop, [1, 0, 1, 0, 1]);
+
+  emulator.gameManager.getFrameNum = getFrameNum;
+  await adapter.redrawPaused();
+  assert.equal(loop.length, 5, 'a running game draws itself');
 });
 
 test('the adapter hands EmulatorJS\'s gamepad listeners the pad\'s place in its list, not the browser index', () => {

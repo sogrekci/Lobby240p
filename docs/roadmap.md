@@ -414,7 +414,7 @@ own.
   (`ui.demoPrompt` keeps its key); macOS's own volumes (Recovery…) are not
   listed among the places.
 
-- [ ] **Live shader switching in the pause menu.** The user sees the real
+- [x] **Live shader switching in the pause menu.** The user sees the real
   effect on their own game (the settings screen shows fixed previews, see
   `tools/shader-previews.js`). Idea from 2026-09-26.
   **Agreed (2026-12-19), after two mockups:** the pause menu stays as it is

@@ -276,8 +276,9 @@ storage** (shader, volume, key mapping, core options), keyed by
 `EJS_disableLocalStorage`, because that would also throw away the user's
 key mapping. Consequences:
 
-- Changing `player.shader` in Lobby240p does not affect a game whose shader
-  was changed in EmulatorJS's menu (reset it there).
+- Changing `player.shader` in SETTINGS does not affect a game whose shader
+  was changed in EmulatorJS's menu. Keeping one in the pause menu (SHADER)
+  does: it clears that choice.
 - Clearing the browser's site data resets them; they do not move with the
   project folder.
 
@@ -318,6 +319,8 @@ or reports that it is unavailable, instead of breaking.
 | `gamepads` | `gamepad.gamepads`, `gamepadSelection`, `updateGamepadLabels()` | a pad connected before the game started gets a player (4.2.3 misses it; see [player.md](player.md#the-player-page)) |
 | `controls` | `controls`, `defaultControllers` | players 2-4 get player 1's pad buttons: 4.2.x maps none for them (`sharePadControls`; see [player.md](player.md#the-player-page)) |
 | `running` | `preGetSetting()`, `config`, `supportsWebgl2`, `webgl2Enabled` | the threads, build and shader the performance readout shows (`runningOptions`, Phase 7.8a) |
+| `shader` | `changeSettingOption()`, `enableShader()`, `settings`, `saveSettings()`, `allSettings`, `config.shaders` | the pause menu's SHADER: shown at once without being saved (`showShader`), and EmulatorJS's own saved choice cleared (`forgetSavedShader`; [player.md](player.md#the-shader-strip)) |
+| redraw | `paused`, `gameManager.toggleMainLoop()`, `getFrameNum()` | a paused game runs one frame, so that a new shader or window size shows (`redrawPaused`) |
 | `disks` | `allSettings` | a game of several discs starts: 4.2.3 builds its disk menu before its settings menu and the first disc choice writes to `allSettings`, which only the settings menu creates ("Failed to start game"); `prepareDisksMenu` makes it on `EJS_ready`, before the game loads |
 | `disks` | `handleSpecialOptions()`, `gameManager.getCurrentDisk()` | a game of several discs does not stop on a black screen: building the disk menu right after the start, 4.2.3 chooses the disc already in, and `setCurrentDisk` opens and closes the tray while the PlayStation starts (Metal Gear Solid, Parasite Eve II: a black 640×480 screen); `keepCurrentDisk` wraps `handleSpecialOptions` on `EJS_ready` so choosing the disc already in does nothing (another disc still changes) |
 

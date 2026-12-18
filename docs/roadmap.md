@@ -375,6 +375,15 @@ own.
 - [ ] **(mockup) A system picker:** all systems and collections on one screen,
   beside the carousel, which stays. It needs a key, a gamepad button and a
   place to click.
+  **Agreed (2026-12-19), A of the mockup:** the picker covers the whole
+  window (the list and the panel): a tile per system with its logo (its name
+  without one) and its number of games, the collections below under their own
+  title; hidden ones stay hidden. It opens on the current system; arrows
+  move, Enter, A or a click opens. It is opened by a click on the system
+  logo, the key B, the gamepad's B (with a search, B still clears that
+  first) and the help bar, which names the key (maintainer); B or Escape
+  closes it. It opens at once; the numbers fill in as the lists are read.
+  Not taken: over the right panel only, in the list's place.
 - [ ] **(mockup) Themes** (maintainer, 2026-12-05). An `interface.theme` setting
   that changes only colours: Lobby240p (today's palette, the default), Dark
   and Light, perhaps "follow the system" (`prefers-color-scheme`). First

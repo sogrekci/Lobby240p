@@ -58,6 +58,7 @@ then global. A game's settings are also in its [GAME MENU](browsing.md#the-game-
 | | Never Played, Forgotten cards | off | global |
 | | Card position: before or after the systems | after | global |
 | | Hide empty cards | on | global |
+| LIBRARY FOLDERS | Library folder; a folder for one system (see [Your library](library.md#games-in-another-folder)) | none | global, system |
 | LIBRARY DATA | Demo prompt | on | global |
 
 The EMULATORJS section also has the install rows for [offline

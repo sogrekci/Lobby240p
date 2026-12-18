@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Games in another folder:** a USB stick, another drive or any folder can
+  be your library, played where it is (SETTINGS → LIBRARY FOLDERS). It may
+  hold `roms/` and `bios/` as Batocera and RetroPie do, or the system
+  folders; a folder of one system may have any name
+  (`Nintendo - SNES (Set) - [Scraped]`). A folder browser chooses it with
+  the mouse, the keyboard or a gamepad. Lobby240p only reads these folders.
 - **In-game saves on disk:** what a game saves by itself (save points, memory
   cards) is copied into `saves/` automatically, on exit and once a minute
   when it has changed, and put back in a browser that does not have it. When

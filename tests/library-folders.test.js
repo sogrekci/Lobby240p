@@ -263,3 +263,82 @@ test('a link in the library folder\'s bios/ is not followed', async (t) => {
     fs.rmSync(link, { force: true });
   }
 });
+
+// ---------- the folder browser of SETTINGS → LIBRARY FOLDERS ----------
+
+const folders = async (dir) => {
+  const response = await fetch(`${baseUrl}/api/folders${dir === undefined ? '' : `?path=${encodeURIComponent(dir)}`}`);
+  return { status: response.status, body: await response.json() };
+};
+
+test('the folder browser starts at the home folder and lists what is chosen', async () => {
+  settings(`global.library.folder=${STICK}`, `megadrive.library.folder=${OWN}`);
+  const { status, body } = await folders();
+  assert.equal(status, 200);
+  assert.deepEqual(body.places[0], { label: 'HOME', path: os.homedir() });
+  assert.equal(body.chosen.library.configured, STICK);
+  assert.equal(body.chosen.library.available, true);
+  assert.deepEqual(body.chosen.library.systems, ['gba', 'snes']);
+  assert.equal(body.chosen.library.hasBios, true);
+  assert.deepEqual(body.chosen.systems.megadrive, { configured: OWN, available: true, error: null });
+  // One id per system, the one with a theme logo.
+  assert.ok(body.systems.includes('psx') && !body.systems.includes('ps1'));
+  assert.ok(body.systems.includes('gb') && body.systems.includes('gbc'));
+  settings();
+});
+
+test('a folder lists its folders only (no files, no hidden folders) and what Lobby240p would find', async () => {
+  const { status, body } = await folders(STICK);
+  assert.equal(status, 200);
+  assert.equal(body.path, STICK);
+  assert.equal(body.parent, path.dirname(STICK));
+  assert.deepEqual(body.folders, ['bios', 'roms']);
+  assert.deepEqual(body.about, { roms: true, bios: true, systems: ['gba', 'snes'], files: 0, lobby240p: null, suggested: null });
+
+  const snes = (await folders(path.join(STICK, 'roms', 'snes'))).body;
+  assert.deepEqual(snes.folders, ['media']);
+  assert.equal(snes.about.files, 2);
+  assert.equal(snes.about.suggested, 'snes');
+
+  const own = (await folders(OWN)).body;
+  assert.equal(own.about.suggested, 'megadrive');
+  assert.deepEqual(own.folders, ['roms']);
+  assert.deepEqual(own.about.systems, []);
+});
+
+test('the folder browser names Lobby240p\'s own folders', async () => {
+  assert.equal((await folders(ARCHIVE)).body.about.lobby240p, 'own');
+  assert.equal((await folders(path.join(ARCHIVE, 'saves'))).body.about.lobby240p, 'own');
+  assert.equal((await folders(path.join(ARCHIVE, 'games'))).body.about.lobby240p, null);
+  assert.equal((await folders(TEMP_ROOT)).body.about.lobby240p, 'contains');
+});
+
+test('the folder browser takes full paths of folders that are there', async () => {
+  assert.equal((await folders('relative/path')).status, 400);
+  assert.equal((await folders('')).status, 400);
+  assert.equal((await folders(path.join(TEMP_ROOT, 'nowhere'))).status, 404);
+  assert.equal((await folders(path.join(STICK, 'bios', 'gba_bios.bin'))).status, 404);
+  const response = await fetch(`${baseUrl}/api/folders`, { method: 'POST' });
+  assert.equal(response.status, 405);
+});
+
+test('a folder\'s name suggests its system', () => {
+  const { suggestSystem } = require('../system/folderBrowser');
+  const cases = {
+    'Nintendo - Super Nintendo Entertainment System': 'snes',
+    'Nintendo - SNES (Set) - [Scraped]': 'snes',
+    'Nintendo - Game Boy Color': 'gbc',
+    'Nintendo - Game Boy': 'gb',
+    'Nintendo - Nintendo Entertainment System': 'nes',
+    'Nintendo - Famicom Disk System': 'fds',
+    'Sega - Mega-CD - Sega CD': 'segacd',
+    'Sega - MEGA DRIVE (Set)': 'megadrive',
+    'Sony - PlayStation Portable': 'psp',
+    'Sony - PS (Collection)': 'psx',
+    'Sony - PlayStation 2': null,
+    'Atari - 2600': 'atari2600',
+    genesis: 'genesis',
+    roms: null,
+  };
+  for (const [name, id] of Object.entries(cases)) assert.equal(suggestSystem(name), id, name);
+});

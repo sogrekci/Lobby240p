@@ -196,8 +196,10 @@ is not an empty library: no demo offer, and nothing is forgotten.
   ([library.md](library.md#library-folders)).
 - [x] **1b. BIOS files** from the library folder's `bios/`, after
   `games/bios/` ([bios.md](bios.md#what-a-bios-is-here)).
-- [ ] **2. SETTINGS:** a section for the folders and the folder browser
-  (mockup first).
+- [x] **2. SETTINGS:** a section for the folders and the folder browser
+  (mockup approved 2026-12-18; [settings.md](settings.md#the-settings-screen),
+  [library.md](library.md#choosing-a-folder-in-settings)). The folder of one
+  system is given its system from a list, the one its name suggests first.
 - [ ] **3. A folder that is not there:** shown as such, LOOK AGAIN, and in
   LIBRARY HEALTH.
 - [ ] **4. Security review**, [security.md](security.md), docs, and a real

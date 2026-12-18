@@ -185,7 +185,12 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     const { library, systems } = current();
     const describe = (folder) => ({ configured: folder.configured, available: !folder.error, error: folder.error });
     return {
-      library: library ? { ...describe(library), hasRoms: !library.error && library.romsDir !== library.dir, hasBios: !!library.biosDir } : null,
+      library: library ? {
+        ...describe(library),
+        hasRoms: !library.error && library.romsDir !== library.dir,
+        hasBios: !!library.biosDir,
+        systems: library.error ? [] : plainSubdirectories(library.romsDir).filter((name) => SAFE_SYSTEM_ID.test(name) && libraryFolderFor(name)).sort(),
+      } : null,
       systems: Object.fromEntries([...systems].map(([systemId, folder]) => [systemId, describe(folder)])),
     };
   }
@@ -195,6 +200,7 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     addedSystemIds,
     biosFolders,
     isOwnData,
+    containsOwnFolder,
     report,
     reload: () => { cached = null; },
   };

@@ -35,6 +35,7 @@ const { createReleaseChecker, ReleaseCheckError } = require('./emulatorjsRelease
 const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
+const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 
 const PORT = process.env.PORT || 8080;
 const HOST = '127.0.0.1';
@@ -113,6 +114,10 @@ const libraryFolders = createLibraryFolders({
       return 'none';
     }
   },
+});
+const folderBrowser = createFolderBrowser({
+  isOwnData: libraryFolders.isOwnData,
+  containsOwnFolder: libraryFolders.containsOwnFolder,
 });
 const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
@@ -1534,6 +1539,24 @@ const server = http.createServer((req, res) => {
 
     if (requestPath === '/api/saves' || requestPath.startsWith('/api/saves/')) {
       return handleSaves(req, res, requestPath);
+    }
+
+    // SETTINGS → LIBRARY FOLDERS: without ?path= the places to start from
+    // and the chosen folders' state, with it the folders inside a folder.
+    if (requestPath === '/api/folders') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      const params = new URLSearchParams(req.url.split('?')[1] || '');
+      if (!params.has('path')) {
+        // Opening the section looks again: a stick may have been plugged in.
+        libraryFolders.reload();
+        return sendJson(res, 200, { places: folderBrowser.places(), chosen: libraryFolders.report(), systems: folderBrowser.systemChoices() });
+      }
+      try {
+        return sendJson(res, 200, folderBrowser.browse(params.get('path')));
+      } catch (error) {
+        if (!(error instanceof FolderBrowserError)) throw error;
+        return sendJson(res, error.code === 'invalid' ? 400 : error.code === 'not-allowed' ? 403 : 404, { error: error.message, code: error.code });
+      }
     }
 
     // For systems without a gamelist.xml: scan the folder and build a

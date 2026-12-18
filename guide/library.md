@@ -34,6 +34,35 @@ Every folder directly inside `games/roms/` is a system. Inside it, games
 may sit in subfolders, up to four levels deep. A library made for
 EmulationStation, Batocera, RetroPie or ES-DE can be copied in as it is.
 
+## Games in another folder
+
+Games on a USB stick, on another drive or in another folder are played
+where they are, without copying them into `games/`. Choose the folder in
+**SETTINGS → LIBRARY FOLDERS**; the folder browser there works with the
+mouse, the keyboard or a gamepad alone. It starts at your home folder and
+your drives, and shows folder names only.
+
+- **LIBRARY FOLDER:** a folder for everything. It may hold `roms/` and
+  `bios/` side by side, as Batocera and RetroPie do, or the system folders
+  themselves (`snes/`, `megadrive/`…). The right column says what Lobby240p
+  finds in a folder before you choose it.
+- **ADD A FOLDER FOR ONE SYSTEM:** a folder of one system, whatever its
+  name (`Nintendo - SNES (Set) - [Scraped]`). After the folder, choose its
+  system; the one its name suggests comes first.
+
+A chosen folder replaces the same system in `games/roms/`; the two are not
+mixed. BIOS files are looked for in `games/bios/` first, then in the
+library folder's `bios/`. Favorites, play history, settings and saves stay
+with the games when the folder moves. Lobby240p only reads these folders,
+as it does `games/`.
+
+A folder's row offers **CHOOSE ANOTHER FOLDER** and **REMOVE**; removing it
+deletes nothing from the folder. A folder that is not there, such as a
+stick that is not plugged in, shows as **NOT CONNECTED**: plug it in and
+open the section again. In `settings/lobby240p.conf` the same settings are
+`global.library.folder=/Volumes/USB STICK` and, for one system,
+`snes.library.folder=/path/to/the/folder`.
+
 ## System folder names
 
 The folder's name tells Lobby240p which system it is. Use one of these

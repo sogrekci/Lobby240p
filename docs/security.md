@@ -92,6 +92,16 @@ authentication: these checks only tell this browser's pages from others.
   refused, and Lobby240p's folder is never a system
   ([library.md](library.md#library-folders)). Still to be reviewed as a
   whole before 1.1 (roadmap, step 4).
+- **The folder browser (1.1):** `GET /api/folders` lists the folders
+  inside any folder the user's account may read, by name only (no files,
+  no hidden folders, no contents), for SETTINGS → LIBRARY FOLDERS. It reads
+  nothing else and writes nothing; like every `/api/` route it answers only
+  to requests for 127.0.0.1 or localhost that the browser does not mark as
+  coming from another site (Host and Origin above), and another site cannot
+  read an answer anyway. A program on the same computer can ask it, as it
+  could list the folders itself. Folder names can be private (a project's,
+  a person's), so the list is made only when SETTINGS asks
+  ([library.md](library.md#choosing-a-folder-in-settings)).
 
 ## Writing: the data areas
 

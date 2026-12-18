@@ -61,6 +61,36 @@ folder either. A library folder may (a stick with Lobby240p and `roms/` on
 it), and Lobby240p's folder is then no system. The setting is read again
 when the settings file changes.
 
+#### Choosing a folder in SETTINGS
+
+SETTINGS → LIBRARY FOLDERS ([settings.md](settings.md#the-settings-screen))
+chooses the folders with a folder browser that works with the mouse, the
+keyboard or a gamepad alone. `GET /api/folders` (`system/folderBrowser.js`)
+answers it:
+
+- Without `path`: the **places** to start from (HOME, and the drives:
+  `/Volumes/*` on macOS, `/media/<user>/*`, `/run/media/<user>/*` and
+  `/mnt/*` on Linux, the drive letters on Windows), what is chosen (the
+  report of `libraryFolders.js`, read again first: a stick may have been
+  plugged in) and the systems to choose from (one id per playable system,
+  the one with a theme logo: `psx` rather than `ps1`).
+- With `path` (a full path): the folders inside, by name only, sorted; no
+  files and no hidden folders (`.` or `$` first, Windows' own system
+  folders), at most 2,000. Links to folders are listed (`~/Dropbox` is one).
+  With them `about`: `roms` and `bios` (whether they are there), `systems`
+  (the folders named after a system id, in `roms/` when there is one),
+  `files` (how many are directly in it), `lobby240p` (`own` for Lobby240p's
+  own folders, `contains` for a folder that holds it) and `suggested` (a
+  system for the folder's name: `Nintendo - SNES (Set) - [Scraped]` is
+  `snes`, `Sony - PS (Collection)` is `psx`, after the No-Intro and Redump
+  names). 400 without a full path, 404 when it is not a folder that is
+  there, 403 when it may not be read.
+
+The browser only reads, and only when SETTINGS asks; nothing is listed
+before the section is opened. The launcher refuses to use Lobby240p's own
+folders, and a folder holding Lobby240p for one system (the server refuses
+both anyway).
+
 Checked with the maintainer's library (2026-12-18, 14 systems, about
 33,000 files): `/api/systems` 0.03 s, the 7,521 arcade games of its
 gamelist checked by `/api/exists` in 0.35 s, an arcade game played, and a

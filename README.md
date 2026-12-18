@@ -21,6 +21,7 @@ installed for offline play.
 - **Works with any folder of games, scraped or not.** Drop game files
   into one folder per system and they are listed; a library scraped for
   EmulationStation, Batocera or ES-DE brings its box art and videos too.
+  The games can stay where they are, on a USB stick or another drive.
   → [Your library](guide/library.md)
 - **Shows it well.** Preview videos with a CRT effect, grids of box art,
   search, sorting and filters, one row per game across regions (1G1R).
@@ -60,7 +61,9 @@ installed for offline play.
 3. Put your games in `games/roms/`, one folder per system:
    `games/roms/snes/`, `games/roms/megadrive/`, `games/roms/psx/` … (the
    [folder names](guide/library.md#system-folder-names)). Some systems
-   also need a [BIOS](guide/bios.md) in `games/bios/`.
+   also need a [BIOS](guide/bios.md) in `games/bios/`. Games elsewhere
+   (a USB stick, another drive) are chosen in SETTINGS → LIBRARY FOLDERS
+   ([games in another folder](guide/library.md#games-in-another-folder)).
 4. Start it: double-click **`start.command`** on macOS or **`start.bat`**
    on Windows; on Linux run `./start.sh`. Your browser opens Lobby240p.
 

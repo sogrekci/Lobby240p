@@ -69,6 +69,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── emulatorjsReleases.js    CHECK FOR NEW VERSIONS (GitHub releases)
 │   ├── demoLibrary.js           the demo library: install and remove
 │   ├── libraryFolders.js        library folders outside games/ (read only)
+│   ├── folderBrowser.js         the folder browser of LIBRARY FOLDERS (names only)
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)
@@ -178,7 +179,7 @@ after another in the global scope, in the order of `index.html`:
    `savesClient.js`, `tabGuard.js` (one active launcher tab).
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
-   `screenHost.js`, `demoView.js`, `settingsView.js`, `settingsScreen.js`,
+   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `playerHost.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).

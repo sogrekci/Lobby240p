@@ -137,7 +137,7 @@ lines only with RESET ALL SETTINGS.
 | `list.view` | `auto`, `list`, `grid` (auto) | global, system | the list as names or as a grid of pictures; AUTO by the share of games with artwork (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
-| `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Not in SETTINGS yet |
+| `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Chosen in SETTINGS → LIBRARY FOLDERS |
 | `collections.show.<name>` | on/off (on; `neverplayed` and `forgotten` off since Phase 7.5d) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
 | `collections.position` | `start`, `end` (end since Phase 7.5d) | global | the cards before or after the systems in the carousel |
 | `collections.hideEmpty` | on/off (on) | global | leave out a card known to be empty (see [library.md](library.md#collection-cards)) |
@@ -199,7 +199,8 @@ picked up.
   there is a system or game to edit. Tab / Shift+Tab or the gamepad's
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
-  SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus STATISTICS (see [library.md](library.md#statistics)),
+  SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus LIBRARY
+  FOLDERS (below), STATISTICS (see [library.md](library.md#statistics)),
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
   there (THIS GAME: PLAYER, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,
@@ -230,6 +231,21 @@ picked up.
   already shown. Its lines use the same status colours, and problems and
   hints are also marked (✕ broken, ! worth a look, → what to do), so the
   colour is not the only sign. See [library.md](library.md#library-health).
+- **LIBRARY FOLDERS** (1.1, `libraryFoldersView.js`) makes its rows itself
+  (a section's `rows`), at the global and system levels: the library
+  folder, each system's own folder and ADD A FOLDER FOR ONE SYSTEM; at THIS
+  SYSTEM one row for the system's folder. A folder is chosen with a folder
+  browser in the same columns: the places first (HOME and the drives), then
+  USE THIS FOLDER, ‹ UP and the folders inside, with a line above the rows
+  saying what is being chosen and where; the detail says what Lobby240p
+  would find there (`/api/folders`, [library.md](library.md#choosing-a-folder-in-settings)).
+  A folder of one system is then given its system, the one suggested by the
+  folder's name first. A chosen folder's row offers CHOOSE ANOTHER FOLDER
+  and REMOVE. Saving writes `library.folder` at the global or the system's
+  level and reads the library again. Esc / B goes back a step (a folder up,
+  the places, the list) before it closes the screen (a section's `back`).
+  Values are green for a folder in use, yellow for one that is NOT
+  CONNECTED or NOT USED.
 - Changes are applied locally first (so quick presses build on each other)
   and saved in order (`PUT /api/settings`); the server's answer replaces
   the local copy. A failed save shows a message and reloads the file.

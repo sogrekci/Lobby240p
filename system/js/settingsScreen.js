@@ -15,7 +15,8 @@
 // With the mouse: sections, level tabs and rows are clickable; ◀ and ▶ are
 // separate targets that change the value; an action row runs from its value
 // (or a second click). Rows come from settingsSchema.js (each setting's
-// category is its section) plus the action rows of the section.
+// category is its section) plus the action rows of the section; a section
+// with `rows` (LIBRARY FOLDERS) makes all its rows itself.
 
 const SETTINGS_LEVEL_NAMES = Object.freeze({ global: 'GLOBAL', system: 'SYSTEM', game: 'GAME' });
 
@@ -56,6 +57,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'interface', label: 'INTERFACE' },
   { id: 'list', label: 'LIST' },
   { id: 'collections', label: 'COLLECTIONS' },
+  { id: 'library-folders', label: 'LIBRARY FOLDERS', rows: libraryFolderRows, banner: libraryFolderBanner, back: libraryFoldersBack },
   {
     id: 'library-data',
     label: 'LIBRARY DATA',
@@ -68,6 +70,7 @@ const SETTINGS_SECTIONS = Object.freeze([
 
 function settingsSectionRows(section, level, context) {
   if (section.report) return [];
+  if (section.rows) return section.rows(level, context);
   const rows = LobbySettingsSchema.DEFINITIONS
     .filter((definition) => definition.category === section.id && definition.levels.includes(level))
     .map((definition) => ({ type: 'setting', definition }));
@@ -120,7 +123,7 @@ async function openSettingsScreen({ section = null } = {}) {
       left: () => stepSelectedSetting(-1),
       right: () => stepSelectedSetting(1),
       primary: activateSettingsRow,
-      back: closeScreen,
+      back: settingsBack,
       start: closeScreen,
       previousSection: () => stepSettingsSection(-1),
       nextSection: () => stepSettingsSection(1),
@@ -142,6 +145,12 @@ async function openSettingsScreen({ section = null } = {}) {
   // Pick up hand edits and runtime changes made since startup.
   await Promise.all([loadSettings(), loadRuntimeInfo()]);
   refreshSettingsScreen();
+}
+
+// B / Esc: a section with modes (LIBRARY FOLDERS) goes back a step first.
+function settingsBack() {
+  if (currentSettingsSection()?.back?.()) return;
+  closeScreen();
 }
 
 // M / Start: open or close. H / Select: open on LIBRARY HEALTH, go there, or
@@ -500,7 +509,11 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
   }
   if (row.type === 'action' || row.type === 'choice') {
     detail.appendChild(screenNode('h3', 'es-screen-detail-title', row.label));
-    detail.appendChild(screenNode('p', 'es-screen-help', row.help));
+    // An action row may show a path above its help, colour the help
+    // (is-ok, is-warn, is-hint) and add a problem below it.
+    if (row.path) detail.appendChild(screenNode('p', 'es-screen-path', row.path));
+    detail.appendChild(screenNode('p', row.tone ? `es-screen-note is-${row.tone}` : 'es-screen-help', row.help));
+    if (row.error) detail.appendChild(screenNode('p', 'es-screen-warning is-warn', `⚠ ${row.error}`));
   } else {
     const { definition } = row;
     const rowState = settingRowState(definition, row.level || screen.level, screen.context);
@@ -603,6 +616,14 @@ function renderSettingsScreen({ keepReportScroll = false } = {}) {
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', section ? section.label : 'Settings');
+    const banner = section?.banner?.(screen.level, screen.context);
+    if (banner) {
+      const line = screenNode('li', 'es-screen-banner');
+      line.setAttribute('role', 'presentation');
+      line.appendChild(screenNode('span', 'es-screen-banner-title', banner.title));
+      line.appendChild(screenNode('span', 'es-screen-banner-text', banner.text));
+      list.appendChild(line);
+    }
     rows.forEach((row, index) => list.appendChild(renderSettingsRow(row, index, screen, renderSettingsScreen)));
     body.appendChild(list);
     body.appendChild(renderSettingsDetail(rows[screen.row] || null, screen));

@@ -47,6 +47,8 @@ The launcher is a set of classic scripts sharing one global scope (see
   in the order of `index.html`, so a top-level reference to a later file
   fails exactly as in a browser (a test also checks that the order in
   `index.html` matches);
+- answers the API in memory (settings, library state, collections, saves,
+  the runtime, the demo, the folder browser of LIBRARY FOLDERS);
 - replaces `fetch` and `requestAnimationFrame` with controllable fakes (a
   test may also pass its own `setTimeout`), so a test can resolve responses
   in any order and prove that a stale answer is dropped;
@@ -81,6 +83,7 @@ extend the older files where the behaviour belongs.
 | `phase7-popup-menu.test.js` | the popup player's pause menu (`popupMenu.js`) |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
+| `library-folders.test.js` | library folders outside `games/`: systems, files, scans, BIOS, refusals and links; the folder browser (`/api/folders`) and the system a folder's name suggests |
 | `battery-saves.test.js` | the game's own saves between browser and disk: copying, restoring, which one wins, failures |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |

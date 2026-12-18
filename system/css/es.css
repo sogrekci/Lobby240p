@@ -359,6 +359,20 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-screen-step:hover{ color: var(--screen-gold); }
 .es-screen-run{ color: var(--screen-gold); white-space: nowrap; }
 .es-screen-row.is-in-use .es-screen-run{ color: var(--status-ok); cursor: default; }
+/* LIBRARY FOLDERS: a folder's state in its value; long names are cut. */
+.es-screen-row[class*="is-folder-"] .es-screen-run{ flex: none; }
+.es-screen-row.is-folder-ok .es-screen-run{ flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+.es-screen-row:is(.is-folder-ok, .is-folder-suggested) .es-screen-run{ color: var(--status-ok); }
+.es-screen-row.is-folder-warn .es-screen-run{ color: var(--status-warn); }
+.es-screen-row.is-folder-dim .es-screen-run{ color: var(--screen-muted); }
+.es-screen-row.is-folder-use .es-screen-row-label{ color: var(--status-ok); }
+.es-screen-row.is-folder-name .es-screen-row-label{ overflow-wrap: anywhere; }
+.es-screen-banner{
+  display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 10px 12px;
+  border: 1px solid var(--screen-line); border-radius: 6px; font-size: 9px; line-height: 1.6;
+}
+.es-screen-banner-title{ color: #fff; }
+.es-screen-banner-text{ color: var(--screen-muted); overflow-wrap: anywhere; }
 .es-screen-row.has-progress{ position: relative; }
 .es-screen-progress{
   position: absolute; left: 12px; right: 12px; bottom: 5px; height: 4px; border-radius: 2px;
@@ -372,9 +386,10 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-screen-help, .es-screen-source, .es-screen-note, .es-screen-warning, .es-screen-keys{
   margin: 0; font-family: var(--body-font); line-height: 1.55; text-transform: none;
 }
-.es-screen-help{ font-size: 14px; color: var(--card-ink-muted); }
+.es-screen-help{ font-size: 14px; color: var(--card-ink-muted); overflow-wrap: anywhere; }
 .es-screen-source{ font-size: 14px; color: var(--screen-gold); }
-.es-screen-note{ font-size: 13px; color: var(--screen-muted); }
+.es-screen-path{ margin: 0; font-family: var(--body-font); font-size: 14px; line-height: 1.55; color: #fff; overflow-wrap: anywhere; text-transform: none; }
+.es-screen-note{ font-size: 13px; color: var(--screen-muted); overflow-wrap: anywhere; }
 .es-screen-warning{ font-size: 13px; color: var(--status-error); }
 .es-screen-note.is-ok, .es-diagnostic-line.is-ok, .es-diagnostic-detail.is-ok{ color: var(--status-ok); }
 .es-screen-note.is-warn, .es-screen-warning.is-warn, .es-diagnostic-line.is-warn, .es-diagnostic-detail.is-warn{ color: var(--status-warn); }

@@ -37,6 +37,8 @@ The pause menu appears over the paused game:
   game: Left/Right change it, Enter, A or OK keeps it for this game, Escape
   or B puts the old one back.
 
+![Choosing a shader on the paused game](img/shader-strip.webp)
+
 Up/Down or the D-pad choose, Enter or A confirms; a line under the menu
 explains each item. With **Autosave on exit** (SETTINGS → SAVES) EXIT
 always saves the game to its autosave slot, so the menu has no separate

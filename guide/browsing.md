@@ -18,6 +18,8 @@ them are listed in [Controls](controls.md).
 
 ## Systems
 
+![All systems on one screen](img/system-picker.webp)
+
 **PageUp/PageDown** (or **,** and **.**), **L1/R1**, or a click on the
 arrows change the system. **B** (the gamepad's B too), or a click on the
 system's logo, shows **all systems** on one screen with their numbers of

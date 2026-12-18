@@ -44,7 +44,11 @@ installed for offline play.
 <table>
   <tr>
     <td><img src="guide/img/main-screen.webp" alt="A system as a list"></td>
+    <td><img src="guide/img/system-picker.webp" alt="All systems on one screen"></td>
+  </tr>
+  <tr>
     <td><img src="guide/img/playing.webp" alt="A game playing"></td>
+    <td><img src="guide/img/shader-strip.webp" alt="Choosing a shader on the paused game"></td>
   </tr>
   <tr>
     <td><img src="guide/img/game-menu.webp" alt="The GAME MENU with a game's saves"></td>

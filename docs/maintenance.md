@@ -171,6 +171,28 @@ node tools/icons.js --check    # exit 1 if a committed file differs
   draws, when a size is wrong or when the maskable drawing leaves its safe
   zone. Change the drawing, run the tool, commit the files.
 
+### Screenshots
+
+The pictures in `guide/img/` (the README and the guide) are 1440×810 WebP
+at quality 88; the two help bar strips are the bottom 41 rows. Those of 1.1
+(2026-12-19) were taken from a copy, so the real `settings/` and `saves/`
+were not touched:
+
+- a `git archive` of the repository in a temporary folder, its changelog's
+  *Unreleased* renamed to the coming version (the start screen and LIBRARY
+  HEALTH show it), with the installed EmulatorJS and a copy of
+  `library-state.json` (without the folder names of old tries);
+- the maintainer's full library (21,490 games, 14 systems) as its
+  LIBRARY FOLDER, read where it is, nothing copied; chosen through a link on
+  a small disk image named RETRO, because LIBRARY HEALTH shows the path;
+- a headless Chrome with its own profile and the sound off, driven through
+  the DevTools protocol, the selected game in the middle of the list and the
+  help bar on its first page;
+- the folder browser on a small disk image named USB STICK, so that no
+  personal path shows; the saves made by playing in the copy.
+
+When `grid.webp` changes, render the social preview below again.
+
 ### `tools/social-preview.html`
 
 The picture GitHub shows for a link to the repository (1280×640): the

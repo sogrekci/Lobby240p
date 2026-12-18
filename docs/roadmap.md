@@ -387,8 +387,10 @@ own.
 - **Themes: dropped** (maintainer, 2026-12-19, before a mockup). Other colours
   (Dark, Light) could change the program's character at its root; its one
   palette is part of what Lobby240p is. No font choice either.
-- [ ] **New screenshots** for the README and the guide once the mockups are
-  decided: theirs show the layout of 1.0.
+- [x] **New screenshots** for the README and the guide once the mockups are
+  decided: theirs showed the layout of 1.0. All 16 were taken again, with
+  the system picker, the folder browser and the shader strip new; how, in
+  [maintenance.md](maintenance.md#screenshots).
 - [ ] **A video of about 30 seconds** for the README, after the mockups are
   decided, so it does not show an old look (maintainer, 2026-12-13): the
   start screen, systems and previews, a search with the gamepad, PLAY,

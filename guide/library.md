@@ -36,12 +36,14 @@ EmulationStation, Batocera, RetroPie or ES-DE can be copied in as it is.
 
 ## Games in another folder
 
+![Choosing a USB stick in LIBRARY FOLDERS](img/library-folders.webp)
+
 Games on a USB stick, on another drive or in another folder are played
 where they are, without copying them into `games/`. Choose the folder in
 **SETTINGS → LIBRARY FOLDERS**; the folder browser there works with the
 mouse, the keyboard or a gamepad alone. It starts at your home folder and
 your drives, and shows folder names only. Open a folder first, then
-choose it with the row at the top, which names it (**USE UNTITLED/**);
+choose it with the row at the top, which names it (**USE USB STICK/**);
 the line above says which folder is open.
 
 - **LIBRARY FOLDER:** a folder for everything. It may hold `roms/` and

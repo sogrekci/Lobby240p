@@ -433,8 +433,11 @@ own.
   when the window changes its size while the game is paused.
   Not taken: the menu moved to the side (asymmetric), a shader row in the
   menu itself.
-- [ ] **Recently added:** a sort by the file's date (its limit: copying a
-  file can change it).
+- **Recently added (a sort by the file's date): dropped** (maintainer,
+  2026-12-19). Most libraries are copied in one go, and a copy may keep a
+  file's old date or give it a new one, so the order would often look wrong.
+  If users ask for it, Lobby240p would have to note the day it first saw
+  each game.
 
 ## 1.2 — Genres and game recognition
 

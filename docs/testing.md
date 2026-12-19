@@ -103,7 +103,7 @@ extend the older files where the behaviour belongs.
 | `app-updater.test.js` | one-click updates against a pretended GitHub: the check, the download and its limits, refused signatures and packages, cancelling, what is written; restarting, going back, removing old versions |
 | `release-signature.test.js` | signed releases: what a signature holds for, the public keys in the code, `tools/sign-release.js` (with keys of its own) |
 | `library-folders.test.js` | library folders outside `games/`: systems, files, scans, BIOS, refusals and links; the folder browser (`/api/folders`) and the system a folder's name suggests |
-| `battery-saves.test.js` | the game's own saves between browser and disk: copying, restoring, which one wins, failures |
+| `battery-saves.test.js` | the game's own saves between browser and disk, with the real save store: copying, restoring, which one wins, what must never be lost, failures |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 | `icons.test.js` | the icon files against `tools/icons.js`, their sizes and the maskable safe zone; the manifest; the icon links; `/favicon.ico` and the manifest's type |

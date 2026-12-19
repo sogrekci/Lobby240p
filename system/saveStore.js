@@ -140,7 +140,7 @@ function normalizeBatteryEntry(entry) {
   return {
     id: base.id,
     savedAt: base.savedAt,
-    // When the user went back to this copy.
+    // When the user, or the game, went back to this copy.
     ...(Number.isSafeInteger(entry.usedAt) && entry.usedAt > 0 ? { usedAt: entry.usedAt } : {}),
     files: entry.files.map(({ name, bytes }) => ({ name, bytes })),
   };
@@ -342,6 +342,18 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
 
   const batteryPath = (folder, id, index) => `${folder}/battery/${id}.${index}.sav`;
 
+  // Whether a copy holds exactly these files. One that cannot be read does not.
+  function holdsFiles(folder, entry, files) {
+    if (entry.files.length !== files.length) return false;
+    const pairs = files.map((file) => [file.data, entry.files.findIndex((other) => other.name === file.name && other.bytes === file.data.length)]);
+    if (pairs.some(([, number]) => number < 0)) return false;
+    try {
+      return pairs.every(([data, number]) => dataStore.readFile('saves', batteryPath(folder, entry.id, number))?.equals(data) === true);
+    } catch (error) {
+      return false;
+    }
+  }
+
   // Later than every copy, also when the computer's clock was set back.
   function nextBatteryTime(index) {
     return Math.max(nextTime(), ...index.battery.map((item) => (item.usedAt || item.savedAt) + 1));
@@ -350,10 +362,15 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   // files: [{ name, data }]. With `id` that copy is replaced (the same play
   // going on), otherwise a new one is added and the oldest beyond
   // KEEP_BATTERY goes. `at` (ms) dates a copy that is older than the newest.
+  // Files that a copy holds already make no second one (which would push the
+  // oldest out, or replace the copy `id` with it): that copy is the answer,
+  // with `existing`, and becomes the one in use unless `at` says that they are
+  // old.
   // A replacement is written beside the old files under an id of its own; the
   // index then names it and only after that the old ones go, so a full disk
-  // or a crash half-way leaves the copy before whole.
-  function saveBattery(systemId, romPath, { files, id = null, at = null, name = '' } = {}) {
+  // or a crash half-way leaves the copy before whole. cancelled(): whether
+  // the player has given up waiting; then nothing is written.
+  function saveBattery(systemId, romPath, { files, id = null, at = null, name = '', cancelled = () => false } = {}) {
     const folder = gameFolder(systemId, romPath);
     if (id !== null) validateId(id);
     if (!Array.isArray(files) || files.length === 0 || files.length > MAX_BATTERY_FILES ||
@@ -362,11 +379,22 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       throw new SaveStoreError('invalid-content', 'Invalid save files');
     }
     return serialized(folder, async () => {
+      if (cancelled()) throw new SaveStoreError('cancelled', 'The player did not wait for this copy');
       const index = readIndex(folder) || emptyIndex(systemId, romPath, name);
       if (name) index.name = cleanName(name);
       const replaced = id === null ? null : index.battery.find((item) => item.id === id) || null;
       const time = nextBatteryTime(index);
-      const savedAt = Number.isSafeInteger(at) && at > 0 && at < time ? at : time;
+      const old = Number.isSafeInteger(at) && at > 0 && at < time;
+      const savedAt = old ? at : time;
+      const same = index.battery.find((item) => holdsFiles(folder, item, files));
+      if (same) {
+        if (!old && same !== index.battery[0]) {
+          same.usedAt = time;
+          index.battery.sort(inUseFirst);
+          writeIndex(folder, index);
+        }
+        return { entry: same, existing: true, battery: index.battery };
+      }
       const entry = {
         id: entryId(savedAt),
         savedAt,

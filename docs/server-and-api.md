@@ -145,7 +145,7 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 | `POST /api/saves/sav?file=&name=` | Stores an exported save file (16 MB). Returns `{ entry, savs }`. |
 | `GET /api/saves/sav?id=` | A stored save file. |
 | `GET /api/hiscore.dat` | Where arcade games keep their scores: the user's own from a BIOS folder, else the bundled one ([saves.md](saves.md#arcade-scores)). |
-| `POST /api/saves/battery?id=&at=&name=` | Copies the game's own save (64 MB): `[[name, bytes], …]` as JSON, `X-List-Bytes` long, then those files one after another. `id` replaces that copy, which gets a new id; `at` (ms) dates one older than the newest. The newest 5 are kept. The game must exist. Returns `{ entry, battery }`. |
+| `POST /api/saves/battery?id=&at=&name=` | Copies the game's own save (64 MB): `[[name, bytes], …]` as JSON, `X-List-Bytes` long, then those files one after another. `id` replaces that copy, which gets a new id; `at` (ms) dates one older than the newest. The newest 5 are kept. Files that a copy holds already make none: `entry` is that copy, with `existing: true`, and it becomes the one in use unless `at` is given. The game must exist. Returns `{ entry, battery }`. Nothing is written when the connection was closed before. |
 | `GET /api/saves/battery?id=&file=` | One file of a copy (`file` counts from 0). |
 | `POST /api/saves/battery/use?id=` | Goes back to an older copy: the game starts with it the next time ([saves.md](saves.md#battery-saves-on-disk)). Returns `{ battery }`, the one in use first. |
 

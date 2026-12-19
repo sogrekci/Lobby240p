@@ -51,6 +51,7 @@
       exit: doc.getElementById('popup-menu-exit'),
       fullscreen: doc.getElementById('popup-menu-fullscreen'),
     };
+    const resumeHelp = doc.getElementById('popup-menu-resume-help');
     const hint = doc.getElementById('popup-hint');
     const button = doc.getElementById('popup-menu-button');
     const state = {
@@ -60,10 +61,14 @@
 
     const adapter = () => saves()?.adapter || null;
     const canSave = () => !!saves()?.saveState && !!adapter()?.capabilities?.().state;
+    // An arcade game is closed to store its scores: nothing to go back to.
+    const gameClosed = () => !!adapter()?.isGameClosed?.();
     // What stands still beneath the menu: the game, or a demo game's video.
     const pauseTarget = () => (adapter()?.capabilities?.().pause ? adapter() : demo());
 
     function visibleItems() {
+      items.resume.hidden = gameClosed();
+      if (resumeHelp) resumeHelp.hidden = gameClosed();
       // With autosave on exit, EXIT saves already: no second save item.
       items.save.hidden = !canSave() || autosave || state.failed;
       if (items.fullscreen) {
@@ -165,7 +170,7 @@
     }
 
     function close() {
-      if (!state.open || state.busy) return;
+      if (!state.open || state.busy || gameClosed()) return;
       state.open = false;
       menu.classList.remove('open');
       // Opened over the LOAD STATE list, which keeps the game paused.
@@ -218,7 +223,7 @@
           console.error('The game\'s own saves may not have been stored.');
           state.unstored = true;
           state.failed = true; // the state, if one was asked for, is saved
-          state.row = visibleItems().indexOf(items.exit);
+          state.row = Math.max(0, visibleItems().indexOf(items.exit));
           text.textContent = 'THE GAME\'S OWN SAVE MAY NOT BE STORED. EXIT?';
           render();
           return;
@@ -227,6 +232,7 @@
       closeWindow();
       // A window the browser will not close (one opened by hand) says how.
       text.textContent = 'CLOSE THIS WINDOW TO RETURN TO LOBBY240P.';
+      render();
     }
 
     items.resume.addEventListener('click', () => close());

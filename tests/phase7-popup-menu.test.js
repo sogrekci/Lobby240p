@@ -27,7 +27,7 @@ function fakeElement() {
 // the browser grants a request now (a click or key came first).
 function harness({ autosave = false, saves = { state: true }, fullscreen = false, fullscreenApi = false, allowFullscreen = () => true } = {}) {
   const elements = new Map(['popup-menu', 'popup-menu-text', 'popup-menu-resume', 'popup-menu-save', 'popup-menu-exit',
-    'popup-menu-fullscreen', 'popup-hint', 'popup-menu-button']
+    'popup-menu-fullscreen', 'popup-menu-resume-help', 'popup-hint', 'popup-menu-button']
     .map((id) => [id, fakeElement()]));
   elements.get('popup-menu-fullscreen').hidden = true;
   const listeners = {};
@@ -42,6 +42,7 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
     capabilities: () => ({ state: !!saves?.state, pause: true }),
     pause: () => calls.push('pause'),
     resume: () => calls.push('resume'),
+    isGameClosed: () => saves?.closes === true && calls.includes('store'),
   };
   const api = saves ? {
     adapter,
@@ -178,6 +179,24 @@ test('the popup stores the game\'s own saves before its window closes (1.0.1)', 
   h.elements.get('popup-menu-save').click();
   await flush();
   assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'store', 'close']);
+});
+
+test('an arcade game closed for its scores is not resumed when they could not be stored (1.1)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const h = harness({ saves: { state: true, stores: 'failed', closes: true } });
+  h.menu.open();
+  assert.equal(h.elements.get('popup-menu-resume').hidden, false);
+  h.elements.get('popup-menu-exit').click();
+  await flush();
+  assert.equal(h.elements.get('popup-menu-resume').hidden, true);
+  assert.equal(h.elements.get('popup-menu-resume-help').hidden, true);
+  assert.equal(h.selected(), 'exit');
+  h.key('keydown', 'Escape');
+  h.key('keydown', 'ArrowUp');
+  assert.deepEqual([h.menu.isOpen(), h.selected(), h.calls], [true, 'exit', ['pause', 'store']]);
+  h.key('keydown', 'Enter');
+  await flush();
+  assert.equal(h.calls.at(-1), 'close');
 });
 
 test('with autosave on exit the popup menu has no SAVE & EXIT and EXIT saves the autosave slot', async () => {

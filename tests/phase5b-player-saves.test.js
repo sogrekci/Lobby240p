@@ -506,7 +506,7 @@ class FakeNode {
   focus() {}
 }
 
-function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states = [], savBytes = null } = {}) {
+function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states = [], savBytes = null, battery = null } = {}) {
   const nodes = new Map(['player-toast', 'states-overlay', 'states-list', 'states-close'].map((id) => [id, new FakeNode('div', id)]));
   const windowListeners = {};
   const requests = [];
@@ -553,6 +553,7 @@ function createPlayerSavesHarness({ emulator = fakeEmulator().emulator, states =
     },
     focus: () => {},
     EJS_emulator: emulator,
+    ...(battery ? { LobbyBatterySaves: { create: () => battery } } : {}),
   });
   vm.runInContext(source('savesClient.js'), context);
   vm.runInContext(source('emulatorAdapter.js'), context);
@@ -755,4 +756,38 @@ test('CONTINUE downloads the state at once and loads it after the core ran 30 fr
   const loads = fake.calls.filter((call) => call[0] === 'load').length;
   await harness.tick();
   assert.equal(fake.calls.filter((call) => call[0] === 'load').length, loads, 'loaded once');
+});
+
+test('no state is loaded over the game\'s own save before that is on disk; choosing it again in the list does (1.1)', async () => {
+  let kept = false;
+  const battery = { beforeStateLoad: async () => kept };
+  const states = [{ id: '0000000000001-aaaa', kind: 'manual', savedAt: 1, screenshot: null }];
+  const start = () => {
+    const fake = fakeEmulator();
+    fake.emulator.frames = 30;
+    fake.emulator.started = true;
+    const harness = createPlayerSavesHarness({ emulator: fake.emulator, battery, states });
+    return { harness, loads: () => fake.calls.filter((call) => call[0] === 'load').length };
+  };
+  let { harness, loads } = start();
+  let done = harness.context.LobbyPlayerSaves.continueFrom('autosave');
+  await harness.tick();
+  assert.deepEqual([await done, loads()], [false, 0]);
+  assert.match(harness.toast(), /NOT CONTINUED/);
+
+  harness.context.EJS_onLoadState();
+  await flush();
+  harness.key('Enter');
+  await flush();
+  assert.deepEqual([loads(), harness.overlayOpen()], [0, true]);
+  assert.match(harness.toast(), /NOT ON DISK YET/);
+  harness.key('Enter');
+  await flush();
+  assert.deepEqual([loads(), harness.overlayOpen()], [1, false]);
+
+  kept = true;
+  ({ harness, loads } = start());
+  done = harness.context.LobbyPlayerSaves.continueFrom('autosave');
+  await harness.tick();
+  assert.deepEqual([await done, loads()], [true, 1]);
 });

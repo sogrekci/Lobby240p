@@ -592,10 +592,15 @@
     // EmulatorJS has no command. Starting the core's program again without a
     // game does it (about 0.05 s, whatever the game's size; 2026-12-13).
     // Only before the player closes: the game is gone after it. Once per
-    // game, whichever adapter of the page asks.
+    // game, whichever adapter of the page asks. Without the command the game
+    // goes on and its scores count as not stored.
     function closeArcadeGame() {
       const ejs = emulator();
-      if (!ejs?.started || closedArcadeGames.has(ejs) || !isArcade() || !isFunction(ejs.Module?.callMain)) return;
+      if (!ejs?.started || closedArcadeGames.has(ejs) || !isArcade()) return;
+      if (!isFunction(ejs.Module?.callMain)) {
+        failedArcadeGames.add(ejs);
+        return;
+      }
       try {
         arcadePlace();
         closedArcadeGames.add(ejs);
@@ -604,6 +609,12 @@
         failedArcadeGames.add(ejs);
         console.error('The arcade game could not be closed:', error);
       }
+    }
+
+    // Whether the game was unloaded for its scores: it cannot be resumed.
+    function isGameClosed() {
+      const ejs = emulator();
+      return !!ejs && closedArcadeGames.has(ejs);
     }
 
     function arcadeSaveFiles(place = arcadePlace()) {
@@ -702,11 +713,20 @@
       needs('gameSaves');
       if (isArcade()) return arcadeSaveFiles();
       if (isPsp()) return pspSaveFiles();
+      return saveFileNames().map((name) => ({ name, ...readSaveFile(name) })).filter((file) => file.bytes);
+    }
+
+    // The names the running game will save under, also while it has no file
+    // yet. PSP games name their own folders: none can be told.
+    function saveFileNames() {
+      needs('gameSaves');
+      if (isPsp()) return [];
+      if (isArcade()) {
+        const place = arcadePlace();
+        return place ? ['hi', 'nv', 'fs'].map((type) => `${place.dir}/${place.prefix}${type}`) : [];
+      }
       const filePath = String(manager().getSaveFilePath());
-      if (!filePath.startsWith(`${SAVES_FOLDER}/`)) return [];
-      const name = filePath.slice(SAVES_FOLDER.length + 1);
-      const file = readSaveFile(name);
-      return file ? [{ name, ...file }] : [];
+      return filePath.startsWith(`${SAVES_FOLDER}/`) ? [filePath.slice(SAVES_FOLDER.length + 1)] : [];
     }
 
     // The core's memory to its file; EmulatorJS's file system stores it in
@@ -716,7 +736,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, flushSaveFiles, isArcade, writeHiscoreDat });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat });
   }
 
   return Object.freeze({ create });

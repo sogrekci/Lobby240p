@@ -42,8 +42,9 @@
   }
 
   function create(fetchImpl = (...args) => globalThis.fetch(...args)) {
-    async function list(game) {
-      return readJson(await fetchImpl(`/api/saves?${query(game)}`), 'Save list');
+    // signal: an AbortSignal that gives the request up (battery saves).
+    async function list(game, { signal } = {}) {
+      return readJson(await fetchImpl(`/api/saves?${query(game)}`, { signal }), 'Save list');
     }
 
     // kind: 'manual' | 'autosave'; screenshot: { bytes, format } or null.
@@ -100,10 +101,11 @@
     }
 
     // The game's own saves: files are [{ name, bytes }]. `id` replaces that
-    // copy, `at` (ms) dates one that is older than the newest.
+    // copy, `at` (ms) dates one that is older than the newest. The answer has
+    // `existing` when a copy held these files already: `entry` is that one.
     // The list of names goes before the files: a PSP game can have hundreds,
     // too many for the address.
-    async function saveBattery(game, { files, id = null, at = null, name = '' }) {
+    async function saveBattery(game, { files, id = null, at = null, name = '', signal }) {
       const list = new TextEncoder().encode(JSON.stringify(files.map((file) => [file.name, file.bytes.length])));
       const body = new Uint8Array(files.reduce((sum, file) => sum + file.bytes.length, list.length));
       body.set(list);
@@ -113,13 +115,13 @@
         offset += file.bytes.length;
       }
       const response = await fetchImpl(`/api/saves/battery?${query(game, { id, at, name })}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-List-Bytes': String(list.length) }, body,
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-List-Bytes': String(list.length) }, body, signal,
       });
       return readJson(response, 'Copy save');
     }
 
-    async function readBattery(game, id, file = 0) {
-      const response = await fetchImpl(`/api/saves/battery?${query(game, { id, file })}`);
+    async function readBattery(game, id, file = 0, { signal } = {}) {
+      const response = await fetchImpl(`/api/saves/battery?${query(game, { id, file })}`, { signal });
       if (!response.ok) await readJson(response, 'Read save');
       return new Uint8Array(await response.arrayBuffer());
     }

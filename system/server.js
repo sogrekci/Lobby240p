@@ -1321,7 +1321,7 @@ function getHiscoreDat(res) {
 
 const SAVE_ERROR_STATUS = Object.freeze({
   'invalid-game': 400, 'invalid-id': 400, 'invalid-kind': 400, 'invalid-content': 400,
-  'not-found': 404, 'damaged-index': 409, 'unsafe-path': 409, 'too-large': 413,
+  'not-found': 404, 'cancelled': 408, 'damaged-index': 409, 'unsafe-path': 409, 'too-large': 413,
 });
 
 function sendSaveError(res, error, label) {
@@ -1431,7 +1431,11 @@ function handleSaves(req, res, requestPath) {
     if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST']);
     return readBinaryBody(req, res, MAX_BATTERY_BODY_BYTES, label, async (body) => {
       requireGame();
+      // A start waits only so long. That a request was given up meanwhile (the
+      // server was busy) is seen when its connection is read once more.
+      for (let turn = 0; turn < 2; turn++) await new Promise((resolve) => setImmediate(resolve));
       sendJson(res, 200, await saveStore.saveBattery(systemId, romPath, {
+        cancelled: () => req.socket.destroyed,
         files: splitBatteryBody(body, Number(req.headers['x-list-bytes']) || 0),
         id,
         at: Number(params.get('at')) || null,

@@ -42,150 +42,191 @@
       a.every((file) => b.some((other) => other.name === file.name && sameBytes(other.bytes, file.bytes)));
   }
 
+  const keyOf = (game) => `${game.systemId}|${game.romPath}`;
+
+  const timeOf = (files) => Math.max(0, ...files.map((file) => file.savedAt || 0));
+
+  // Tells whether files are still the ones a note was written for (two
+  // 32-bit hashes over names, sizes and bytes; no protection is needed).
+  function checksum(files) {
+    let a = 0xdeadbeef;
+    let b = 0x41c6ce57;
+    const add = (value) => {
+      a = Math.imul(a ^ value, 2654435761);
+      b = Math.imul(b ^ value, 1597334677);
+      a ^= a >>> 15;
+      b ^= b >>> 13;
+    };
+    for (const { name, bytes } of [...files].sort((x, y) => (x.name < y.name ? -1 : 1))) {
+      for (let i = 0; i < name.length; i++) add(name.charCodeAt(i));
+      add(bytes.length);
+      for (let i = 0; i < bytes.length; i++) add(bytes[i]);
+    }
+    return `${(a >>> 0).toString(16)}-${(b >>> 0).toString(16)}`;
+  }
+
   // game: { systemId, romPath, name }; client: savesClient.js; adapter:
   // emulatorAdapter.js; storage: localStorage (it goes when the browser's
   // saves go); onError(error) tells the player once.
   function create({ game, client, adapter, storage = null, onError = () => {}, timers = globalThis }) {
-    const gameKey = `${game.systemId}|${game.romPath}`;
+    const gameKey = keyOf(game);
+    const giveUp = new AbortController(); // the game does not wait any longer
     let ready = false; // the start was compared: copying is safe
-    let expired = false; // the game did not wait for it any longer
-    let compared = false; // this game had a copy on disk to compare with
+    let started = false;
     let copyId = null; // this play's copy on disk
     let known = null; // the files both sides have
+    let original = null; // what the browser held at the start, not on disk yet
     let running = null; // the copy on its way
     let timer = null;
     let reported = false;
 
-    // Which copy the browser's file came from: { game, id, own }. `own`: the
-    // play that made the copy was the last one here, so what it left in the
-    // browser without copying it belongs into that copy. Every start ends it.
-    function readLink(name) {
+    // A note per file says what the browser has: { game, id, used, own, time,
+    // sum, before }. The file belongs to `game` and follows its copy `id` (as
+    // chosen at `used`); `own`: the last play here made that copy, so what it
+    // left without copying it belongs into it. `time` and `sum` are the
+    // files' when the note was written. A start writes a new note before the
+    // game can write the file; until it does (the same `sum`), the note
+    // `before` is the true one.
+    function readNote(name) {
       try {
-        const link = JSON.parse(storage.getItem(LINK_PREFIX + name));
-        return link && typeof link === 'object' ? link : null;
+        const note = JSON.parse(storage.getItem(LINK_PREFIX + name));
+        return note && typeof note === 'object' && typeof note.game === 'string' ? note : null;
       } catch (error) {
         return null;
       }
     }
 
-    function writeLinks(files, id, own) {
+    function writeNotes(names, files, { id = null, used = 0, own = false, time = timeOf(files), before }) {
       try {
-        for (const file of files) storage.setItem(LINK_PREFIX + file.name, JSON.stringify({ game: gameKey, id, own }));
+        const note = JSON.stringify({ game: gameKey, id, used, own, time, sum: checksum(files), before });
+        for (const name of new Set(names)) storage.setItem(LINK_PREFIX + name, note);
       } catch (error) {
         // Without it the times decide at the next start.
       }
     }
 
-    const linkOf = (files) => files.map((file) => readLink(file.name)).find(Boolean) || null;
+    // The browser's files with their note and the time they were saved (the
+    // core writes the same save again every minute: the note knows better).
+    function look(files) {
+      const note = files.map((file) => readNote(file.name)).find(Boolean) || null;
+      const unchanged = !!note && note.sum === checksum(files);
+      const { before = null, ...own } = note || {};
+      return {
+        files,
+        note: !note ? null : unchanged && before ? before : own,
+        savedAt: unchanged && note.time ? note.time : timeOf(files),
+      };
+    }
+
+    // Nothing that a start asked for is used once the game runs without it.
+    async function wait(promise, signal) {
+      const result = await promise;
+      if (signal?.aborted) throw new Error('The game did not wait for its saves on disk');
+      return result;
+    }
 
     async function upload(owner, files, options = {}) {
-      const { entry } = await client.saveBattery(owner, {
+      const { entry, existing = false } = await client.saveBattery(owner, {
         files: files.map(({ name, bytes }) => ({ name, bytes })), name: owner.name || '', ...options,
       });
-      return entry.id;
+      return { id: entry.id, used: entry.usedAt || 0, existing };
     }
 
-    function readCopy(owner, copy) {
-      return Promise.all(copy.files.map(async (file, index) => (
-        { name: file.name, bytes: await client.readBattery(owner, copy.id, index) })));
-    }
-
-    // Whether one of the copies holds these files; only copies of the same
-    // names and sizes are read.
-    async function hasCopy(owner, copies, files) {
-      for (const copy of copies) {
-        const alike = copy.files.length === files.length && copy.files.every((file) => (
-          files.some((other) => other.name === file.name && other.bytes.length === file.bytes)));
-        if (alike && sameFiles(files, await readCopy(owner, copy))) return true;
-      }
-      return false;
-    }
-
-    // Puts the browser's save among its game's copies, unless they have it.
-    // Returns the id of its copy when it is the newest, else null.
-    async function keep(owner, copies, files) {
+    // Puts the browser's save among its game's copies (the server makes no
+    // second one of a save that a copy holds). Returns its copy when the game
+    // goes on from it, null when another copy is newer. It is newer than the
+    // newest copy when it was played on from it here, as the note says with
+    // the browser's own times, or by its time.
+    async function keep(owner, { files, note, savedAt }, copies, signal) {
       const newest = copies[0];
-      const link = linkOf(files);
-      const savedAt = Math.max(...files.map((file) => file.savedAt || 0));
-      if (!newest) return upload(owner, files, { at: savedAt });
-      const usedAt = newest.usedAt || 0;
-      const follows = link?.id === newest.id && savedAt > usedAt;
-      if (!follows && await hasCopy(owner, copies, files)) return null;
-      if (expired) return null;
-      if (follows || savedAt > Math.max(newest.savedAt, usedAt)) return upload(owner, files, follows && link.own ? { id: newest.id } : {});
-      await upload(owner, files, { at: savedAt });
+      const send = (options) => wait(upload(owner, files, { signal, ...options }), signal);
+      if (!newest) return send({ at: savedAt });
+      const follows = note?.game === keyOf(owner) && note.id === newest.id &&
+        (note.used || 0) === (newest.usedAt || 0) && savedAt >= note.time;
+      if (follows) return send(note.own ? { id: newest.id } : {});
+      if (savedAt > Math.max(newest.savedAt, newest.usedAt || 0)) return send({});
+      await send({ at: savedAt });
       return null;
     }
 
-    // The browser's file is another game's (its ROM has the same name): what
-    // that game had not copied yet goes to its copies before this game's save
-    // takes the file. A game that is no longer in the library has none.
-    async function keepForOther(link, files) {
-      const cut = link.game.indexOf('|');
-      const owner = { systemId: link.game.slice(0, cut), romPath: link.game.slice(cut + 1) };
+    // The same for the game the files belong to: another one when its ROM has
+    // the same name. One that is no longer in the library gets no copy.
+    // Returns the copy only when it is this game's.
+    async function store(found, { copies = null, signal } = {}) {
+      const other = !!found.note && found.note.game !== gameKey;
+      const cut = other ? found.note.game.indexOf('|') : 0;
+      const owner = other ? { systemId: found.note.game.slice(0, cut), romPath: found.note.game.slice(cut + 1) } : game;
       try {
-        const copies = (await client.list(owner)).battery || [];
-        if (!await hasCopy(owner, copies.slice(0, 1), files)) await keep(owner, copies, files);
+        const list = other || !copies ? (await wait(client.list(owner, { signal }), signal)).battery || [] : copies;
+        const copy = await keep(owner, found, list, signal);
+        return other ? null : copy;
       } catch (error) {
-        if (error.status !== 404) throw error;
-        console.warn('The browser\'s save belongs to a game that is not in the library any more:', link.game);
+        if (!other || error.status !== 404) throw error;
+        console.warn('The browser\'s save belongs to a game that is not in the library any more:', found.note.game);
+        return null;
       }
     }
 
-    async function compare() {
-      const copies = (await client.list(game)).battery || [];
+    async function compare(signal) {
+      const copies = (await wait(client.list(game, { signal }), signal)).battery || [];
       const newest = copies[0];
-      const found = adapter.browserSaveFiles(newest ? newest.files.map((file) => file.name) : []);
-      if (!newest) return; // keepFirst() looks when the core has named its file
-      const onDisk = await readCopy(game, newest);
-      const inBrowser = isEmpty(found) ? [] : found;
-      const same = sameFiles(inBrowser, onDisk);
+      const names = newest ? newest.files.map((file) => file.name) : [];
+      const found = adapter.browserSaveFiles(names);
+      if (!newest) return; // gameStarted() looks when the core has named its file
+      const onDisk = await wait(Promise.all(newest.files.map(async (file, index) => (
+        { name: file.name, bytes: await client.readBattery(game, newest.id, index, { signal }) }))), signal);
+      const same = sameFiles(found, onDisk);
 
-      if (inBrowser.length > 0 && !same) {
-        const link = linkOf(inBrowser);
-        if (expired) return;
-        if (link && link.game !== gameKey) await keepForOther(link, inBrowser);
-        else {
-          const id = await keep(game, copies, inBrowser);
-          if (id) {
-            writeLinks(inBrowser, id, false);
-            known = inBrowser;
-            compared = true;
-            return;
-          }
+      if (!same && !isEmpty(found)) {
+        const held = look(found);
+        const copy = await store(held, { copies, signal });
+        if (copy) {
+          writeNotes(found.map((file) => file.name), found, { ...copy, time: held.savedAt });
+          known = found;
+          return;
         }
       }
-      if (expired) return;
       if (!same) {
         for (const file of onDisk) adapter.writeSaveFile(file.name, file.bytes);
         // A save slot or a score the copy does not have: it is in another copy.
         for (const file of found) {
-          if (!onDisk.some((other) => other.name === file.name)) adapter.removeSaveFile(file.name);
+          if (!names.includes(file.name)) adapter.removeSaveFile(file.name);
         }
       }
-      writeLinks(onDisk, newest.id, false);
+      writeNotes([...names, ...found.map((file) => file.name)], same ? found : adapter.browserSaveFiles(names),
+        { id: newest.id, used: newest.usedAt });
       known = onDisk;
-      compared = true;
     }
 
-    // The first start with Lobby240p's copies: a save the browser has from
-    // before goes to the disk too, as a copy of its own, before CONTINUE or
-    // the game can change it. Read at once, when the game has just started.
-    async function keepFirst() {
+    // As the game starts, before it or a state can write its files: what the
+    // browser holds that is not known to be on disk (a game without a copy,
+    // another core's file, a start that could not be compared) is held here
+    // until it is, and from now on the files are this game's.
+    function holdOriginal() {
       const files = adapter.browserSaveFiles(adapter.gameSaveFiles().map((file) => file.name));
+      if (ready && known && sameFiles(files, known)) return;
+      const found = look(files);
+      const mine = found.note?.game === gameKey ? found.note : null;
+      writeNotes([...adapter.saveFileNames(), ...files.map((file) => file.name)], files,
+        { id: mine?.id, used: mine?.used, time: found.savedAt, before: found.note || undefined });
       if (isEmpty(files)) return;
       known = files;
-      const link = linkOf(files);
-      if (link && link.game !== gameKey) await keepForOther(link, files);
-      else writeLinks(files, await keep(game, [], files), false);
+      original = found;
     }
 
-    // A play that copies nothing: what it leaves in the browser must not
-    // replace the copy of the play before it.
-    function endOwnLinks() {
-      const files = adapter.gameSaveFiles();
-      const link = linkOf(files);
-      if (link?.own && link.game === gameKey) writeLinks(files, link.id, false);
+    async function storeOriginal() {
+      if (!original) return;
+      const copy = await store(original);
+      const { files, savedAt } = original;
+      original = null;
+      if (copy) writeNotes(files.map((file) => file.name), files, { ...copy, time: savedAt });
+    }
+
+    // Before a state is loaded: it brings the in-game save of its time, which
+    // must not take the only other one away. Resolves whether that one is on
+    // disk.
+    function beforeStateLoad({ timeoutMs = START_TIMEOUT_MS } = {}) {
+      return original ? within(queue(storeOriginal), timeoutMs) : Promise.resolve(true);
     }
 
     // Before the game loads its save; never longer than the time limit.
@@ -194,14 +235,15 @@
       let limit = null;
       try {
         await Promise.race([
-          compare(),
+          compare(giveUp.signal),
           new Promise((resolve, reject) => {
             limit = timers.setTimeout(() => reject(new Error('The saves on disk did not answer in time')), timeoutMs);
           }),
         ]);
         ready = true;
       } catch (error) {
-        expired = true;
+        giveUp.abort();
+        known = null;
         report(error);
       } finally {
         timers.clearTimeout(limit);
@@ -215,11 +257,15 @@
     }
 
     async function copyChanges() {
+      await storeOriginal(); // first, also after it failed
       const files = adapter.gameSaveFiles();
       if (isEmpty(files) || sameFiles(files, known)) return;
-      copyId = await upload(game, files, copyId ? { id: copyId } : {});
+      const copy = await upload(game, files, copyId ? { id: copyId } : {});
+      // Back to what an older copy holds: that one is not this play's, whose
+      // own stays to take what comes next.
+      if (!copy.existing) copyId = copy.id;
       known = files;
-      writeLinks(files, copyId, true);
+      writeNotes(files.map((file) => file.name), files, { ...copy, own: !copy.existing });
     }
 
     // Copies the save to disk if it has changed. Resolves false on failure.
@@ -236,19 +282,27 @@
       return run;
     }
 
+    // false when the work takes longer (it goes on).
+    async function within(work, ms) {
+      let limit = null;
+      const done = await Promise.race([
+        work,
+        new Promise((resolve) => { limit = timers.setTimeout(() => resolve(false), ms); }),
+      ]);
+      timers.clearTimeout(limit);
+      return done;
+    }
+
     function gameStarted() {
-      if (timer !== null) return;
+      if (started || !adapter.capabilities().gameSaves) return;
+      started = true;
       try {
-        if (!ready) endOwnLinks();
-        else if (!compared) {
-          const kept = keepFirst(); // reads the files now, not in its turn
-          kept.catch(() => { known = null; }); // the next copy takes them
-          queue(() => kept);
-        }
+        holdOriginal();
       } catch (error) {
         report(error);
       }
       if (!ready) return;
+      queue(storeOriginal);
       timer = timers.setInterval(() => {
         try {
           adapter.flushSaveFiles();
@@ -266,17 +320,12 @@
       const storing = adapter.storeSaveFiles();
       if (!storing) return null;
       return storing.then(async (stored) => {
-        let limit = null;
-        const copied = await Promise.race([
-          copy(),
-          new Promise((resolve) => { limit = timers.setTimeout(() => resolve(false), EXIT_TIMEOUT_MS); }),
-        ]);
-        timers.clearTimeout(limit);
+        const copied = await within(copy(), EXIT_TIMEOUT_MS);
         return stored && copied;
       });
     }
 
-    return Object.freeze({ beforeStart, gameStarted, copy, leave });
+    return Object.freeze({ beforeStart, gameStarted, beforeStateLoad, copy, leave });
   }
 
   return Object.freeze({ create, CHECK_MS });

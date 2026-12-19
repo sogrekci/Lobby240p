@@ -249,6 +249,25 @@ test('a copy whose replacement cannot be written to its end stays whole (1.1)', 
   assert.equal(files.size, 3, 'the half-written one is gone');
 });
 
+test('a save that a copy holds makes no second copy; one the player gave up writes nothing (1.1)', async () => {
+  fs.rmSync(SAVES, { recursive: true, force: true });
+  const name = 'FCEUmm/Game (USA).srm';
+  const made = [];
+  for (const value of ['one', 'two']) made.push((await postBattery({}, [[name, Buffer.from(value)]])).body.entry);
+  const ids = (battery) => battery.map((entry) => made.findIndex((item) => item.id === entry.id));
+
+  const old = (await postBattery({ at: '1000' }, [[name, Buffer.from('one')]])).body;
+  assert.deepEqual([old.existing, old.entry.id, ids(old.battery)], [true, made[0].id, [1, 0]], 'an old one stays where it is');
+  const back = (await postBattery({}, [[name, Buffer.from('one')]])).body;
+  assert.deepEqual([back.existing, ids(back.battery)], [true, [0, 1]], 'else it is the one in use');
+  assert.equal((await postBattery({}, [['FCEUmm/Other.srm', Buffer.from('one')]])).body.existing, undefined, 'another file');
+  assert.equal(fs.readdirSync(path.join(FOLDER, 'battery')).length, 3);
+
+  const store = SaveStore.createSaveStore({ dataStore: require('../system/dataStore').createDataStore(ARCHIVE) });
+  await assert.rejects(store.saveBattery('nes', ROM, { files: [{ name, data: Buffer.from('late') }], cancelled: () => true }), { code: 'cancelled' });
+  assert.equal((await getJson('/api/saves')).body.battery.length, 3);
+});
+
 test('copies keep their order when the clock was set back and the server started again (1.1)', async () => {
   const files = new Map();
   const dataStore = {

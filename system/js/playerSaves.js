@@ -34,6 +34,7 @@
     busy: false,
     padFrame: null,
     padPrevious: [],
+    warned: false, // said that the game's own save is not on disk
   };
 
   const el = (id) => doc.getElementById(id);
@@ -118,6 +119,12 @@
     overlay.busy = true;
     try {
       const bytes = await client.readState(game, entry.id);
+      // Said once; choosing a state again loads it.
+      if (!overlay.warned && !await ownSaveKept()) {
+        overlay.warned = true;
+        toast('THE GAME\'S OWN SAVE IS NOT ON DISK YET — AGAIN LOADS THE STATE ANYWAY');
+        return;
+      }
       closeStates();
       adapter.loadState(bytes);
       toast('STATE LOADED');
@@ -236,6 +243,12 @@
 
   // ---------- CONTINUE / start from a save ----------
 
+  // A state brings the in-game save of its time with it. Whether the one the
+  // browser had when the game started is safe on disk first.
+  function ownSaveKept() {
+    return battery ? battery.beforeStateLoad() : Promise.resolve(true);
+  }
+
   // EmulatorJS's own EJS_loadStateURL loads 10 ms after the game starts,
   // before the first frame; PSP ignores a state that early (measured
   // 2026-09-22: a load at frame 12 works). So the state is downloaded while
@@ -271,7 +284,13 @@
         }
         clearInterval(timer);
         try {
-          adapter.loadState(await download);
+          const state = await download;
+          if (!await ownSaveKept()) {
+            toast('NOT CONTINUED — THE GAME\'S OWN SAVE COULD NOT BE COPIED TO DISK FIRST');
+            resolve(false);
+            return;
+          }
+          adapter.loadState(state);
           toast('CONTINUED FROM SAVE');
           resolve(true);
         } catch (error) {

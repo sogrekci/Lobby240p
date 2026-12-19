@@ -63,8 +63,10 @@ function systemTag(systemId) {
   return String(systemId || '').toUpperCase();
 }
 
+// (One collator: localeCompare makes its own for each pair.)
+const gameNameOrder = new Intl.Collator('en', { sensitivity: 'base' });
 function compareGameNames(a, b) {
-  return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) ||
+  return gameNameOrder.compare(a.name, b.name) ||
     (a.systemId < b.systemId ? -1 : a.systemId > b.systemId ? 1 : 0) ||
     (a.romPath < b.romPath ? -1 : a.romPath > b.romPath ? 1 : 0);
 }
@@ -197,21 +199,27 @@ function libraryRecords() {
 
 // The current games behind history records: removed games, systems and
 // systems without a core are left out (their records stay).
+// Each system's list is read and walked once, however many records it has.
 async function resolveRecordedGames(records) {
-  const systemIds = new Set(librarySystems().map((system) => system.id));
-  return (await Promise.all(records.map(async (record) => {
-    if (!systemIds.has(record.systemId)) return null;
-    const info = getSystemInfo(record.systemId);
-    if (!info.core) return null;
+  const wanted = new Set(records.map((record) => record.systemId));
+  const gamesOf = new Map(); // system id -> Map of its games by ROM path
+  await Promise.all(librarySystems().filter((system) => wanted.has(system.id) && getSystemInfo(system.id).core).map(async (system) => {
     try {
-      const entry = await loadSystemGames(record.systemId);
-      if (entry.error) return null;
-      const game = entry.games.find((candidate) => candidate.romPath === record.romPath);
-      return game ? { record, game, info } : null;
+      const entry = await loadSystemGames(system.id);
+      if (entry.error) return;
+      const byPath = new Map();
+      for (const game of entry.games) {
+        if (!byPath.has(game.romPath)) byPath.set(game.romPath, game);
+      }
+      gamesOf.set(system.id, byPath);
     } catch (error) {
-      return null;
+      // Left out.
     }
-  }))).filter(Boolean);
+  }));
+  return records.map((record) => {
+    const game = gamesOf.get(record.systemId)?.get(record.romPath);
+    return game ? { record, game, info: getSystemInfo(record.systemId) } : null;
+  }).filter(Boolean);
 }
 
 // ---------- SURPRISE ----------

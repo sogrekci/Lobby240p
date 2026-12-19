@@ -155,7 +155,9 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   --title-size: clamp(20px, 3vh, 34px);
   --facts-height: max(67px, calc(clamp(104px, 17vh, 170px) - 70px));
   --picture-height: min(clamp(600px, 50vh, 720px), calc(100vh - var(--help-bar-height) - 166px - var(--title-size) * 1.3 - var(--facts-height)));
-  --panel-width: min(calc(var(--picture-height) * 4 / 3 + 42px), calc(100vw - 50px - 560px));
+  /* At least what PLAY and CONTINUE need (284), also in a window that is wide
+     and very low. */
+  --panel-width: max(326px, min(calc(var(--picture-height) * 4 / 3 + 42px), calc(100vw - 50px - 560px)));
 }
 
 /* Arrows */

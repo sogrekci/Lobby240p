@@ -714,7 +714,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -5249,6 +5249,63 @@ test('the gamepad\'s B clears a search first, then opens and closes the system p
   assert.equal(api.isScreenOpen(), false);
 });
 
+test('a held key that closed the system picker does not act on the main screen', async () => {
+  const harness = await collectionHarness({ games: collectionGames() });
+  const { api } = harness;
+  let plays = 0;
+  harness.elements.get('es-play-btn').addEventListener('click', () => { plays += 1; });
+  const open = () => api.isScreenOpen('system-picker');
+  pressKey(harness, 'b');
+  pressKey(harness, 'ArrowRight');
+  pressKey(harness, 'Enter');
+  await flushAsync(12);
+  assert.ok(api.state.activeGame, 'a game PLAY would start');
+  for (let index = 0; index < 5; index += 1) assert.equal(pressKey(harness, 'Enter', { repeat: true }), true);
+  assert.equal(plays, 0);
+  pressKey(harness, 'Enter');
+  assert.equal(plays, 1, 'a press of its own does');
+  if (api.isInlinePlayerActive()) api.closeInlinePlayer();
+
+  for (const [key, openAfter] of [['b', true], ['b', false], ['b', true], ['Escape', false]]) {
+    pressKey(harness, key);
+    for (let index = 0; index < 5; index += 1) pressKey(harness, key, { repeat: true });
+    assert.equal(open(), openAfter, key);
+  }
+  const before = api.state.currentIndex;
+  pressKey(harness, 'PageDown', { repeat: true });
+  assert.notEqual(api.state.currentIndex, before, 'the systems still go on');
+});
+
+test('the library read again closes the system picker, whose tiles are the old ones', async () => {
+  const harness = await collectionHarness({ games: collectionGames() });
+  const { api } = harness;
+  pressKey(harness, 'b');
+  const reading = api.init();
+  assert.equal(api.isScreenOpen(), false);
+  pressKey(harness, 'b');
+  assert.equal(api.isScreenOpen(), false, 'nor does it open on a half-read library');
+  await reading;
+  pressKey(harness, 'b');
+  assert.ok(api.isScreenOpen('system-picker'));
+});
+
+test('a large collection is put together in one walk through each system', async () => {
+  const games = Array.from({ length: 20000 }, (_, index) => game(`Game ${index}`, { romPath: `/games/roms/A/${index}.zip` }));
+  let reads = 0;
+  for (const entry of games) {
+    const { romPath } = entry;
+    Object.defineProperty(entry, 'romPath', { get() { reads += 1; return romPath; }, enumerable: true });
+  }
+  const harness = await collectionHarness({
+    games: { A: games },
+    libraryRecords: Array.from({ length: 5000 }, (_, index) => ({ systemId: 'A', romPath: `/games/roms/A/${index * 2}.zip`, favorite: true })),
+  });
+  reads = 0;
+  const { games: favorites } = await harness.api.loadCollectionGames('auto-favorites');
+  assert.equal(favorites.length, 5000);
+  assert.ok(reads < 500000, `${reads} looks at a ROM path`);
+});
+
 test('the system picker\'s ↑ ↓ go to the nearest tile of the next row', () => {
   const { tileInNextRow } = createHarness().api;
   // Two rows of three tiles, the second with two, then a collection.
@@ -5366,10 +5423,10 @@ test('list.sort orders every list; LIST ORDER keeps the gamelist\'s and the card
 
   // On a card LIST ORDER is the card's order; NAME applies there too.
   await openCard(harness, 'auto-lastplayed');
-  assert.deepEqual(listNames(harness), ['alpha', 'Mu'], 'the global NAME sort');
+  assert.deepEqual([...listNames(harness)], ['alpha', 'Mu'], 'the global NAME sort');
   harness.api.state.settings.entries = harness.api.state.settings.entries.filter((entry) => entry.key !== 'list.sort');
   await openCard(harness, 'auto-lastplayed');
-  assert.deepEqual(listNames(harness), ['Mu', 'alpha'], 'LIST ORDER: newest first');
+  assert.deepEqual([...listNames(harness)], ['Mu', 'alpha'], 'LIST ORDER: newest first');
 });
 
 test('LIST filters narrow the card for the session, show in the title and clear', async () => {
@@ -6296,6 +6353,13 @@ test('grid tile texts use the pixel font at 8 px, the size it is drawn sharp at'
     assert.match(css, new RegExp(`\\.${selector}\\{ font-size: 8px;`), selector);
   }
   assert.match(css, /\.es-game-tile-placeholder\{[^}]*font-size: 8px;/);
+});
+
+test('the right panel keeps room for PLAY and CONTINUE in a wide and very low window (review, part 7)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'system', 'css', 'es.css'), 'utf8');
+  const column = Number(/grid-template-columns: minmax\((\d+)px, 34%\)/.exec(css)[1]);
+  const least = Number(/--panel-width: max\((\d+)px,/.exec(css)[1]);
+  assert.ok(least >= column + 42, 'the column of the buttons, the padding and the border');
 });
 
 test('PLAY names the pixel font (a button does not inherit the page font)', () => {

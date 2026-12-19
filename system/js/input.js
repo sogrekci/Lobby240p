@@ -120,6 +120,10 @@ const LAUNCHER_KEY_SHORTCUTS = Object.freeze({
   },
   l: () => { toggleSavePicker(); },
 });
+// The shortcuts a held key repeats. Any other one, Enter and Escape need a
+// press of their own: the key that closed a screen (Enter or B in the system
+// picker) may still be held and would act here too.
+const LAUNCHER_REPEAT_KEYS = new Set(['PageUp', 'PageDown', ',', '.']);
 
 el.arrowLeft.addEventListener('click', () => stepSystem(-1));
 el.arrowRight.addEventListener('click', () => stepSystem(1));
@@ -133,6 +137,7 @@ function handleLauncherKeydown(e) {
   const inSearch = document.activeElement === el.searchInput;
 
   if (e.key === 'Escape') {
+    if (e.repeat) { e.preventDefault(); return; }
     // Outside the search box Esc clears a search (and leaves the grid).
     if (!inSearch && el.searchInput.value) {
       e.preventDefault();
@@ -176,6 +181,7 @@ function handleLauncherKeydown(e) {
   const shortcut = LAUNCHER_KEY_SHORTCUTS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (shortcut && !inSearch && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
+    if (e.repeat && !LAUNCHER_REPEAT_KEYS.has(e.key)) return;
     focusLauncherList();
     shortcut();
     return;
@@ -202,6 +208,7 @@ function handleLauncherKeydown(e) {
 
   if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
     e.preventDefault();
+    if (e.repeat) return;
     activateCurrentAction('keyboard');
   }
 }

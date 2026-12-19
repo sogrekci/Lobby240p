@@ -48,6 +48,8 @@ async function init({ cardId = null } = {}) {
   state.initializing = true;
   const initializationGeneration = ++state.initializationGeneration;
 
+  // Its tiles are those of the library before.
+  if (isScreenOpen('system-picker')) closeScreen();
   hideStatus();
   el.arrowLeft.disabled = true;
   el.arrowRight.disabled = true;

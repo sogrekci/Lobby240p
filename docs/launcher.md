@@ -54,7 +54,8 @@
   1200 (preview videos have 480 lines and get soft beyond that). The game
   panel is as wide as a 4:3 picture of that height (`--panel-width`), so the
   picture fills its area from edge to edge, and the sidebar takes the rest,
-  at least 560 px: 580 at 1440×900, 1028 at 1920×1080, 1508 at 2560×1440.
+  at least 560 px (the panel at least 326, which PLAY and CONTINUE need, also
+  in a very low window): 580 at 1440×900, 1028 at 1920×1080, 1508 at 2560×1440.
   The title's row is higher than one line, so in a laptop's window the
   picture is 7 to 8 % lower than 4:3, which a video fills unseen; the panel
   keeps its width, because the screens need it. The description takes the
@@ -95,7 +96,11 @@ the collections come last, and a folder that is not there reads NOT
 CONNECTED. The numbers need every game list: a list read before has its
 number at once, the others are read one after another
 (`readSystemCounts`) until the picker closes, and stay in memory as any
-list does. A list that cannot be read has no number.
+list does. A list that cannot be read has no number. The library read again
+(a drive plugged in, noticed after a step) closes the picker, whose tiles
+are the old ones. The key that closed it may still be held: on the main
+screen only the directions and the system keys repeat; Enter, Esc and the
+letters need a press of their own (`LAUNCHER_REPEAT_KEYS`, input.js).
 
 ### The on-screen keyboard
 

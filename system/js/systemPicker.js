@@ -19,7 +19,7 @@ function openSystemPicker() {
     closeScreen();
     return;
   }
-  if (state.systems.length === 0 || isLauncherInputBlocked()) return;
+  if (state.systems.length === 0 || state.initializing || isLauncherInputBlocked()) return;
   // The entries as the carousel would show them now; the systems first.
   const entries = state.collectionCarousel ? buildCarousel() : state.systems;
   systemPicker.entries = [...entries.filter((entry) => !isCollectionCard(entry)), ...entries.filter(isCollectionCard)];

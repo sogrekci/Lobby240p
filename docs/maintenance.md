@@ -182,7 +182,7 @@ were not touched:
   *Unreleased* renamed to the coming version (the start screen and LIBRARY
   HEALTH show it), with the installed EmulatorJS and a copy of
   `library-state.json` (without the folder names of old tries);
-- the maintainer's full library (21,490 games, 14 systems) as its
+- the maintainer's full library as its
   LIBRARY FOLDER, read where it is, nothing copied; chosen through a link on
   a small disk image named RETRO, because LIBRARY HEALTH shows the path;
 - a headless Chrome with its own profile and the sound off, driven through

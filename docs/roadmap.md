@@ -391,14 +391,22 @@ own.
   decided: theirs showed the layout of 1.0. All 16 were taken again, with
   the system picker, the folder browser and the shader strip new; how, in
   [maintenance.md](maintenance.md#screenshots).
-- [ ] **A video of about 30 seconds** for the README, after the mockups are
-  decided, so it does not show an old look (maintainer, 2026-12-13): the
-  start screen, systems and previews, a search with the gamepad, PLAY,
-  SAVE & EXIT and CONTINUE, collections and statistics, offline play, each
-  with a short caption. The tour video made for the release shows only
-  browsing and one game. GitHub plays a video only when it is uploaded
-  through its web editor, with a size limit **(verify)**, so the maintainer
-  uploads it; the file stays out of the repository.
+- [~] **A video of about 30 seconds** for the README, after the mockups are
+  decided, so it does not show an old look (maintainer, 2026-12-13). Agreed
+  (2026-12-19):
+  - Scenes: the start screen; a grid with previews; the systems changing
+    with L1/R1, then all systems on one screen; a search with the gamepad;
+    PLAY; the shader strip; SAVE & EXIT and CONTINUE; collections and
+    statistics; offline play.
+  - The lists are sorted by RATING, so well-known games come first.
+  - No caption names the number of games: it could read as if Lobby240p came
+    with them.
+  - Short captions in a strip under the picture (1440×900 in all), so
+    nothing is covered; no sound.
+  - In the README it stands under the grid picture, which stays. GitHub
+    takes videos up to 10 MB from a free account, uploaded through its web
+    editor: the maintainer uploads it at the release, and the file stays
+    out of the repository.
 
 ### Small additions
 

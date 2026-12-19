@@ -561,7 +561,9 @@ function createHarness(options = {}) {
             chosen.library = { ...folder, hasRoms: false, hasBios: false, systems: available ? this.disk[entry.value].filter((name) => known.includes(name)) : [] };
           } else chosen.systems[entry.systemId] = folder;
         }
-        return answer(200, { places: [{ label: 'HOME', path: '/home/you' }], chosen, systems: known });
+        const places = [{ label: 'HOME', path: '/home/you' }];
+        if (Object.hasOwn(this.disk, '/')) places.push({ label: 'START DISK', path: '/' });
+        return answer(200, { places, chosen, systems: known });
       }
       const at = params.get('path');
       if (!Object.hasOwn(this.disk, at)) return answer(404, { error: 'Folder not found', code: 'not-found' });

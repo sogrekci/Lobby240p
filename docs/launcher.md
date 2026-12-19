@@ -78,7 +78,8 @@ and the empty library's demo question
 ([library.md](library.md#the-demo-library)).
 So are the save picker ([saves.md](saves.md)) and the on-screen keyboard.
 Beside a small picture a screen reaches over the dimmed list, to 670 px;
-the keyboard does not, so its results stay in view.
+the keyboard does not, so its results stay in view. In a window of 1100 px or
+less it is below the list, as wide as the window.
 
 ### The system picker
 

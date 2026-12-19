@@ -322,7 +322,9 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 /* Their columns need 670 px: beside a small picture a screen reaches over the
    dimmed list. The keyboard needs less, and its results stay in view. */
 #app-view.has-screen:not(.has-screen-live) .es-main:not(.is-playing){ z-index: 3; }
-#app-view.has-screen:not(.has-screen-live) .es-screen{ margin-left: min(0px, calc(var(--panel-width) - 670px)); }
+@media (min-width: 1101px){
+  #app-view.has-screen:not(.has-screen-live) .es-screen{ margin-left: min(0px, calc(var(--panel-width) - 670px)); }
+}
 .es-screen{
   --screen-line: rgba(232, 121, 249, 0.18);
   --screen-line-strong: rgba(232, 121, 249, 0.55);
@@ -756,7 +758,7 @@ span.es-screen-level{ cursor: default; }
   .es-sidebar{ flex: none; margin: 20px; height: 46vh; }
   .es-main{ flex: none; width: auto; margin: 0 20px 20px; }
   .es-game-panel, .es-screen{ flex: none; }
-  #app-view.has-screen .es-screen{ height: 80vh; margin-left: 0; }
+  #app-view.has-screen .es-screen{ height: 80vh; }
   .es-game-body{ grid-template-rows: clamp(200px, 40vh, 480px) auto 1fr; }
   .es-game-desc-area{ contain: none; }
 }

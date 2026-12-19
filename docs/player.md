@@ -281,9 +281,10 @@ resumes.
 ### The shader strip
 
 SHADER (1.1) takes the menu and its dimming away and shows a strip at the
-bottom of the paused game: ◀ CRT ZFAST ▶ OK. ← →, the D-pad or a stick
-show the next shader at once; Enter, A or OK keeps it; Esc or B (and the
-Escape that leaves fullscreen) puts the one before back. Both return to the
+bottom of the paused game: ◀ CRT ZFAST ▶ UNDO OK. ← →, the D-pad or a
+stick show the next shader at once; Enter, A or OK keeps it; Esc, B or UNDO
+(and the Escape that leaves fullscreen) puts the one before back. The button
+is there for the mouse in fullscreen, which hides the help bar. Both return to the
 menu, on SHADER. The choices are those of `player.shader`; one the running
 EmulatorJS lacks is skipped.
 

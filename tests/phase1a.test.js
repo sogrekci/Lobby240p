@@ -185,7 +185,7 @@ function createHarness(options = {}) {
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
     'es-player-dialog-help', 'es-sound-hint', 'es-player-dialog-shader',
-    'es-player-shader-name', 'es-player-shader-previous', 'es-player-shader-next', 'es-player-shader-keep',
+    'es-player-shader-name', 'es-player-shader-previous', 'es-player-shader-next', 'es-player-shader-undo', 'es-player-shader-keep',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge', 'es-sidebar',
   ];
@@ -3657,6 +3657,21 @@ test('Escape on the shader strip puts the old shader back and saves nothing', as
   assert.ok(button.classList.contains('selected'), 'also after a click');
   assert.deepEqual(changes(), []);
   assert.equal(harness.api.isInlinePlayerActive(), true);
+});
+
+test('the mouse alone undoes on the shader strip, also a shader the strip does not have', async () => {
+  const { harness, emulator, button, dialog, changes } = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'sabr' });
+  button.click();
+  harness.elements.get('es-player-shader-next').click();
+  assert.notEqual(emulator.allSettings.shader, 'sabr');
+  // The adapter shows only what EmulatorJS has.
+  emulator.config.shaders.sabr = 'code';
+  harness.elements.get('es-player-shader-undo').click();
+  await flushAsync();
+  assert.equal(emulator.allSettings.shader, 'sabr');
+  assert.equal(dialog.classList.contains('choosing-shader'), false);
+  assert.ok(dialog.classList.contains('open'), 'back in the menu');
+  assert.deepEqual([changes(), emulator.settings], [[], { shader: 'sabr' }]);
 });
 
 test('keeping the shader the game would have anyway removes its own line and EmulatorJS\'s choice', async () => {

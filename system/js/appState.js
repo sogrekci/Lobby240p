@@ -166,6 +166,7 @@ const el = {
   playerShaderName: document.getElementById('es-player-shader-name'),
   playerShaderPrevious: document.getElementById('es-player-shader-previous'),
   playerShaderNext: document.getElementById('es-player-shader-next'),
+  playerShaderUndo: document.getElementById('es-player-shader-undo'),
   playerShaderKeep: document.getElementById('es-player-shader-keep'),
   playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };

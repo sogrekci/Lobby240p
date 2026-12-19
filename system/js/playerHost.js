@@ -524,7 +524,7 @@ function handlePlayerDialogKey(event) {
 // The menu's last button names the shader in use and puts a strip in the
 // menu's place, on the undimmed game: ← → show the next shader at once (the
 // game stands still meanwhile), Enter / A / OK keeps it for this game, Esc /
-// B puts the one before back. Both return to the menu.
+// B / UNDO puts the one before back. Both return to the menu.
 
 const SHADER_SETTING = 'player.shader';
 
@@ -728,6 +728,7 @@ el.playerDialogFullscreen.addEventListener('click', pauseMenuFullscreen);
 el.playerDialogShader.addEventListener('click', openShaderStrip);
 el.playerShaderPrevious.addEventListener('click', () => stepShader(-1));
 el.playerShaderNext.addEventListener('click', () => stepShader(1));
+el.playerShaderUndo.addEventListener('click', () => closeShaderStrip(false));
 el.playerShaderKeep.addEventListener('click', () => closeShaderStrip(true));
 el.player.addEventListener('mousemove', showPlayerControls);
 // Keys typed while focus is in the launcher document (e.g. after using the

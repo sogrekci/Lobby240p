@@ -34,8 +34,8 @@ The pause menu appears over the paused game:
 - **EXIT** returns to the launcher without saving;
 - **FULLSCREEN** switches fullscreen on or off;
 - **SHADER** names the shader in use and lets you try the others on your
-  game: Left/Right change it, Enter, A or OK keeps it for this game, Escape
-  or B puts the old one back.
+  game: Left/Right change it, Enter, A or OK keeps it for this game, Escape,
+  B or UNDO puts the old one back.
 
 ![Choosing a shader on the paused game](img/shader-strip.webp)
 

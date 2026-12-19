@@ -65,7 +65,7 @@ With the mouse, click a row, ◀ or ▶, or a section's name.
 |---|---|---|---|
 | Pause menu | hold Escape for a moment (in fullscreen: press it once) | Select + Start together | move the mouse, click ✕ |
 | Fullscreen | the pause menu's FULLSCREEN | the pause menu's FULLSCREEN | move the mouse, click ⛶ |
-| Try shaders | the pause menu's SHADER, then Left / Right; Enter keeps, Escape undoes | the same with the D-pad; A keeps, B undoes | the pause menu's SHADER, then ◀ ▶ and OK |
+| Try shaders | the pause menu's SHADER, then Left / Right; Enter keeps, Escape undoes | the same with the D-pad; A keeps, B undoes | the pause menu's SHADER, then ◀ ▶ and OK or UNDO |
 
 The game's own buttons are EmulatorJS's: its controls menu (in the bar at
 the bottom of the game, shown when you move the mouse) shows and changes

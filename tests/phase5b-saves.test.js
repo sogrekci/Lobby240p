@@ -347,6 +347,13 @@ test('battery copies: bad names, sizes, ids and paths are refused without writin
 
   // Its drive was taken out: the browser may hold its only save.
   assert.equal((await postBattery({ rom: '/games/roms/nes/None.nes' }, [['a', data]])).status, 200);
+  // A path as a gamelist may spell it: the same copies, there or not.
+  const spelled = '/games/roms/nes/Region//./Game.nes';
+  fs.mkdirSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Region'));
+  fs.writeFileSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Region', 'Game.nes'), 'rom');
+  assert.equal((await postBattery({ rom: spelled }, [['a', Buffer.from('1')]])).status, 200);
+  fs.rmSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Region'), { recursive: true });
+  assert.equal((await postBattery({ rom: spelled }, [['a', Buffer.from('2')]])).body.battery.length, 2);
 });
 
 test('an index from before 1.1 has no battery copies and keeps its saves', async () => {

@@ -91,6 +91,15 @@ function storeGameSaves() {
   }
 }
 
+// An arcade game is closed to store its scores: nothing to go back to.
+function isPlayerGameClosed() {
+  try {
+    return !!playerSession.iframe?.contentWindow?.LobbyPlayerSaves?.adapter?.isGameClosed?.();
+  } catch (error) {
+    return false;
+  }
+}
+
 // A demo game's player (player.js, Phase 7.4c): pause, resume.
 function playerDemo() {
   try {
@@ -283,8 +292,9 @@ function pollPlayerPad(now) {
 
 // Opened by holding Esc, pressing Select+Start, or with ✕. The game is paused
 // beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT · FULLSCREEN ·
-// SHADER), 'shader' (the strip, below), 'saving' (no items) and 'failed'
-// (EXIT without saving · RESUME). ↑↓ walk the items; a line under the menu explains the selected one.
+// SHADER), 'shader' (the strip, below), 'saving' (no items), 'failed' (EXIT
+// without saving · RESUME) and 'unstored' (the game's own save is not stored:
+// EXIT tries again and then leaves · RESUME). ↑↓ walk the items; a line under the menu explains the selected one.
 
 function playerSetting(key) {
   return effectiveSetting(key, playerSession.systemId, playerSession.romPath);
@@ -307,7 +317,7 @@ function autosaveOnExit() {
 // Visible items as rows; the fullscreen pair is one row.
 function pauseMenuRows() {
   const visible = (button) => !button.hidden;
-  const rows = playerSession.dialogMode === 'failed'
+  const rows = ['failed', 'unstored'].includes(playerSession.dialogMode)
     ? [[el.playerDialogExit], [el.playerDialogResume]]
     : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen], [el.playerDialogShader]];
   return rows.map((row) => row.filter(visible)).filter((row) => row.length > 0);
@@ -316,6 +326,9 @@ function pauseMenuRows() {
 function pauseMenuHelp(button) {
   if (playerSession.dialogMode === 'failed') {
     return button === el.playerDialogExit ? 'Return to the library without saving.' : 'Back to the game.';
+  }
+  if (playerSession.dialogMode === 'unstored' && button === el.playerDialogExit) {
+    return 'Try once more to store it, then return to the library.';
   }
   switch (button) {
     case el.playerDialogResume: return 'Back to the game.';
@@ -333,12 +346,13 @@ function pauseMenuHelp(button) {
 
 function showPlayerDialog(mode) {
   playerSession.dialogMode = mode;
-  const texts = { menu: 'PAUSED', saving: 'SAVING…', failed: 'SAVE FAILED' };
+  const texts = { menu: 'PAUSED', saving: 'SAVING…', failed: 'SAVE FAILED', unstored: 'NOT STORED' };
+  const questions = { saving: 'PLEASE WAIT.', failed: 'EXIT WITHOUT SAVING?', unstored: 'THE GAME\'S OWN SAVE OR SCORE MAY NOT BE STORED. EXIT?' };
   el.playerDialogTitle.textContent = texts[mode];
   el.playerDialogGame.textContent = mode === 'menu' ? String(playerSession.name || '').toUpperCase() : '';
-  el.playerDialogText.textContent = mode === 'saving' ? 'PLEASE WAIT.' : mode === 'failed' ? 'EXIT WITHOUT SAVING?' : '';
+  el.playerDialogText.textContent = questions[mode] || '';
   el.playerDialogText.hidden = mode === 'menu';
-  el.playerDialogResume.hidden = mode === 'saving';
+  el.playerDialogResume.hidden = mode === 'saving' || isPlayerGameClosed();
   // With autosave on exit, EXIT saves already: no second save item.
   el.playerDialogSave.hidden = mode !== 'menu' || !playerSaves() || autosaveOnExit();
   el.playerDialogExit.hidden = mode === 'saving';
@@ -392,8 +406,10 @@ function confirmPlayerExit() {
 
 // Closes the player once the game's own saves are stored; the menu shows
 // SAVING… meanwhile, and a browser that does not answer holds it 3 s at most.
+// When they could not be stored the menu asks first (the page may hold the
+// only copy); EXIT there tries again and leaves either way.
 async function leavePlayer() {
-  const { iframe } = playerSession;
+  const { iframe, dialogMode } = playerSession;
   const storing = storeGameSaves();
   let stored = true;
   if (storing) {
@@ -401,9 +417,14 @@ async function leavePlayer() {
     stored = await storing;
   }
   if (!playerSession.active || playerSession.iframe !== iframe) return;
+  if (!stored) console.error('The game\'s own saves may not have been stored.');
+  if (!stored && dialogMode !== 'unstored') {
+    showPlayerDialog('unstored');
+    if (!isPlayerGameClosed()) playerPauseTarget()?.pause(); // it ran for a state
+    return;
+  }
   closeInlinePlayer();
   if (!stored) {
-    console.error('The game\'s own saves may not have been stored.');
     showStatus('THE GAME\'S OWN SAVE OR SCORE MAY NOT HAVE BEEN STORED.', { scope: 'player' });
   }
 }
@@ -447,7 +468,7 @@ function activatePlayerDialogSelection() {
 }
 
 function closePlayerDialog() {
-  if (!playerSession.dialogOpen || playerSession.dialogMode === 'saving') return;
+  if (!playerSession.dialogOpen || playerSession.dialogMode === 'saving' || isPlayerGameClosed()) return;
   if (playerSession.dialogMode === 'shader') {
     closeShaderStrip(false);
     return;

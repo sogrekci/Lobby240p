@@ -750,10 +750,13 @@ function libraryFileExists(rawPath) {
   return createLibraryFileCheck()(rawPath);
 }
 
-// Whether a path could be a library file's, there or not.
+// Whether a path could be a library file's, there or not: read as the file
+// check reads it (a gamelist may say Region//Game.sfc), in a system's folder.
 function isLibraryFilePath(rawPath) {
-  return /^\/games\/(?:demo\/)?roms\/[^/]+\/./.test(rawPath) && !/[\0-\x1f]/.test(rawPath) &&
-    rawPath.split('/').slice(1).every((part) => part !== '' && !part.startsWith('.'));
+  if (!rawPath.startsWith('/games/') || rawPath.includes('\0')) return false;
+  const target = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
+  if (!target || /[\\/]$/.test(rawPath) || hasHiddenPathSegment(GAMES_DIR, target)) return false;
+  return /^(?:demo\/)?roms\/[^/]+\/./.test(path.relative(GAMES_DIR, target).split(path.sep).join('/'));
 }
 
 function sendJson(res, status, payload, extraHeaders = {}) {

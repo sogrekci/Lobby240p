@@ -612,6 +612,25 @@ test('after a start that failed, EXIT stores what the browser held and the new s
   assert.deepEqual(contents(server), ['played on', 'a new game in the same slot', 'weeks of play', 'an old save']);
 });
 
+test('another game\'s save that cannot be stored does not hold up this game\'s own copies', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  let play = await browser.play('a').start();
+  play.save('a');
+  play.close();
+  const real = server.fetch;
+  let damaged = true;
+  server.fetch = (url, init) => (damaged && new URLSearchParams(url.split('?')[1]).get('rom') === 'a' ? new Response('{}', { status: 409 }) : real(url, init));
+  play = await browser.play('b').start();
+  play.save('b');
+  assert.equal(await play.exit(), false, 'the other\'s is not stored: it says so');
+  assert.deepEqual(contents(server, 'b'), ['b']);
+  damaged = false;
+  assert.equal(await play.exit(), true);
+  assert.deepEqual([contents(server, 'a'), contents(server, 'b')], [['a'], ['b']]);
+});
+
 test('after the clock was set back, play from a copy gone back to still goes on', async () => {
   const server = fakeServer();
   const client = SavesClient.create(server.fetch);

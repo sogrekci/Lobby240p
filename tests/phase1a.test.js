@@ -712,7 +712,7 @@ function createHarness(options = {}) {
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, openLibraryFolder, startLibraryFolderBrowser, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
-    pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
+    pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
     playerSession, pollPlayerPad, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
@@ -4413,15 +4413,49 @@ test('a save or score of the game that could not be stored is said in the launch
   t.mock.method(console, 'error', () => {});
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();
-  playerIframe(harness).contentWindow = { LobbyPlayerSaves: {
-    adapter: { capabilities: () => ({ pause: true }), pause() {}, resume() {} },
-    leaveGame: async () => false,
+  let stores = 0;
+  let closed = false;
+  let works = false;
+  const calls = [];
+  const saves = { LobbyPlayerSaves: {
+    adapter: { capabilities: () => ({ state: true, pause: true }), pause() { calls.push('pause'); }, resume() { calls.push('play'); }, isGameClosed: () => closed },
+    saveState: async (kind) => { calls.push(kind); },
+    leaveGame: async () => { stores += 1; return works; },
   } };
+  const shown = (name) => !harness.elements.get(`es-player-dialog-${name}`).hidden;
+  const press = async (name) => { harness.elements.get(`es-player-dialog-${name}`).click(); await flushAsync(); };
+  playerIframe(harness).contentWindow = saves;
+
+  // The page may hold the only copy of the save: it stays, and asks.
   harness.api.requestPlayerExit();
-  harness.elements.get('es-player-dialog-exit').click();
-  await flushAsync();
-  assert.equal(harness.api.isInlinePlayerActive(), false, 'the player still closes');
+  await press('save');
+  assert.deepEqual([harness.api.isInlinePlayerActive(), stores, calls], [true, 1, ['pause', 'play', 'manual', 'pause']]);
+  assert.match(harness.elements.get('es-player-dialog-text').textContent, /MAY NOT BE STORED\. EXIT\?/);
+  assert.deepEqual(['exit', 'resume', 'save', 'fullscreen'].map(shown), [true, true, false, false]);
+  await press('resume');
+  assert.equal(calls.at(-1), 'play');
+
+  // Asked again at the next exit; EXIT there tries again and then leaves.
+  harness.api.requestPlayerExit();
+  await press('exit');
+  assert.deepEqual([harness.api.isInlinePlayerActive(), stores], [true, 2]);
+  await press('exit');
+  assert.deepEqual([harness.api.isInlinePlayerActive(), stores], [false, 3]);
+  assert.equal(calls.filter((call) => call === 'manual').length, 1, 'no second state');
   assert.match(harness.elements.get('es-status-text').textContent, /MAY NOT HAVE BEEN STORED/);
+
+  // An arcade game closed for its scores: nothing to go back to.
+  harness.elements.get('es-play-btn').click();
+  playerIframe(harness).contentWindow = saves;
+  harness.api.requestPlayerExit();
+  closed = true;
+  await press('exit');
+  assert.deepEqual([shown('resume'), shown('exit'), harness.api.helpBarContext()], [false, true, 'pause-closed']);
+  harness.api.closePlayerDialog();
+  assert.equal(harness.window.LobbyPlayerHost.isMenuOpen(), true);
+  works = true;
+  await press('exit');
+  assert.equal(harness.api.isInlinePlayerActive(), false);
 });
 
 test('a failed save keeps the game and offers EXIT without saving', async () => {

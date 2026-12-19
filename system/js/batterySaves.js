@@ -249,8 +249,21 @@
       reported = true;
     }
 
+    // What the browser held goes first, also after it failed. Another game's
+    // that cannot be stored does not hold up this one's.
     async function copyChanges() {
-      await storeOriginal(); // first, also after it failed
+      let failure = null;
+      try {
+        await storeOriginal();
+      } catch (error) {
+        if (!original.note || original.note.game === gameKey) throw error;
+        failure = error;
+      }
+      await copyOwn();
+      if (failure) throw failure;
+    }
+
+    async function copyOwn() {
       const files = adapter.gameSaveFiles();
       if (isEmpty(files) || sameFiles(files, known)) return;
       const copy = await upload(game, files, copyId ? { id: copyId } : {});

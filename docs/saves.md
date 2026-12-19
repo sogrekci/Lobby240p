@@ -217,8 +217,11 @@ in Chrome and Safari with Zelda: A Link to the Past and a Pokémon game (the
 same day): it works. Not tried in Firefox.
 
 **When something fails,** the game goes on and a message says once that the
-save could not be copied; it is tried again every minute and on exit, and
-EXIT asks once more when it still failed. If the start could not be compared
+save could not be copied; it is tried again every minute and on exit. When it
+still fails then, the player stays open and asks (NOT STORED,
+[player.md](player.md#the-pause-menu)): what the browser held at the start may
+be nowhere else. Another game's save that cannot be stored does not hold up
+this game's own copies. If the start could not be compared
 (an error, or no answer within 5 s), the game starts with the browser's save.
 What the browser held then goes to disk first, compared with the copies there
 are by then, and the play makes a copy of its own: no copy is replaced
@@ -245,8 +248,8 @@ memory: settings, Neo Geo scores). They are one save, copied together.
   again took 0.55 s for a large one, and a missing file made EmulatorJS's own
   exit fail. It runs on exit and when the window closes or reloads, once per
   game (the page's two adapters share the note), after which the game is
-  gone: when the scores could not be stored then, the popup's menu offers
-  EXIT without RESUME. An EmulatorJS without `callMain` counts as scores
+  gone: when the scores could not be stored then, the menu offers EXIT
+  without RESUME. An EmulatorJS without `callMain` counts as scores
   not stored.
 - **Before the game starts** every file beside the copy's is read, so a score
   file the copy does not have is kept in another copy and taken out.

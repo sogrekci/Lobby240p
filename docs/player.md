@@ -242,6 +242,12 @@ when the menu closes.
   (PSP) write states only between frames.
 - **failed:** SAVE FAILED, EXIT without saving · RESUME; the game is paused
   again.
+- **unstored:** NOT STORED, when the game's own save or score could not be
+  stored at the exit: the player may hold the only copy of it, so it stays
+  open. EXIT tries once more and then leaves either way (the launcher says
+  when it failed again); RESUME goes back to the game, and the next exit asks
+  again. An arcade game closed for its scores has EXIT alone, and Esc / B do
+  nothing. The popup asks the same.
 
 With `player.autosaveOnExit` on, EXIT saves the autosave slot first (its
 explanation says so). The menu is inside the fullscreen player, so pausing

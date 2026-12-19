@@ -134,8 +134,8 @@ All writes go through `system/dataStore.js`:
 Nothing writes to `games/`. Save states and settings refer to games by
 their raw path; a save state or exported save file is accepted only for a
 game that exists in the library. The copy of a game's own save is taken for
-any library path (`/games/roms/<system>/…`, no hidden or `..` segments),
-there or not: its drive may be out while the browser holds its only copy. It
+any path of a system's folder (`/games/roms/<system>/…`, read as the file
+check reads it: never outside `games/`, no hidden segments), there or not: its drive may be out while the browser holds its only copy. It
 goes to `saves/` under a name made from the path, five copies at most.
 
 ## Downloads

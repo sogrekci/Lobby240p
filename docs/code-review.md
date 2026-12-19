@@ -1,6 +1,6 @@
 # Independent code review
 
-**Covers:** the review before a release: five briefs to give another tool
+**Covers:** the review before a release: seven briefs to give another tool
 (Codex, Antigravity …), one at a time, and how its findings are handled.
 **Related:** [maintenance.md](maintenance.md#releases), [security.md](security.md),
 [testing.md](testing.md).
@@ -9,9 +9,10 @@
 
 1. The maintainer opens the repository in the reviewing tool, on the
    branch to review, and asks for one part: *Read docs/code-review.md and
-   do the review it describes: the common part, then part 5 only.* (Or
-   pastes the two.) 1.0.0 was reviewed in parts 1–4; 1.1 gets part 5, and
-   parts 1 and 2 again for what it changed, once it is complete.
+   do the review it describes: the common part, then part 6 only.* (Or
+   pastes the two.) 1.0.0 was reviewed in parts 1–4. 1.1 gets part 5
+   (closed 2026-12-18), then part 6 and part 7, which cover the rest of
+   what it changed.
 2. The tool answers with a list of findings; it changes no files.
 3. The answer is given to Claude, which checks every finding against the
    code, says which are real, and fixes those on a branch with tests (one
@@ -37,11 +38,15 @@ What it is: a local game launcher. A zero-dependency Node.js server
 (system/server.js) binds to 127.0.0.1:8080 and serves a browser UI made of
 ordered classic scripts sharing one global scope (system/index.html lists
 the order). Games run in the browser with EmulatorJS 4.2.3. The user's
-library in games/ is read-only; Lobby240p writes only to settings/, saves/
-and runtime/ through system/dataStore.js. There is no build step and no
+library, in games/ and in the folders chosen in SETTINGS, is read-only;
+Lobby240p writes only to settings/, saves/ and runtime/ through
+system/dataStore.js. There is no build step and no
 npm dependency.
 
 Rules for this review:
+- Review the repository you were opened in. If docs/code-review.md there
+  does not have the part you were asked for, stop and say so: it is an old
+  copy.
 - Do not change, create or delete any file. Do not start the server, run
   the start scripts or download anything. You may run the test suite:
   node --test tests/*.test.js (it uses local ports and temporary folders).
@@ -196,7 +201,7 @@ Scope: the updates of Lobby240p itself, new in 1.1.
   tools/sign-release.js.
 - Tests: tests/start.test.js, tests/app-updater.test.js,
   tests/release-signature.test.js.
-"git diff main...HEAD" shows the change. Read "Which version starts" and
+"git diff 6b17b30...e92da21" shows the change. Read "Which version starts" and
 "Updating with one click" in docs/architecture.md, "Signed releases" in
 docs/security.md and "What an update cannot change" in
 docs/maintenance.md first.
@@ -239,4 +244,125 @@ Look for:
 - What 1.1 fixes for good (file names, exit codes, environment variables,
   the signed message, the package's layout): something missing that a
   later version will need and could not add.
+```
+
+## Part 6: in-game saves and library folders (1.1)
+
+```text
+Scope: the two parts of 1.1 that read and write the user's files.
+- In-game saves on disk: system/js/batterySaves.js, system/js/playerSaves.js,
+  system/js/savesClient.js, system/js/saveViews.js and
+  system/js/gameMenu.js (IN-GAME SAVES), in system/js/emulatorAdapter.js
+  everything about save files, beforeStart, the arcade files and PSP,
+  system/saveStore.js, and in system/server.js the /api/saves/battery…
+  and /api/hiscore.dat routes.
+- Library folders: system/libraryFolders.js, system/folderBrowser.js,
+  system/js/libraryFoldersView.js, system/js/demoView.js,
+  system/biosCheck.js, and in system/server.js mapGamesTarget and every
+  route that uses it, and /api/folders.
+- Tests: tests/battery-saves.test.js, tests/library-folders.test.js and
+  the other tests of these files.
+"git diff v1.0.1...HEAD -- <file>" shows what 1.1 changed. Read "Battery
+saves on disk" in docs/saves.md, "Library folders" in docs/library.md and
+"Reading: containment and the no-symlink rule" in docs/security.md first;
+their "known limits" are decided. The one-click updates were reviewed in
+part 5 and are out of scope.
+
+What makes this part different: an in-game save is often weeks of play and
+exists nowhere else. A way to lose one, or to replace it with an older or
+another game's, is critical or high, also when it needs an unusual but
+honest sequence of steps.
+
+Look for, in the saves:
+- The table in docs/saves.md against the code: each row, and the cases
+  between the rows (equal times, a clock that was changed, a save of
+  another size, a blank one that is not all 00 or FF, localStorage notes
+  that are missing, old or from another game).
+- A save put into the browser over a newer one, or a copy replaced on disk
+  that was the only one of that progress. "Later changes replace the first
+  copy of a play": can that remove a good save when a game writes a broken
+  or empty one?
+- The five-copies limit: can it remove the copy in use, or the user's
+  older one, through many short plays?
+- Going back to an older copy, then playing, exiting, going back again;
+  the same with a save state (CONTINUE) in between.
+- Leaving: exit, SAVE & EXIT, closing the window or the popup, a reload,
+  a sleeping computer, the 3 s and 5 s limits; a game that exits while
+  the minute's comparison runs; the next game started at once.
+- Arcade: closeArcadeGame runs the core again to make it write; what if it
+  fails, runs twice or is too slow. PSP: several files are one copy; a
+  copy that is only partly written, slots of another game removed.
+- The files on disk: the index and the copies out of step after a crash or
+  a full disk, two windows, file names from the browser used in a path,
+  limits on size and number.
+
+Look for, in the library folders:
+- Reading outside the chosen folders or Lobby240p's own: links, "..",
+  Windows drive letters, UNC paths, 8.3 names, letter case, a folder
+  changed between the check and the use.
+- Writing: anything that writes to, or leaves something in, a chosen
+  folder.
+- /api/folders: what another web site, or a page in another tab, can learn
+  or cause; a folder with very many entries, one that cannot be read, a
+  network drive that does not answer.
+- A stick pulled out or plugged in at any moment (during a list, a start,
+  a game, LOOK AGAIN): Favorites, history, collections or saves changed or
+  forgotten, an empty list kept, the demo offered by mistake.
+- The wrong folder used: precedence of a system's own folder, the library
+  folder and games/roms/; system ids that are aliases; two settings lines
+  for one system; names with spaces, "#", "%", quotes or non-ASCII letters
+  in the settings file and in URLs.
+- Choosing folders with the mouse alone, the keyboard alone and a gamepad
+  alone.
+```
+
+## Part 7: the new look and the shader strip (1.1)
+
+```text
+Scope: what 1.1 changed on the screen after the one-click updates.
+- The layout: system/css/es.css, system/index.html,
+  system/js/gamePanel.js (the picture's shape, the title's size),
+  system/js/listView.js, system/js/screenHost.js, system/js/systemView.js.
+- The system picker: system/js/systemPicker.js, and where
+  system/js/input.js, system/js/helpBar.js and system/js/appState.js meet
+  it.
+- The shader strip in the pause menu: system/js/playerHost.js,
+  system/js/player.js, and in system/js/emulatorAdapter.js showShader,
+  shaderInUse, forgetSavedShader, redrawPaused and runningOptions.
+- Tests of these files, and tests/helpers/.
+"git diff e92da21...HEAD -- system tests" shows the change. Read "Screen",
+"The system picker" and "Input" in docs/launcher.md and "The shader strip"
+in docs/player.md first. How it looks is decided by the maintainer: report
+only what is broken, not what could be prettier.
+
+Look for:
+- The pause menu and the strip: a way to get stuck, or to leave the strip
+  with the game still paused, running unseen or on the wrong shader. Esc
+  (which also leaves fullscreen), B, Select + Start, a click outside, a
+  gamepad pulled out, the window resized or hidden while the strip is
+  open; the popup window as well as the page.
+- redrawPaused runs a paused game for one frame: several quick steps,
+  RESUME, EXIT or SAVE & EXIT at the same moment, a frame that never
+  comes; can the game run on while the menu says it is paused, or stay
+  stopped after RESUME? Can it change the battery save or the save state
+  that SAVE & EXIT makes?
+- Keeping a shader: the THIS GAME line is written, or removed when it is
+  the inherited value; a settings file that cannot be read or was changed
+  elsewhere; EmulatorJS's own saved choice cleared although the write
+  failed; a shader that this EmulatorJS version does not have.
+- EmulatorJS internals used here: listed in
+  system/data/emulatorjs-contract.json, and harmless when missing
+  (4.2.0 to 4.2.3).
+- The system picker: opened while a list loads, a search is typed, a
+  screen or the keyboard is open, a game starts; a slow count arriving
+  after it closed or after the library was read again; focus and the key
+  that opened it; a library of 20,000 games and more (memory, requests).
+- The two ResizeObservers (fitPreviewVideo, fitGameTitle): an endless
+  loop, work for a hidden panel, a preview of the game before.
+- The layout at small, very wide and zoomed windows: a control that cannot
+  be reached or text that cannot be read, also in Safari.
+- Input: every new function with the mouse alone, the keyboard alone and a
+  gamepad alone; a new key that now does two things (B, ← →).
+- Names of systems, collections and shaders reaching innerHTML or an
+  attribute without escaping.
 ```

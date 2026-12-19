@@ -204,10 +204,11 @@ test('a version that hangs before it answers is stopped and left', async () => {
 // ---------- the real server ----------
 
 function copySystem(dir) {
-  fs.cpSync(SYSTEM, path.join(dir, 'system'), {
-    recursive: true,
-    filter: (source) => !['demo', 'themes', 'img', 'fonts', 'mockups'].includes(path.relative(SYSTEM, source)),
-  });
+  // Entry by entry: cpSync's filter gets other paths on Windows (Node 18).
+  for (const name of fs.readdirSync(SYSTEM)) {
+    if (['demo', 'themes', 'img', 'fonts', 'mockups'].includes(name)) continue;
+    fs.cpSync(path.join(SYSTEM, name), path.join(dir, 'system', name), { recursive: true });
+  }
   fs.mkdirSync(path.join(dir, 'system', 'demo'));
   fs.writeFileSync(path.join(dir, 'system', 'demo', 'pool.txt'), '');
 }

@@ -182,6 +182,66 @@ test('Lobby240p\'s own folder is never a library folder', async () => {
   assert.deepEqual(await exists('/games/roms/archive/saves/secret.txt'), [false]);
 });
 
+test('Lobby240p\'s folder named roms, or a system, is not read as the library\'s', async () => {
+  const { createLibraryFolders } = require('../system/libraryFolders');
+  const own = (name) => path.join(TEMP_ROOT, name, 'roms');
+  write(path.join(own('beside'), 'settings', 'lobby240p.conf'), 'secret');
+  write(path.join(own('beside'), 'saves', 'nes', 'x.sav'));
+  write(path.join(own('beside'), 'games', 'roms', 'nes', 'Game.nes'));
+  write(path.join(TEMP_ROOT, 'beside', 'snes', 'Game.sfc'));
+  const make = (library, dir) => createLibraryFolders({
+    gamesDir: path.join(dir, 'games'),
+    ownDirs: [dir],
+    readEntries: () => [{ key: 'library.folder', scope: { level: 'global' }, value: library }],
+  });
+  const beside = make(path.join(TEMP_ROOT, 'beside'), own('beside'));
+  assert.deepEqual(beside.addedSystemIds(), ['snes']);
+  for (const id of ['settings', 'saves', 'games']) assert.equal(beside.systemFolder(id).source, 'games', id);
+  assert.deepEqual(beside.report().library.unknown, []);
+  assert.equal(beside.report().library.hasRoms, false);
+
+  // In the library's own roms/, under a system's name or any other; as bios/.
+  const set = path.join(TEMP_ROOT, 'set');
+  write(path.join(set, 'roms', 'gba', 'Game.gba'));
+  for (const name of ['roms/snes', 'roms/lobby', 'bios']) {
+    const dir = path.join(set, name);
+    write(path.join(dir, 'games', 'roms', 'nes', 'Game.nes'));
+    const folders = make(set, dir);
+    assert.deepEqual(folders.addedSystemIds().filter((id) => id === path.basename(name)), [], name);
+    assert.equal(folders.biosFolders().length, 1, name);
+    assert.ok(!folders.report().library.unknown.some((entry) => entry.name === path.basename(name)), name);
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('a folder that is there but may not be read is neither empty nor missing', async (t) => {
+  if (process.platform === 'win32' || process.getuid?.() === 0) {
+    t.skip('needs a folder this user may not read');
+    return;
+  }
+  const closed = path.join(TEMP_ROOT, 'closed');
+  write(path.join(closed, 'roms', 'snes', 'Game.sfc'));
+  const state = async (chosen, shut) => {
+    fs.chmodSync(shut, 0o000);
+    try {
+      settings(`global.library.folder=${chosen}`, `psx.library.folder=${chosen}`);
+      return { list: await systems(), chosen: (await folders()).body.chosen, scan: await scan('psx') };
+    } finally {
+      fs.chmodSync(shut, 0o755);
+    }
+  };
+  const whole = await state(closed, closed);
+  assert.equal(whole.chosen.library.error, 'unreadable');
+  assert.deepEqual(whole.chosen.library.systems, []);
+  assert.equal(whole.list.psx.folder, 'unreadable');
+  assert.equal(whole.scan.body.folder, 'unreadable');
+  assert.equal((await state(closed, path.join(closed, 'roms'))).chosen.library.error, 'unreadable', 'its roms/ alone');
+  assert.equal((await state(path.join(closed, 'roms'), closed)).chosen.library.error, 'unreadable', 'behind a closed folder');
+  settings(`global.library.folder=${closed}`);
+  assert.equal((await folders()).body.chosen.library.error, null, 'allowed again');
+  settings();
+});
+
 test('no link is followed inside a chosen folder; a link on the way to it is fine', async (t) => {
   const linked = path.join(TEMP_ROOT, 'linked-stick');
   const inner = path.join(STICK, 'roms', 'snes', 'Linked.sfc');
@@ -290,6 +350,7 @@ test('the folder browser starts at the home folder and lists what is chosen', as
   const { status, body } = await folders();
   assert.equal(status, 200);
   assert.deepEqual(body.places[0], { label: 'HOME', path: os.homedir() });
+  if (process.platform !== 'win32') assert.deepEqual(body.places[1], { label: 'START DISK', path: '/' });
   // macOS's own volumes are no place to browse from.
   assert.ok(!body.places.some((place) => /^\/Volumes\/(Recovery|Preboot|VM|Update)$/.test(place.path)));
   assert.equal(body.chosen.library.configured, STICK);
@@ -352,6 +413,35 @@ test('the folder browser takes full paths of folders that are there', async () =
   assert.equal((await folders(path.join(STICK, 'bios', 'gba_bios.bin'))).status, 404);
   const response = await fetch(`${baseUrl}/api/folders`, { method: 'POST' });
   assert.equal(response.status, 405);
+});
+
+test('folders above the home folder are reached from START DISK, and UP ends there', async () => {
+  if (process.platform === 'win32') return;
+  const root = (await folders('/')).body;
+  assert.equal(root.place, 'START DISK');
+  assert.equal(root.parent, null);
+  assert.ok(root.folders.length > 0);
+  assert.equal((await folders(`/${root.folders.find((name) => /^(usr|Users)$/.test(name))}`)).body.parent, '/');
+});
+
+test('a drive that does not answer holds nothing up and is left out', async () => {
+  const { createFolderBrowser } = require('../system/folderBrowser');
+  const asked = [];
+  const browser = createFolderBrowser({
+    isOwnData: () => false,
+    containsOwnFolder: () => false,
+    platform: 'win32',
+    home: 'C:\\Users\\you',
+    timeoutMs: 20,
+    stat(dir) {
+      asked.push(dir);
+      if (dir === 'Z:\\') return new Promise(() => {});
+      return ['C:\\', 'E:\\'].includes(dir) ? Promise.resolve({ isDirectory: () => true }) : Promise.reject(new Error('ENOENT'));
+    },
+  });
+  assert.deepEqual((await browser.places()).map((place) => place.label), ['HOME', 'C:', 'E:']);
+  assert.deepEqual((await browser.places()).map((place) => place.label), ['HOME', 'C:', 'E:']);
+  assert.equal(asked.filter((dir) => dir === 'Z:\\').length, 1, 'not asked again while it thinks');
 });
 
 test('a folder\'s name suggests its system', () => {

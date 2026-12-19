@@ -543,16 +543,20 @@ function createHarness(options = {}) {
       '/home/you/Super Nintendo': [],
     },
     requests: [],
-    handle(url) {
+    unreadable: new Set(), // there, but not to be listed
+    hold: null, // a promise the answers wait for
+    async handle(url) {
       this.requests.push(url);
+      await this.hold;
       const answer = (status, body) => ({ ok: status === 200, status, json: async () => body });
       const known = ['gba', 'nes', 'snes'];
       const params = new URLSearchParams(url.split('?')[1] || '');
       if (!params.has('path')) {
         const chosen = { library: null, systems: {} };
         for (const entry of settingsServer.payload().entries.filter((item) => item.key === 'library.folder')) {
-          const available = Object.hasOwn(this.disk, entry.value);
-          const folder = { configured: entry.value, available, error: available ? undefined : 'missing' };
+          const closed = this.unreadable.has(entry.value);
+          const available = !closed && Object.hasOwn(this.disk, entry.value);
+          const folder = { configured: entry.value, available, error: available ? undefined : closed ? 'unreadable' : 'missing' };
           if (entry.level === 'global') {
             chosen.library = { ...folder, hasRoms: false, hasBios: false, systems: available ? this.disk[entry.value].filter((name) => known.includes(name)) : [] };
           } else chosen.systems[entry.systemId] = folder;
@@ -565,8 +569,8 @@ function createHarness(options = {}) {
       const name = at.split('/').pop();
       return answer(200, {
         path: at,
-        parent: at === '/home/you' ? null : at.slice(0, at.lastIndexOf('/')),
-        place: at === '/home/you' ? 'HOME' : null,
+        parent: at === '/home/you' || at === '/' ? null : at.slice(0, at.lastIndexOf('/')) || '/',
+        place: at === '/home/you' ? 'HOME' : at === '/' ? 'START DISK' : null,
         folders: names,
         more: 0,
         about: {
@@ -1000,6 +1004,8 @@ test('the logo heads the list, the CRT layer keeps the video\'s shape and the st
   assert.match(css, /\.es-game-media-wrap canvas\{[^}]*object-fit: contain;/);
   assert.match(css, /\.es-game-media-wrap\[data-video="fill"\] :is\(video, canvas\)\{ object-fit: fill; \}/);
   assert.match(css, /\.es-main\{\s*flex: 0 0 var\(--panel-width\);/);
+  // Only beside the list: under it (1100 px and less) SETTINGS left the window.
+  assert.match(css, /@media \(min-width: 1101px\)\{\s*#app-view\.has-screen:not\(\.has-screen-live\) \.es-screen\{ margin-left:/);
   assert.match(css, /\.es-game-title\{[^}]*padding-right: var\(--star-room\);/);
 });
 
@@ -2571,11 +2577,12 @@ test('a save refused because another browser saved since stops this page (412), 
   const library = harness.api.LobbyLibraryState;
 
   // This page's own saves follow each other.
+  const before = harness.libraryStateServer.puts.length;
   library.toggleFavorite('nes', ROM_A);
   assert.equal(await harness.api.flushLibraryState(), true);
   library.toggleFavorite('snes', ROM_B);
   assert.equal(await harness.api.flushLibraryState(), true);
-  assert.equal(harness.libraryStateServer.puts.length, 2);
+  assert.equal(harness.libraryStateServer.puts.length, before + 2);
 
   // Safari saved in the meantime: this page's next save is refused.
   const theirs = stateWith({ [gameKey('nes', ROM_B)]: { systemId: 'nes', romPath: ROM_B, favorite: true } });
@@ -6822,6 +6829,161 @@ test('LIBRARY FOLDERS names a folder that is not there', async () => {
   assert.match(screenDetailText(harness), /\/Volumes\/STICK is not there: plug the drive in, then LOOK AGAIN/);
 });
 
+// ---------- the same section after review part 6 (1.1) ----------
+
+test('THIS SYSTEM chooses, changes and removes the system\'s own folder', async () => {
+  const { harness } = await libraryFoldersHarness();
+  const { state } = harness.api;
+  harness.api.selectSettingsLevel('system');
+  assert.match(screenRowTexts(harness)[0], /^NES FOLDER\s*GAMES\/ROMS$/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenBannerText(harness), /CHOOSING THE .* FOLDER\s*HOME OR A DRIVE/);
+  assert.match(screenRowTexts(harness)[0], /^HOME/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  selectScreenRow(harness, /^Games\//);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  pressKey(harness, 'Escape');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[state.settingsScreen.row], /^Games\//, 'Escape goes up a folder here too');
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  pressKey(harness, 'Enter');
+  await state.settingsSaveChain;
+  await flushAsync(20);
+  assert.deepEqual(harness.settingsServer.requests.at(-1), {
+    changes: [{ level: 'system', systemId: 'nes', key: 'library.folder', value: '/home/you/Games' }],
+  });
+  assert.equal(state.settingsScreen.level, 'system');
+  assert.deepEqual(screenRowTexts(harness).map((row) => row.replace(/\s+/g, ' ').trim()), ['NES FOLDER Games']);
+
+  pressKey(harness, 'Enter');
+  assert.match(screenBannerText(harness), /NES FOLDER\s*\/home\/you\/Games/);
+  // Another level starts at its list; a folder still being opened for the
+  // level before opens nothing there.
+  harness.api.selectSettingsLevel('global');
+  assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN/);
+  harness.api.selectSettingsLevel('system');
+  pressKey(harness, 'Enter');
+  selectScreenRow(harness, /^CHOOSE ANOTHER FOLDER/);
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  harness.api.selectSettingsLevel('global');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN/);
+
+  harness.api.selectSettingsLevel('system');
+  pressKey(harness, 'Enter');
+  selectScreenRow(harness, /^REMOVE/);
+  pressKey(harness, 'Enter');
+  await state.settingsSaveChain;
+  await flushAsync(20);
+  assert.equal(harness.settingsServer.requests.at(-1).changes[0].value, null);
+  assert.match(screenRowTexts(harness)[0], /^NES FOLDER\s*GAMES\/ROMS$/);
+});
+
+test('a folder above the home folder is chosen from START DISK', async () => {
+  const { harness } = await libraryFoldersHarness({ folders: { '/home/you': [], '/': ['opt'], '/opt': ['snes'] } });
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  selectScreenRow(harness, /^START DISK/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[0], /^USE START DISK\s*ENTER$/);
+  selectScreenRow(harness, /^opt\//);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.equal(harness.foldersServer.requests.at(-1), '/api/folders?path=%2Fopt');
+  pressKey(harness, 'Escape');
+  await flushAsync();
+  pressKey(harness, 'Escape');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[harness.api.state.settingsScreen.row], /^START DISK/);
+});
+
+test('SETTINGS looks at the folders only when LIBRARY FOLDERS is open', async () => {
+  const { harness } = await settingsHarness({});
+  await openSettings(harness, 'previews');
+  await flushAsync();
+  const asked = () => harness.foldersServer.requests.filter((url) => !url.includes('chosen')).length;
+  assert.ok(screenSectionIds(harness).includes('library-folders'));
+  harness.api.selectSettingsLevel('system');
+  assert.ok(screenSectionIds(harness).includes('library-folders'), 'listed before it is read');
+  assert.equal(asked(), 0);
+  harness.api.selectSettingsSection('library-folders');
+  assert.match(screenRowTexts(harness)[0], /^NES FOLDER\s*…$/);
+  await flushAsync();
+  assert.equal(asked(), 1);
+  assert.match(screenRowTexts(harness)[0], /^NES FOLDER\s*GAMES\/ROMS$/);
+});
+
+test('SETTINGS closed while a folder is being saved: the library is read again all the same', async () => {
+  const { harness, systemsRequests } = await libraryFoldersHarness();
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  selectScreenRow(harness, /^Games\//);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  const errors = [];
+  const onError = (error) => errors.push(error);
+  process.on('unhandledRejection', onError);
+  let answer;
+  harness.foldersServer.hold = new Promise((resolve) => { answer = resolve; });
+  pressKey(harness, 'Enter'); // USE Games/
+  await harness.api.state.settingsSaveChain;
+  harness.api.closeScreen();
+  harness.foldersServer.hold = null;
+  answer();
+  await flushAsync(20);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  process.off('unhandledRejection', onError);
+  assert.deepEqual(errors, []);
+  assert.equal(harness.api.state.settingsScreen, null);
+  assert.ok(systemsRequests.length >= 1);
+});
+
+test('a folder that may not be read is no empty library: its card and SETTINGS say so', async () => {
+  const { harness } = goneFolderHarness({ settingsText: 'global.library.folder=/Volumes/RETRO\n', systems: () => [] });
+  harness.foldersServer.unreadable.add('/Volumes/RETRO');
+  await harness.api.init();
+  await flushAsync(10);
+  const { state, el } = harness.api;
+  assert.equal(currentCard(harness).error, 'unreadable');
+  assert.equal(state.demo.libraryEmpty, false, 'no demo offer');
+  assert.equal(el.sidebarTitle.textContent, 'NOT READABLE');
+  assert.match(el.gameDesc.textContent, /\/Volumes\/RETRO is there, but may not be read\..*Files and Folders/);
+  harness.api.openSettingsScreen({ section: 'library-folders' });
+  await flushAsync(20);
+  assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN\s*1 NOT READABLE$/);
+  assert.match(screenRowTexts(harness)[1], /^LIBRARY FOLDER\s*NOT READABLE$/);
+});
+
+test('LOOK AGAIN keeps a Favorite that was not saved yet, and one made while it reads', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    serverLibraryState: stateWith({}),
+  });
+  const library = harness.api.LobbyLibraryState;
+  await harness.api.flushLibraryState();
+  library.toggleFavorite('nes', ROM_A);
+  await harness.api.loadLibraryState(); // within the 300 ms
+  assert.equal(library.isFavorite('nes', ROM_A), true);
+  assert.equal(harness.libraryStateServer.state.games[gameKey('nes', ROM_A)].favorite, true);
+
+  const reading = harness.api.loadLibraryState();
+  library.toggleFavorite('nes', ROM_A);
+  await reading;
+  assert.equal(library.isFavorite('nes', ROM_A), false, 'newer than the file read');
+  assert.equal(await harness.api.flushLibraryState(), true);
+  assert.notEqual(harness.libraryStateServer.state.games[gameKey('nes', ROM_A)]?.favorite, true);
+});
+
 // ---------- a chosen folder that is not there (1.1) ----------
 
 // A library with NES and a SNES folder on a stick; `plugged` says whether
@@ -7364,6 +7526,7 @@ test('LIBRARY HEALTH lists the chosen folders and counts a system that is not co
       systems: {
         snes: { configured: '/Volumes/STICK/snes', available: false, error: 'missing' },
         psx: { configured: '/opt/Lobby240p/saves', available: false, error: 'refused' },
+        gb: { configured: '/Volumes/CLOSED/gb', available: false, error: 'unreadable' },
       },
     },
     notConnected: 1,
@@ -7371,7 +7534,8 @@ test('LIBRARY HEALTH lists the chosen folders and counts a system that is not co
   const text = collectElementText(harness.api.renderLibraryHealth(report));
   assert.match(text, /1 DETECTED/);
   assert.match(text, /· 1 NOT CONNECTED/);
-  assert.match(text, /LIBRARY FOLDERS\s*3 CHOSEN FOLDERS · 1 NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN · 1 NOT USED/);
+  assert.match(text, /LIBRARY FOLDERS\s*4 CHOSEN FOLDERS · 1 NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN · 1 NOT READABLE — ALLOW LOBBY240P TO READ IT, THEN LOOK AGAIN · 1 NOT USED/);
+  assert.match(text, /GB FOLDER: NOT READABLE .* — \/Volumes\/CLOSED\/gb/);
   assert.match(text, /LIBRARY FOLDER: CONNECTED — \/home\/you\/Games · 2 SYSTEMS · BIOS\//);
   assert.match(text, /PSX FOLDER: NOT USED \(LOBBY240P'S OWN FOLDER\) — \/opt\/Lobby240p\/saves/);
   assert.match(text, /SNES FOLDER: NOT CONNECTED — \/Volumes\/STICK\/snes/);

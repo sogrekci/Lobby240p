@@ -234,8 +234,11 @@ picked up.
 - **LIBRARY FOLDERS** (1.1, `libraryFoldersView.js`) makes its rows itself
   (a section's `rows`), at the global and system levels: the library
   folder, each system's own folder and ADD A FOLDER FOR ONE SYSTEM; at THIS
-  SYSTEM one row for the system's folder. A folder is chosen with a folder
-  browser in the same columns: the places first (HOME and the drives), then
+  SYSTEM one row for the system's folder, chosen, changed and removed the
+  same way; going to another level starts at its list. The folders are read
+  when the section is opened, not with the rest of SETTINGS. A folder is
+  chosen with a folder browser in the same columns: the places first (HOME,
+  START DISK and the drives), then
   USE <the open folder>/, ‹ UP and the folders inside, with a line above
   the rows saying what is being chosen and where (NOW IN: the path; USE
   chooses the folder open now, a folder below is opened first); the detail says what Lobby240p
@@ -246,7 +249,7 @@ picked up.
   level and reads the library again. Esc / B goes back a step (a folder up,
   the places, the list) before it closes the screen (a section's `back`).
   Values are green for a folder in use, yellow for one that is NOT
-  CONNECTED or NOT USED. Once a folder is chosen the list starts with LOOK
+  CONNECTED, NOT READABLE or NOT USED. Once a folder is chosen the list starts with LOOK
   AGAIN, which looks for the folders again and reads the library again
   ([library.md](library.md#a-folder-that-is-not-there)).
 - **ABOUT** (1.1, `aboutView.js`, the last section, global level) names

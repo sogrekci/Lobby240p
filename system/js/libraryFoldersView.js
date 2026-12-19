@@ -9,14 +9,15 @@
 //
 // The section's own modes: list (what is chosen), browse (the folder
 // browser), pick (which system a folder is) and edit (change or remove).
-// BACK goes up a mode before it closes SETTINGS.
+// BACK goes up a mode before it closes SETTINGS. THIS SYSTEM has the same
+// modes for its own folder; another level starts at its list.
 
 const LIBRARY_FOLDER_SETTING = 'library.folder';
 
 function libraryFoldersView() {
   const screen = state.settingsScreen;
   if (!screen.folders) {
-    screen.folders = { mode: 'list', info: null, loading: false, failed: false, target: null, at: null, listing: null, error: null, busy: false };
+    screen.folders = { level: screen.level, mode: 'list', info: null, loading: false, failed: false, target: null, at: null, listing: null, error: null, busy: false };
   }
   return screen.folders;
 }
@@ -40,11 +41,12 @@ async function loadLibraryFolders(view = libraryFoldersView()) {
     if (!Array.isArray(info?.places) || !Array.isArray(info.systems) || !info.chosen?.systems) {
       throw new Error('Library folders: unexpected answer');
     }
+    // What the section shows, the carousel behind it shows too, also when
+    // SETTINGS was closed meanwhile.
+    noticeChosenFolders(info.chosen);
     if (state.settingsScreen !== screen) return;
     view.info = info;
     view.failed = false;
-    // What the section shows, the carousel behind it shows too.
-    noticeChosenFolders(info.chosen);
     await loadSystemLabels(info.systems);
   } catch (error) {
     console.error('Library folders could not be read:', error);
@@ -65,7 +67,8 @@ async function openLibraryFolder(dir, { select = null } = {}) {
   try {
     const response = await fetch(`/api/folders?path=${encodeURIComponent(dir)}`);
     const listing = await response.json().catch(() => ({}));
-    if (state.settingsScreen !== screen) return;
+    // Closed, or THIS SYSTEM / GLOBAL chosen meanwhile.
+    if (state.settingsScreen !== screen || view.mode !== 'browse') return;
     if (!response.ok) {
       view.error = listing.code === 'not-allowed'
         ? `${dir} may not be read. On a Mac, System Settings → Privacy & Security → Files and Folders can allow it.`
@@ -139,29 +142,35 @@ function backToLibraryFolderList(target = null) {
   renderSettingsScreen();
 }
 
-// The list's row of a folder (the library folder's when it has none).
+// The list's row of a folder (the library folder's when it has none; THIS
+// SYSTEM has one row).
 function libraryFolderListRow(target) {
+  if (libraryFoldersView().level === 'system') return 0;
   const rows = libraryFolderListRows(libraryFoldersView());
   const label = target && target !== 'library' ? `${target.toUpperCase()} FOLDER` : 'LIBRARY FOLDER';
   const index = rows.findIndex((row) => row.label === label);
   return index >= 0 ? index : Math.max(0, rows.findIndex((row) => row.label === 'LIBRARY FOLDER'));
 }
 
-// Saves the folder (null removes it) and reads the library again.
+// Saves the folder (null removes it) and reads the library again, also when
+// SETTINGS is closed meanwhile.
 async function saveLibraryFolder(target, dir) {
+  const screen = state.settingsScreen;
   const view = libraryFoldersView();
   const scope = target === 'library'
     ? { level: 'global', systemId: null, gamePath: null }
     : { level: 'system', systemId: target, gamePath: null };
   view.mode = 'list';
   view.busy = true;
-  state.settingsScreen.row = 0;
+  screen.row = 0;
   await saveSettingChange(scope, LIBRARY_FOLDER_SETTING, dir);
   // The games of a system may now come from another folder.
   for (const id of Object.keys(state.cache)) delete state.cache[id];
   await loadLibraryFolders(view);
   view.busy = false;
-  state.settingsScreen.row = libraryFolderListRow(target);
+  if (state.settingsScreen === screen && currentSettingsSection()?.id === 'library-folders' && view.mode === 'list') {
+    screen.row = libraryFolderListRow(target);
+  }
   await init();
   refreshSettingsScreen();
 }
@@ -180,10 +189,18 @@ async function lookAgainFromSettings(view) {
 
 // ---------- describing folders ----------
 
+// What is wrong with a chosen folder (libraryFolders.js), in short.
+const FOLDER_ERROR_LABELS = Object.freeze({ missing: 'NOT CONNECTED', refused: 'NOT USED', unreadable: 'NOT READABLE' });
+
 function folderState(folder) {
   if (!folder) return { value: 'NONE', tone: 'dim' };
   if (folder.available) return { value: folderName(folder.configured), tone: 'ok' };
-  return folder.error === 'refused' ? { value: 'NOT USED', tone: 'warn' } : { value: 'NOT CONNECTED', tone: 'warn' };
+  return { value: FOLDER_ERROR_LABELS[folder.error] || FOLDER_ERROR_LABELS.missing, tone: 'warn' };
+}
+
+// The folder is there, but its contents may not be listed.
+function unreadableFolderText(dir) {
+  return `${dir} is there, but may not be read. On a Mac, System Settings → Privacy & Security → Files and Folders can allow it; then LOOK AGAIN.`;
 }
 
 function refusedFolderText(dir) {
@@ -231,26 +248,31 @@ function folderAction(props) {
 
 // ---------- rows ----------
 
+// Before the folders are read, or when they could not be.
+function unreadLibraryFoldersRow(view, label) {
+  return folderAction({
+    label,
+    value: view.failed ? 'NOT READ' : '…',
+    help: view.failed ? 'The library folders could not be read. Check the server, then ENTER.' : 'Reading…',
+    run: () => { if (!view.loading) loadLibraryFolders(view); },
+  });
+}
+
 function libraryFolderListRows(view) {
   const { info } = view;
-  if (!info) {
-    return [folderAction({
-      label: 'LIBRARY FOLDER',
-      value: view.failed ? 'NOT READ' : '…',
-      help: view.failed ? 'The library folders could not be read. Check the server, then open this section again.' : 'Reading…',
-      run: () => loadLibraryFolders(view),
-    })];
-  }
+  if (!info) return [unreadLibraryFoldersRow(view, 'LIBRARY FOLDER')];
   const rows = [];
   const library = info.chosen.library;
   const shown = folderState(library);
   // LOOK AGAIN heads the list once a folder is chosen.
   const chosen = [library, ...Object.values(info.chosen.systems)].filter(Boolean);
   if (chosen.length) {
-    const gone = chosen.filter((folder) => !folder.available).length;
+    const out = chosen.filter((folder) => !folder.available);
+    const gone = out.length;
+    const same = out.every((folder) => folder.error === out[0].error);
     rows.push(folderAction({
       label: 'LOOK AGAIN',
-      value: view.busy ? '…' : gone ? `${gone} NOT CONNECTED` : 'ALL HERE',
+      value: view.busy ? '…' : gone ? `${gone} ${same ? folderState(out[0]).value : 'NOT READ'}` : 'ALL HERE',
       className: gone ? 'is-folder-warn' : 'is-folder-ok',
       help: 'Looks for the chosen folders again and reads the library again: after plugging a drive in or taking it out.',
       run: () => lookAgainFromSettings(view),
@@ -261,6 +283,7 @@ function libraryFolderListRows(view) {
     const systems = library.systems.length ? `${library.systems.length} systems (${library.systems.map(folderSystemLabel).join(', ')})` : 'no system folders';
     libraryHelp = `${library.configured}: ${systems}${library.hasBios ? ', and bios/' : ''}. A system found here replaces the same system in games/roms/. ENTER changes or removes it.`;
   } else if (library?.error === 'refused') libraryHelp = refusedFolderText(library.configured);
+  else if (library?.error === 'unreadable') libraryHelp = unreadableFolderText(library.configured);
   else if (library) libraryHelp = `${library.configured} is not there: plug the drive in, then LOOK AGAIN. Its systems are left out until then; their Favorites, history and saves are kept.`;
   rows.push(folderAction({
     label: 'LIBRARY FOLDER',
@@ -273,6 +296,7 @@ function libraryFolderListRows(view) {
     const own = folderState(folder);
     let help = `${folderSystemLabel(id)} games are read from ${folder.configured}. A system's own folder goes before the library folder and games/roms/. ENTER changes or removes it.`;
     if (folder.error === 'refused') help = refusedFolderText(folder.configured);
+    else if (folder.error === 'unreadable') help = unreadableFolderText(folder.configured);
     else if (!folder.available) help = `${folder.configured} is not there: plug the drive in, then LOOK AGAIN. ${folderSystemLabel(id)} is left out until then; its Favorites, history and saves are kept.`;
     rows.push(folderAction({
       label: `${id.toUpperCase()} FOLDER`,
@@ -294,7 +318,8 @@ function libraryFolderListRows(view) {
 function libraryFolderSystemRows(view, context) {
   const id = context.systemId;
   const { info } = view;
-  if (!id || !info) return [];
+  if (!id) return [];
+  if (!info) return [unreadLibraryFoldersRow(view, `${id.toUpperCase()} FOLDER`)];
   const folder = info.chosen.systems[id] || null;
   const fromLibrary = !folder && info.chosen.library?.available && info.chosen.library.systems.includes(id);
   const label = folderSystemLabel(id);
@@ -302,6 +327,7 @@ function libraryFolderSystemRows(view, context) {
   let help = `${label} games are read from ${fromLibrary ? `the library folder (${info.chosen.library.configured})` : `games/roms/${id}`}. ENTER chooses a folder of its own, whatever its name; it replaces that one.`;
   if (folder) help = `${label} games are read from ${folder.configured}. ENTER changes or removes it.`;
   if (folder?.error === 'refused') help = refusedFolderText(folder.configured);
+  else if (folder?.error === 'unreadable') help = unreadableFolderText(folder.configured);
   else if (folder && !folder.available) help = `${folder.configured} is not there: plug the drive in, then LOOK AGAIN on its card or in GLOBAL.`;
   return [folderAction({
     label: `${id.toUpperCase()} FOLDER`,
@@ -337,7 +363,7 @@ function libraryFolderBrowseRows(view) {
   const more = listing.more ? ` ${listing.more} more folders are not listed.` : '';
   // USE names the folder open now: a folder below is chosen by opening it
   // first, and its row says so.
-  const name = `${folderName(listing.path)}/`;
+  const name = listing.path === '/' ? listing.place || '/' : `${folderName(listing.path)}/`;
   const rows = [folderAction({
     label: `USE ${name}`,
     value: usable ? 'ENTER' : 'NOT HERE',
@@ -416,21 +442,23 @@ function libraryFolderEditRows(view) {
 function libraryFolderRows(level, context) {
   if (level === 'game' || !state.settingsScreen) return [];
   const view = libraryFoldersView();
-  if (!view.info && !view.loading && !view.failed) {
+  if (view.level !== level) Object.assign(view, { level, mode: 'list', error: null });
+  // Read when the section is open, not when SETTINGS asks every section
+  // whether it has rows: looking at the drives can be slow.
+  if (state.settingsScreen.section === 'library-folders' && !view.info && !view.loading && !view.failed) {
     view.loading = true;
     Promise.resolve().then(() => loadLibraryFolders(view));
   }
-  if (level === 'system') return libraryFolderSystemRows(view, context);
   if (view.mode === 'browse') return libraryFolderBrowseRows(view);
   if (view.mode === 'pick') return libraryFolderPickRows(view);
   if (view.mode === 'edit') return libraryFolderEditRows(view);
-  return libraryFolderListRows(view);
+  return level === 'system' ? libraryFolderSystemRows(view, context) : libraryFolderListRows(view);
 }
 
 // The line above the rows while choosing: what is chosen, and where.
 function libraryFolderBanner(level) {
   const view = state.settingsScreen?.folders;
-  if (level !== 'global' || !view || view.mode === 'list') return null;
+  if (level === 'game' || !view || view.mode === 'list') return null;
   if (view.mode === 'browse') return { title: `CHOOSING ${folderTargetName(view.target)}`, text: view.listing ? `NOW IN: ${view.listing.path}` : 'HOME OR A DRIVE' };
   if (view.mode === 'pick') return { title: 'WHICH SYSTEM IS IT?', text: `${folderName(view.listing.path)}/` };
   const folder = view.target === 'library' ? view.info?.chosen.library : view.info?.chosen.systems[view.target];
@@ -449,7 +477,7 @@ function libraryFolderBanner(level) {
 
 // The reserved prefix: no system folder can be named so (collectionCards.js).
 const LIBRARY_FOLDER_CARD_ID = 'auto-library-folder';
-const GONE_FOLDER_ERRORS = Object.freeze(['missing', 'refused']);
+const GONE_FOLDER_ERRORS = Object.freeze(Object.keys(FOLDER_ERROR_LABELS));
 const PLAY_BUTTON_LABEL = el.playBtn.textContent;
 
 function validChosenFolder(folder) {
@@ -482,7 +510,7 @@ function goneFolderCards(detectedSystems, chosen) {
   const library = chosen?.library;
   if (library && !library.available) {
     setFallbackSystemLabel(LIBRARY_FOLDER_CARD_ID, 'Library Folder');
-    cards.push({ id: LIBRARY_FOLDER_CARD_ID, gone: 'library', error: library.error === 'refused' ? 'refused' : 'missing', configured: library.configured });
+    cards.push({ id: LIBRARY_FOLDER_CARD_ID, gone: 'library', error: GONE_FOLDER_ERRORS.includes(library.error) ? library.error : 'missing', configured: library.configured });
   }
   return cards;
 }
@@ -511,6 +539,13 @@ function goneCardText(card) {
       state: 'NOT USED',
       heading: `THE ${name} IS NOT USED:`,
       text: `${refusedFolderText(where)} SETTINGS → LIBRARY FOLDERS changes it. ${kept}`,
+    };
+  }
+  if (card.error === 'unreadable') {
+    return {
+      state: FOLDER_ERROR_LABELS.unreadable,
+      heading: `THE ${name} MAY NOT BE READ:`,
+      text: `${unreadableFolderText(where)} ${kept}`,
     };
   }
   return {
@@ -649,17 +684,21 @@ function appendLibraryFolderDiagnostics(root, folders) {
     appendDiagnosticSection(root, 'LIBRARY FOLDERS', ['NO FOLDER CHOSEN — GAMES COME FROM games/roms/']);
     return;
   }
-  const missing = chosen.filter(([, folder]) => !folder.available && folder.error !== 'refused').length;
-  const refused = chosen.filter(([, folder]) => !folder.available && folder.error === 'refused').length;
+  const countError = (error) => chosen.filter(([, folder]) => !folder.available && folder.error === error).length;
+  const refused = countError('refused');
+  const unreadable = countError('unreadable');
+  const missing = chosen.filter(([, folder]) => !folder.available).length - refused - unreadable;
   const unknown = Array.isArray(folders.library?.unknown) ? folders.library.unknown : [];
   const parts = [countOf(chosen.length, 'CHOSEN FOLDER')];
-  if (!missing && !refused) parts.push('ALL CONNECTED');
+  if (!missing && !refused && !unreadable) parts.push('ALL CONNECTED');
   if (missing) parts.push(`${missing} NOT CONNECTED — PLUG IT IN, THEN LOOK AGAIN`);
+  if (unreadable) parts.push(`${unreadable} NOT READABLE — ALLOW LOBBY240P TO READ IT, THEN LOOK AGAIN`);
   if (refused) parts.push(`${refused} NOT USED`);
   if (unknown.length) parts.push(countOf(unknown.length, 'FOLDER NAME', 'FOLDER NAMES') + ' NOT KNOWN');
-  const headline = toned(parts.join(' · '), missing || refused || unknown.length ? 'warn' : 'ok');
+  const headline = toned(parts.join(' · '), missing || refused || unreadable || unknown.length ? 'warn' : 'ok');
   const details = chosen.map(([label, folder]) => {
     if (folder.error === 'refused') return toned(`${label}: NOT USED (LOBBY240P'S OWN FOLDER) — ${folder.configured}`, 'error');
+    if (folder.error === 'unreadable') return toned(`${label}: NOT READABLE (THE SYSTEM DOES NOT LET LOBBY240P READ IT) — ${folder.configured}`, 'error');
     if (!folder.available) return toned(`${label}: NOT CONNECTED — ${folder.configured}`, 'warn');
     const extra = Array.isArray(folder.systems)
       ? ` · ${countOf(folder.systems.length, 'SYSTEM')}${folder.hasBios ? ' · BIOS/' : ''}`
@@ -671,6 +710,6 @@ function appendLibraryFolderDiagnostics(root, folders) {
   for (const { name, suggested } of unknown) {
     details.push(toned(`roms/${name}: NOT A SYSTEM NAME LOBBY240P KNOWS — ${suggested ? `RENAME IT ${suggested}` : 'SEE SYSTEM FOLDER NAMES IN THE GUIDE'}`, 'warn'));
   }
-  if (missing || refused) details.push(toned('THEIR FAVORITES, HISTORY, SETTINGS AND SAVES ARE KEPT', 'hint'));
+  if (missing || refused || unreadable) details.push(toned('THEIR FAVORITES, HISTORY, SETTINGS AND SAVES ARE KEPT', 'hint'));
   appendDiagnosticSection(root, 'LIBRARY FOLDERS', [headline], details);
 }

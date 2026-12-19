@@ -41,8 +41,8 @@ EmulationStation, Batocera, RetroPie or ES-DE can be copied in as it is.
 Games on a USB stick, on another drive or in another folder are played
 where they are, without copying them into `games/`. Choose the folder in
 **SETTINGS → LIBRARY FOLDERS**; the folder browser there works with the
-mouse, the keyboard or a gamepad alone. It starts at your home folder and
-your drives, and shows folder names only. Open a folder first, then
+mouse, the keyboard or a gamepad alone. It starts at your home folder, the
+start disk and your drives, and shows folder names only. Open a folder first, then
 choose it with the row at the top, which names it (**USE USB STICK/**);
 the line above says which folder is open.
 
@@ -66,10 +66,12 @@ stick that is not plugged in, keeps its card in the carousel, dimmed and
 marked **NOT CONNECTED**; your library is not empty because of it. Plug
 the stick in and choose **LOOK AGAIN** on the card (Enter, A or a click),
 or at the top of SETTINGS → LIBRARY FOLDERS. Lobby240p also notices it by
-itself when you go to another system or open SETTINGS. Favorites, play
+itself when you go to another system or open LIBRARY FOLDERS. Favorites, play
 history, settings and saves of its games are kept meanwhile. On a Mac the
 first time, macOS asks whether Terminal may read files on a removable
-volume: allow it. In `settings/lobby240p.conf` the same settings are
+volume: allow it. If you did not, the folder is marked **NOT READABLE**:
+allow Terminal in System Settings → Privacy & Security → Files and Folders,
+then LOOK AGAIN. In `settings/lobby240p.conf` the same settings are
 `global.library.folder=/Volumes/USB STICK` and, for one system,
 `snes.library.folder=/path/to/the/folder`.
 

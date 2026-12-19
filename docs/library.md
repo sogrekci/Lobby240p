@@ -61,8 +61,9 @@ A chosen folder is used by its real path: a link on the way to it (such as
 inside Lobby240p's own (code, `settings/`, `saves/`, `runtime/`) are
 refused, `games/` excepted; a system folder may not contain Lobby240p's
 folder either. A library folder may (a stick with Lobby240p and `roms/` on
-it), and Lobby240p's folder is then no system. The setting is read again
-when the settings file changes.
+it), and Lobby240p's folder is then no system, also when it is the one named
+`roms`, `bios` or after a system. The setting is read again when the
+settings file changes.
 
 #### A folder that is not there
 
@@ -71,7 +72,9 @@ games (1.1, `libraryFoldersView.js`). It stays in the carousel as a card
 of its own, its logo dimmed: the system's card for a system's own folder,
 among the systems by its id, and one LIBRARY FOLDER card after the systems
 for the library folder (which systems it holds cannot be known). The card's
-list says NOT CONNECTED (NOT USED for a refused folder) with the folder's
+list says NOT CONNECTED (NOT USED for a refused folder, NOT READABLE for one
+that is there but may not be listed, as when macOS was told not to let
+Terminal read the drive: server error `unreadable`) with the folder's
 path, and has one row, **LOOK AGAIN**; Enter, A, a click on the row or the
 panel's ↻ LOOK AGAIN button, and the help bar's LOOK AGAIN do the same.
 Such a card keeps the library from counting as empty: no demo offer.
@@ -82,7 +85,9 @@ state only), which makes the server look at the folders again
 (`libraryFolders.reload()`), so a drive plugged in or
 taken out since is seen, at every start too. The same card is shown again
 when its folder is still not there; when it came back, the system's games,
-with the remembered game selected. The card writes no selection, Favorite
+with the remembered game selected. A Favorite or a play still waiting for its
+save (300 ms) is saved before `library-state.json` is read again, and one
+made while it is read stays. The card writes no selection, Favorite
 or history: the games of a missing folder keep everything, and the
 collection cards only leave them out meanwhile. SETTINGS → LIBRARY FOLDERS
 starts with a LOOK AGAIN row once a folder is chosen (how many are NOT
@@ -104,12 +109,15 @@ chooses the folders with a folder browser that works with the mouse, the
 keyboard or a gamepad alone. `GET /api/folders` (`system/folderBrowser.js`)
 answers it:
 
-- Without `path`: the **places** to start from (HOME, and the drives:
+- Without `path`: the **places** to start from (HOME, START DISK, which is
+  `/` on macOS and Linux, and the drives:
   `/Volumes/*` on macOS but its own volumes such as Recovery, `/media/<user>/*`, `/run/media/<user>/*` and
   `/mnt/*` on Linux, the drive letters on Windows), what is chosen (the
   report of `libraryFolders.js`, read again first: a stick may have been
   plugged in) and the systems to choose from (one id per playable system,
-  the one with a theme logo: `psx` rather than `ps1`).
+  the one with a theme logo: `psx` rather than `ps1`). The drives are asked
+  without holding the server up; one that gives no answer in 1.5 s (a
+  network drive that is gone, on Windows) is left out.
 - With `path` (a full path): the folders inside, by name only, sorted; no
   files and no hidden folders (`.` or `$` first, Windows' own system
   folders), at most 2,000. Links to folders are listed (`~/Dropbox` is one).
@@ -126,6 +134,10 @@ The browser only reads, and only when SETTINGS asks; nothing is listed
 before the section is opened. The launcher refuses to use Lobby240p's own
 folders, and a folder holding Lobby240p for one system (the server refuses
 both anyway).
+
+Known limit: a **chosen** folder on a network drive that no longer answers
+holds the server up while the system waits for it, at a start and at LOOK
+AGAIN.
 
 Checked with the maintainer's library (2026-12-18, 14 systems, about
 33,000 files): `/api/systems` 0.03 s, the 7,521 arcade games of its
@@ -542,7 +554,7 @@ information and the settings issues:
 - settings: ignored lines of the settings file, library-state problems;
 - the demo library, when installed (above);
 - the chosen library folders (1.1): each with its path and state
-  (CONNECTED, NOT CONNECTED, NOT USED), the library folder's systems and
+  (CONNECTED, NOT CONNECTED, NOT READABLE, NOT USED), the library folder's systems and
   whether it has `bios/`; a system whose own folder is not there is counted
   as NOT CONNECTED under systems and is not read
   ([above](#a-folder-that-is-not-there)); a folder in the library's

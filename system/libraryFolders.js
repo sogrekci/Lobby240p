@@ -19,8 +19,9 @@
 // A chosen folder is used by its real path (a link on the way to it, such as
 // ~/Dropbox, is fine); below it the no-link rule holds as in games/. A folder
 // inside Lobby240p's own folder is refused, except inside games/, and no
-// system folder may be or contain Lobby240p's own folder: a library on a
-// stick that also holds Lobby240p must not serve its settings or saves.
+// system folder may be, be inside or contain Lobby240p's own folder: a
+// library on a stick that also holds Lobby240p must not serve its settings
+// or saves, also when Lobby240p's folder is the one named roms.
 
 const fs = require('fs');
 const path = require('path');
@@ -38,6 +39,32 @@ function realDirectory(folder) {
   } catch (error) {
     return null;
   }
+}
+
+// Whether a folder's contents may be listed. A folder can be there and stay
+// closed: macOS asks before an app reads a drive, and NO is the answer then.
+function canList(dir) {
+  try {
+    const handle = fs.opendirSync(dir);
+    try {
+      handle.readSync();
+    } finally {
+      handle.closeSync();
+    }
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+// Not there, or there behind a folder that may not be read.
+function missingOrClosed(folder) {
+  try {
+    fs.statSync(folder);
+  } catch (error) {
+    if (error.code === 'EACCES' || error.code === 'EPERM') return 'unreadable';
+  }
+  return 'missing';
 }
 
 // A real directory directly inside parent (no link), or null.
@@ -80,17 +107,26 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     return realOwnDirs.some((own) => isPathContained(dir, own));
   }
 
+  // Lobby240p's own folder or data, or a folder that holds it: no system's
+  // folder and no bios/. By its real path, so roms/ is also found in ROMS/.
+  function isLobby240p(dir) {
+    const real = realDirectory(dir) || dir;
+    return isOwnData(real) || (containsOwnFolder(real) && !isPathContained(realGamesDir, real));
+  }
+
   // { configured, dir, error }: error is missing (not there or not a
-  // folder) or refused (Lobby240p's own data). A library folder may hold
+  // folder), refused (Lobby240p's own data) or unreadable (there, but it may
+  // not be listed: never an empty library). A library folder may hold
   // Lobby240p beside its roms/ (a stick with both: its system folders are
   // checked one by one); a system folder may not.
   function resolveFolder(configured, kind) {
     const dir = realDirectory(configured);
-    if (!dir) return { configured, dir: null, error: 'missing' };
+    if (!dir) return { configured, dir: null, error: missingOrClosed(configured) };
     if (isOwnData(dir)) return { configured, dir, error: 'refused' };
     if (kind === 'system' && containsOwnFolder(dir) && !isPathContained(realGamesDir, dir)) {
       return { configured, dir, error: 'refused' };
     }
+    if (!canList(dir)) return { configured, dir, error: 'unreadable' };
     return { configured, dir, error: null };
   }
 
@@ -116,8 +152,15 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     if (library) {
       const folder = resolveFolder(library, 'library');
       if (!folder.error) {
-        folder.romsDir = plainSubdirectory(folder.dir, 'roms') || folder.dir;
-        folder.biosDir = plainSubdirectory(folder.dir, 'bios');
+        // A folder named roms/ or bios/ that is Lobby240p's own is neither.
+        const inside = (name) => {
+          const dir = plainSubdirectory(folder.dir, name);
+          return dir && !isLobby240p(dir) ? dir : null;
+        };
+        folder.romsDir = inside('roms') || folder.dir;
+        folder.biosDir = inside('bios');
+        if (!canList(folder.romsDir)) folder.error = 'unreadable';
+        folder.own = new Map(); // systemId → whether its folder is Lobby240p's
       }
       result.library = folder;
     }
@@ -139,7 +182,10 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
     const { library } = current();
     if (!library || library.error) return null;
     const dir = plainSubdirectory(library.romsDir, systemId);
-    if (!dir || containsOwnFolder(dir)) return null;
+    if (!dir) return null;
+    // Asked for every file of a library: its real path is looked up once.
+    if (!library.own.has(systemId)) library.own.set(systemId, isLobby240p(dir));
+    if (library.own.get(systemId)) return null;
     // Without roms/ the library folder's own folders are systems only by a
     // known id (its bios/ is none).
     if (library.romsDir === library.dir && !Object.hasOwn(SYSTEM_DEFINITIONS, systemId)) return null;
@@ -198,7 +244,7 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
         // Folders in roms/ named after no system Lobby240p knows (roms/gameboy
         // rather than roms/gb), with the system their name suggests.
         unknown: library.error || library.romsDir === library.dir ? [] : plainSubdirectories(library.romsDir)
-          .filter((name) => !Object.hasOwn(SYSTEM_DEFINITIONS, name) && name.toLowerCase() !== 'bios')
+          .filter((name) => !Object.hasOwn(SYSTEM_DEFINITIONS, name) && name.toLowerCase() !== 'bios' && !isLobby240p(path.join(library.romsDir, name)))
           .sort()
           .map((name) => ({ name, suggested: suggestSystem(name) })),
       } : null,

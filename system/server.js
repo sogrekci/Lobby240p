@@ -350,7 +350,7 @@ function scanFolder(req, res, systemId) {
 
 // The systems of games/roms/ and of the library folders. A system with a
 // folder of its own that is not there is listed with folder: 'missing'
-// (or 'refused'), no games, so that it is not forgotten.
+// (or 'refused', 'unreadable'), no games, so that it is not forgotten.
 function listSystems(req, res) {
   if (!isPathSymlinkFree(DATA_ARCHIVE_ROOT, ROMS_DIR)) {
     let missing = false;
@@ -1658,7 +1658,12 @@ const server = http.createServer((req, res) => {
         // Asking looks again: a stick may have been plugged in.
         libraryFolders.reload();
         if (params.has('chosen')) return sendJson(res, 200, { chosen: libraryFolders.report() });
-        return sendJson(res, 200, { places: folderBrowser.places(), chosen: libraryFolders.report(), systems: folderBrowser.systemChoices() });
+        return folderBrowser.places().then((places) => {
+          sendJson(res, 200, { places, chosen: libraryFolders.report(), systems: folderBrowser.systemChoices() });
+        }).catch((error) => {
+          console.error('GET /api/folders error:', error);
+          if (!res.headersSent) sendJson(res, 500, { error: 'the folders could not be read' });
+        });
       }
       try {
         return sendJson(res, 200, folderBrowser.browse(params.get('path')));

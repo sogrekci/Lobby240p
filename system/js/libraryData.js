@@ -327,9 +327,17 @@ function parseLibraryStateText(text) {
 }
 
 // Loads settings/library-state.json and merges any state left in this
-// browser (from older versions or a failed save). Never throws.
+// browser (from older versions or a failed save). Never throws. Read again
+// with LOOK AGAIN: a change still waiting for its save is saved first, and
+// one made while the file is read is newer than the file, so it stays.
 async function loadLibraryState() {
   if (typeof LobbyLibraryState.setStorage !== 'function') return;
+  const again = libraryStateSync.mode !== 'loading';
+  const textBefore = libraryStateSync.memory;
+  if (again) {
+    if (libraryStateSync.saveTimer !== null) flushLibraryState();
+    await libraryStateSync.saving;
+  }
   let serverState = null;
   let serverUsable = false;
   try {
@@ -337,6 +345,8 @@ async function loadLibraryState() {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw createLoadError('shape', 'Library state response has an unexpected shape');
     }
+    // (Its revision stays the old one: the save notices another browser's.)
+    if (again && libraryStateSync.memory !== textBefore) return;
     if (typeof payload.readError === 'string' && payload.readError) {
       libraryStateSync.readError = payload.readError;
       showStatus('LIBRARY STATE FILE IS DAMAGED — CHANGES ARE KEPT IN THIS BROWSER. SEE LIBRARY HEALTH.', {

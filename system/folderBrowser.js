@@ -3,7 +3,7 @@
 // The folder browser of SETTINGS → LIBRARY FOLDERS (1.1): the places to
 // start from (the home folder and the drives) and the folders inside a
 // folder, with what Lobby240p would find there. Folder names only: no
-// files, no hidden folders. Read only, and only when SETTINGS asks.
+// files, no hidden folders. Read only, and only when that section is open.
 
 const fs = require('fs');
 const os = require('os');
@@ -127,16 +127,35 @@ function readFolders(dir) {
   return { folders: folders.slice(0, MAX_FOLDERS), more: Math.max(0, folders.length - MAX_FOLDERS), files };
 }
 
+// Whether dir is a folder, asked without holding the server up: a network
+// drive that is gone can take Windows half a minute to say so. No answer in
+// time counts as no, and the same drive is not asked again while it thinks.
+const PLACE_TIMEOUT_MS = 1500;
+const askedPlaces = new Map(); // dir → promise
+function isDirectorySoon(dir, { stat = fs.promises.stat, timeoutMs = PLACE_TIMEOUT_MS } = {}) {
+  if (!askedPlaces.has(dir)) {
+    askedPlaces.set(dir, stat(dir)
+      .then((stats) => stats.isDirectory(), () => false)
+      .finally(() => askedPlaces.delete(dir)));
+  }
+  let timer;
+  return Promise.race([
+    askedPlaces.get(dir),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 // macOS's own volumes: never a place to browse from.
 const MACOS_SYSTEM_VOLUMES = Object.freeze(['Recovery', 'Preboot', 'VM', 'Update', 'xarts', 'iSCPreboot', 'Hardware']);
 
 // isOwnData(realPath), containsOwnFolder(realPath): from libraryFolders.js.
-function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir() }) {
-  // Where browsing starts: the home folder and the drives.
-  function places() {
+function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir(), stat, timeoutMs }) {
+  // Where browsing could start: the home folder, the start disk and the
+  // drives. Names only: whether a drive is there is asked by places().
+  function possiblePlaces() {
     const list = [{ label: 'HOME', path: home }];
     const add = (label, dir) => {
-      if (isDirectory(dir) && !list.some((place) => place.path === dir)) list.push({ label, path: dir });
+      if (!list.some((place) => place.path === dir)) list.push({ label, path: dir });
     };
     const children = (parent) => {
       try {
@@ -151,18 +170,27 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     if (platform === 'win32') {
       for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') add(`${letter}:`, `${letter}:\\`);
     } else if (platform === 'darwin') {
-      // The start disk is a link in /Volumes; the others are folders, but
-      // for macOS's own volumes (Recovery, shown while it is mounted).
+      // /Users/Shared, /opt: above the home folder. The start disk is only a
+      // link in /Volumes; the others are folders, but for macOS's own
+      // volumes (Recovery, shown while it is mounted).
+      add('START DISK', '/');
       for (const name of children('/Volumes')) {
         if (!MACOS_SYSTEM_VOLUMES.includes(name)) add(name.toUpperCase(), path.join('/Volumes', name));
       }
     } else {
+      add('START DISK', '/');
       const user = path.basename(home);
       for (const parent of [path.join('/media', user), path.join('/run/media', user), '/mnt']) {
         for (const name of children(parent)) add(name.toUpperCase(), path.join(parent, name));
       }
     }
     return list;
+  }
+
+  async function places() {
+    const list = possiblePlaces();
+    const there = await Promise.all(list.map((place) => place.path === home || isDirectorySoon(place.path, { stat, timeoutMs })));
+    return list.filter((place, index) => there[index]);
   }
 
   // What Lobby240p would find in a folder: roms/ and bios/, the system
@@ -200,7 +228,7 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     if (!isFullPath(dir)) throw new FolderBrowserError('invalid', 'Expected a full path');
     const normal = path.resolve(dir);
     const listing = readFolders(normal);
-    const place = places().find((entry) => entry.path === normal) || null;
+    const place = possiblePlaces().find((entry) => entry.path === normal) || null;
     const parent = path.dirname(normal);
     return {
       path: normal,

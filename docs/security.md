@@ -91,7 +91,8 @@ authentication: these checks only tell this browser's pages from others.
   same rules: no hidden segments, no link below the chosen folder (a link on
   the way to it is resolved once); a library folder's `bios/` likewise under
   `/games/bios/`. A folder inside Lobby240p's own data is
-  refused, and Lobby240p's folder is never a system
+  refused, and Lobby240p's folder is never a system, a library's `roms/` or
+  its `bios/`
   ([library.md](library.md#library-folders)). A library folder without
   `roms/` gives only its folders named after a system Lobby240p knows: the
   home folder chosen by mistake does not serve `Documents/`. Reviewed as a
@@ -107,7 +108,7 @@ authentication: these checks only tell this browser's pages from others.
   coming from another site (Host and Origin above), and another site cannot
   read an answer anyway. A program on the same computer can ask it, as it
   could list the folders itself. Folder names can be private (a project's,
-  a person's), so the list is made only when SETTINGS asks
+  a person's), so the list is made only when that section is open
   ([library.md](library.md#choosing-a-folder-in-settings)).
 
 ## Writing: the data areas

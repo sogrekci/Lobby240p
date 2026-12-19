@@ -544,6 +544,26 @@ test('a share mounted on /mnt that does not answer holds up neither the places n
   assert.equal((await browser.browse('/media/you/STICK/roms')).parent, '/media/you/STICK');
 });
 
+test('macOS: the start disk\'s link in /Volumes is no place; UP goes back to /Volumes', async () => {
+  const { createFolderBrowser } = require('../system/folderBrowser');
+  const entry = (name, link = false) => ({ name, isDirectory: () => !link, isSymbolicLink: () => link, isFile: () => false });
+  const isLink = (dir) => path.basename(dir) === 'Macintosh HD';
+  const browser = createFolderBrowser({
+    isOwnData: () => false,
+    containsOwnFolder: () => false,
+    platform: 'darwin',
+    home: '/Users/you',
+    readdir: async (dir) => (dir === '/Volumes' ? [entry('Macintosh HD', true), entry('STICK'), entry('Recovery')] : [entry('Games')]),
+    stat: async () => ({ isDirectory: () => true }),
+    lstat: async (dir) => entry(path.basename(dir), isLink(dir)),
+    realpath: async (dir) => (isLink(dir) ? '/' : dir),
+  });
+  assert.deepEqual((await browser.places()).map((place) => place.label), ['HOME', 'START DISK', 'STICK']);
+  const up = async (dir) => { const { place, parent } = await browser.browse(dir); return [place, parent]; };
+  assert.deepEqual(await up('/Volumes/Macintosh HD'), [null, '/Volumes']);
+  assert.deepEqual(await up('/Volumes/STICK'), ['STICK', null]);
+});
+
 test('opening a folder has one time limit for all it asks', async () => {
   const { createFolderBrowser } = require('../system/folderBrowser');
   const entry = (name) => ({ name, isDirectory: () => true, isSymbolicLink: () => false, isFile: () => false });

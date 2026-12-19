@@ -193,7 +193,7 @@ async function readFolders(dir, { ask, readdir = fs.promises.readdir, stat, time
 const MACOS_SYSTEM_VOLUMES = Object.freeze(['Recovery', 'Preboot', 'VM', 'Update', 'xarts', 'iSCPreboot', 'Hardware']);
 
 // isOwnData(realPath), containsOwnFolder(realPath): from libraryFolders.js.
-function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir(), readdir, stat, realpath = fs.promises.realpath, timeoutMs, folderTimeoutMs = FOLDER_TIMEOUT_MS }) {
+function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir(), readdir, stat, lstat = fs.promises.lstat, realpath = fs.promises.realpath, timeoutMs, folderTimeoutMs = FOLDER_TIMEOUT_MS }) {
   const ask = createAsking();
 
   // Where browsing starts: the home folder, the start disk and the drives.
@@ -202,8 +202,8 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     [path.join('/media', path.basename(home)), path.join('/run/media', path.basename(home)), '/mnt'];
   const isDriveName = (name) => !hiddenName(name) && !(platform === 'darwin' && MACOS_SYSTEM_VOLUMES.includes(name));
 
-  // The label of a place to start from, null for any other folder. By its
-  // path alone: a share that is gone, mounted there, asks nothing.
+  // The label of a place to start from, null for any other folder, by its
+  // path alone: no other folder is asked (a share mounted there may be gone).
   function placeLabel(dir) {
     if (dir === home) return 'HOME';
     if (platform === 'win32') return /^[A-Z]:\\$/i.test(dir) ? dir.slice(0, 2).toUpperCase() : null;
@@ -274,7 +274,13 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     const end = Date.now() + folderTimeoutMs;
     const asking = { ask, readdir, stat, timeoutMs, left: () => Math.max(0, end - Date.now()) };
     const listing = await readFolders(normal, asking);
-    const place = placeLabel(normal);
+    let place = placeLabel(normal);
+    // macOS's start disk is a link in /Volumes and no place of its own.
+    if (place && driveParents.includes(path.dirname(normal)) && normal !== home) {
+      const stats = await ask(`lstat ${normal}`, () => lstat(normal), asking.left()).catch(() => null);
+      if (stats === LATE) throw noAnswer();
+      if (stats?.isSymbolicLink()) place = null;
+    }
     const parent = path.dirname(normal);
     return {
       path: normal,

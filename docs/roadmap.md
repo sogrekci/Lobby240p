@@ -398,7 +398,10 @@ own.
     with L1/R1, then all systems on one screen; a search with the gamepad;
     PLAY; the shader strip; SAVE & EXIT and CONTINUE; collections and
     statistics; offline play.
-  - The lists are sorted by RATING, so well-known games come first.
+  - Well-known games come first. RATING did not do it (the scraped ratings
+    put baseball and mahjong games on top), so the recording sorts by PLAY
+    COUNT with a sample play history of classics, in a scratch copy; the
+    statistics it shows are that sample's.
   - No caption names the number of games: it could read as if Lobby240p came
     with them.
   - Short captions in a strip under the picture (1440×900 in all), so

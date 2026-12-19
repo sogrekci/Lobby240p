@@ -9,9 +9,13 @@ allows. It works with the mouse, the keyboard or a gamepad alone.
 
 ![Lobby240p's main screen: a system as a grid of box art](guide/img/grid.webp)
 
-It runs on your own computer: no account, no cloud, no telemetry. Nothing
-to install but Node.js, and no internet needed once the emulator is
-installed for offline play.
+**Why Lobby240p?** Because a folder of games should be enough. No Docker, no
+database, no account: start one file, and the folder you already have
+becomes a launcher. Your games are never changed, and your saves stay on
+your own computer.
+
+It needs only Node.js, sends no telemetry, and works without internet once
+the emulator is installed for offline play.
 
 > Lobby240p is for your own, legally obtained games. It does not include,
 > download or point to any game or BIOS file.

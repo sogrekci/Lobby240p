@@ -27,6 +27,9 @@
   const CHECK_MS = 60000;
   const START_TIMEOUT_MS = 5000;
   const EXIT_TIMEOUT_MS = 3000;
+  // A copy made while the game runs: long for a slow disk (a PSP game can have
+  // 512 files), then it is given up and tried again.
+  const COPY_TIMEOUT_MS = 20000;
   const LINK_PREFIX = 'lobby240p.battery.';
 
   const sameBytes = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
@@ -44,6 +47,14 @@
   }
 
   const keyOf = (game) => `${game.systemId}|${game.romPath}`;
+
+  function gameOfKey(key) {
+    const cut = key.indexOf('|');
+    return { systemId: key.slice(0, cut), romPath: key.slice(cut + 1) };
+  }
+
+  // A game as a message names it: its ROM's name.
+  const titleOf = (key) => gameOfKey(key).romPath.split('/').pop().replace(/\.[^.]+$/, '');
 
   const timeOf = (files) => Math.max(0, ...files.map((file) => file.savedAt || 0));
 
@@ -68,8 +79,9 @@
 
   // game: { systemId, romPath, name }; client: savesClient.js; adapter:
   // emulatorAdapter.js; storage: localStorage (it goes when the browser's
-  // saves go); onError(error) tells the player once.
-  function create({ game, client, adapter, storage = null, onError = () => {}, timers = globalThis }) {
+  // saves go); onError(error, other) tells the player once that this game's
+  // save, or that of the game named `other`, could not be copied.
+  function create({ game, client, adapter, storage = null, onError = () => {}, timers = globalThis, copyTimeoutMs = COPY_TIMEOUT_MS }) {
     const gameKey = keyOf(game);
     const giveUp = new AbortController(); // the game does not wait any longer
     let started = false;
@@ -77,8 +89,10 @@
     let known = null; // the files both sides have
     let original = null; // what the browser held at the start, not on disk yet
     let running = null; // the copy on its way
+    let runningOther = null; // the same for another game's save
     let timer = null;
-    let reported = false;
+    let left = null; // what the last leave() could not store
+    const reported = new Set();
 
     // A note per file says what the browser has: { game, id, used, own, time,
     // sum, before }. The file belongs to `game` and follows its copy `id` (as
@@ -121,7 +135,7 @@
     // Nothing that a start asked for is used once the game runs without it.
     async function wait(promise, signal) {
       const result = await promise;
-      if (signal?.aborted) throw new Error('The game did not wait for its saves on disk');
+      if (signal?.aborted) throw new Error('The saves on disk did not answer in time');
       return result;
     }
 
@@ -149,16 +163,21 @@
       return null;
     }
 
+    const isOther = (found) => !!found?.note && found.note.game !== gameKey;
+
     // The same for the game the files belong to: another one when its ROM has
     // the same name, also when that one is not in the library now (its drive
     // is out). Returns the copy only when it is this game's.
     async function store(found, { copies = null, signal } = {}) {
-      const other = !!found.note && found.note.game !== gameKey;
-      const cut = other ? found.note.game.indexOf('|') : 0;
-      const owner = other ? { systemId: found.note.game.slice(0, cut), romPath: found.note.game.slice(cut + 1) } : game;
-      const list = other || !copies ? (await wait(client.list(owner, { signal }), signal)).battery || [] : copies;
-      const copy = await keep(owner, found, list, signal);
-      return other ? null : copy;
+      const other = isOther(found);
+      const owner = other ? gameOfKey(found.note.game) : game;
+      try {
+        const list = other || !copies ? (await wait(client.list(owner, { signal }), signal)).battery || [] : copies;
+        const copy = await keep(owner, found, list, signal);
+        return other ? null : copy;
+      } catch (error) {
+        throw other ? Object.assign(new Error(`The save of ${found.note.game} could not be copied`, { cause: error }), { other: titleOf(found.note.game) }) : error;
+      }
     }
 
     async function compare(signal) {
@@ -208,9 +227,9 @@
       original = found;
     }
 
-    async function storeOriginal() {
+    async function storeOriginal(signal) {
       if (!original) return;
-      const copy = await store(original);
+      const copy = await store(original, { signal });
       const { files, savedAt } = original;
       original = null;
       if (copy) writeNotes(files.map((file) => file.name), files, { ...copy, time: savedAt });
@@ -220,7 +239,8 @@
     // must not take the only other one away. Resolves whether that one is on
     // disk.
     function beforeStateLoad({ timeoutMs = START_TIMEOUT_MS } = {}) {
-      return original ? within(queue(storeOriginal), timeoutMs) : Promise.resolve(true);
+      if (!original) return Promise.resolve(true);
+      return within(isOther(original) ? storeOther() : queue(storeOriginal), timeoutMs);
     }
 
     // Before the game loads its save; never longer than the time limit.
@@ -245,28 +265,18 @@
 
     function report(error) {
       console.error('Copying the game\'s own save failed:', error);
-      if (!reported) onError(error);
-      reported = true;
+      const other = error?.other || null;
+      if (!reported.has(other)) onError(error, other);
+      reported.add(other);
     }
 
     // What the browser held goes first, also after it failed. Another game's
-    // that cannot be stored does not hold up this one's.
-    async function copyChanges() {
-      let failure = null;
-      try {
-        await storeOriginal();
-      } catch (error) {
-        if (!original.note || original.note.game === gameKey) throw error;
-        failure = error;
-      }
-      await copyOwn();
-      if (failure) throw failure;
-    }
-
-    async function copyOwn() {
+    // has copies of its own (storeOther) and is not waited for.
+    async function copyChanges(signal) {
+      if (!isOther(original)) await storeOriginal(signal);
       const files = adapter.gameSaveFiles();
       if (isEmpty(files) || sameFiles(files, known)) return;
-      const copy = await upload(game, files, copyId ? { id: copyId } : {});
+      const copy = await wait(upload(game, files, { signal, ...(copyId ? { id: copyId } : {}) }), signal);
       // Back to what an older copy holds: that one is not this play's, whose
       // own stays to take what comes next.
       if (!copy.existing) copyId = copy.id;
@@ -279,13 +289,41 @@
       return started ? queue(copyChanges) : Promise.resolve(true);
     }
 
+    // The save of another game, held since the start: beside the queue, so
+    // that an answer that does not come holds up nothing of this game.
+    function storeOther() {
+      if (!isOther(original)) return Promise.resolve(true);
+      runningOther = runningOther || attempt(storeOriginal).finally(() => { runningOther = null; });
+      return runningOther;
+    }
+
     function queue(work) {
-      const run = (running || Promise.resolve()).then(work).then(() => true, (error) => {
+      running = (running || Promise.resolve()).then(() => attempt(work));
+      return running;
+    }
+
+    // Does work(signal), given up after copyTimeoutMs. Resolves whether it
+    // was done.
+    async function attempt(work) {
+      const controller = new AbortController();
+      let limit = null;
+      try {
+        await Promise.race([
+          work(controller.signal),
+          new Promise((resolve, reject) => {
+            limit = timers.setTimeout(() => {
+              controller.abort();
+              reject(Object.assign(new Error('The saves on disk did not answer in time'), work === storeOriginal ? { other: heldOther() } : {}));
+            }, copyTimeoutMs);
+          }),
+        ]);
+        return true;
+      } catch (error) {
         report(error);
         return false;
-      });
-      running = run;
-      return run;
+      } finally {
+        timers.clearTimeout(limit);
+      }
     }
 
     // false when the work takes longer (it goes on).
@@ -307,7 +345,8 @@
       } catch (error) {
         report(error);
       }
-      queue(storeOriginal);
+      if (isOther(original)) storeOther();
+      else queue(storeOriginal);
       timer = timers.setInterval(() => {
         try {
           adapter.flushSaveFiles();
@@ -316,6 +355,7 @@
           return;
         }
         copy();
+        storeOther();
       }, CHECK_MS);
     }
 
@@ -325,12 +365,19 @@
       const storing = adapter.storeSaveFiles();
       if (!storing) return null;
       return storing.then(async (stored) => {
-        const copied = await within(copy(), EXIT_TIMEOUT_MS);
-        return stored && copied;
+        const other = heldOther();
+        const [copied, copiedOther] = await Promise.all([within(copy(), EXIT_TIMEOUT_MS), within(storeOther(), EXIT_TIMEOUT_MS)]);
+        left = { own: !(stored && copied), other: copiedOther ? null : other };
+        return !left.own && !left.other;
       });
     }
 
-    return Object.freeze({ beforeStart, gameStarted, beforeStateLoad, copy, leave });
+    // What the last leave() could not store: { own, other }, other by its name
+    // or null. heldOther(): the game whose save is still held, or null.
+    const unstored = () => left;
+    const heldOther = () => (isOther(original) ? titleOf(original.note.game) : null);
+
+    return Object.freeze({ beforeStart, gameStarted, beforeStateLoad, leave, unstored, heldOther });
   }
 
   return Object.freeze({ create, CHECK_MS });

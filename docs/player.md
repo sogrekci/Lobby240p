@@ -243,8 +243,9 @@ when the menu closes.
 - **failed:** SAVE FAILED, EXIT without saving · RESUME; the game is paused
   again.
 - **unstored:** NOT STORED, when the game's own save or score could not be
-  stored at the exit: the player may hold the only copy of it, so it stays
-  open. EXIT tries once more and then leaves either way (the launcher says
+  stored at the exit, or that of another game the browser still held (the
+  text names it): the player may hold the only copy of it, so it stays open,
+  the game paused. EXIT tries once more and then leaves either way (the launcher says
   when it failed again); RESUME goes back to the game, and the next exit asks
   again. An arcade game closed for its scores has EXIT alone, and Esc / B do
   nothing. The popup asks the same.

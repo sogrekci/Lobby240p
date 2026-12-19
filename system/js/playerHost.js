@@ -91,6 +91,16 @@ function storeGameSaves() {
   }
 }
 
+// Whose save it could not store (the game's, or another game's that the
+// browser still held).
+function unstoredSaveText() {
+  try {
+    return playerSession.iframe.contentWindow.LobbyPlayerSaves.unstoredText();
+  } catch (error) {
+    return 'THE GAME\'S OWN SAVE OR SCORE';
+  }
+}
+
 // An arcade game is closed to store its scores: nothing to go back to.
 function isPlayerGameClosed() {
   try {
@@ -347,10 +357,10 @@ function pauseMenuHelp(button) {
 function showPlayerDialog(mode) {
   playerSession.dialogMode = mode;
   const texts = { menu: 'PAUSED', saving: 'SAVING…', failed: 'SAVE FAILED', unstored: 'NOT STORED' };
-  const questions = { saving: 'PLEASE WAIT.', failed: 'EXIT WITHOUT SAVING?', unstored: 'THE GAME\'S OWN SAVE OR SCORE MAY NOT BE STORED. EXIT?' };
+  const questions = { saving: 'PLEASE WAIT.', failed: 'EXIT WITHOUT SAVING?' };
   el.playerDialogTitle.textContent = texts[mode];
   el.playerDialogGame.textContent = mode === 'menu' ? String(playerSession.name || '').toUpperCase() : '';
-  el.playerDialogText.textContent = questions[mode] || '';
+  el.playerDialogText.textContent = mode === 'unstored' ? `${unstoredSaveText()} MAY NOT BE STORED. EXIT?` : questions[mode] || '';
   el.playerDialogText.hidden = mode === 'menu';
   el.playerDialogResume.hidden = mode === 'saving' || isPlayerGameClosed();
   // With autosave on exit, EXIT saves already: no second save item.
@@ -423,10 +433,9 @@ async function leavePlayer() {
     if (!isPlayerGameClosed()) playerPauseTarget()?.pause(); // it ran for a state
     return;
   }
+  const status = stored ? null : `${unstoredSaveText()} MAY NOT HAVE BEEN STORED.`;
   closeInlinePlayer();
-  if (!stored) {
-    showStatus('THE GAME\'S OWN SAVE OR SCORE MAY NOT HAVE BEEN STORED.', { scope: 'player' });
-  }
+  if (status) showStatus(status, { scope: 'player' });
 }
 
 function saveAndExit() {

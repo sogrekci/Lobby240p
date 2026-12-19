@@ -63,7 +63,7 @@ function fakeBrowser(server) {
   const links = new Map();
   const storage = { getItem: (key) => links.get(key) ?? null, setItem: (key, value) => links.set(key, value) };
   const browser = { files, links };
-  browser.play = (rom = 'zelda', { filePath = FILE, systemId = 'snes' } = {}) => {
+  browser.play = (rom = 'zelda', { filePath = FILE, systemId = 'snes', copyTimeoutMs } = {}) => {
     const timers = [];
     const session = { memory: null, errors: [], timers };
     const emulator = {
@@ -87,8 +87,10 @@ function fakeBrowser(server) {
       client: SavesClient.create(server.fetch),
       adapter,
       storage,
-      onError: (error) => session.errors.push(error),
-      timers: { setTimeout, clearTimeout, setInterval: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } },
+      copyTimeoutMs,
+      onError: (error, other) => { session.errors.push(error); session.failed = other; },
+      // A copy's long limit does not keep the test running.
+      timers: { setTimeout: (callback, ms) => { const id = setTimeout(callback, ms); if (ms > 5000) id.unref(); return id; }, clearTimeout, setInterval: (callback, ms) => { timers.push({ callback, ms }); return timers.length; } },
     });
     session.sync = sync;
     session.start = async (options) => {
@@ -625,10 +627,48 @@ test('another game\'s save that cannot be stored does not hold up this game\'s o
   play = await browser.play('b').start();
   play.save('b');
   assert.equal(await play.exit(), false, 'the other\'s is not stored: it says so');
+  assert.deepEqual([play.sync.unstored(), play.sync.heldOther(), play.failed], [{ own: false, other: 'a' }, 'a', 'a'], 'by its name');
   assert.deepEqual(contents(server, 'b'), ['b']);
   damaged = false;
   assert.equal(await play.exit(), true);
   assert.deepEqual([contents(server, 'a'), contents(server, 'b')], [['a'], ['b']]);
+});
+
+test('a request without an answer: another game\'s holds up nothing, this game\'s own is given up and tried again', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  let play = await browser.play('a').start();
+  play.save('a');
+  play.close();
+  const real = server.fetch;
+  let silent = 'a';
+  const asked = [];
+  server.fetch = (url, init) => {
+    if (new URLSearchParams(url.split('?')[1]).get('rom') !== silent) return real(url, init);
+    asked.push(silent);
+    return new Promise((resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))); });
+  };
+  const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  play = await browser.play('b', { copyTimeoutMs: 40 }).start();
+  play.save('b');
+  assert.equal(await play.exit(), false);
+  assert.deepEqual([play.sync.unstored(), contents(server, 'b'), asked], [{ own: false, other: 'a' }, ['b'], ['a']]);
+  assert.equal(await play.exit(), false);
+  assert.equal(asked.length, 2, 'asked anew');
+  silent = null;
+  assert.equal(await play.exit(), true);
+  assert.deepEqual([contents(server, 'a'), play.sync.heldOther()], [['a'], null]);
+
+  silent = 'b';
+  play.save('b 2');
+  assert.equal(await play.exit(), false);
+  assert.deepEqual(play.sync.unstored(), { own: true, other: null });
+  silent = null;
+  assert.equal(await play.exit(), true);
+  assert.deepEqual(contents(server, 'b'), ['b 2']);
+  await wait(50);
+  assert.equal(play.errors.length, 2, 'said once for each game');
 });
 
 test('after the clock was set back, play from a copy gone back to still goes on', async () => {

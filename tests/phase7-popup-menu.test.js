@@ -169,6 +169,7 @@ test('the popup stores the game\'s own saves before its window closes (1.0.1)', 
     assert.match(h.elements.get('popup-menu-text').textContent, /MAY NOT BE STORED/);
     assert.equal(h.selected(), 'exit');
     assert.equal(h.calls.includes('close'), false);
+    assert.deepEqual(h.calls.slice(-2), ['store', 'pause'], 'it ran for the state');
     h.elements.get('popup-menu-exit').click();
     await flush();
     assert.equal(h.calls.at(-1), 'close');

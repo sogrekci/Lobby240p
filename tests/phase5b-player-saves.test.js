@@ -760,7 +760,8 @@ test('CONTINUE downloads the state at once and loads it after the core ran 30 fr
 
 test('no state is loaded over the game\'s own save before that is on disk; choosing it again in the list does (1.1)', async () => {
   let kept = false;
-  const battery = { beforeStateLoad: async () => kept };
+  let other = null;
+  const battery = { beforeStateLoad: async () => kept, heldOther: () => other, unstored: () => ({ own: !other, other }) };
   const states = [1, 2].map((n) => ({ id: `000000000000${n}-aaaa`, kind: 'manual', savedAt: n, screenshot: null }));
   const start = () => {
     const fake = fakeEmulator();
@@ -773,7 +774,18 @@ test('no state is loaded over the game\'s own save before that is on disk; choos
   let done = harness.context.LobbyPlayerSaves.continueFrom('autosave');
   await harness.tick();
   assert.deepEqual([await done, loads()], [false, 0]);
-  assert.match(harness.toast(), /NOT CONTINUED/);
+  assert.equal(harness.toast(), 'NOT CONTINUED — THE GAME\'S OWN SAVE COULD NOT BE COPIED TO DISK FIRST');
+  assert.equal(harness.context.LobbyPlayerSaves.unstoredText(), 'THE GAME\'S OWN SAVE OR SCORE');
+  // Another game's save that the browser still held is named.
+  other = 'Zelda';
+  done = harness.context.LobbyPlayerSaves.continueFrom('autosave');
+  await harness.tick();
+  assert.equal(await done, false);
+  assert.equal(harness.toast(), 'NOT CONTINUED — THE SAVE OF ANOTHER GAME (ZELDA) COULD NOT BE COPIED TO DISK FIRST');
+  assert.equal(harness.context.LobbyPlayerSaves.unstoredText(), 'THE SAVE OF ANOTHER GAME (ZELDA)');
+  battery.unstored = () => ({ own: true, other });
+  assert.equal(harness.context.LobbyPlayerSaves.unstoredText(), 'THIS GAME\'S SAVE AND THAT OF ZELDA');
+  other = null;
 
   harness.context.EJS_onLoadState();
   await flush();

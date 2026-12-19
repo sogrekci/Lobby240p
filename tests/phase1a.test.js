@@ -4421,6 +4421,7 @@ test('a save or score of the game that could not be stored is said in the launch
     adapter: { capabilities: () => ({ state: true, pause: true }), pause() { calls.push('pause'); }, resume() { calls.push('play'); }, isGameClosed: () => closed },
     saveState: async (kind) => { calls.push(kind); },
     leaveGame: async () => { stores += 1; return works; },
+    unstoredText: () => 'THE SAVE OF ANOTHER GAME (ZELDA)',
   } };
   const shown = (name) => !harness.elements.get(`es-player-dialog-${name}`).hidden;
   const press = async (name) => { harness.elements.get(`es-player-dialog-${name}`).click(); await flushAsync(); };
@@ -4430,7 +4431,7 @@ test('a save or score of the game that could not be stored is said in the launch
   harness.api.requestPlayerExit();
   await press('save');
   assert.deepEqual([harness.api.isInlinePlayerActive(), stores, calls], [true, 1, ['pause', 'play', 'manual', 'pause']]);
-  assert.match(harness.elements.get('es-player-dialog-text').textContent, /MAY NOT BE STORED\. EXIT\?/);
+  assert.match(harness.elements.get('es-player-dialog-text').textContent, /^THE SAVE OF ANOTHER GAME \(ZELDA\) MAY NOT BE STORED\. EXIT\?$/);
   assert.deepEqual(['exit', 'resume', 'save', 'fullscreen'].map(shown), [true, true, false, false]);
   await press('resume');
   assert.equal(calls.at(-1), 'play');
@@ -4442,7 +4443,7 @@ test('a save or score of the game that could not be stored is said in the launch
   await press('exit');
   assert.deepEqual([harness.api.isInlinePlayerActive(), stores], [false, 3]);
   assert.equal(calls.filter((call) => call === 'manual').length, 1, 'no second state');
-  assert.match(harness.elements.get('es-status-text').textContent, /MAY NOT HAVE BEEN STORED/);
+  assert.match(harness.elements.get('es-status-text').textContent, /ZELDA\) MAY NOT HAVE BEEN STORED/);
 
   // An arcade game closed for its scores: nothing to go back to.
   harness.elements.get('es-play-btn').click();

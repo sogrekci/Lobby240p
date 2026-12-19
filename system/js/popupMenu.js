@@ -224,7 +224,8 @@
           state.unstored = true;
           state.failed = true; // the state, if one was asked for, is saved
           state.row = Math.max(0, visibleItems().indexOf(items.exit));
-          text.textContent = 'THE GAME\'S OWN SAVE MAY NOT BE STORED. EXIT?';
+          text.textContent = `${saves()?.unstoredText?.() || 'THE GAME\'S OWN SAVE OR SCORE'} MAY NOT BE STORED. EXIT?`;
+          if (kind && !gameClosed()) adapter()?.pause?.(); // it ran for the state
           render();
           return;
         }

@@ -220,8 +220,10 @@ same day): it works. Not tried in Firefox.
 save could not be copied; it is tried again every minute and on exit. When it
 still fails then, the player stays open and asks (NOT STORED,
 [player.md](player.md#the-pause-menu)): what the browser held at the start may
-be nowhere else. Another game's save that cannot be stored does not hold up
-this game's own copies. If the start could not be compared
+be nowhere else. A copy without an answer for 20 s is given up and tried
+again. Another game's save that the browser still held (the same ROM name) is
+copied beside this game's, so it holds up nothing here, and the messages name
+that game: THE SAVE OF ANOTHER GAME (ZELDA) MAY NOT BE STORED. If the start could not be compared
 (an error, or no answer within 5 s), the game starts with the browser's save.
 What the browser held then goes to disk first, compared with the copies there
 are by then, and the play makes a copy of its own: no copy is replaced

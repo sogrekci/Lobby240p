@@ -128,7 +128,7 @@
       if (!overlay.open || !overlay.entries.includes(entry)) return;
       if (!kept) {
         if (overlay.entries[overlay.index] === entry) overlay.warned = entry.id;
-        toast('THE GAME\'S OWN SAVE IS NOT ON DISK YET — AGAIN LOADS THE STATE ANYWAY');
+        toast(`${saveText(battery?.heldOther?.())} IS NOT ON DISK YET — AGAIN LOADS THE STATE ANYWAY`);
         return;
       }
       closeStates();
@@ -250,6 +250,12 @@
 
   // ---------- CONTINUE / start from a save ----------
 
+  // This game's own save, or the one of another game (by its name) that the
+  // browser still held under the same file name.
+  function saveText(other) {
+    return other ? `THE SAVE OF ANOTHER GAME (${other.toUpperCase()})` : 'THE GAME\'S OWN SAVE';
+  }
+
   // A state brings the in-game save of its time with it. Whether the one the
   // browser had when the game started is safe on disk first.
   function ownSaveKept() {
@@ -293,7 +299,7 @@
         try {
           const state = await download;
           if (!await ownSaveKept()) {
-            toast('NOT CONTINUED — THE GAME\'S OWN SAVE COULD NOT BE COPIED TO DISK FIRST');
+            toast(`NOT CONTINUED — ${saveText(battery?.heldOther?.())} COULD NOT BE COPIED TO DISK FIRST`);
             resolve(false);
             return;
           }
@@ -345,6 +351,13 @@
     return battery ? battery.leave() : adapter.storeSaveFiles();
   }
 
+  // Whose save leaveGame() could not store, for "… MAY NOT BE STORED".
+  function unstoredText() {
+    const { own = true, other = null } = battery?.unstored() || {};
+    if (other && own) return `THIS GAME'S SAVE AND THAT OF ${other.toUpperCase()}`;
+    return other ? saveText(other) : 'THE GAME\'S OWN SAVE OR SCORE';
+  }
+
   // ---------- EmulatorJS menu hooks ----------
 
   // isMenuOpen: whether the pause menu (the popup's or the launcher's) is open.
@@ -353,7 +366,7 @@
     menuOpen = isMenuOpen;
     battery = root.LobbyBatterySaves?.create({
       game, client, adapter, storage: browserStorage(),
-      onError: () => toast('THE GAME\'S OWN SAVE COULD NOT BE COPIED TO DISK'),
+      onError: (error, other) => toast(`${saveText(other)} COULD NOT BE COPIED TO DISK`),
     }) || null;
     el('states-close')?.addEventListener('click', closeStates);
 
@@ -410,6 +423,7 @@
     emulatorReady,
     gameStarted,
     leaveGame,
+    unstoredText,
     isOverlayOpen: () => overlay.open,
     isSaving: () => saving > 0,
   });

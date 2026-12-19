@@ -11,8 +11,8 @@
    branch to review, and asks for one part: *Read docs/code-review.md and
    do the review it describes: the common part, then part 6 only.* (Or
    pastes the two.) 1.0.0 was reviewed in parts 1–4. 1.1 gets part 5
-   (closed 2026-12-18), then part 6 and part 7, which cover the rest of
-   what it changed.
+   (closed 2026-12-18), part 6 (closed 2026-12-19, after six rounds), and
+   then part 7, which covers the rest of what it changed.
 2. The tool answers with a list of findings; it changes no files.
 3. The answer is given to Claude, which checks every finding against the
    code, says which are real, and fixes those on a branch with tests (one

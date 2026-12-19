@@ -60,7 +60,7 @@
   const sharedStates = new WeakMap();
   function sharedState(ejs) {
     if (!sharedStates.has(ejs)) {
-      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, shader: undefined, watched: false });
+      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, missed: false, shader: undefined, watched: false });
     }
     return sharedStates.get(ejs);
   }
@@ -140,15 +140,19 @@
 
     function resume() {
       if (!canPause()) return;
-      allowRedraws();
+      Object.assign(sharedState(emulator()), { held: false, missed: false }); // it draws itself
       emulator().play();
     }
 
-    // Back to the game, or to the LOAD STATE list over it, after an exit that
-    // was not one: a paused game is drawn again (see holdRedraws).
+    // Back to the LOAD STATE list over the paused game after an exit that was
+    // not one (see holdRedraws): it is drawn if that was asked for meanwhile.
     function allowRedraws() {
       const ejs = emulator();
-      if (ejs) sharedState(ejs).held = false;
+      if (!ejs) return;
+      const shared = sharedState(ejs);
+      const { missed } = shared;
+      Object.assign(shared, { held: false, missed: false });
+      if (missed) redrawPaused();
     }
 
     // Frames the core has run, or null when unknown.
@@ -415,12 +419,12 @@
     // Takes back a shader chosen in EmulatorJS's own menu, which it keeps for
     // the game in the browser and which would win over player.shader.
     // Returns a function that puts it back (unless another one was chosen
-    // there meanwhile).
+    // there meanwhile), or null when there was none.
     function forgetSavedShader() {
-      if (!capabilities().shader) return () => {};
+      if (!capabilities().shader) return null;
       const ejs = emulator();
       const { shader } = ejs.settings;
-      if (shader === undefined) return () => {};
+      if (shader === undefined) return null;
       delete ejs.settings.shader;
       ejs.saveSettings();
       return () => {
@@ -456,6 +460,7 @@
     async function runOneFrame(shared) {
       const ejs = emulator();
       const gm = manager();
+      if (shared.held) shared.missed = true;
       if (shared.held || !ejs?.paused || ejs.started !== true || !capabilities().frames || !isFunction(gm?.toggleMainLoop)) return;
       const from = frameCount();
       const until = Date.now() + REDRAW_MS;

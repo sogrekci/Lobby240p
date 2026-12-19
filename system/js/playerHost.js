@@ -41,6 +41,7 @@ const playerSession = {
   leavingFullscreen: false,
   escapeGuardUntil: 0,
   shaderUnsaved: false, // the shader kept last is not in the settings
+  shaderSave: null, // the last shader on its way to the settings
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
@@ -159,6 +160,7 @@ function openInlinePlayer(url, { systemId, romPath, fullscreen = 'off' }) {
     leavingFullscreen: false,
     escapeGuardUntil: 0,
     shaderUnsaved: false,
+    shaderSave: null,
   });
 
   // The Fullscreen API works when PLAY was a click or key press; after a
@@ -394,17 +396,24 @@ async function exitWithSave(kind) {
   const saves = playerSaves();
   if (!saves || playerSession.dialogMode === 'saving') return;
   showPlayerDialog('saving');
-  // Some cores (PSP) write states between frames, so the game must run.
-  playerEmulatorAdapter()?.resume();
+  // Some cores (PSP) write states between frames, so the game must run until
+  // the state is taken.
+  const adapter = playerEmulatorAdapter();
+  let running = true;
+  const stop = () => {
+    if (running) adapter?.pause();
+    running = false;
+  };
+  adapter?.resume();
   let saved = false;
   try {
-    await saves.saveState(kind);
+    await saves.saveState(kind, null, stop);
     saved = true;
   } catch (error) {
     console.error('Save on exit failed:', error);
   }
   if (!playerSession.active) return;
-  playerPauseTarget()?.pause(); // it ran for the state alone
+  stop(); // also when no state could be taken
   if (saved) await leavePlayer();
   else showPlayerDialog('failed');
 }
@@ -600,12 +609,15 @@ function closeShaderStrip(keep) {
 // may close before the answer) and comes back when this one could not be
 // saved; the menu then says so and OK tries again.
 async function keepPlayerShader(shader) {
-  const { iframe, systemId, romPath } = playerSession;
+  const { iframe, systemId, romPath, shaderUnsaved } = playerSession;
   const adapter = playerShaderAdapter();
-  playerSession.shaderUnsaved = false;
   // One that only EmulatorJS's menu has stays a choice of that menu.
-  if (!LobbySettingsSchema.getDefinition(SHADER_SETTING).values.includes(shader)) return;
-  if (playerSetting(SHADER_SETTING) === shader && !adapter?.hasSavedShader()) return;
+  if (!LobbySettingsSchema.getDefinition(SHADER_SETTING).values.includes(shader)) {
+    playerSession.shaderUnsaved = false;
+    return;
+  }
+  // After a failed save the settings read here may be the unsaved ones.
+  if (playerSetting(SHADER_SETTING) === shader && !shaderUnsaved && !adapter?.hasSavedShader()) return;
   const gamePath = LobbySettingsSchema.gamePathFor(systemId, romPath);
   if (!gamePath) { // a path the settings file cannot hold
     playerSession.shaderUnsaved = true;
@@ -614,12 +626,18 @@ async function keepPlayerShader(shader) {
   const scope = settingsScope('game', { systemId, gamePath });
   const others = state.settings.entries.filter((entry) => !sameSettingsScope(entry.scope, scope));
   const inherited = LobbySettingsSchema.resolveSettings(others, { systemId, gamePath })[SHADER_SETTING].value;
-  const putBack = adapter?.forgetSavedShader();
+  // Several quick choices share what is put back, and only the last decides.
+  const save = { putBack: adapter?.forgetSavedShader() || playerSession.shaderSave?.putBack || null };
+  playerSession.shaderSave = save;
   const saved = await saveSettingChange(scope, SHADER_SETTING, shader === inherited ? null : shader);
   if (playerSession.iframe !== iframe) return;
+  if (playerSession.shaderSave !== save) {
+    if (saved) playerSession.shaderSave.putBack = null; // this one is the settings' now
+    return;
+  }
+  playerSession.shaderSave = null;
   playerSession.shaderUnsaved = !saved;
-  if (!saved) putBack?.();
-  else adapter?.forgetSavedShader(); // put back by a failed one before it
+  if (!saved) save.putBack?.();
   if (playerSession.dialogOpen) updatePlayerDialogSelection();
 }
 

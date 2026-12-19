@@ -413,10 +413,17 @@ test('no frame runs from the moment the saves are stored for an exit until RESUM
   // Back from the question to the LOAD STATE list: the game stays paused.
   await saves.storeSaveFiles();
   saves.allowRedraws();
+  assert.equal(loop.at(-1), 'store', 'nothing asked for a frame meanwhile');
   const beneath = page.redrawPaused();
   frame += 1;
   await beneath;
   assert.deepEqual(loop.slice(-3), ['store', 1, 0]);
+  await saves.storeSaveFiles();
+  await page.redrawPaused(); // the window resized under the question
+  saves.allowRedraws();
+  assert.deepEqual(loop.slice(-2), ['store', 1], 'drawn on the way back');
+  frame += 1;
+  await page.redrawPaused();
 
   // Many quick steps: the one being drawn, and one more for the last of them.
   loop.length = 0;
@@ -772,9 +779,12 @@ test('the pause menu over the LOAD STATE list has the pad; the press that closes
 test('a save is reported until it is on disk or has failed (code review part 3)', async () => {
   const harness = createPlayerSavesHarness();
   const saves = harness.context.LobbyPlayerSaves;
-  const save = saves.saveState('manual');
+  let requestsWhenTaken = null;
+  const requests = () => harness.requests.filter((request) => request.method === 'POST').length;
+  const save = saves.saveState('manual', null, () => { requestsWhenTaken = requests(); });
   assert.equal(saves.isSaving(), true);
   await save;
+  assert.deepEqual([requestsWhenTaken, requests()], [0, 1], 'an exit stops the game before the state goes to the disk');
   assert.equal(saves.isSaving(), false);
   const broken = fakeEmulator().emulator;
   broken.gameManager.getState = () => { throw new Error('no'); };

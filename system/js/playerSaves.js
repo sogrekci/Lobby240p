@@ -49,12 +49,15 @@
   }
 
   // Saves the current game (or `state` bytes EmulatorJS already captured).
-  async function saveState(kind = 'manual', state = null) {
+  // onTaken: called once the state and its picture are taken, before they go
+  // to the disk (an exit stops the game there).
+  async function saveState(kind = 'manual', state = null, onTaken = null) {
     if (!game) throw new Error('No game');
     saving++;
     try {
       const bytes = state || adapter.getState();
       const screenshot = await adapter.screenshot();
+      onTaken?.();
       return await client.saveState(game, {
         state: bytes, screenshot, kind, name: game.name, keep: game.keep, ejsVersion: game.ejsVersion, core: adapter.coreName(),
       });

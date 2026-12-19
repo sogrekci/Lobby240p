@@ -46,8 +46,12 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
   };
   const api = saves ? {
     adapter,
-    saveState: async (kind) => {
+    saveState: async (kind, state, onTaken) => {
       calls.push(`save:${kind}`);
+      if (saves.taken) {
+        onTaken();
+        calls.push('to disk');
+      }
       if (saves.fail) throw new Error('disk full');
     },
     isOverlayOpen: () => saves.listOpen === true,
@@ -214,6 +218,17 @@ test('with autosave on exit the popup menu has no SAVE & EXIT and EXIT saves the
   const noSaves = harness({ saves: null });
   noSaves.menu.open();
   assert.equal(noSaves.elements.get('popup-menu-save').hidden, true, 'no adapter: no SAVE & EXIT');
+});
+
+test('the popup stops the game once the state is taken, before it goes to the disk (review, part 7)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const fail of [false, true]) {
+    const h = harness({ saves: { state: true, taken: true, fail } });
+    h.menu.open();
+    h.elements.get('popup-menu-save').click();
+    await flush();
+    assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'pause', 'to disk', ...(fail ? [] : ['close'])]);
+  }
 });
 
 test('a failed save in the popup offers EXIT without saving or RESUME', async () => {

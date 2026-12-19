@@ -3733,6 +3733,65 @@ test('OK and EXIT at once: the choice of EmulatorJS\'s menu is gone although the
   assert.deepEqual(emulator.settings, {}, 'else it would win at the next start');
 });
 
+test('after a failed save with the server away, OK sends the same shader again (review, part 7)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { harness, press, button, changes } = await shaderHarness('global.player.shader=crt-zfast\n');
+  const { settingsServer } = harness;
+  const { handle } = settingsServer;
+  const help = () => harness.elements.get('es-player-dialog-help').textContent;
+  settingsServer.handle = () => { throw new TypeError('Failed to fetch'); };
+  button.click();
+  press('ArrowLeft');
+  press('Enter');
+  await flushAsync();
+  assert.match(help(), /could not be saved/);
+  press('Enter');
+  press('Enter');
+  await flushAsync();
+  assert.match(help(), /could not be saved/, 'still away');
+  settingsServer.handle = handle;
+  press('Enter');
+  press('Enter');
+  await flushAsync();
+  assert.deepEqual(changes().map((change) => change.value), ['crt-yeetron']);
+  assert.match(settingsServer.text, /Game\.nes"\]\.player\.shader=crt-yeetron/);
+  assert.match(help(), /keep one for it/);
+});
+
+test('of several shaders kept quickly the last one decides about EmulatorJS\'s own choice (review, part 7)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  // answers: whether the first and the second save work.
+  const play = async (answers, between = () => {}) => {
+    const shown = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
+    const { harness, press, button } = shown;
+    const { settingsServer } = harness;
+    const handle = settingsServer.handle.bind(settingsServer);
+    const waiting = [];
+    settingsServer.handle = (request) => (request.method !== 'PUT' ? handle(request) : new Promise((resolve) => {
+      waiting.push((works) => { settingsServer.failPut = !works; resolve(handle(request)); });
+    }));
+    button.click();
+    press('ArrowRight');
+    press('Enter');
+    press('Enter');
+    press('ArrowRight');
+    press('Enter');
+    await flushAsync();
+    waiting.shift()(answers[0]);
+    await flushAsync();
+    between(shown);
+    waiting.shift()(answers[1]);
+    await flushAsync();
+    return shown.emulator.settings;
+  };
+  const leave = ({ harness }) => harness.api.closeInlinePlayer();
+  assert.deepEqual(await play([false, true], leave), {}, 'the second one is in the settings');
+  assert.deepEqual(await play([false, false]), { shader: 'crt-lottes' }, 'neither is');
+  assert.deepEqual(await play([true, false]), {}, 'the first one is');
+  const choose = ({ emulator }) => { emulator.settings.shader = 'crt-beam'; };
+  assert.deepEqual(await play([true, true], choose), { shader: 'crt-beam' }, 'chosen in its menu since');
+});
+
 test('OK keeps the shader in use when only EmulatorJS\'s menu holds it, and leaves one the settings do not know', async () => {
   const known = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
   known.button.click();
@@ -4402,8 +4461,10 @@ function attachFakeSaves(harness, { fail = false } = {}) {
   playerIframe(harness).contentWindow = {
     LobbyPlayerSaves: {
       adapter: EmulatorAdapter.create(() => emulator),
-      saveState: async (kind) => {
+      saveState: async (kind, state, onTaken) => {
         calls.push(`save:${kind}`);
+        onTaken();
+        calls.push('to disk');
         await pending;
         if (fail) throw new Error('disk full');
       },
@@ -4431,8 +4492,7 @@ test('SAVE & EXIT saves a manual state, shows SAVING… and then closes the play
   harness.api.requestPlayerExit();
   harness.elements.get('es-player-dialog-resume').click();
   assert.equal(harness.api.isInlinePlayerActive(), true, 'nothing interrupts a save');
-  assert.equal(saves.calls.at(-2), 'play', 'the game runs while it is saved');
-  assert.equal(saves.calls.at(-1), 'save:manual');
+  assert.deepEqual(saves.calls, ['pause', 'play', 'save:manual', 'pause', 'to disk'], 'the game runs until its state is taken');
   saves.release();
   await flushAsync();
   assert.equal(harness.api.isInlinePlayerActive(), false);
@@ -4576,7 +4636,7 @@ test('a failed save leaves the game paused under SAVE FAILED (code review part 3
   harness.elements.get('es-player-dialog-save').click();
   saves.release();
   await flushAsync();
-  assert.deepEqual(saves.calls, ['pause', 'play', 'save:manual', 'pause']);
+  assert.deepEqual(saves.calls, ['pause', 'play', 'save:manual', 'pause', 'to disk'], 'stopped once');
   harness.elements.get('es-player-dialog-resume').click();
   assert.equal(saves.calls.at(-1), 'play');
 });

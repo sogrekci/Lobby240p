@@ -196,10 +196,16 @@
       if (kind) {
         state.busy = true;
         text.textContent = 'SAVING…';
-        // Some cores (PSP) write states between frames, so the game must run.
+        // Some cores (PSP) write states between frames, so the game must run
+        // until the state is taken.
+        let running = true;
+        const stop = () => {
+          if (running) adapter()?.pause?.();
+          running = false;
+        };
         adapter()?.resume?.();
         try {
-          await saves().saveState(kind);
+          await saves().saveState(kind, null, stop);
         } catch (error) {
           console.error('Save on exit failed:', error);
           state.busy = false;
@@ -209,7 +215,7 @@
           render();
           return;
         } finally {
-          adapter()?.pause?.(); // it ran for the state alone
+          stop(); // also when no state could be taken
         }
         state.busy = false;
       }

@@ -732,6 +732,7 @@ function closeInlinePlayer() {
   if (playerSession.padFrame !== null) cancelAnimationFrame?.(playerSession.padFrame);
   playerSession.padFrame = null;
   playerSession.iframe = null;
+  playerSession.shaderSave = null; // its putBack holds the whole emulator
 
   el.playerScreen.replaceChildren();
   el.playerDialog.classList.remove('open', 'choosing-shader');

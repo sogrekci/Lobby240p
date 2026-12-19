@@ -3723,8 +3723,10 @@ test('OK and EXIT at once: the choice of EmulatorJS\'s menu is gone although the
   press('Enter');
   await flushAsync();
   harness.api.closeInlinePlayer();
+  assert.equal(harness.api.playerSession.shaderSave, null, 'nothing holds the closed emulator');
   answer();
   await flushAsync();
+  assert.equal(harness.api.playerSession.shaderSave, null);
   assert.match(settingsServer.text, /player\.shader=crt-yeetron/);
   assert.deepEqual(emulator.settings, {}, 'else it would win at the next start');
 });

@@ -410,6 +410,8 @@ own.
     takes videos up to 10 MB from a free account, uploaded through its web
     editor: the maintainer uploads it at the release, and the file stays
     out of the repository.
+  - The captions use the pixel font; a plain font on a black strip was tried
+    and not taken (maintainer, 2026-12-19).
   - Recorded and approved (2026-12-19): 38 seconds, 9.2 MB. Left: the
     upload and the link, a step of the [release](maintenance.md).
 

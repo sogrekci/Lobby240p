@@ -2512,7 +2512,7 @@ the sections above give the reasons.
 
 Dropped: frames around the launcher's video preview (maintainer,
 2026-12-05: no frames anywhere from now on). Genre collections went to
-[roadmap.md](roadmap.md#12--genres-and-game-recognition) (1.2).
+[roadmap.md](roadmap.md#12--genres-game-recognition-and-cheats) (1.2).
 
 **Same-computer multiplayer (before v1.0.0, maintainer 2026-12-05).** Two to
 four players on one computer, one screen, each with a gamepad (or one on the

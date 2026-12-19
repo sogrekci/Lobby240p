@@ -38,7 +38,7 @@ documented in the subsystem documents.
 |---|---|---|
 | **1.0.x** | Fixes only | Bugs users report; first-start help and the README |
 | **1.1** | New features; existing settings and saves keep working | Everyday use: safe battery saves, a library in any folder, easier updates, the look |
-| **1.2** | the same | Genres and game recognition |
+| **1.2** | the same | Genres, game recognition and cheats |
 | **1.3** | the same | Playing together in the home network |
 | **1.4** | the same | Local scraping and gamelist editing |
 | **2.0.0** | A change that breaks existing settings, saves or folders | None planned |
@@ -456,9 +456,9 @@ own.
   If users ask for it, Lobby240p would have to note the day it first saw
   each game.
 
-## 1.2 — Genres and game recognition
+## 1.2 — Genres, game recognition and cheats
 
-Both parts rest on knowing which game a file is.
+Its parts rest on knowing which game a file is.
 
 ### Genre collections
 
@@ -497,6 +497,182 @@ collections and saves stay under the old name.
   the game that matches; the user confirms each one. Without a fingerprint
   from before the rename, only the names can be compared, and it says so.
 - Nothing is joined or deleted without being asked.
+
+### Cheats
+
+Wished for 2026-12-13, researched and agreed 2026-12-19 (maintainer): cheats
+that come as ready files, switched on by name with a gamepad. Everything
+found is written here, so the research is not repeated. It comes after the
+recognition above, which also gives a game its No-Intro name, the name the
+cheat files use.
+
+**Agreed**
+
+- Lobby240p ships no cheat files, neither in the package nor in this
+  repository (why: *Sources* below).
+- **INSTALL CHEATS** downloads them from where they are published to the
+  user's own computer, only when the user chooses it, as EmulatorJS is
+  installed. RetroArch does the same (Online Updater → Update Cheats).
+- **CHEATS FOLDER** uses a folder the user already has, read where it is and
+  never written, with the folder browser of LIBRARY FOLDERS.
+- **CHEATS in the pause menu** lists the game's cheats by name; each is
+  switched on or off with the gamepad, the keyboard or the mouse. No row for
+  a game without cheats, or on a system whose core takes none.
+- Cheats are **off at every start**. A save made while one was on is marked
+  CHEATS on its card.
+- Typing codes in stays with EmulatorJS's own menu.
+
+**Sources** (looked at on 2026-12-19)
+
+| | Consoles | Arcade |
+|---|---|---|
+| Where | `libretro/libretro-database`, folder `cht/` | `finalburnneo/FBNeo-cheats`, folder `cheats/` |
+| Files | about 28,700 `.cht` in a folder per system, 188 MB | 3,422: an `.ini` per game and a few `.dat`, 33 MB |
+| Download | `https://buildbot.libretro.com/assets/frontend/cheats.zip`, 39 MB, built that day; the repository itself is over 900 MB | `https://github.com/finalburnneo/FBNeo-cheats/archive/master.zip` (the link in its README); GitHub gives no size, the repository is about 8 MB |
+| Licence | CC BY-SA 4.0 for the whole repository; its README says the codes are "collected from any available source on the web", so their authors are unknown | **none stated**, so nobody but its authors may pass it on |
+| Changes | daily | a few times a year |
+
+- `cheats.zip` was only asked for its size; what is in it is not checked
+  **(verify)**: the folders, and that its names match `cht/`.
+- It is rebuilt all the time, so it cannot be checked against a fixed
+  SHA-256 as EmulatorJS is. The files are treated as untrusted text: only
+  `.cht` and `.ini`, limits on size and number, no path outside the folder,
+  nothing ever run.
+- The `.dat` files (`cheat.dat`, `wayder_cheat.dat`: MAME up to 0.126;
+  `cheatnes.dat`, `cheatsnes.dat`) are collections for older programs: not
+  needed beside the `.ini` files.
+- A RetroArch user's archive some months old was compared by git blob SHA:
+  92% of its 28,296 console files and 3,412 of its 3,417 arcade files are
+  the published ones, byte for byte. Such a folder works as CHEATS FOLDER.
+
+**The files**
+
+- `.cht` (consoles): `cheats = N`, then `cheatN_desc`, `cheatN_code`,
+  `cheatN_enable`. Values stand with or without quotes. `+` joins the parts
+  of one cheat. A `cheatN_desc` without a code is a heading.
+- Not usable, to be left out: codes with placeholders to fill in (`??`,
+  `XX`, `YY`; at most 3% on a system, but 17% on PlayStation) and RetroArch's own
+  memory cheats (`cheatN_handler = "1"` with `cheatN_address`; all 267 of
+  Atari 5200, the `(Rumbles)` files, few elsewhere).
+- Code forms seen: SNES `7E0DBE63`, Game Genie `14B4-6F07`; NES
+  `0007FA04`, `07FA:09`, `SXIOPO`; Mega Drive `FFFE20:00C8`, `SATA-DJTJ`;
+  Game Boy and Color `010915DA`, `21C-53E-4C1`; GBA `000071C3+000A+…`;
+  Master System `00D2-4609`, `004-64A-3BE`; PlayStation `800B8B94+FFFF`;
+  DS `94000130+FCF70000+…`; PSP `_L 0x200CD51C 0x24A50000`.
+- Names: `<No-Intro name>.cht`, often with the device after it: `(Game
+  Genie)`, `(Action Replay)`, `(GameShark)`, `(Game Buster)`, `(Code
+  Breaker)`, `(Xploder)`, or `(Rumbles)`, `(diff)`. One game can have
+  several files. PSP: `Title [US] [ULUS-10279].cht`.
+- Folders: `Nintendo - Super Nintendo Entertainment System`, `Sega - Mega
+  Drive - Genesis`, `Sega - Master System - Mark III`, `Sega - Game Gear`,
+  `Nintendo - Nintendo Entertainment System`, `Nintendo - Game Boy`,
+  `… Color`, `… Advance`, `Nintendo - Nintendo DS`, `Sony - PlayStation`,
+  `Sony - PlayStation Portable`, `Atari - 2600`, `Atari - 5200`. `FBNeo -
+  Arcade Games` (71 files) holds memory cheats: the `.ini` files serve the
+  arcade.
+- Large ones exist: 645,000 cheats for DS alone (100 MB), and single files
+  with thousands (the longest: SNES 10,185, Game Boy Color 8,035, PSP 6,604,
+  DS 5,667). Most have under 300. Files are read one game at a time, never
+  all at once, and the list needs a search or a limit.
+- `.ini` (arcade), named after the ROM (`dinou.ini`): `cheat "Infinite
+  Lives PL1"`, `default 0`, then the choices (`0 "Disabled"`, `1 "Enabled",
+  0, 0xFF84E9, 0x09`). Some cheats have more than two choices. `cheat " "`
+  is a separator. A few files `include` another one, which must be given to
+  the core too.
+
+**How many games match** (the maintainer's full sets, a test bed only)
+
+| System | Games | Same file name | Same title only |
+|---|---|---|---|
+| Mega Drive | 1,730 | 59% | 82% |
+| Master System | 556 | 53% | 80% |
+| NES | 2,742 | 45% | 70% |
+| Game Boy | 1,613 | 41% | 58% |
+| Game Gear | 820 | 36% | 87% |
+| SNES | 3,469 | 34% | 60% |
+| Game Boy Color | 1,429 | 29% | 47% |
+| Game Boy Advance | 908 | 0% (a set named `(U) [!]`) | 44% |
+| Arcade | 7,521 | 37% (2,779, by ROM name) | – |
+
+"Same file name" ignores the device at the end. Codes differ between regions
+and revisions, so a file is used by itself only when the name is the same
+(or the recognition gives it); with the title alone the user chooses the
+version from a list.
+
+**How EmulatorJS takes them** (4.2.3; 4.2.0 and 4.2.2 have the same names)
+
+- Consoles: `EJS_emulator.cheats` is a list of `{ desc, code, checked }`;
+  `updateCheatUI()` calls `gameManager.resetCheat()` and then
+  `gameManager.setCheat(index, checked, code)` for each. It works while the
+  game runs. `EJS_cheats = [[desc, code], …]` gives the list at the start.
+- EmulatorJS stores the list, with what was on, in the browser
+  (`localStorage`, `ejs-<id>-<system>-<name>-settings`) and switches it on
+  again at the next start. OFF AT EVERY START must clear that for our
+  entries and leave the codes the user typed there.
+- It says that some cheats need a restart to be switched off.
+- Arcade: the file goes to `/fbneo/cheats/<rom>.ini` in the emulator's file
+  system before the game starts, at the same moment and place as
+  `hiscore.dat` (`writeHiscoreDat` in `emulatorAdapter.js`). The core then
+  lists each cheat among `gameManager.getCoreOptions()`, one per line:
+  `fbneo-cheat-15-dinou-Infinite_Energy_PL1|0 - Disabled; 0 - Disabled|1 - Enabled`.
+  The key is the part before the first `|`; the value is a whole choice:
+  `gameManager.setVariable('fbneo-cheat-15-dinou-Infinite_Energy_PL1', '1 - Enabled')`.
+  It works while the game runs. The key with `|0 - Disabled` left on does
+  nothing, without an error.
+
+**Tried with real games** (4.2.3, headless Chrome)
+
+| System (core) | Result |
+|---|---|
+| SNES (snes9x) | works: Super Mario World, `7E0DBE62` while playing and `14B4-6F07` before the start, both 99 lives |
+| NES (fceumm) | works: Super Mario Bros., `07FA:09` stops the last digit of the time |
+| Mega Drive (genesis_plus_gx) | works: Sonic 2, `FFFE20:00C8` gives 200 rings, shown when the next ring is taken |
+| Arcade (fbneo) | works: Cadillacs and Dinosaurs (`dinou`), Infinite Energy; the same scene without it lost half the energy |
+| Game Boy (gambatte) | no effect: Super Mario Land (World), `99D+49C+E62`, `010915DA` with `019961DA`. Whether the codes, the ROM's revision or the core is the reason is not known |
+| Master System (smsplus) | no effect: Sonic the Hedgehog, `00D2-4609`, `004-64A-3BE` with `00D2-AA98`. The core may take no cheats **(verify)**; genesis_plus_gx runs the system too |
+| Game Boy Color, GBA, Game Gear, PlayStation, DS, PSP, Atari | not tried |
+
+A screen that shows a number only when it changes hides a working cheat: put
+the code in before the game starts, or compare with a run without it.
+
+The scripts of these tries and of the comparison are kept on the
+maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
+
+**Steps**
+
+- [ ] (a) **The other systems first** (research, no production code): Game
+  Boy and Master System again with other games and codes, then the systems
+  not tried, each with a code whose effect can be seen. The result is the
+  list of systems that show CHEATS.
+- [ ] (b) **Mockup** of the CHEATS list in the pause menu (a long list: some
+  files have thousands) and of INSTALL CHEATS / CHEATS FOLDER in SETTINGS.
+- [ ] (c) **Reading:** a parser for `.cht` and one for the names in `.ini`
+  (headings, placeholders, memory cheats, `include`), with tests on small
+  files written for them, not copied from the sources.
+- [ ] (d) **CHEATS FOLDER:** the setting, the known folder names of libretro
+  and FBNeo (also one level down), the index of names, matching, and an
+  endpoint that gives one game's cheats.
+- [ ] (e) **In the player:** the adapter's two ways (codes, FBNeo options),
+  feature-detected and in the EmulatorJS contract; the pause menu's list;
+  off at every start.
+- [ ] (f) **Saves:** the CHEATS mark on save states; the arcade scores as
+  decided below.
+- [ ] (g) **INSTALL CHEATS:** both downloads with progress, cancel and
+  remove, into `runtime/`; the sources and their licence named on the
+  screen and in the guide; the two addresses added to
+  [security.md](security.md) and the guide's privacy page.
+- [ ] (h) LIBRARY HEALTH: how many games have cheats. Guide, README,
+  CHANGELOG, tries in Chrome, Safari and with a gamepad.
+
+**Still to decide** when the topic starts
+
+- Arcade scores made with a cheat on: kept, or not written to disk
+  (recommended: not written).
+- Battery saves made with a cheat on cannot be told apart afterwards; a
+  line in the guide is recommended, no mark.
+- Whether cheats can also be seen in the GAME MENU before the game starts
+  (some work only from the start); recommended: the pause menu only at
+  first, with RESTART THE GAME where a cheat needs it.
 
 ### Extra media
 
@@ -730,20 +906,6 @@ history; descriptions.
     or beside the games), how a game is matched to its profile, the coin
     and join sequence for arcade games, the performance cost per frame.
   - It needs none of 1.3's network.
-
-- **Cheats (maintainer, 2026-12-13; to be discussed).** Nothing is decided.
-  What is there today: EmulatorJS 4.2.3 has a cheat menu in the game, where
-  codes are typed in and kept in the browser for that game, and it takes a
-  list from the page (`EJS_cheats`). Lobby240p does nothing with either, and
-  neither was tried with the cores. Questions for the discussion:
-  - [ ] Typing codes in, or lists that come ready (libretro-database has
-    cheat files per game)? Their licence, and how a game is matched.
-  - [ ] Where they are turned on: the GAME MENU before the game, the
-    EmulatorJS menu, or both; and with a gamepad alone.
-  - [ ] Where they are kept (`settings/`, or beside the games, read-only).
-  - [ ] Which cores take codes, and in which format; arcade (FBNeo) has
-    cheat files of its own.
-  - [ ] In-game saves and arcade scores made with cheats on.
 
 - **Safari and a gamepad alone (research).** Safari starts sound in
   the player page only after a click or key there, and the cores wait for

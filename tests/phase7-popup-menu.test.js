@@ -154,13 +154,24 @@ test('the popup menu\'s EXIT closes the window; SAVE & EXIT saves a state first'
 test('the popup stores the game\'s own saves before its window closes (1.0.1)', async (t) => {
   t.mock.method(console, 'error', () => {});
   for (const stores of ['ok', 'failed']) {
-    const h = harness({ saves: { state: true, stores } });
+    const h = harness({ autosave: stores === 'failed', saves: { state: true, stores } });
     h.menu.open();
     h.elements.get('popup-menu-exit').click();
     assert.equal(h.elements.get('popup-menu-text').textContent, 'SAVING…');
     h.elements.get('popup-menu-exit').click(); // busy: nothing
     await flush();
-    assert.deepEqual(h.calls, ['pause', 'store', 'close'], `${stores}: the window closes either way`);
+    if (stores === 'ok') {
+      assert.deepEqual(h.calls, ['pause', 'store', 'close']);
+      continue;
+    }
+    // Said before the window goes; EXIT again closes it, saving nothing twice.
+    assert.match(h.elements.get('popup-menu-text').textContent, /MAY NOT BE STORED/);
+    assert.equal(h.selected(), 'exit');
+    assert.equal(h.calls.includes('close'), false);
+    h.elements.get('popup-menu-exit').click();
+    await flush();
+    assert.equal(h.calls.at(-1), 'close');
+    assert.equal(h.calls.filter((call) => call.startsWith('save:')).length, 1);
   }
   const h = harness({ saves: { state: true, stores: 'ok' } });
   h.menu.open();

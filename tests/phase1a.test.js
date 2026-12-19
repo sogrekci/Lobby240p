@@ -4396,6 +4396,21 @@ test('EXIT and SAVE & EXIT store the game\'s own saves before the player goes (1
   }
 });
 
+test('a save or score of the game that could not be stored is said in the launcher (review, part 6)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  playerIframe(harness).contentWindow = { LobbyPlayerSaves: {
+    adapter: { capabilities: () => ({ pause: true }), pause() {}, resume() {} },
+    leaveGame: async () => false,
+  } };
+  harness.api.requestPlayerExit();
+  harness.elements.get('es-player-dialog-exit').click();
+  await flushAsync();
+  assert.equal(harness.api.isInlinePlayerActive(), false, 'the player still closes');
+  assert.match(harness.elements.get('es-status-text').textContent, /MAY NOT HAVE BEEN STORED/);
+});
+
 test('a failed save keeps the game and offers EXIT without saving', async () => {
   const harness = await inlinePlayerHarness();
   harness.elements.get('es-play-btn').click();

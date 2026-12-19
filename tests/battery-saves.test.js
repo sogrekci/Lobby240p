@@ -17,7 +17,7 @@ const inUseFirst = (a, b) => (b.usedAt || b.savedAt) - (a.usedAt || a.savedAt);
 
 // The server's part, as saveStore.js behaves.
 function fakeServer() {
-  const server = { games: new Map(), clock: 1000, posts: [], fail: false, hold: null, count: 0 };
+  const server = { games: new Map(), clock: 1000, posts: [], fail: false, gone: new Set(), hold: null, count: 0 };
   server.copies = (rom) => server.games.get(rom) || [];
   server.fetch = async (url, init = {}) => {
     const params = new URLSearchParams(url.split('?')[1]);
@@ -26,6 +26,7 @@ function fakeServer() {
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
     if (server.hold) await server.hold;
     if (server.fail) return json({ error: 'disk full' }, 500);
+    if (server.gone.has(rom)) return json({ error: 'not found' }, 404);
     if (url.startsWith('/api/saves?')) return json({ states: [], savs: [], battery: copies.map(({ data, ...entry }) => entry) });
     if (url.startsWith('/api/saves/battery/use')) {
       const used = copies.find((item) => item.id === params.get('id'));
@@ -38,13 +39,14 @@ function fakeServer() {
     server.posts.push({ rom, id, at: params.get('at') });
     let offset = Number(init.headers['X-List-Bytes']);
     const list = JSON.parse(text(init.body.slice(0, offset)));
+    const now = ++server.clock;
     const entry = {
-      id: id || `copy-${++server.count}`,
-      savedAt: Number(params.get('at')) || ++server.clock,
+      id: `copy-${++server.count}`,
+      savedAt: Number(params.get('at')) > 0 && Number(params.get('at')) < now ? Number(params.get('at')) : now,
       files: list.map(([name, size]) => ({ name, bytes: size })),
       data: list.map(([, size]) => init.body.slice(offset, offset += size)),
     };
-    server.games.set(rom, [entry, ...copies.filter((item) => item.id !== id)].sort(inUseFirst));
+    server.games.set(rom, [entry, ...copies.filter((item) => item.id !== id).slice(0, 4)].sort(inUseFirst));
     return json({ entry: { id: entry.id } });
   };
   return server;
@@ -233,6 +235,136 @@ test('without the browser\'s own notes the times decide', async () => {
   assert.deepEqual(contents(server), ['newer', 'old']);
 });
 
+// ---------- what a play finds in the browser is never lost (review, part 6) ----------
+
+test('a save from before the first copy is on disk before the game or CONTINUE can change it', async () => {
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  browser.files.set(FILE, { data: bytes('weeks of play'), mtime: 500 });
+  const play = await browser.play().start();
+  assert.equal(play.loaded, 'weeks of play');
+  play.save('an old state\'s'); // CONTINUE from a state made long ago
+  await play.minute();
+  assert.deepEqual(contents(server), ['an old state\'s', 'weeks of play']);
+  assert.equal(server.copies('zelda')[1].savedAt, 500, 'dated as the browser has it');
+  play.save('later');
+  await play.exit();
+  assert.deepEqual(contents(server), ['later', 'weeks of play'], 'the play\'s own copy is replaced, not the first');
+});
+
+test('what a play leaves uncopied never replaces the copy of the play before', async () => {
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  let play = await browser.play().start();
+  play.save('first play');
+  await play.exit();
+  // The second starts with the same save, loads an old state and is closed
+  // within the first minute.
+  play = await browser.play().start();
+  play.save('an old state\'s');
+  play.close();
+  play = await browser.play().start();
+  assert.equal(play.loaded, 'an old state\'s');
+  assert.deepEqual(contents(server), ['an old state\'s', 'first play']);
+
+  // The same when the second could not be compared, so copied nothing.
+  play.save('third play');
+  await play.exit();
+  server.fail = true;
+  const error = console.error;
+  console.error = () => {};
+  play = await browser.play().start();
+  console.error = error;
+  server.fail = false;
+  play.save('fourth play');
+  play.close();
+  await browser.play().start();
+  assert.deepEqual(contents(server).slice(0, 2), ['fourth play', 'third play']);
+});
+
+test('another game with the same ROM name: its uncopied save goes to its own copies first', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(console, 'error', () => {});
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  let play = await browser.play('hack').start();
+  play.save('hack');
+  await play.exit();
+  play = await browser.play('zelda').start();
+  play.save('zelda 1');
+  await play.exit();
+  play = await browser.play('zelda').start();
+  play.save('zelda 2');
+  play.close();
+  play = await browser.play('hack').start();
+  assert.equal(play.loaded, 'hack');
+  assert.deepEqual(contents(server, 'zelda'), ['zelda 2', 'zelda 1']);
+  assert.deepEqual(contents(server, 'hack'), ['hack']);
+
+  // A game without any copy starts with the other's save, as ever, but that
+  // save is no copy of its own.
+  play.save('hack 2');
+  play.close();
+  play = await browser.play('third').start();
+  assert.equal(play.loaded, 'hack 2');
+  await play.minute();
+  assert.deepEqual(contents(server, 'hack'), ['hack 2', 'hack']);
+  assert.deepEqual(contents(server, 'third'), []);
+  play.save('third');
+  await play.exit();
+  assert.deepEqual(contents(server, 'third'), ['third']);
+
+  // Its copies cannot be written: its save stays in the browser.
+  play = await browser.play('third').start();
+  play.save('third 2');
+  play.close();
+  const list = server.fetch;
+  server.fetch = async (url, init) => (init?.method === 'POST' ? new Response('{}', { status: 500 }) : list(url, init));
+  play = await browser.play('hack').start();
+  assert.equal(text(browser.files.get(FILE).data), 'third 2');
+  server.fetch = list;
+
+  // A game that is gone from the library holds nothing up.
+  server.gone.add('third');
+  play = await browser.play('hack').start();
+  assert.equal(play.loaded, 'hack 2');
+});
+
+test('a save that some copy has already adds none, so no other copy is dropped for it', async () => {
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  for (const value of ['1', '2', '3', '4', '5']) {
+    const play = await browser.play().start();
+    play.save(value);
+    await play.exit();
+  }
+  browser.links.clear();
+  browser.files.set(FILE, { data: bytes('4'), mtime: server.copies('zelda')[1].savedAt });
+  const play = await browser.play().start();
+  assert.equal(play.loaded, '5');
+  assert.deepEqual(contents(server), ['5', '4', '3', '2', '1']);
+});
+
+test('a comparison the game did not wait for writes nothing any more', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  let play = await browser.play().start();
+  play.save('a');
+  await play.minute();
+  play.save('b');
+  play.close();
+  let answer;
+  server.hold = new Promise((resolve) => { answer = resolve; });
+  play = await browser.play().start({ timeoutMs: 5 });
+  const posts = server.posts.length;
+  server.hold = null;
+  answer();
+  for (let i = 0; i < 10; i++) await flush();
+  assert.equal(server.posts.length, posts);
+  assert.deepEqual(contents(server), ['a']);
+});
+
 test('a blank save replaces nothing', async () => {
   const server = fakeServer();
   const browser = fakeBrowser(server);
@@ -385,13 +517,25 @@ test('an arcade window closed at once writes its scores too; other cores are nev
   assert.deepEqual(snes.calls, [['save']]);
 });
 
-test('an arcade game that cannot be closed still leaves', async (t) => {
+test('an arcade game that cannot be closed still leaves, and says that its scores are not stored', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { emulator } = arcadeEmulator();
   emulator.Module.callMain = () => { throw new Error('aborted'); };
-  assert.equal(await EmulatorAdapter.create(() => emulator).storeSaveFiles(), true);
-  delete emulator.Module;
-  assert.equal(await EmulatorAdapter.create(() => emulator).storeSaveFiles(), true);
+  assert.equal(await EmulatorAdapter.create(() => emulator).storeSaveFiles(), false);
+  assert.equal(await EmulatorAdapter.create(() => emulator).storeSaveFiles(), false, 'also when asked again');
+  const other = arcadeEmulator().emulator;
+  delete other.Module;
+  assert.equal(await EmulatorAdapter.create(() => other).storeSaveFiles(), true, 'an EmulatorJS without the command');
+});
+
+test('the page\'s two adapters close an arcade game once', async () => {
+  const { emulator, calls } = arcadeEmulator();
+  let exit;
+  emulator.on = (event, listener) => { exit = listener; };
+  EmulatorAdapter.create(() => emulator).keepSavesMounted();
+  await EmulatorAdapter.create(() => emulator).storeSaveFiles();
+  exit();
+  assert.equal(calls.filter(([name]) => name === 'main').length, 1);
 });
 
 test('hiscore.dat goes where the arcade core reads it', () => {
@@ -430,6 +574,31 @@ test('several files are one save: a blank one among them is no difference', asyn
   await play({}, empty);
   assert.equal(text(empty.get('/data/saves/FinalBurn Neo/fbneo/dkong.hi')), '200', 'both put back');
   assert.equal(empty.size, 2);
+});
+
+test('going back to an arcade copy without a score file takes the later score out; it is kept in another copy', async () => {
+  const server = fakeServer();
+  const files = new Map();
+  const links = new Map();
+  const storage = { getItem: (key) => links.get(key) ?? null, setItem: (key, value) => links.set(key, value) };
+  const game = { systemId: 'arcade', romPath: 'dkong', name: 'dkong' };
+  const play = async (writes) => {
+    const { emulator } = arcadeEmulator({ files, writes });
+    emulator.gameManager.FS.unlink = (path) => files.delete(path);
+    const sync = BatterySaves.create({ game, client: SavesClient.create(server.fetch), adapter: EmulatorAdapter.create(() => emulator), storage, timers: { setTimeout, clearTimeout, setInterval: () => 1 } });
+    await sync.beforeStart();
+    const found = [...files.keys()].map((name) => name.split('/').pop()).sort();
+    sync.gameStarted();
+    await sync.leave();
+    return found;
+  };
+  files.set('/data/saves/FinalBurn Neo/fbneo/dkongjr.hi', bytes('other'));
+  await play({ 'dkong.nv': 'board' });
+  links.clear(); // the score reaches the browser alone
+  files.set('/data/saves/FinalBurn Neo/fbneo/dkong.hi', bytes('900'));
+  await SavesClient.create(server.fetch).useBattery(game, server.copies('dkong')[0].id);
+  assert.deepEqual(await play({}), ['dkong.nv', 'dkongjr.hi']);
+  assert.deepEqual(server.copies('dkong').map((copy) => copy.files.map((file) => file.name.split('/').pop())), [['dkong.nv'], ['dkong.hi', 'dkong.nv']]);
 });
 
 // ---------- PSP ----------
@@ -508,7 +677,7 @@ test('PSP: every slot of the running game is one save, the other games\' slots a
   play = await pspPlay(server, empty).start();
   assert.deepEqual(slots(empty), ['ULUS10225Hero', 'ULUS10225Settings']);
   await play.exit();
-  assert.equal(server.posts.length, 1);
+  assert.equal(server.posts.length, 2, 'what the browser had, and this play');
 });
 
 test('PSP: going back to a copy without a slot takes it out of the browser; the newer copy keeps it', async () => {
@@ -548,6 +717,7 @@ test('PSP: without a readable disc code the slots written since the start are th
   await emulator.startGame();
   assert.deepEqual(adapter.gameSaveFiles(), []);
   files.set(path('NPJH50045A'), bytes('mine'));
-  times.set(path('NPJH50045A'), Date.now() + 1);
+  times.set(path('NPJH50045A'), 2); // the clock was set back: older than the other's
+  times.set(path('ULUS10045Data'), 1);
   assert.deepEqual(adapter.gameSaveFiles().map((file) => file.name), [`${PSP}/NPJH50045A/MAIN.DAT`]);
 });

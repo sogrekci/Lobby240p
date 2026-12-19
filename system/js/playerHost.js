@@ -395,11 +395,17 @@ function confirmPlayerExit() {
 async function leavePlayer() {
   const { iframe } = playerSession;
   const storing = storeGameSaves();
+  let stored = true;
   if (storing) {
     showPlayerDialog('saving');
-    if (!await storing) console.error('The game\'s own saves may not have been stored.');
+    stored = await storing;
   }
-  if (playerSession.active && playerSession.iframe === iframe) closeInlinePlayer();
+  if (!playerSession.active || playerSession.iframe !== iframe) return;
+  closeInlinePlayer();
+  if (!stored) {
+    console.error('The game\'s own saves may not have been stored.');
+    showStatus('THE GAME\'S OWN SAVE OR SCORE MAY NOT HAVE BEEN STORED.', { scope: 'player' });
+  }
 }
 
 function saveAndExit() {

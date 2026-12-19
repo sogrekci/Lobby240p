@@ -50,6 +50,11 @@
   // Where EmulatorJS keeps every game's own saves, in the emulator's file system.
   const SAVES_FOLDER = '/data/saves';
 
+  // Arcade games closed (or not closed after all) so far, by their EmulatorJS
+  // instance: the player page has two adapters, and its exits can meet.
+  const closedArcadeGames = new WeakSet();
+  const failedArcadeGames = new WeakSet();
+
   // getEmulator returns the EmulatorJS instance (window.EJS_emulator) or null.
   function create(getEmulator) {
     function emulator() {
@@ -482,8 +487,9 @@
         try {
           const gm = manager();
           closeArcadeGame();
+          const written = !failedArcadeGames.has(emulator()); // false: the scores are lost
           gm.saveSaveFiles(); // the core's memory to its file
-          gm.FS.syncfs(false, (error) => done(!error)); // the file to the browser's storage
+          gm.FS.syncfs(false, (error) => done(written && !error)); // the file to the browser's storage
         } catch (error) {
           done(false);
         }
@@ -533,7 +539,6 @@
       if (!ejs || !isFunction(ejs.startGame) || startWaiters.has(ejs.startGame)) return false;
       const original = ejs.startGame;
       const start = function startPrepared(...args) {
-        startedAt = Date.now();
         return Promise.resolve()
           .then(prepare)
           .catch((error) => console.error('Preparing the game failed:', error))
@@ -566,12 +571,11 @@
     // beside the file EmulatorJS names, which never exists. The place is
     // asked for while the game is there: closing it changes the answer.
     let arcadeFiles = null; // { dir, prefix }
-    let arcadeClosed = false;
 
     const isArcade = () => coreName() === 'fbneo';
 
     function arcadePlace() {
-      if (!arcadeFiles && !arcadeClosed && emulator()?.started) {
+      if (!arcadeFiles && emulator()?.started && !closedArcadeGames.has(emulator())) {
         const match = String(manager().getSaveFilePath()).match(/^\/data\/saves\/(.+)\/([^/]+)\.[^./]+$/);
         if (match) arcadeFiles = { dir: `${match[1]}/fbneo`, prefix: `${match[2]}.` };
       }
@@ -587,28 +591,34 @@
     // The core writes those files only when its game is unloaded, for which
     // EmulatorJS has no command. Starting the core's program again without a
     // game does it (about 0.05 s, whatever the game's size; 2026-12-13).
-    // Only before the player closes: the game is gone after it.
+    // Only before the player closes: the game is gone after it. Once per
+    // game, whichever adapter of the page asks.
     function closeArcadeGame() {
       const ejs = emulator();
-      if (arcadeClosed || !ejs?.started || !isArcade() || !isFunction(ejs.Module?.callMain)) return false;
+      if (!ejs?.started || closedArcadeGames.has(ejs) || !isArcade() || !isFunction(ejs.Module?.callMain)) return;
       try {
         arcadePlace();
-        arcadeClosed = true;
+        closedArcadeGames.add(ejs);
         ejs.Module.callMain([]);
-        return true;
       } catch (error) {
+        failedArcadeGames.add(ejs);
         console.error('The arcade game could not be closed:', error);
-        return false;
       }
     }
 
-    function arcadeSaveFiles() {
-      const place = arcadePlace();
+    function arcadeSaveFiles(place = arcadePlace()) {
       const { FS } = manager();
       const dir = place && `${SAVES_FOLDER}/${place.dir}`;
       if (!place || !isFunction(FS.readdir) || !FS.analyzePath(dir).exists) return [];
       return FS.readdir(dir).filter((name) => name.startsWith(place.prefix)).sort()
-        .map((name) => ({ name: `${place.dir}/${name}`, bytes: readSaveFile(`${place.dir}/${name}`).bytes }));
+        .map((name) => ({ name: `${place.dir}/${name}`, ...readSaveFile(`${place.dir}/${name}`) }));
+    }
+
+    // Before the game starts its place is known from a copy's file names. A
+    // copy of one file must not hide the others the browser has.
+    function arcadeFilesBeside(names) {
+      const match = /^(.+)\/([^/]+\.)[^./]+$/.exec(names[0] || '');
+      return match ? arcadeSaveFiles({ dir: match[1], prefix: match[2] }) : [];
     }
 
     // ---------- PSP (the ppsspp core) ----------
@@ -616,10 +626,11 @@
     // All games share PSP/SAVEDATA/, a folder per save slot whose name begins
     // with a game's code: ULUS10225Settings/PARAM.SFO. This game's codes are
     // the one on its disc (read from an ISO), those in its copies, and any
-    // whose folder was written since it started (other disc formats).
+    // whose folder changed since it started (other disc formats): against a
+    // list of the files made then, not by the clock, which can be set back.
     const PSP_SAVES = 'PPSSPP/PSP/SAVEDATA';
     const pspCodes = new Set();
-    let startedAt = Infinity;
+    let pspAtStart = null; // Map: file → its time
 
     const isPsp = () => coreName() === 'ppsspp';
     const pspCode = (folder) => /^[A-Z]{4}\d{5}/.exec(folder)?.[0] || null;
@@ -642,14 +653,18 @@
     function pspSaveFiles() {
       const { FS } = manager();
       const root = `${SAVES_FOLDER}/${PSP_SAVES}`;
-      if (!isFunction(FS.readdir) || !FS.analyzePath(root).exists) return [];
+      if (!isFunction(FS.readdir) || !FS.analyzePath(root).exists) {
+        pspAtStart ||= new Map();
+        return [];
+      }
       const files = [];
       for (const folder of FS.readdir(root).filter(pspCode).sort()) {
         const found = FS.readdir(`${root}/${folder}`).filter((name) => name !== '.' && name !== '..').sort()
           .map((name) => ({ name: `${PSP_SAVES}/${folder}/${name}`, ...readSaveFile(`${PSP_SAVES}/${folder}/${name}`) }));
-        if (found.some((file) => file.savedAt >= startedAt)) pspCodes.add(pspCode(folder));
+        if (pspAtStart && found.some((file) => pspAtStart.get(file.name) !== file.savedAt)) pspCodes.add(pspCode(folder));
         files.push(...found);
       }
+      pspAtStart ||= new Map(files.map((file) => [file.name, file.savedAt]));
       return files.filter((file) => pspCodes.has(pspCode(file.name.slice(PSP_SAVES.length + 1))));
     }
 
@@ -659,6 +674,7 @@
     // disk holds `names`.
     function browserSaveFiles(names) {
       needs('gameSaves');
+      if (isArcade()) return arcadeFilesBeside(names);
       if (!isPsp()) return names.map((name) => ({ name, ...readSaveFile(name) })).filter((file) => file.bytes);
       try {
         pspCodes.add(readDiscCode());
@@ -681,16 +697,16 @@
     }
 
     // The running game's: the one file EmulatorJS names, or the arcade or
-    // PSP core's.
+    // PSP core's. [{ name, bytes, savedAt }]
     function gameSaveFiles() {
       needs('gameSaves');
       if (isArcade()) return arcadeSaveFiles();
-      if (isPsp()) return pspSaveFiles().map(({ name, bytes }) => ({ name, bytes }));
+      if (isPsp()) return pspSaveFiles();
       const filePath = String(manager().getSaveFilePath());
       if (!filePath.startsWith(`${SAVES_FOLDER}/`)) return [];
       const name = filePath.slice(SAVES_FOLDER.length + 1);
       const file = readSaveFile(name);
-      return file ? [{ name, bytes: file.bytes }] : [];
+      return file ? [{ name, ...file }] : [];
     }
 
     // The core's memory to its file; EmulatorJS's file system stores it in

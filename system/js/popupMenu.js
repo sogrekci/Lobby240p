@@ -154,6 +154,7 @@
       if (state.open) return;
       state.open = true;
       state.failed = false;
+      state.unstored = false;
       state.row = 0;
       text.textContent = '';
       button?.classList.remove('visible');
@@ -210,8 +211,18 @@
       if (storing) {
         state.busy = true;
         text.textContent = 'SAVING…';
-        if (!await storing) console.error('The game\'s own saves may not have been stored.');
+        const stored = await storing;
         state.busy = false;
+        // Said once; the next EXIT closes the window.
+        if (!stored && !state.unstored) {
+          console.error('The game\'s own saves may not have been stored.');
+          state.unstored = true;
+          state.failed = true; // the state, if one was asked for, is saved
+          state.row = visibleItems().indexOf(items.exit);
+          text.textContent = 'THE GAME\'S OWN SAVE MAY NOT BE STORED. EXIT?';
+          render();
+          return;
+        }
       }
       closeWindow();
       // A window the browser will not close (one opened by hand) says how.

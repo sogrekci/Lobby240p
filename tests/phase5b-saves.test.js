@@ -194,9 +194,10 @@ test('the game\'s own saves: a copy per play, replaced while it goes on, the new
   const name = 'FCEUmm/Game (USA).srm';
   const first = await postBattery({ name: 'Game (USA)' }, [[name, Buffer.from('one')]]);
   assert.equal(first.status, 200);
-  const { id } = first.body.entry;
-  const again = await postBattery({ id }, [[name, Buffer.from('two!')]]);
-  assert.equal(again.body.entry.id, id, 'the same copy');
+  const again = await postBattery({ id: first.body.entry.id }, [[name, Buffer.from('two!')]]);
+  const { id } = again.body.entry;
+  assert.notEqual(id, first.body.entry.id, 'written beside the old one, under an id of its own');
+  assert.deepEqual(fs.readdirSync(path.join(FOLDER, 'battery')), [`${id}.0.sav`], 'which then goes');
   assert.ok(again.body.entry.savedAt > first.body.entry.savedAt);
   let listed = (await getJson('/api/saves')).body.battery;
   assert.deepEqual(listed.map((entry) => entry.files), [[{ name, bytes: 4 }]]);
@@ -223,9 +224,47 @@ test('a copy can hold several files; fewer at the next change remove the rest (1
   const { entry } = (await postBattery({}, [['FB/a.hi', Buffer.from('a')], ['FB/a.fs', Buffer.from('bb')]])).body;
   const second = await fetch(`${baseUrl}/api/saves/battery?${query({ id: entry.id, file: '1' })}`);
   assert.equal(Buffer.from(await second.arrayBuffer()).toString(), 'bb');
-  await postBattery({ id: entry.id }, [['FB/a.hi', Buffer.from('c')]]);
-  assert.deepEqual(fs.readdirSync(path.join(FOLDER, 'battery')), [`${entry.id}.0.sav`]);
-  assert.equal((await getJson('/api/saves/battery', { id: entry.id, file: '1' })).status, 404);
+  const { id } = (await postBattery({ id: entry.id }, [['FB/a.hi', Buffer.from('c')]])).body.entry;
+  assert.deepEqual(fs.readdirSync(path.join(FOLDER, 'battery')), [`${id}.0.sav`]);
+  assert.equal((await getJson('/api/saves/battery', { id, file: '1' })).status, 404);
+});
+
+test('a copy whose replacement cannot be written to its end stays whole (1.1)', async () => {
+  const files = new Map();
+  const dataStore = {
+    readText: (area, name) => files.get(name)?.toString() ?? null,
+    readFile: (area, name) => files.get(name) ?? null,
+    writeText: (area, name, text) => files.set(name, Buffer.from(text)),
+    writeFile(area, name, data) {
+      if (data.toString() === 'new 2') throw new Error('disk full');
+      files.set(name, data);
+    },
+    removeFile: (area, name) => files.delete(name),
+  };
+  const store = SaveStore.createSaveStore({ dataStore });
+  const pair = (a, b) => [{ name: 'A/1', data: Buffer.from(a) }, { name: 'A/2', data: Buffer.from(b) }];
+  const { entry } = await store.saveBattery('psp', '/games/roms/psp/Game.iso', { files: pair('old 1', 'old 2') });
+  await assert.rejects(store.saveBattery('psp', '/games/roms/psp/Game.iso', { id: entry.id, files: pair('new 1', 'new 2') }), /disk full/);
+  assert.deepEqual([0, 1].map((number) => store.readBattery('psp', '/games/roms/psp/Game.iso', entry.id, number).toString()), ['old 1', 'old 2']);
+  assert.equal(files.size, 3, 'the half-written one is gone');
+});
+
+test('copies keep their order when the clock was set back and the server started again (1.1)', async () => {
+  const files = new Map();
+  const dataStore = {
+    readText: (area, name) => files.get(name)?.toString() ?? null,
+    writeText: (area, name, text) => files.set(name, Buffer.from(text)),
+    writeFile: (area, name, data) => files.set(name, data),
+    removeFile: (area, name) => files.delete(name),
+  };
+  const save = (store, text) => store.saveBattery('nes', ROM, { files: [{ name: 'a', data: Buffer.from(text) }] });
+  const before = SaveStore.createSaveStore({ dataStore, now: () => 2000000000000 });
+  const one = (await save(before, 'one')).entry;
+  await save(before, 'two');
+  const after = SaveStore.createSaveStore({ dataStore, now: () => 1900000000000 });
+  assert.equal((await after.useBattery('nes', ROM, one.id)).battery[0].id, one.id);
+  const three = await save(after, 'three');
+  assert.equal(three.battery[0].id, three.entry.id, 'the play after it is the newest');
 });
 
 test('going back to an older copy puts it first, keeps its time and the others (1.1)', async () => {

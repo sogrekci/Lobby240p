@@ -43,7 +43,9 @@ saves/<system id>/<ROM file name>--<8 hex>/
   or spaces).
 - A renamed or moved ROM starts a new folder; the old one is left alone.
 - Ids: `autosave`, or `<13-digit milliseconds>-<4 hex>`; times come from the
-  server clock and strictly increase within a server process.
+  server clock and strictly increase within a server process. A battery
+  copy's time is also later than every copy's before it, so a clock set back
+  does not change their order.
 - A state entry: `id`, `kind`, `savedAt`, `bytes`, `screenshot` (type or
   null) and, when the player knew them, `ejsVersion` and `core` (see
   [Compatibility of states](#compatibility-of-states)).
@@ -120,6 +122,10 @@ every 5 minutes and when its page is left. Two things are done for it since
   that, found an empty folder and deleted the saves of **every** game. The
   folder now stays mounted (`keepSavesMounted`), so that write stores them.
 
+When the saves could not be stored (an arcade game whose program fails as it
+is closed, or no answer in time), the player says so: the page in its status
+line once the game has closed, the popup before it closes; EXIT again leaves.
+
 A crash or a killed browser still loses what was saved since the last write.
 Checked in Chrome and Firefox 157: both exits, the popup's EXIT, its closed window and a
 reload, with another game's save in the store. Safari: tried by the
@@ -141,7 +147,10 @@ reads as empty.
 **While the game runs** its save is compared once a minute, and on exit. A
 changed one is copied: the first change of a play makes a copy, later ones
 replace it. One per change would be useless: some NES games use their
-battery memory as work memory, so it changes all the time.
+battery memory as work memory, so it changes all the time. A replacement is
+written as a new entry with its own id and files; the index then names it,
+and only after that the old files go. A full disk or a crash half-way leaves
+the copy before whole.
 
 **Before the game starts** (`beforeStart` in the adapter holds EmulatorJS's
 `startGame`, since the core loads the save there), the newest copy is
@@ -151,14 +160,21 @@ compared with the browser's file:
 |---|---|
 | no save, or blank memory (all 00 or all FF) | the disk's is put in place |
 | the same | nothing to do |
-| a save that follows the newest copy | the browser's is used and copied: into that copy when this browser made it, else as a new one |
+| a save that follows the newest copy | the browser's is used and copied: into that copy when the last play here made it (it was closed before its last minute was copied), else as a new one |
 | another save, newer by its time | the browser's is used and copied as a new one |
-| another save, older | it is kept as an older copy (unless the disk has it), and the disk's is put in place |
-| the save of another game whose ROM has the same name | the disk's is put in place |
+| another save, older | it is kept as an older copy (unless one of the copies has it), and the disk's is put in place |
+| the save of another game whose ROM has the same name | it goes to **that** game's copies (unless they have it or the game is gone), then the disk's is put in place |
 
 Which copy a browser's file follows is noted in its `localStorage`
-(`lobby240p.battery.<file>`: game, copy, whether this browser made it). The
+(`lobby240p.battery.<file>`: game, copy, whether the last play made it). The
 notes go together with the browser's saves; without them the times decide.
+Every start ends "the last play made it", so a play never replaces the copy
+of one before it.
+
+**A game without a copy** (every game at the first start with 1.1) has no
+names to compare with. Its save is read when the core has named the file, as
+the game starts, and copied at once, dated as the browser has it. CONTINUE
+loads its state after that, so an old state cannot take the only save away.
 
 **Going back to an older copy:** IN-GAME SAVES in the GAME MENU lists the
 copies by the time they were saved; choosing one twice
@@ -175,7 +191,8 @@ same day): it works. Not tried in Firefox.
 **When something fails,** the game goes on and a message says once that the
 save could not be copied. If the start could not be compared (an error, or no
 answer within 5 s), nothing is copied for that play, so no copy is replaced
-unseen. Exit waits at most 3 s for the copy.
+unseen; an answer that comes later changes nothing either. Exit waits at most
+3 s for the copy.
 
 ### Arcade scores
 
@@ -193,8 +210,10 @@ memory: settings, Neo Geo scores). They are one save, copied together.
   core's program again without a game (`Module.callMain([])`), which unloads
   the old one in about 0.05 s whatever its size; giving it the same game
   again took 0.55 s for a large one, and a missing file made EmulatorJS's own
-  exit fail. It runs on exit and when the window closes or reloads, once,
-  after which the game is gone.
+  exit fail. It runs on exit and when the window closes or reloads, once per
+  game (the page's two adapters share the note), after which the game is gone.
+- **Before the game starts** every file beside the copy's is read, so a score
+  file the copy does not have is kept in another copy and taken out.
 - So nothing is written while the game runs: a crash loses the new scores.
 - Checked in Chrome (2026-12-13): Galaga, Donkey Kong, Metal Slug, KOF '99;
   a score changed on disk was on Galaga's screen in an emptied browser.
@@ -207,7 +226,8 @@ and pictures). All slots of the running game are one copy.
 
 - **The game's codes:** the one on its disc (`ULUS-10225`, read from the
   ISO's volume descriptor at 0x8373), those in the copies on disk, and any
-  code whose folder was written since the game started. The last is for
+  code whose folder has changed since the game started, against a list of the
+  files and their times made then (not by the clock). The last is for
   compressed discs (CSO, CHD), whose code is not read: their saves from
   before the first copy are copied once the game saves again.
 - The core writes the files when the game saves; nothing has to be closed.

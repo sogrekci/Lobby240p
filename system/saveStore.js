@@ -342,9 +342,17 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
 
   const batteryPath = (folder, id, index) => `${folder}/battery/${id}.${index}.sav`;
 
+  // Later than every copy, also when the computer's clock was set back.
+  function nextBatteryTime(index) {
+    return Math.max(nextTime(), ...index.battery.map((item) => (item.usedAt || item.savedAt) + 1));
+  }
+
   // files: [{ name, data }]. With `id` that copy is replaced (the same play
   // going on), otherwise a new one is added and the oldest beyond
   // KEEP_BATTERY goes. `at` (ms) dates a copy that is older than the newest.
+  // A replacement is written beside the old files under an id of its own; the
+  // index then names it and only after that the old ones go, so a full disk
+  // or a crash half-way leaves the copy before whole.
   function saveBattery(systemId, romPath, { files, id = null, at = null, name = '' } = {}) {
     const folder = gameFolder(systemId, romPath);
     if (id !== null) validateId(id);
@@ -357,27 +365,32 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       const index = readIndex(folder) || emptyIndex(systemId, romPath, name);
       if (name) index.name = cleanName(name);
       const replaced = id === null ? null : index.battery.find((item) => item.id === id) || null;
-      const time = nextTime();
+      const time = nextBatteryTime(index);
       const savedAt = Number.isSafeInteger(at) && at > 0 && at < time ? at : time;
       const entry = {
-        id: replaced ? replaced.id : entryId(savedAt),
+        id: entryId(savedAt),
         savedAt,
         files: files.map((file) => ({ name: file.name, bytes: file.data.length })),
       };
-      files.forEach((file, number) => dataStore.writeFile('saves', batteryPath(folder, entry.id, number), file.data));
-
+      const removeFiles = (item) => item.files.forEach((file, number) => {
+        dataStore.removeFile('saves', batteryPath(folder, item.id, number));
+      });
       const others = index.battery.filter((item) => item !== replaced);
-      const kept = others.slice(0, KEEP_BATTERY - 1);
       const dropped = others.slice(KEEP_BATTERY - 1);
-      index.battery = [entry, ...kept].sort(inUseFirst);
-      writeIndex(folder, index);
-
-      for (const item of dropped) {
-        item.files.forEach((file, number) => dataStore.removeFile('saves', batteryPath(folder, item.id, number)));
+      if (replaced) dropped.push(replaced);
+      index.battery = [entry, ...others.slice(0, KEEP_BATTERY - 1)].sort(inUseFirst);
+      try {
+        files.forEach((file, number) => dataStore.writeFile('saves', batteryPath(folder, entry.id, number), file.data));
+        writeIndex(folder, index);
+      } catch (error) {
+        try {
+          removeFiles(entry);
+        } catch (cleanupError) {
+          // The index does not name them: only their space is lost.
+        }
+        throw error;
       }
-      for (let number = files.length; number < (replaced?.files.length || 0); number++) {
-        dataStore.removeFile('saves', batteryPath(folder, entry.id, number));
-      }
+      dropped.forEach(removeFiles);
       return { entry, battery: index.battery };
     });
   }
@@ -402,7 +415,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       const entry = index?.battery.find((item) => item.id === id);
       if (!entry) throw new SaveStoreError('not-found', 'Save file not found');
       if (entry !== index.battery[0]) {
-        entry.usedAt = nextTime();
+        entry.usedAt = nextBatteryTime(index);
         index.battery.sort(inUseFirst);
         writeIndex(folder, index);
       }

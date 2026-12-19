@@ -289,6 +289,12 @@ Making a release:
    TO). `X.Y.Z IS NOT SIGNED` there means the `.sig` file was not uploaded.
 10. After the first push: upload `docs/brand/social-preview.png` in the
    repository's Settings → Social preview (again whenever it changes).
+11. When the README video is new: the maintainer drags it into the README in
+   GitHub's web editor, copies the link it gives and leaves without
+   committing. The link goes into `README.md` under the grid picture, in a
+   commit of its own; check on GitHub that the video plays. The file itself
+   is not in git (1.1's is `system/mockups/readme-video-1.1.mp4` on the
+   maintainer's machine, with the scripts that recorded it).
 
 ### What an update cannot change
 

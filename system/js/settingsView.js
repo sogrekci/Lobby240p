@@ -302,8 +302,9 @@ function stepSetting(definition, level, context, delta) {
 
 // Applies a change locally first (so fast repeated input builds on it), then
 // saves it. Saves are serialized; the server response replaces local state.
+// Resolves whether this change was saved.
 function saveSettingChange(scope, key, value) {
-  if (heldByRestart()) return state.settingsSaveChain;
+  if (heldByRestart()) return state.settingsSaveChain.then(() => false);
   state.settings.entries = state.settings.entries.filter((entry) => (
     entry.key !== key || !sameSettingsScope(entry.scope, scope)
   ));
@@ -315,6 +316,7 @@ function saveSettingChange(scope, key, value) {
   if (scope.gamePath) change.gamePath = scope.gamePath;
 
   state.settingsSaveChain = state.settingsSaveChain.then(async () => {
+    let saved = false;
     try {
       const response = await fetch('/api/settings', {
         method: 'PUT',
@@ -323,6 +325,7 @@ function saveSettingChange(scope, key, value) {
       });
       applySettingsPayload(await readJsonResponse(response, 'Settings save'));
       hideStatus('settings');
+      saved = true;
     } catch (error) {
       state.saveFailed = true;
       console.error('Settings could not be saved:', error);
@@ -330,6 +333,7 @@ function saveSettingChange(scope, key, value) {
       await loadSettings();
     }
     afterSettingsChanged(key);
+    return saved;
   });
   return state.settingsSaveChain;
 }

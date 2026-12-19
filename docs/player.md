@@ -290,12 +290,19 @@ EmulatorJS lacks is skipped.
 - **Kept for this game:** as `player.shader` at the THIS GAME level, written
   once, on OK. The shader the game would have without a line of its own
   removes that line instead. A shader chosen in EmulatorJS's menu, which
-  would win at the next start, is cleared (`forgetSavedShader`).
+  would win at the next start, is cleared once the setting is saved
+  (`forgetSavedShader`). A setting that could not be saved clears nothing:
+  the menu says so under SHADER, and OK on the strip tries again.
 - **On a paused game** nothing is drawn, so the adapter lets one frame run
   after each change (`redrawPaused`): the game moves on by a sixtieth of a
   second. The same frame draws the picture again when the window changes
   its size during a pause, which left it black before (`player.js`; also in
-  the popup and under the LOAD STATE list).
+  the popup and under the LOAD STATE list). One frame runs at a time, and
+  quick steps share the next one. From the moment the saves are stored for
+  an exit until RESUME none runs: an arcade game is unloaded by then.
+- **EmulatorJS 4.2.0** does not say which shader is in use; there the
+  adapter notes each one set from its first own step on, EmulatorJS's menu
+  included (`watchShaderChoice`).
 - The button is there only when EmulatorJS has the functions
   (`capabilities().shader`) and the game runs: not for demo games, and not
   in a menu opened while the game loads. The popup's own menu does not have

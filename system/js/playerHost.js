@@ -40,6 +40,7 @@ const playerSession = {
   hintTimer: null,
   leavingFullscreen: false,
   escapeGuardUntil: 0,
+  shaderUnsaved: false, // the shader kept last is not in the settings
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
@@ -157,6 +158,7 @@ function openInlinePlayer(url, { systemId, romPath, fullscreen = 'off' }) {
     dialogMode: null,
     leavingFullscreen: false,
     escapeGuardUntil: 0,
+    shaderUnsaved: false,
   });
 
   // The Fullscreen API works when PLAY was a click or key press; after a
@@ -349,7 +351,9 @@ function pauseMenuHelp(button) {
     case el.playerDialogFullscreen: return isPlayerFullscreen()
       ? 'Leave fullscreen: the game fills the window.'
       : 'Fullscreen: the game fills the whole screen.';
-    case el.playerDialogShader: return 'See each shader on the game and keep one for it.';
+    case el.playerDialogShader: return playerSession.shaderUnsaved
+      ? 'This shader could not be saved (check the settings/ folder). Open it and press OK to try again.'
+      : 'See each shader on the game and keep one for it.';
     default: return '';
   }
 }
@@ -586,9 +590,10 @@ function stepShader(delta) {
 function closeShaderStrip(keep) {
   if (playerSession.dialogMode !== 'shader') return;
   const { shader, shaderBefore } = playerSession;
-  if (shader !== shaderBefore) {
-    if (keep) keepPlayerShader(shader);
-    else showPlayerShader(shaderBefore);
+  if (keep) {
+    if (shader !== shaderBefore || playerSession.shaderUnsaved) keepPlayerShader(shader);
+  } else if (shader !== shaderBefore) {
+    showPlayerShader(shaderBefore);
   }
   playerSession.dialogMode = 'menu';
   el.playerDialog.classList.remove('choosing-shader');
@@ -597,16 +602,23 @@ function closeShaderStrip(keep) {
 }
 
 // Kept as the game's own setting. What the game would have without one
-// needs none: its line goes.
-function keepPlayerShader(shader) {
-  const { systemId, romPath } = playerSession;
+// needs none: its line goes. EmulatorJS's own choice goes only once this one
+// is saved; when it could not be, the menu says so and OK tries again.
+async function keepPlayerShader(shader) {
+  const { iframe, systemId, romPath } = playerSession;
   const gamePath = LobbySettingsSchema.gamePathFor(systemId, romPath);
-  playerShaderAdapter()?.forgetSavedShader();
-  if (!gamePath) return;
+  if (!gamePath) {
+    playerShaderAdapter()?.forgetSavedShader();
+    return;
+  }
   const scope = settingsScope('game', { systemId, gamePath });
   const others = state.settings.entries.filter((entry) => !sameSettingsScope(entry.scope, scope));
   const inherited = LobbySettingsSchema.resolveSettings(others, { systemId, gamePath })[SHADER_SETTING].value;
-  saveSettingChange(scope, SHADER_SETTING, shader === inherited ? null : shader);
+  const saved = await saveSettingChange(scope, SHADER_SETTING, shader === inherited ? null : shader);
+  if (playerSession.iframe !== iframe) return;
+  playerSession.shaderUnsaved = !saved;
+  if (saved) playerShaderAdapter()?.forgetSavedShader();
+  if (playerSession.dialogOpen) updatePlayerDialogSelection();
 }
 
 // ---------- fullscreen ----------

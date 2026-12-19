@@ -375,6 +375,67 @@ test('a paused game runs one frame to be drawn again, and stands still after it'
   assert.equal(loop.length, 5, 'a running game draws itself');
 });
 
+test('no frame runs from the moment the saves are stored for an exit until RESUME, whichever adapter asks', async () => {
+  const loop = [];
+  let frame = 5;
+  const emulator = {
+    started: true,
+    paused: true,
+    pause() { this.paused = true; },
+    play() { this.paused = false; },
+    gameManager: {
+      getFrameNum: () => frame,
+      toggleMainLoop(on) { loop.push(on); },
+      saveSaveFiles() { loop.push('store'); },
+      FS: { syncfs: (populate, done) => done(null) },
+    },
+  };
+  // The player page has two: its own (a window of another size) and the saves'.
+  const [saves, page] = [EmulatorAdapter.create(() => emulator), EmulatorAdapter.create(() => emulator)];
+  const redraws = [saves.redrawPaused(), page.redrawPaused(), saves.redrawPaused(), page.redrawPaused()];
+  assert.deepEqual(loop, [1], 'one at a time, for both');
+  assert.equal(await saves.storeSaveFiles(), true);
+  await Promise.all(redraws);
+  await page.redrawPaused();
+  assert.deepEqual(loop, [1, 0, 'store'], 'the frame on its way stops first, the waiting ones never run');
+
+  saves.resume();
+  saves.pause();
+  const again = page.redrawPaused();
+  frame += 1;
+  await again;
+  assert.deepEqual(loop.slice(3), [1, 0], 'after RESUME a paused game is drawn again');
+
+  // Many quick steps: the one being drawn, and one more for the last of them.
+  loop.length = 0;
+  const steps = Array.from({ length: 8 }, () => saves.redrawPaused());
+  emulator.gameManager.getFrameNum = () => { frame += 1; return frame; };
+  await Promise.all(steps);
+  assert.deepEqual(loop, [1, 0, 1, 0]);
+});
+
+test('EmulatorJS 4.2.0: a shader chosen in its own menu after one shown here is the one in use', () => {
+  const emulator = {
+    started: true,
+    settings: {},
+    allSettings: {}, // prepareDisksMenu's, which 4.2.0 never fills
+    config: { shaders: { 'crt-lottes': 'code', 'crt-beam': 'code' }, defaultOptions: {} },
+    enableShader() {},
+    saveSettings() {},
+    changeSettingOption(name, value, startOnly) { if (startOnly !== true) this.settings[name] = value; },
+  };
+  const [saves, page] = [EmulatorAdapter.create(() => emulator), EmulatorAdapter.create(() => emulator)];
+  emulator.changeSettingOption('shader', 'crt-beam');
+  saves.showShader('crt-lottes');
+  assert.equal(page.runningOptions().shader, 'crt-lottes');
+  emulator.changeSettingOption('shader', 'crt-beam'); // the same choice as before
+  assert.equal(saves.runningOptions().shader, 'crt-beam');
+  assert.equal(page.runningOptions().shader, 'crt-beam');
+  saves.showShader('crt-lottes');
+  emulator.changeSettingOption('shader', 'disabled');
+  assert.equal(saves.runningOptions().shader, 'none');
+});
+
 test('the adapter hands EmulatorJS\'s gamepad listeners the pad\'s place in its list, not the browser index', () => {
   const seen = [];
   const pad = { id: '8BitDo Arcade Stick', index: 1 };

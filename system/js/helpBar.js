@@ -22,7 +22,7 @@ const HELP_BAR_FADE_MS = 250;
 // With ui.helpBar=false: how long it stays after the mouse last moved, and
 // where it does not come, having buttons for the mouse there already.
 const HELP_BAR_PEEK_MS = 3000;
-const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause', 'pause-closed', 'pause-shader']);
+const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause', 'pause-saving', 'pause-closed', 'pause-shader']);
 // A thin line between the main screen's fixed items and the game's.
 const HELP_BAR_DIVIDER = '|';
 
@@ -94,6 +94,8 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['↑↓', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'confirm' }], ['ESC', 'RESUME', { action: 'cancel' }]],
     gamepad: [['D-PAD', 'CHOOSE'], ['A', 'CONFIRM', { action: 'confirm' }], ['B', 'RESUME', { action: 'cancel' }]],
   },
+  // SAVING…: no key does anything.
+  'pause-saving': { keyboard: [], gamepad: [] },
   // An arcade game closed for its scores: only EXIT is left.
   'pause-closed': {
     keyboard: [['ENTER', 'CONFIRM', { action: 'confirm' }]],
@@ -266,6 +268,7 @@ function helpBarContext() {
   if (document.getElementById('splash-screen')) return 'splash';
   if (isInlinePlayerActive()) {
     if (playerSession.dialogMode === 'shader') return 'pause-shader';
+    if (playerSession.dialogMode === 'saving') return 'pause-saving';
     if (playerSession.dialogOpen) return isPlayerGameClosed() ? 'pause-closed' : 'pause';
     // In fullscreen (or the window-filling fallback) the game gets every pixel.
     return isPlayerFullscreen() ? null : 'player';

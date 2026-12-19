@@ -3675,6 +3675,32 @@ test('keeping the shader the game would have anyway removes its own line and Emu
   assert.equal(button.textContent, 'SHADER: CRT GEOM');
 });
 
+test('a shader that could not be saved keeps EmulatorJS\'s own choice, says so, and OK tries again', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { harness, emulator, press, button, changes } = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
+  const help = () => harness.elements.get('es-player-dialog-help').textContent;
+  harness.settingsServer.failPut = true;
+  button.click();
+  press('ArrowRight');
+  press('Enter');
+  await flushAsync();
+  assert.deepEqual(emulator.settings, { shader: 'crt-lottes' }, 'still the one of the next start');
+  assert.match(help(), /could not be saved/);
+
+  harness.settingsServer.failPut = false;
+  press('Enter');
+  press('Enter');
+  await flushAsync();
+  assert.deepEqual(changes().map((change) => change.value), ['crt-yeetron', 'crt-yeetron'], 'the same shader, saved again');
+  assert.match(harness.settingsServer.text, /Game\.nes"\]\.player\.shader=crt-yeetron/);
+  assert.deepEqual(emulator.settings, {});
+  assert.match(help(), /keep one for it/);
+  press('Enter');
+  press('Enter');
+  await flushAsync();
+  assert.equal(changes().length, 2, 'nothing left to save');
+});
+
 test('a gamepad drives the shader strip: left and right, A keeps, B undoes', async () => {
   let pad = standardPad([]);
   const { harness, emulator, button, dialog, changes } = await shaderHarness(
@@ -4403,6 +4429,7 @@ test('EXIT and SAVE & EXIT store the game\'s own saves before the player goes (1
     assert.equal(harness.elements.get('es-player-dialog-title').textContent, 'SAVING…');
     harness.elements.get('es-player-dialog-exit').click();
     assert.equal(calls.filter((call) => call === 'store').length, 1, 'a second press changes nothing');
+    assert.equal(harness.api.helpBarContext(), 'pause-saving', 'no key is named that does nothing');
     stored(true);
     await flushAsync();
     assert.equal(harness.api.isInlinePlayerActive(), false);

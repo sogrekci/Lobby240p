@@ -55,6 +55,16 @@
   const closedArcadeGames = new WeakSet();
   const failedArcadeGames = new WeakSet();
 
+  // What the page's two adapters share about one EmulatorJS instance: the
+  // frames a paused game runs to be drawn, and the shader last shown.
+  const sharedStates = new WeakMap();
+  function sharedState(ejs) {
+    if (!sharedStates.has(ejs)) {
+      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, shader: undefined, watched: false });
+    }
+    return sharedStates.get(ejs);
+  }
+
   // getEmulator returns the EmulatorJS instance (window.EJS_emulator) or null.
   function create(getEmulator) {
     function emulator() {
@@ -129,7 +139,9 @@
     }
 
     function resume() {
-      if (canPause()) emulator().play();
+      if (!canPause()) return;
+      sharedState(emulator()).held = false;
+      emulator().play();
     }
 
     // Frames the core has run, or null when unknown.
@@ -365,9 +377,20 @@
     // The shader of the running game, EmulatorJS's own menu included, or
     // undefined where it does not say (4.2.0 has no allSettings; there the
     // last one shown here counts, or the menu's choice).
-    let shownShader;
     function shaderInUse(ejs) {
-      return ejs.allSettings?.shader || shownShader || ejs.settings?.shader || undefined;
+      return ejs.allSettings?.shader || sharedState(ejs).shader || ejs.settings?.shader || undefined;
+    }
+
+    // There, what is chosen in its menu afterwards must count as well.
+    function watchShaderChoice(ejs) {
+      const shared = sharedState(ejs);
+      if (shared.watched || ejs.allSettings?.shader) return;
+      shared.watched = true;
+      const original = ejs.changeSettingOption;
+      ejs.changeSettingOption = function changeOption(name, value, ...rest) {
+        if (name === 'shader') shared.shader = value;
+        return original.call(this, name, value, ...rest);
+      };
     }
 
     // Shows the game with a shader ("none" for no shader), without saving
@@ -377,8 +400,8 @@
       const ejs = emulator();
       if (name !== 'none' && !ejs.config.shaders[name]) return false;
       const value = name === 'none' ? 'disabled' : name;
+      watchShaderChoice(ejs);
       ejs.changeSettingOption('shader', value, true); // true: not a choice to save
-      shownShader = value;
       return true;
     }
 
@@ -393,28 +416,50 @@
 
     // A paused game draws nothing: a new shader does not show, and a window
     // of another size leaves the picture black. One frame runs; the game then
-    // stands still again, unless it was resumed meanwhile. Calls wait for
-    // each other. Does nothing while the game runs.
-    let redrawing = Promise.resolve();
+    // stands still again, unless it was resumed meanwhile. One frame at a
+    // time, for both adapters of the page; the calls that come during one
+    // share the next. Does nothing while the game runs, nor from the moment
+    // its saves are stored for an exit until it is resumed.
     function redrawPaused() {
-      redrawing = redrawing.then(runOneFrame).catch(() => {});
-      return redrawing;
+      const ejs = emulator();
+      if (!ejs) return Promise.resolve();
+      const shared = sharedState(ejs);
+      const start = () => {
+        shared.nextRedraw = null;
+        shared.redraw = runOneFrame(shared).catch(() => {}).then(() => { shared.redraw = null; });
+        return shared.redraw;
+      };
+      if (shared.nextRedraw) return shared.nextRedraw;
+      if (!shared.redraw) return start();
+      shared.nextRedraw = shared.redraw.then(start);
+      return shared.nextRedraw;
     }
 
-    async function runOneFrame() {
+    async function runOneFrame(shared) {
       const ejs = emulator();
       const gm = manager();
-      if (!ejs?.paused || ejs.started !== true || !capabilities().frames || !isFunction(gm?.toggleMainLoop)) return;
+      if (shared.held || !ejs?.paused || ejs.started !== true || !capabilities().frames || !isFunction(gm?.toggleMainLoop)) return;
       const from = frameCount();
       const until = Date.now() + REDRAW_MS;
       gm.toggleMainLoop(1);
+      shared.drawing = true;
       try {
-        while (ejs.paused && frameCount() === from && Date.now() < until) {
+        while (ejs.paused && !shared.held && frameCount() === from && Date.now() < until) {
           await new Promise((resolve) => setTimeout(resolve, 4));
         }
       } finally {
-        if (ejs.paused) gm.toggleMainLoop(0);
+        shared.drawing = false;
+        if (ejs.paused && !shared.held) gm.toggleMainLoop(0);
       }
+    }
+
+    // The game is about to leave: a frame on its way stops at once, and no
+    // other one runs (an arcade game is unloaded for its scores).
+    function holdRedraws() {
+      const ejs = emulator();
+      const shared = sharedState(ejs);
+      if (shared.drawing && !shared.held && ejs.paused) manager().toggleMainLoop(0);
+      shared.held = true;
     }
 
     // The threads, renderer and shader the game runs with, as EmulatorJS
@@ -486,6 +531,7 @@
         };
         try {
           const gm = manager();
+          holdRedraws();
           closeArcadeGame();
           const written = !failedArcadeGames.has(emulator()); // false: the scores are lost
           gm.saveSaveFiles(); // the core's memory to its file

@@ -70,6 +70,8 @@ installed for offline play.
    ([games in another folder](guide/library.md#games-in-another-folder)).
 4. Start it: double-click **`start.command`** on macOS or **`start.bat`**
    on Windows; on Linux run `./start.sh`. Your browser opens Lobby240p.
+   The first time, macOS and Windows may stop a file that comes from the
+   internet: [how to allow it](guide/getting-started.md#the-first-time-on-macos-and-windows).
 
 No games yet? Lobby240p offers a [demo library](guide/demo.md) of fictional
 games to try the interface. More in [Getting started](guide/getting-started.md),

@@ -273,9 +273,12 @@ n/a.
 
 1. A clean copy (a fresh clone or the user package, unzipped somewhere new):
    `settings/`, `saves/` and `runtime/` hold only their README.
-2. macOS: double-click `start.command` (Gatekeeper's first-run question is
-   answered as the README says); Linux: `./start.sh`; Windows:
-   `start.bat`. The browser opens on `http://127.0.0.1:8080/`.
+2. macOS: double-click `start.command`; Linux: `./start.sh`; Windows:
+   `start.bat`. The browser opens on `http://127.0.0.1:8080/`. On macOS and
+   Windows with the ZIP downloaded by a browser (a copy made on the same
+   computer has no mark of the internet): the warning and the way past it
+   are as the guide says ([getting
+   started](../guide/getting-started.md#the-first-time-on-macos-and-windows)).
 3. Without Node.js on the PATH, the script says so and stops.
 4. With port 8080 already taken, the server says so and exits nonzero.
 5. The first start with your games: no settings file yet (defaults apply,

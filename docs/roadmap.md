@@ -77,11 +77,16 @@ Bugs, as they are found. **1.0.1** (2026-12-13):
 
 And without touching the application:
 
-- [ ] **First-start warnings.** The README's quick start says nothing about
-  them, and the guide's macOS advice is out of date: since macOS 15 a
-  right-click → Open no longer gets past the warning, only System Settings
-  → Privacy & Security does **(verify)**. Windows' SmartScreen warning is
-  missing from both **(verify what it shows for `start.bat`)**.
+- [~] **First-start warnings** (written 2026-12-19, for 1.1). The README
+  links to a part of the guide. From Apple's and Microsoft's own pages: since
+  macOS 15 only System Settings → Privacy & Security → Open Anyway gets past
+  the warning (Apple's developer news, 2024), for about an hour after the
+  try. On Windows 11, Smart App Control blocks downloaded `.bat` files and
+  has no exception for one file; the guide says to Unblock the ZIP before
+  unpacking it, and does not suggest to switch the protection off.
+  - [ ] **(verify)** on Windows 11, with a ZIP downloaded by a browser: that
+    Unblock is enough, also where Smart App Control is on.
+  - [ ] **(verify)** on macOS, the same way: the steps as written.
 - [ ] **Why Lobby240p:** two or three sentences at the top of the README (no
   Docker, no database, no account; the folder you already have), naming no
   other project.

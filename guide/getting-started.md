@@ -22,13 +22,14 @@ renaming it later changes nothing.
 
 **macOS:** double-click **`start.command`**. A Terminal window opens and
 runs Lobby240p; close that window (or press Ctrl+C in it) to stop it.
-The first time, macOS may refuse to open a file downloaded from the
-internet: right-click `start.command`, choose **Open** and confirm, or allow
-it in System Settings → Privacy & Security. (A double-clicked `start.sh`
-only opens in a text editor; macOS runs `.command` files.)
+(A double-clicked `start.sh` only opens in a text editor; macOS runs
+`.command` files.)
 
 **Windows:** double-click **`start.bat`**. A Command Prompt window runs
 Lobby240p; close it to stop it.
+
+Stopped by a warning? See [the first time on macOS and
+Windows](#the-first-time-on-macos-and-windows).
 
 **Linux:** in a terminal, in the Lobby240p folder:
 
@@ -52,6 +53,35 @@ PORT=18080 ./start.sh
 ```
 
 (On Windows: `set PORT=18080` and then `start.bat`.)
+
+### The first time on macOS and Windows
+
+Both systems are careful with files that come from the internet, and
+Lobby240p's start files carry no signature that they know. Download Lobby240p only from its [releases
+page](https://github.com/sogrekci/Lobby240p/releases), then allow it once.
+
+**macOS** says that it could not check `start.command`:
+
+1. Close the message without moving the file to the Trash.
+2. Open System Settings → **Privacy & Security** and scroll down to
+   **Security**.
+3. Click **Open Anyway** next to `start.command` and confirm with your
+   password. The button is there for about an hour after you tried to open
+   the file.
+
+(Right-click → Open, the way around this in older versions, no longer works
+since macOS 15.)
+
+**Windows** marks a downloaded ZIP and the files unpacked from it. Remove the
+mark before you unpack it:
+
+1. Right-click the ZIP → **Properties**.
+2. Tick **Unblock** at the bottom of the General tab and click OK.
+3. Unpack it and double-click `start.bat`.
+
+If it is unpacked already, do the same with `start.bat` itself. Without this
+Windows may ask whether to run the file, or Smart App Control, where it is
+on, may block it.
 
 ## The start screen
 

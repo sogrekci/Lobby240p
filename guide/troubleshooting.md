@@ -9,8 +9,9 @@ names most problems with your library and says what to do.
 
 - **"Lobby240p needs Node.js 18 or newer":** install Node.js from
   [nodejs.org](https://nodejs.org/) and start again.
-- **macOS refuses to open `start.command`:** right-click it, choose
-  **Open** and confirm, or allow it in System Settings → Privacy & Security.
+- **macOS refuses to open `start.command`, or Windows blocks `start.bat`:**
+  allow it once ([the first time on macOS and
+  Windows](getting-started.md#the-first-time-on-macos-and-windows)).
 - **"port … is already in use":** another program (or another Lobby240p)
   uses port 8080. Close it, or start on another port (see [Getting
   started](getting-started.md#start-lobby240p)).

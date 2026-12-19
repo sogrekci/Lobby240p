@@ -133,6 +133,7 @@ const libraryFolders = createLibraryFolders({
     }
   },
 });
+const FOLDER_ERROR_STATUS = Object.freeze({ invalid: 400, 'not-allowed': 403, 'not-found': 404, 'no-answer': 504 });
 const folderBrowser = createFolderBrowser({
   isOwnData: libraryFolders.isOwnData,
   containsOwnFolder: libraryFolders.containsOwnFolder,
@@ -350,7 +351,8 @@ function scanFolder(req, res, systemId) {
 
 // The systems of games/roms/ and of the library folders. A system with a
 // folder of its own that is not there is listed with folder: 'missing'
-// (or 'refused', 'unreadable'), no games, so that it is not forgotten.
+// (or 'refused', 'unreadable'), no games, so that it is not forgotten. One
+// found by its name that may not be read is 'unreadable' too, with its path.
 function listSystems(req, res) {
   if (!isPathSymlinkFree(DATA_ARCHIVE_ROOT, ROMS_DIR)) {
     let missing = false;
@@ -386,7 +388,12 @@ function listSystems(req, res) {
         // Without a gamelist.xml, quickly check for at least one ROM file so
         // the system is shown with a file-name-derived list instead of
         // disappearing entirely.
-        const hasGames = hasGamelist || discoverRomFiles(id, systemDir).romFiles.length > 0;
+        const readErrors = [];
+        const hasGames = hasGamelist || discoverRomFiles(id, systemDir, 4, readErrors).romFiles.length > 0;
+        if (!hasGames && readErrors.some((error) => error.code === 'EACCES' || error.code === 'EPERM')) {
+          systems.push({ id, hasGamelist, hasGames, source: folder.source, folder: 'unreadable', path: systemDir });
+          continue;
+        }
         systems.push(folder.source === 'games' ? { id, hasGamelist, hasGames } : { id, hasGamelist, hasGames, source: folder.source });
       }
       // An installed demo adds its systems; a system with games of its own
@@ -1669,12 +1676,11 @@ const server = http.createServer((req, res) => {
           if (!res.headersSent) sendJson(res, 500, { error: 'the folders could not be read' });
         });
       }
-      try {
-        return sendJson(res, 200, folderBrowser.browse(params.get('path')));
-      } catch (error) {
-        if (!(error instanceof FolderBrowserError)) throw error;
-        return sendJson(res, error.code === 'invalid' ? 400 : error.code === 'not-allowed' ? 403 : 404, { error: error.message, code: error.code });
-      }
+      return folderBrowser.browse(params.get('path')).then((listing) => sendJson(res, 200, listing)).catch((error) => {
+        if (error instanceof FolderBrowserError) return sendJson(res, FOLDER_ERROR_STATUS[error.code] || 404, { error: error.message, code: error.code });
+        console.error('GET /api/folders?path error:', error);
+        if (!res.headersSent) sendJson(res, 500, { error: 'the folder could not be read' });
+      });
     }
 
     // For systems without a gamelist.xml: scan the folder and build a

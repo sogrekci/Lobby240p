@@ -17,7 +17,7 @@ const LIBRARY_FOLDER_SETTING = 'library.folder';
 function libraryFoldersView() {
   const screen = state.settingsScreen;
   if (!screen.folders) {
-    screen.folders = { level: screen.level, mode: 'list', info: null, loading: false, failed: false, target: null, at: null, listing: null, error: null, busy: false };
+    screen.folders = { level: screen.level, mode: 'list', info: null, loading: false, failed: false, target: null, at: null, listing: null, error: null, busy: false, opening: 0, reading: 0 };
   }
   return screen.folders;
 }
@@ -34,10 +34,12 @@ function folderSystemLabel(id) {
 // section is first shown and after every change (the server looks again).
 async function loadLibraryFolders(view = libraryFoldersView()) {
   const screen = state.settingsScreen;
+  const reading = ++view.reading; // an older answer may come after a newer one
   view.loading = true;
   try {
     const response = await fetch('/api/folders');
     const info = await readJsonResponse(response, 'Library folders');
+    if (reading !== view.reading) return;
     if (!Array.isArray(info?.places) || !Array.isArray(info.systems) || !info.chosen?.systems) {
       throw new Error('Library folders: unexpected answer');
     }
@@ -50,47 +52,47 @@ async function loadLibraryFolders(view = libraryFoldersView()) {
     await loadSystemLabels(info.systems);
   } catch (error) {
     console.error('Library folders could not be read:', error);
-    view.failed = true;
+    if (reading === view.reading) view.failed = true;
   } finally {
-    view.loading = false;
+    if (reading === view.reading) view.loading = false;
     refreshSettingsScreen();
   }
 }
 
 // Opens a folder in the browser; `select` names the folder to put the
-// selection on (the one just left with UP).
+// selection on (the one just left with UP). Only the last one asked for is
+// shown: folders answer in any order, and one left meanwhile not at all.
 async function openLibraryFolder(dir, { select = null } = {}) {
   const view = libraryFoldersView();
   const screen = state.settingsScreen;
-  view.busy = true;
+  const opening = ++view.opening;
+  const left = () => state.settingsScreen !== screen || view.opening !== opening;
   view.error = null;
   try {
     const response = await fetch(`/api/folders?path=${encodeURIComponent(dir)}`);
     const listing = await response.json().catch(() => ({}));
-    // Closed, or THIS SYSTEM / GLOBAL chosen meanwhile.
-    if (state.settingsScreen !== screen || view.mode !== 'browse') return;
+    if (left()) return;
     if (!response.ok) {
       view.error = listing.code === 'not-allowed'
         ? `${dir} may not be read. On a Mac, System Settings → Privacy & Security → Files and Folders can allow it.`
-        : `${dir} is not there any more.`;
+        : listing.code === 'no-answer' ? `${dir} does not answer: a network drive that is not connected?` : `${dir} is not there any more.`;
       return;
     }
-    view.mode = 'browse';
     view.at = listing.path;
     view.listing = listing;
     const index = select ? listing.folders.indexOf(select) : -1;
     screen.row = index >= 0 ? index + 2 : 0;
   } catch (error) {
     console.error('Folder could not be read:', error);
-    view.error = 'The folder could not be read. Check the server, then try again.';
+    if (!left()) view.error = 'The folder could not be read. Check the server, then try again.';
   } finally {
-    view.busy = false;
-    refreshSettingsScreen();
+    if (!left()) refreshSettingsScreen();
   }
 }
 
 function startLibraryFolderBrowser(target) {
   const view = libraryFoldersView();
+  view.opening += 1;
   view.mode = 'browse';
   view.target = target;
   view.at = null;
@@ -102,7 +104,7 @@ function startLibraryFolderBrowser(target) {
 
 function setLibraryFoldersMode(mode, props = {}) {
   const view = libraryFoldersView();
-  Object.assign(view, { mode, error: null }, props);
+  Object.assign(view, { mode, error: null, opening: view.opening + 1 }, props);
   state.settingsScreen.row = 0;
   renderSettingsScreen();
 }
@@ -112,6 +114,7 @@ function setLibraryFoldersMode(mode, props = {}) {
 function libraryFoldersBack() {
   const view = state.settingsScreen?.folders;
   if (!view || view.mode === 'list') return false;
+  view.opening += 1; // a folder still being opened is not shown any more
   if (view.mode === 'browse' && view.listing) {
     if (view.listing.parent) openLibraryFolder(view.listing.parent, { select: folderName(view.at) });
     else {
@@ -161,6 +164,7 @@ async function saveLibraryFolder(target, dir) {
     ? { level: 'global', systemId: null, gamePath: null }
     : { level: 'system', systemId: target, gamePath: null };
   view.mode = 'list';
+  view.opening += 1;
   view.busy = true;
   screen.row = 0;
   await saveSettingChange(scope, LIBRARY_FOLDER_SETTING, dir);
@@ -442,7 +446,7 @@ function libraryFolderEditRows(view) {
 function libraryFolderRows(level, context) {
   if (level === 'game' || !state.settingsScreen) return [];
   const view = libraryFoldersView();
-  if (view.level !== level) Object.assign(view, { level, mode: 'list', error: null });
+  if (view.level !== level) Object.assign(view, { level, mode: 'list', error: null, opening: view.opening + 1 });
   // Read when the section is open, not when SETTINGS asks every section
   // whether it has rows: looking at the drives can be slow.
   if (state.settingsScreen.section === 'library-folders' && !view.info && !view.loading && !view.failed) {
@@ -506,7 +510,7 @@ async function readChosenFolders() {
 function goneFolderCards(detectedSystems, chosen) {
   const cards = detectedSystems
     .filter((system) => GONE_FOLDER_ERRORS.includes(system.folder))
-    .map((system) => ({ id: system.id, gone: 'system', error: system.folder, configured: chosen?.systems[system.id]?.configured || null }));
+    .map((system) => ({ id: system.id, gone: 'system', error: system.folder, configured: chosen?.systems[system.id]?.configured || system.path || null }));
   const library = chosen?.library;
   if (library && !library.available) {
     setFallbackSystemLabel(LIBRARY_FOLDER_CARD_ID, 'Library Folder');

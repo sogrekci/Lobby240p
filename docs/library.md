@@ -61,8 +61,9 @@ A chosen folder is used by its real path: a link on the way to it (such as
 inside Lobby240p's own (code, `settings/`, `saves/`, `runtime/`) are
 refused, `games/` excepted; a system folder may not contain Lobby240p's
 folder either. A library folder may (a stick with Lobby240p and `roms/` on
-it), and Lobby240p's folder is then no system, also when it is the one named
-`roms`, `bios` or after a system. The setting is read again when the
+it, or Lobby240p in `roms/` beside the systems), and Lobby240p's folder is
+then no system, also when it is the one named `roms`, `bios` or after a
+system. The setting is read again when the
 settings file changes.
 
 #### A folder that is not there
@@ -77,7 +78,10 @@ that is there but may not be listed, as when macOS was told not to let
 Terminal read the drive: server error `unreadable`) with the folder's
 path, and has one row, **LOOK AGAIN**; Enter, A, a click on the row or the
 panel's ↻ LOOK AGAIN button, and the help bar's LOOK AGAIN do the same.
-Such a card keeps the library from counting as empty: no demo offer.
+Such a card keeps the library from counting as empty: no demo offer. A
+system folder found by its name (in the library folder or `games/roms/`)
+that may not be read gets its NOT READABLE card too, and LIBRARY HEALTH
+names it under SYSTEMS.
 
 LOOK AGAIN clears the cached game lists and reads the library again;
 `init()` always asks `GET /api/folders?chosen` first (the chosen folders'
@@ -87,7 +91,8 @@ taken out since is seen, at every start too. The same card is shown again
 when its folder is still not there; when it came back, the system's games,
 with the remembered game selected. A Favorite or a play still waiting for its
 save (300 ms) is saved before `library-state.json` is read again, and one
-made while it is read stays. The card writes no selection, Favorite
+made while it is read stays; when the file cannot be read, what the launcher
+has in memory stays. The card writes no selection, Favorite
 or history: the games of a missing folder keep everything, and the
 collection cards only leave them out meanwhile. SETTINGS → LIBRARY FOLDERS
 starts with a LOOK AGAIN row once a folder is chosen (how many are NOT
@@ -120,7 +125,10 @@ answers it:
   network drive that is gone, on Windows) is left out.
 - With `path` (a full path): the folders inside, by name only, sorted; no
   files and no hidden folders (`.` or `$` first, Windows' own system
-  folders), at most 2,000. Links to folders are listed (`~/Dropbox` is one).
+  folders), at most 2,000. Links to folders are listed (`~/Dropbox` is one);
+  one that gives no answer in 1.5 s (a share that is gone) is left out. The
+  folder itself has 5 s. SETTINGS shows the last folder asked for, whatever
+  answers first.
   With them `about`: `roms` and `bios` (whether they are there), `systems`
   (the folders named after a system id, in `roms/` when there is one),
   `files` (how many are directly in it), `lobby240p` (`own` for Lobby240p's
@@ -128,7 +136,7 @@ answers it:
   system for the folder's name: `Nintendo - SNES (Set) - [Scraped]` is
   `snes`, `Sony - PS (Collection)` is `psx`, after the No-Intro and Redump
   names). 400 without a full path, 404 when it is not a folder that is
-  there, 403 when it may not be read.
+  there, 403 when it may not be read, 504 without an answer.
 
 The browser only reads, and only when SETTINGS asks; nothing is listed
 before the section is opened. The launcher refuses to use Lobby240p's own

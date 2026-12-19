@@ -329,7 +329,8 @@ function parseLibraryStateText(text) {
 // Loads settings/library-state.json and merges any state left in this
 // browser (from older versions or a failed save). Never throws. Read again
 // with LOOK AGAIN: a change still waiting for its save is saved first, and
-// one made while the file is read is newer than the file, so it stays.
+// one made while the file is read is newer than the file, so it stays. When
+// the file cannot be read again, what is in memory stays.
 async function loadLibraryState() {
   if (typeof LobbyLibraryState.setStorage !== 'function') return;
   const again = libraryStateSync.mode !== 'loading';
@@ -349,9 +350,16 @@ async function loadLibraryState() {
     if (again && libraryStateSync.memory !== textBefore) return;
     if (typeof payload.readError === 'string' && payload.readError) {
       libraryStateSync.readError = payload.readError;
+      // Damaged since: the changes go to this browser from now on, beside
+      // all that was read before.
+      if (again) {
+        libraryStateSync.mode = 'local';
+        if (libraryStateSync.memory !== null) writeLibraryStateFallback(libraryStateSync.memory);
+      }
       showStatus('LIBRARY STATE FILE IS DAMAGED — CHANGES ARE KEPT IN THIS BROWSER. SEE LIBRARY HEALTH.', {
         scope: 'library-state',
       });
+      if (again) return;
     } else {
       libraryStateSync.readError = null;
       libraryStateSync.revision = typeof payload.revision === 'string' ? payload.revision : null;
@@ -360,6 +368,7 @@ async function loadLibraryState() {
     }
   } catch (error) {
     console.warn('Library state unavailable; using this browser only.', error);
+    if (again) return;
   }
 
   let localText = null;

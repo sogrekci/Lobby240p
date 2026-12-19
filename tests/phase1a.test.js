@@ -389,6 +389,7 @@ function createHarness(options = {}) {
     state: options.serverLibraryState ?? null,
     readError: options.libraryStateReadError || null,
     failPut: !!options.libraryStatePutFails,
+    failGet: false,
     puts: [],
     conflicts: 0,
     revision: 1, // like the server's: If-Match must name it
@@ -405,7 +406,7 @@ function createHarness(options = {}) {
         if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
         this.state = JSON.parse(request.body);
         this.revision++;
-      }
+      } else if (this.failGet) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
       const payload = {
         exists: this.state !== null || !!this.readError,
         state: this.readError ? null : this.state,
@@ -545,9 +546,11 @@ function createHarness(options = {}) {
     requests: [],
     unreadable: new Set(), // there, but not to be listed
     hold: null, // a promise the answers wait for
+    holds: new Map(), // the same for one path
     async handle(url) {
       this.requests.push(url);
       await this.hold;
+      await this.holds.get(new URLSearchParams(url.split('?')[1] || '').get('path'));
       const answer = (status, body) => ({ ok: status === 200, status, json: async () => body });
       const known = ['gba', 'nes', 'snes'];
       const params = new URLSearchParams(url.split('?')[1] || '');
@@ -707,7 +710,7 @@ function createHarness(options = {}) {
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     maybeOfferDemo, lookAgain, installDemo, removeDemo, requestDemoRemoval, demoLibraryRows, isDemoRomPath, systemFolderUrl,
     openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
-    currentSettingsSection, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
+    currentSettingsSection, openLibraryFolder, startLibraryFolderBrowser, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
@@ -6962,6 +6965,81 @@ test('a folder that may not be read is no empty library: its card and SETTINGS s
   await flushAsync(20);
   assert.match(screenRowTexts(harness)[0], /^LOOK AGAIN\s*1 NOT READABLE$/);
   assert.match(screenRowTexts(harness)[1], /^LIBRARY FOLDER\s*NOT READABLE$/);
+});
+
+test('a system folder found by its name that may not be read is no empty library either', async () => {
+  const { harness } = goneFolderHarness({
+    settingsText: 'global.library.folder=/Volumes/RETRO\n',
+    folders: { '/home/you': [], '/Volumes/RETRO': ['snes'] },
+    systems: () => [{ id: 'snes', hasGamelist: false, hasGames: false, source: 'library', folder: 'unreadable', path: '/Volumes/RETRO/roms/snes' }],
+  });
+  await harness.api.init();
+  await flushAsync(10);
+  const { state, el } = harness.api;
+  assert.equal(currentCard(harness).id, 'snes');
+  assert.equal(state.demo.libraryEmpty, false, 'no demo offer');
+  assert.equal(el.sidebarTitle.textContent, 'NOT READABLE');
+  assert.match(el.gameDesc.textContent, /\/Volumes\/RETRO\/roms\/snes is there, but may not be read/);
+});
+
+test('the folder browser shows the last folder asked for, whatever answers first', async () => {
+  const { harness } = await libraryFoldersHarness();
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  const server = harness.foldersServer;
+  const view = () => harness.api.state.settingsScreen.folders;
+  const hold = (path) => {
+    let answer;
+    server.holds.set(path, new Promise((resolve) => { answer = resolve; }));
+    return async () => { answer(); await flushAsync(10); };
+  };
+  const first = hold('/home/you/Games');
+  const second = hold('/home/you/Super Nintendo');
+  harness.api.openLibraryFolder('/home/you/Games');
+  harness.api.openLibraryFolder('/home/you/Super Nintendo');
+  await second();
+  await first();
+  assert.equal(view().at, '/home/you/Super Nintendo');
+
+  // Left for the list and started again: the old answer is not for it.
+  const third = hold('/home/you/Games');
+  harness.api.openLibraryFolder('/home/you/Games');
+  harness.api.selectSettingsLevel('system');
+  harness.api.selectSettingsLevel('global');
+  harness.api.startLibraryFolderBrowser('library');
+  await third();
+  assert.equal(view().listing, null);
+});
+
+test('LOOK AGAIN that cannot read the library state keeps what is in memory', async () => {
+  const harness = await collectionHarness({
+    games: collectionGames(),
+    realLibraryState: true,
+    localStorage: new FakeLocalStorage(),
+    serverLibraryState: stateWith({}),
+  });
+  const library = harness.api.LobbyLibraryState;
+  const server = harness.libraryStateServer;
+  library.toggleFavorite('nes', ROM_A);
+  await harness.api.flushLibraryState();
+  server.failGet = true;
+  const reading = harness.api.loadLibraryState();
+  library.toggleFavorite('nes', ROM_B);
+  await reading;
+  assert.deepEqual([ROM_A, ROM_B].map((rom) => library.isFavorite('nes', rom)), [true, true]);
+  await harness.api.loadLibraryState(); // nothing changed this time
+  assert.equal(library.isFavorite('nes', ROM_A), true);
+  server.failGet = false;
+  assert.equal(server.state.games[gameKey('nes', ROM_B)].favorite, true, 'saved to the file as before');
+
+  // The file was damaged meanwhile: everything goes on in this browser.
+  server.readError = 'damaged';
+  await harness.api.loadLibraryState();
+  assert.equal(library.isFavorite('nes', ROM_A), true);
+  server.readError = null;
+  server.state = null;
+  await harness.api.loadLibraryState();
+  assert.deepEqual([ROM_A, ROM_B].map((rom) => library.isFavorite('nes', rom)), [true, true], 'and comes back from there');
 });
 
 test('LOOK AGAIN keeps a Favorite that was not saved yet, and one made while it reads', async () => {

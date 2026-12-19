@@ -200,6 +200,16 @@ test('Lobby240p\'s folder named roms, or a system, is not read as the library\'s
   assert.deepEqual(beside.report().library.unknown, []);
   assert.equal(beside.report().library.hasRoms, false);
 
+  // Lobby240p in roms/ beside the systems: they are the library's, it is not.
+  write(path.join(TEMP_ROOT, 'within', 'roms', 'gba', 'Game.gba'));
+  write(path.join(TEMP_ROOT, 'within', 'roms', 'Lobby240p', 'settings', 'lobby240p.conf'), 'secret');
+  fs.mkdirSync(path.join(TEMP_ROOT, 'within', 'roms', 'Lobby240p', 'games'));
+  const within = make(path.join(TEMP_ROOT, 'within'), path.join(TEMP_ROOT, 'within', 'roms', 'Lobby240p'));
+  assert.equal(within.report().library.hasRoms, true);
+  assert.deepEqual(within.addedSystemIds(), ['gba']);
+  assert.equal(within.systemFolder('Lobby240p').source, 'games');
+  assert.deepEqual(within.report().library.unknown, []);
+
   // In the library's own roms/, under a system's name or any other; as bios/.
   const set = path.join(TEMP_ROOT, 'set');
   write(path.join(set, 'roms', 'gba', 'Game.gba'));
@@ -239,6 +249,13 @@ test('a folder that is there but may not be read is neither empty nor missing', 
   assert.equal((await state(path.join(closed, 'roms'), closed)).chosen.library.error, 'unreadable', 'behind a closed folder');
   settings(`global.library.folder=${closed}`);
   assert.equal((await folders()).body.chosen.library.error, null, 'allowed again');
+
+  // One system in it alone, found by its name; the same in games/roms/.
+  const alone = await state(closed, path.join(closed, 'roms', 'snes'));
+  assert.equal(alone.chosen.library.error, null);
+  assert.deepEqual(alone.list.snes, { id: 'snes', hasGamelist: false, hasGames: false, source: 'library', folder: 'unreadable', path: path.join(closed, 'roms', 'snes') });
+  const own = path.join(ARCHIVE, 'games', 'roms', 'nes');
+  assert.equal((await state(STICK, own)).list.nes.folder, 'unreadable');
   settings();
 });
 
@@ -442,6 +459,28 @@ test('a drive that does not answer holds nothing up and is left out', async () =
   assert.deepEqual((await browser.places()).map((place) => place.label), ['HOME', 'C:', 'E:']);
   assert.deepEqual((await browser.places()).map((place) => place.label), ['HOME', 'C:', 'E:']);
   assert.equal(asked.filter((dir) => dir === 'Z:\\').length, 1, 'not asked again while it thinks');
+});
+
+test('a folder, or a link in it, that does not answer holds nothing up either', async () => {
+  const { createFolderBrowser } = require('../system/folderBrowser');
+  const entry = (name, link = false) => ({ name, isDirectory: () => !link, isSymbolicLink: () => link, isFile: () => false });
+  const home = path.resolve('/home/you');
+  let gone = 0;
+  const browser = createFolderBrowser({
+    isOwnData: () => false,
+    containsOwnFolder: () => false,
+    home,
+    timeoutMs: 20,
+    folderTimeoutMs: 20,
+    async readdir(dir) {
+      if (path.basename(dir) === 'Gone') { gone += 1; return new Promise(() => {}); }
+      return [entry('Games'), entry('Share', true), entry('Cloud', true)];
+    },
+    stat: (dir) => (path.basename(dir) === 'Share' ? new Promise(() => {}) : Promise.resolve({ isDirectory: () => true })),
+  });
+  assert.deepEqual((await browser.browse(home)).folders, ['Cloud', 'Games']);
+  for (let i = 0; i < 2; i++) await assert.rejects(browser.browse(path.join(home, 'Gone')), { code: 'no-answer' });
+  assert.equal(gone, 1, 'not asked again while it thinks');
 });
 
 test('a folder\'s name suggests its system', () => {

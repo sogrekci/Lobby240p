@@ -153,12 +153,12 @@ function createLibraryFolders({ gamesDir, ownDirs, readEntries, stamp = () => nu
       const folder = resolveFolder(library, 'library');
       if (!folder.error) {
         // A folder named roms/ or bios/ that is Lobby240p's own is neither.
-        const inside = (name) => {
-          const dir = plainSubdirectory(folder.dir, name);
-          return dir && !isLobby240p(dir) ? dir : null;
-        };
-        folder.romsDir = inside('roms') || folder.dir;
-        folder.biosDir = inside('bios');
+        // roms/ may hold Lobby240p beside the systems (roms/Lobby240p/): they
+        // are checked one by one, as in the library folder itself.
+        const roms = plainSubdirectory(folder.dir, 'roms');
+        const bios = plainSubdirectory(folder.dir, 'bios');
+        folder.romsDir = roms && !isOwnData(realDirectory(roms) || roms) ? roms : folder.dir;
+        folder.biosDir = bios && !isLobby240p(bios) ? bios : null;
         if (!canList(folder.romsDir)) folder.error = 'unreadable';
         folder.own = new Map(); // systemId → whether its folder is Lobby240p's
       }

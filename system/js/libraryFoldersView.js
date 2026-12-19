@@ -221,6 +221,9 @@ function describeBrowsedFolder(listing, target) {
   if (about.lobby240p === 'contains' && target !== 'library') {
     return { text: 'Lobby240p is inside this folder, so it cannot be one system\'s folder. Open the folder of the games.', tone: 'warn' };
   }
+  if (!keepsFolderName(listing.path)) {
+    return { text: 'This folder\'s name ends with a space, which the settings file cannot keep. Rename it, or choose another folder.', tone: 'warn' };
+  }
   if (target === 'library') {
     if (about.systems.length) {
       const where = about.roms ? `In roms/${about.bios ? ', with bios/ beside it' : ''}` : 'Here';
@@ -235,9 +238,15 @@ function describeBrowsedFolder(listing, target) {
   return { text: 'No files directly in this folder; open a folder below.', tone: 'hint' };
 }
 
+// A value in lobby240p.conf has no spaces at its end: such a path would name
+// another folder.
+function keepsFolderName(dir) {
+  return dir.trim() === dir;
+}
+
 function libraryFolderUsable(listing, target) {
   const { lobby240p } = listing.about;
-  return lobby240p !== 'own' && !(lobby240p === 'contains' && target !== 'library');
+  return keepsFolderName(listing.path) && lobby240p !== 'own' && !(lobby240p === 'contains' && target !== 'library');
 }
 
 function folderTargetName(target) {

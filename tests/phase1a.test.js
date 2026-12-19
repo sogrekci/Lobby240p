@@ -6781,6 +6781,15 @@ test('LIBRARY FOLDERS chooses the library folder with a folder browser, and Esca
   pressKey(harness, 'Enter');
   await flushAsync();
   assert.match(screenRowTexts(harness)[0], /USE Lobby240p\/\s*NOT HERE/);
+  // The settings file would name another folder.
+  const { listing } = harness.api.state.settingsScreen.folders;
+  const before = { path: listing.path, about: listing.about };
+  Object.assign(listing, { path: '/Users/you/Games ', about: { ...listing.about, lobby240p: null } });
+  harness.api.refreshActiveScreen();
+  assert.match(screenRowTexts(harness)[0], /NOT HERE/);
+  assert.match(screenDetailText(harness), /ends with a space/);
+  Object.assign(listing, before);
+  harness.api.refreshActiveScreen();
   pressKey(harness, 'Enter');
   await flushAsync();
   assert.deepEqual(harness.settingsServer.requests, []);

@@ -198,6 +198,8 @@ test('values parse strictly by type', () => {
   assert.equal(schema.parseValue(enumeration, 'c').ok, false);
   assert.equal(schema.formatValue(boolean, 'true'), null);
   assert.equal(schema.formatValue(boolean, false), 'false');
+  assert.equal(schema.formatValue({ type: 'folder' }, '/Games'), '/Games');
+  assert.equal(schema.formatValue({ type: 'folder' }, '/Games '), null, 'never another folder\'s path');
 });
 
 test('analyzeConf reports unknown keys, wrong levels, bad values and broken lines with line numbers', () => {

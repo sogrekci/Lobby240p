@@ -196,47 +196,42 @@ const MACOS_SYSTEM_VOLUMES = Object.freeze(['Recovery', 'Preboot', 'VM', 'Update
 function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir(), readdir, stat, realpath = fs.promises.realpath, timeoutMs, folderTimeoutMs = FOLDER_TIMEOUT_MS }) {
   const ask = createAsking();
 
-  // Where browsing could start: the home folder, the start disk and the
-  // drives. Names only: whether a drive is there is asked by places().
-  function possiblePlaces() {
-    const list = [{ label: 'HOME', path: home }];
-    const add = (label, dir) => {
-      if (!list.some((place) => place.path === dir)) list.push({ label, path: dir });
-    };
-    const children = (parent) => {
-      try {
-        return fs.readdirSync(parent, { withFileTypes: true })
-          .filter((entry) => entry.isDirectory() && !hiddenName(entry.name))
-          .map((entry) => entry.name)
-          .sort();
-      } catch (error) {
-        return [];
-      }
-    };
-    if (platform === 'win32') {
-      for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') add(`${letter}:`, `${letter}:\\`);
-    } else if (platform === 'darwin') {
-      // /Users/Shared, /opt: above the home folder. The start disk is only a
-      // link in /Volumes; the others are folders, but for macOS's own
-      // volumes (Recovery, shown while it is mounted).
-      add('START DISK', '/');
-      for (const name of children('/Volumes')) {
-        if (!MACOS_SYSTEM_VOLUMES.includes(name)) add(name.toUpperCase(), path.join('/Volumes', name));
-      }
-    } else {
-      add('START DISK', '/');
-      const user = path.basename(home);
-      for (const parent of [path.join('/media', user), path.join('/run/media', user), '/mnt']) {
-        for (const name of children(parent)) add(name.toUpperCase(), path.join(parent, name));
-      }
+  // Where browsing starts: the home folder, the start disk and the drives.
+  // These folders hold the drives' own ones (on Windows they are letters).
+  const driveParents = platform === 'darwin' ? ['/Volumes'] : platform === 'win32' ? [] :
+    [path.join('/media', path.basename(home)), path.join('/run/media', path.basename(home)), '/mnt'];
+  const isDriveName = (name) => !hiddenName(name) && !(platform === 'darwin' && MACOS_SYSTEM_VOLUMES.includes(name));
+
+  // The label of a place to start from, null for any other folder. By its
+  // path alone: a share that is gone, mounted there, asks nothing.
+  function placeLabel(dir) {
+    if (dir === home) return 'HOME';
+    if (platform === 'win32') return /^[A-Z]:\\$/i.test(dir) ? dir.slice(0, 2).toUpperCase() : null;
+    if (dir === '/') return 'START DISK';
+    const name = path.basename(dir);
+    return driveParents.includes(path.dirname(dir)) && isDriveName(name) ? name.toUpperCase() : null;
+  }
+
+  // The folders of a drive parent; none when it gives no answer in time (a
+  // share mounted on /mnt itself).
+  async function drivesIn(parent) {
+    try {
+      const entries = await ask(`readdir ${parent}`, () => (readdir || fs.promises.readdir)(parent, { withFileTypes: true }), timeoutMs ?? PLACE_TIMEOUT_MS);
+      if (entries === LATE) return [];
+      // macOS's start disk is a link in /Volumes: it is START DISK already.
+      return entries.filter((entry) => entry.isDirectory() && isDriveName(entry.name))
+        .map((entry) => path.join(parent, entry.name)).sort();
+    } catch (error) {
+      return [];
     }
-    return list;
   }
 
   async function places() {
-    const list = possiblePlaces();
-    const there = await Promise.all(list.map((place) => place.path === home || isDirectorySoon(place.path, { ask, stat, timeoutMs })));
-    return list.filter((place, index) => there[index]);
+    const drives = platform === 'win32' ? [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => `${letter}:\\`)
+      : ['/', ...(await Promise.all(driveParents.map(drivesIn))).flat()];
+    const list = [home, ...drives.filter((dir) => dir !== home)];
+    const there = await Promise.all(list.map((dir) => dir === home || isDirectorySoon(dir, { ask, stat, timeoutMs })));
+    return list.filter((dir, index) => there[index]).map((dir) => ({ label: placeLabel(dir), path: dir }));
   }
 
   // What Lobby240p would find in a folder: roms/ and bios/, the system
@@ -279,12 +274,12 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     const end = Date.now() + folderTimeoutMs;
     const asking = { ask, readdir, stat, timeoutMs, left: () => Math.max(0, end - Date.now()) };
     const listing = await readFolders(normal, asking);
-    const place = possiblePlaces().find((entry) => entry.path === normal) || null;
+    const place = placeLabel(normal);
     const parent = path.dirname(normal);
     return {
       path: normal,
       parent: place || parent === normal ? null : parent,
-      place: place?.label || null,
+      place,
       folders: listing.folders,
       more: listing.more,
       about: await about(normal, listing, asking),

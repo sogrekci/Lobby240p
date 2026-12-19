@@ -489,6 +489,7 @@
     } else {
       if (typeof value !== 'string') return null;
       text = value.trim();
+      if (definition.type === 'folder' && text !== value) return null; // another folder's path
     }
     return parseValue(definition, text).ok ? text : null;
   }

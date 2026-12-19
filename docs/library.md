@@ -121,9 +121,9 @@ answers it:
   `/mnt/*` on Linux, the drive letters on Windows), what is chosen (the
   report of `libraryFolders.js`, read again first: a stick may have been
   plugged in) and the systems to choose from (one id per playable system,
-  the one with a theme logo: `psx` rather than `ps1`). The drives are asked
-  without holding the server up; one that gives no answer in 1.5 s (a
-  network drive that is gone, on Windows) is left out.
+  the one with a theme logo: `psx` rather than `ps1`). The drives, and the
+  folders they are mounted in, are asked without holding the server up; one
+  that gives no answer in 1.5 s (a network drive that is gone) is left out.
 - With `path` (a full path): the folders inside, by name only, sorted; no
   files and no hidden folders (`.` or `$` first, Windows' own system
   folders), at most 2,000. Links to folders are listed (`~/Dropbox` is one);
@@ -132,7 +132,9 @@ answers it:
   leave a place for opening other folders. Known limit: three drives that do
   not answer at once hold every place until the system gives them up (on
   Windows about half a minute); folders opened meanwhile give no answer.
-  SETTINGS shows the last folder asked for, whatever answers first.
+  SETTINGS shows the last folder asked for, whatever answers first. A folder
+  whose name ends with a space cannot be used (NOT HERE): `lobby240p.conf`
+  has no spaces at the end of a value, and would name another folder.
   With them `about`: `roms` and `bios` (whether they are there), `systems`
   (the folders named after a system id, in `roms/` when there is one),
   `files` (how many are directly in it), `lobby240p` (`own` for Lobby240p's

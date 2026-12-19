@@ -518,6 +518,32 @@ test('links that do not answer leave the other folders to be opened', async () =
   assert.deepEqual(asked, ['A', 'B'], 'the others are not asked once nobody waits');
 });
 
+test('a share mounted on /mnt that does not answer holds up neither the places nor a local folder', async () => {
+  const { createFolderBrowser } = require('../system/folderBrowser');
+  const entry = (name) => ({ name, isDirectory: () => true, isSymbolicLink: () => false, isFile: () => false });
+  const asked = [];
+  const browser = createFolderBrowser({
+    isOwnData: () => false,
+    containsOwnFolder: () => false,
+    platform: 'linux',
+    home: '/home/you',
+    timeoutMs: 20,
+    readdir(dir) {
+      asked.push(dir);
+      if (dir === '/mnt') return new Promise(() => {});
+      return Promise.resolve([entry(dir === '/media/you' ? 'STICK' : 'Games'), entry('.hidden')]);
+    },
+    stat: async () => ({ isDirectory: () => true }),
+    realpath: async (dir) => dir,
+  });
+  const home = await browser.browse('/home/you');
+  assert.deepEqual([home.place, home.parent, asked], ['HOME', null, ['/home/you']], 'only the folder itself is asked');
+  assert.deepEqual((await browser.places()).map((place) => place.label), ['HOME', 'START DISK', 'STICK', 'GAMES']);
+  const stick = await browser.browse('/media/you/STICK');
+  assert.deepEqual([stick.place, stick.parent], ['STICK', null]);
+  assert.equal((await browser.browse('/media/you/STICK/roms')).parent, '/media/you/STICK');
+});
+
 test('opening a folder has one time limit for all it asks', async () => {
   const { createFolderBrowser } = require('../system/folderBrowser');
   const entry = (name) => ({ name, isDirectory: () => true, isSymbolicLink: () => false, isFile: () => false });

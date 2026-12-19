@@ -91,6 +91,7 @@
     let running = null; // the copy on its way
     let runningOther = null; // the same for another game's save
     let timer = null;
+    let waitingFor = null; // the other game whose save the start is storing
     let left = null; // what the last leave() could not store
     const reported = new Set();
 
@@ -192,6 +193,7 @@
 
       if (!same && !isEmpty(found)) {
         const held = look(found);
+        waitingFor = isOther(held) ? titleOf(held.note.game) : null;
         const copy = await store(held, { copies, signal });
         if (copy) {
           writeNotes(found.map((file) => file.name), found, { ...copy, time: held.savedAt });
@@ -251,7 +253,7 @@
         await Promise.race([
           compare(giveUp.signal),
           new Promise((resolve, reject) => {
-            limit = timers.setTimeout(() => reject(new Error('The saves on disk did not answer in time')), timeoutMs);
+            limit = timers.setTimeout(() => reject(Object.assign(new Error('The saves on disk did not answer in time'), { other: waitingFor })), timeoutMs);
           }),
         ]);
       } catch (error) {

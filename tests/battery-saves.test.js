@@ -671,6 +671,26 @@ test('a request without an answer: another game\'s holds up nothing, this game\'
   assert.equal(play.errors.length, 2, 'said once for each game');
 });
 
+test('a start that waits in vain for another game\'s copies names that game', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  let play = await browser.play('b').start();
+  play.save('b');
+  await play.exit();
+  play = await browser.play('a').start();
+  play.save('a');
+  play.close();
+  const real = server.fetch;
+  let silent = 'a';
+  server.fetch = (url, init) => (new URLSearchParams(url.split('?')[1]).get('rom') === silent ? new Promise(() => {}) : real(url, init));
+  play = await browser.play('b', { copyTimeoutMs: 20 }).start({ timeoutMs: 5 });
+  assert.deepEqual([play.errors.length, play.failed], [1, 'a']);
+  silent = 'b';
+  play = await browser.play('b', { copyTimeoutMs: 20 }).start({ timeoutMs: 5 });
+  assert.deepEqual([play.errors.length, play.failed], [1, null], 'its own copies: no name');
+});
+
 test('after the clock was set back, play from a copy gone back to still goes on', async () => {
   const server = fakeServer();
   const client = SavesClient.create(server.fetch);

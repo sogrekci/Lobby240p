@@ -140,8 +140,15 @@
 
     function resume() {
       if (!canPause()) return;
-      sharedState(emulator()).held = false;
+      allowRedraws();
       emulator().play();
+    }
+
+    // Back to the game, or to the LOAD STATE list over it, after an exit that
+    // was not one: a paused game is drawn again (see holdRedraws).
+    function allowRedraws() {
+      const ejs = emulator();
+      if (ejs) sharedState(ejs).held = false;
     }
 
     // Frames the core has run, or null when unknown.
@@ -407,19 +414,30 @@
 
     // Takes back a shader chosen in EmulatorJS's own menu, which it keeps for
     // the game in the browser and which would win over player.shader.
+    // Returns a function that puts it back (unless another one was chosen
+    // there meanwhile).
     function forgetSavedShader() {
-      if (!capabilities().shader) return;
+      if (!capabilities().shader) return () => {};
       const ejs = emulator();
+      const { shader } = ejs.settings;
+      if (shader === undefined) return () => {};
       delete ejs.settings.shader;
       ejs.saveSettings();
+      return () => {
+        if (ejs.settings.shader !== undefined) return;
+        ejs.settings.shader = shader;
+        ejs.saveSettings();
+      };
     }
+
+    const hasSavedShader = () => emulator()?.settings?.shader !== undefined;
 
     // A paused game draws nothing: a new shader does not show, and a window
     // of another size leaves the picture black. One frame runs; the game then
     // stands still again, unless it was resumed meanwhile. One frame at a
     // time, for both adapters of the page; the calls that come during one
     // share the next. Does nothing while the game runs, nor from the moment
-    // its saves are stored for an exit until it is resumed.
+    // its saves are stored for an exit until it is gone back to.
     function redrawPaused() {
       const ejs = emulator();
       if (!ejs) return Promise.resolve();
@@ -782,7 +800,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, hasSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat });
   }
 
   return Object.freeze({ create });

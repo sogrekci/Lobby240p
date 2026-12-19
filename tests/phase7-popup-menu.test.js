@@ -140,7 +140,7 @@ test('the popup menu\'s EXIT closes the window; SAVE & EXIT saves a state first'
   assert.equal(h.selected(), 'save');
   h.key('keydown', 'Enter');
   await flush();
-  assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'close']);
+  assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'pause', 'close']);
 
   const plain = harness();
   plain.menu.open();
@@ -169,7 +169,8 @@ test('the popup stores the game\'s own saves before its window closes (1.0.1)', 
     assert.match(h.elements.get('popup-menu-text').textContent, /MAY NOT BE STORED/);
     assert.equal(h.selected(), 'exit');
     assert.equal(h.calls.includes('close'), false);
-    assert.deepEqual(h.calls.slice(-2), ['store', 'pause'], 'it ran for the state');
+    assert.match(h.calls.at(-3), /^save:/);
+    assert.deepEqual(h.calls.slice(-2), ['pause', 'store'], 'it ran for the state alone');
     h.elements.get('popup-menu-exit').click();
     await flush();
     assert.equal(h.calls.at(-1), 'close');
@@ -179,7 +180,7 @@ test('the popup stores the game\'s own saves before its window closes (1.0.1)', 
   h.menu.open();
   h.elements.get('popup-menu-save').click();
   await flush();
-  assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'store', 'close']);
+  assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'pause', 'store', 'close']);
 });
 
 test('an arcade game closed for its scores is not resumed when they could not be stored (1.1)', async (t) => {
@@ -208,7 +209,7 @@ test('with autosave on exit the popup menu has no SAVE & EXIT and EXIT saves the
   assert.equal(h.selected(), 'exit');
   h.key('keydown', 'Enter');
   await flush();
-  assert.deepEqual(h.calls, ['pause', 'resume', 'save:autosave', 'close']);
+  assert.deepEqual(h.calls, ['pause', 'resume', 'save:autosave', 'pause', 'close']);
 
   const noSaves = harness({ saves: null });
   noSaves.menu.open();

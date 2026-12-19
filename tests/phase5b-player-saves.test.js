@@ -337,8 +337,12 @@ test('the adapter shows a shader without saving it and forgets the one of Emulat
   assert.equal(adapter.runningOptions().shader, 'crt-lottes');
   assert.equal(adapter.showShader('none'), true);
   assert.equal(adapter.runningOptions().shader, 'none');
-  adapter.forgetSavedShader();
+  const putBack = adapter.forgetSavedShader();
   assert.deepEqual(calls, [['shader', 'crt-lottes', true], ['shader', 'disabled', true], { volume: 1 }]);
+  assert.equal(adapter.hasSavedShader(), false);
+  putBack();
+  assert.deepEqual(calls.at(-1), { volume: 1, shader: 'crt-beam' });
+  adapter.forgetSavedShader();
 
   emulator.started = false;
   assert.equal(adapter.capabilities().shader, false, 'not before the game runs');
@@ -405,6 +409,14 @@ test('no frame runs from the moment the saves are stored for an exit until RESUM
   frame += 1;
   await again;
   assert.deepEqual(loop.slice(3), [1, 0], 'after RESUME a paused game is drawn again');
+
+  // Back from the question to the LOAD STATE list: the game stays paused.
+  await saves.storeSaveFiles();
+  saves.allowRedraws();
+  const beneath = page.redrawPaused();
+  frame += 1;
+  await beneath;
+  assert.deepEqual(loop.slice(-3), ['store', 1, 0]);
 
   // Many quick steps: the one being drawn, and one more for the last of them.
   loop.length = 0;

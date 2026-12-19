@@ -174,7 +174,8 @@
       state.open = false;
       menu.classList.remove('open');
       // Opened over the LOAD STATE list, which keeps the game paused.
-      if (!saves()?.isOverlayOpen?.()) pauseTarget()?.resume();
+      if (saves()?.isOverlayOpen?.()) adapter()?.allowRedraws?.();
+      else pauseTarget()?.resume();
     }
 
     function move(delta) {
@@ -205,9 +206,10 @@
           state.failed = true;
           state.row = 0;
           text.textContent = 'SAVE FAILED — EXIT WITHOUT SAVING?';
-          adapter()?.pause?.();
           render();
           return;
+        } finally {
+          adapter()?.pause?.(); // it ran for the state alone
         }
         state.busy = false;
       }
@@ -225,7 +227,6 @@
           state.failed = true; // the state, if one was asked for, is saved
           state.row = Math.max(0, visibleItems().indexOf(items.exit));
           text.textContent = `${saves()?.unstoredText?.() || 'THE GAME\'S OWN SAVE OR SCORE'} MAY NOT BE STORED. EXIT?`;
-          if (kind && !gameClosed()) adapter()?.pause?.(); // it ran for the state
           render();
           return;
         }

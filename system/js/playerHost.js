@@ -404,12 +404,9 @@ async function exitWithSave(kind) {
     console.error('Save on exit failed:', error);
   }
   if (!playerSession.active) return;
-  if (saved) {
-    await leavePlayer();
-    return;
-  }
-  showPlayerDialog('failed');
-  playerPauseTarget()?.pause(); // it ran for the save
+  playerPauseTarget()?.pause(); // it ran for the state alone
+  if (saved) await leavePlayer();
+  else showPlayerDialog('failed');
 }
 
 function confirmPlayerExit() {
@@ -434,7 +431,6 @@ async function leavePlayer() {
   if (!stored) console.error('The game\'s own saves may not have been stored.');
   if (!stored && dialogMode !== 'unstored') {
     showPlayerDialog('unstored');
-    if (!isPlayerGameClosed()) playerPauseTarget()?.pause(); // it ran for a state
     return;
   }
   const status = stored ? null : `${unstoredSaveText()} MAY NOT HAVE BEEN STORED.`;
@@ -490,7 +486,8 @@ function closePlayerDialog() {
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
   // Opened over the LOAD STATE list, which keeps the game paused.
-  if (!playerSaves()?.isOverlayOpen?.()) playerPauseTarget()?.resume();
+  if (playerSaves()?.isOverlayOpen?.()) playerEmulatorAdapter()?.allowRedraws?.();
+  else playerPauseTarget()?.resume();
   focusPlayerFrame();
 }
 
@@ -590,11 +587,8 @@ function stepShader(delta) {
 function closeShaderStrip(keep) {
   if (playerSession.dialogMode !== 'shader') return;
   const { shader, shaderBefore } = playerSession;
-  if (keep) {
-    if (shader !== shaderBefore || playerSession.shaderUnsaved) keepPlayerShader(shader);
-  } else if (shader !== shaderBefore) {
-    showPlayerShader(shaderBefore);
-  }
+  if (keep) keepPlayerShader(shader);
+  else if (shader !== shaderBefore) showPlayerShader(shaderBefore);
   playerSession.dialogMode = 'menu';
   el.playerDialog.classList.remove('choosing-shader');
   renderShaderButton();
@@ -602,22 +596,30 @@ function closeShaderStrip(keep) {
 }
 
 // Kept as the game's own setting. What the game would have without one
-// needs none: its line goes. EmulatorJS's own choice goes only once this one
-// is saved; when it could not be, the menu says so and OK tries again.
+// needs none: its line goes. EmulatorJS's own choice goes at once (the player
+// may close before the answer) and comes back when this one could not be
+// saved; the menu then says so and OK tries again.
 async function keepPlayerShader(shader) {
   const { iframe, systemId, romPath } = playerSession;
+  const adapter = playerShaderAdapter();
+  playerSession.shaderUnsaved = false;
+  // One that only EmulatorJS's menu has stays a choice of that menu.
+  if (!LobbySettingsSchema.getDefinition(SHADER_SETTING).values.includes(shader)) return;
+  if (playerSetting(SHADER_SETTING) === shader && !adapter?.hasSavedShader()) return;
   const gamePath = LobbySettingsSchema.gamePathFor(systemId, romPath);
-  if (!gamePath) {
-    playerShaderAdapter()?.forgetSavedShader();
+  if (!gamePath) { // a path the settings file cannot hold
+    playerSession.shaderUnsaved = true;
     return;
   }
   const scope = settingsScope('game', { systemId, gamePath });
   const others = state.settings.entries.filter((entry) => !sameSettingsScope(entry.scope, scope));
   const inherited = LobbySettingsSchema.resolveSettings(others, { systemId, gamePath })[SHADER_SETTING].value;
+  const putBack = adapter?.forgetSavedShader();
   const saved = await saveSettingChange(scope, SHADER_SETTING, shader === inherited ? null : shader);
   if (playerSession.iframe !== iframe) return;
   playerSession.shaderUnsaved = !saved;
-  if (saved) playerShaderAdapter()?.forgetSavedShader();
+  if (!saved) putBack?.();
+  else adapter?.forgetSavedShader(); // put back by a failed one before it
   if (playerSession.dialogOpen) updatePlayerDialogSelection();
 }
 

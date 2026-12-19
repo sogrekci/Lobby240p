@@ -291,9 +291,15 @@ EmulatorJS lacks is skipped.
 - **Kept for this game:** as `player.shader` at the THIS GAME level, written
   once, on OK. The shader the game would have without a line of its own
   removes that line instead. A shader chosen in EmulatorJS's menu, which
-  would win at the next start, is cleared once the setting is saved
-  (`forgetSavedShader`). A setting that could not be saved clears nothing:
-  the menu says so under SHADER, and OK on the strip tries again.
+  would win at the next start, is cleared (`forgetSavedShader`): at once,
+  as the player may close before the answer comes. When the setting could
+  not be saved it is put back, the menu says so under SHADER, and OK on the
+  strip tries again. OK on the shader in use saves it too when only
+  EmulatorJS's menu held it; one that `player.shader` does not know stays a
+  choice of that menu. Known limit: the levels above are those the launcher
+  read last. When the settings file is edited by hand while a game runs, OK
+  may take the old value for the inherited one and write no line, and the
+  next start uses the edited one.
 - **On a paused game** nothing is drawn, so the adapter lets one frame run
   after each change (`redrawPaused`): the game moves on by a sixtieth of a
   second. The same frame draws the picture again when the window changes
@@ -301,6 +307,8 @@ EmulatorJS lacks is skipped.
   the popup and under the LOAD STATE list). One frame runs at a time, and
   quick steps share the next one. From the moment the saves are stored for
   an exit until RESUME none runs: an arcade game is unloaded by then.
+  SAVE & EXIT runs the game for its state alone and stops it again before
+  the saves are stored, in the popup too.
 - **EmulatorJS 4.2.0** does not say which shader is in use; there the
   adapter notes each one set from its first own step on, EmulatorJS's menu
   included (`watchShaderChoice`).

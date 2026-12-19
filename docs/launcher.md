@@ -59,7 +59,8 @@
   The title's row is higher than one line, so in a laptop's window the
   picture is 7 to 8 % lower than 4:3, which a video fills unseen; the panel
   keeps its width, because the screens need it. The description takes the
-  height that is left and scrolls.
+  height that is left and scrolls. Known limit: a wide window lower than
+  about 520 px has no room for it beside PLAY.
 - Up to 1100 px wide the page is one column that scrolls: the sidebar, then
   the game panel.
 - A **screen** (SETTINGS) covers the right column; see [Screens](#screens).

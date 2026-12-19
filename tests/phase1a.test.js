@@ -3716,6 +3716,53 @@ test('a shader that could not be saved keeps EmulatorJS\'s own choice, says so, 
   assert.equal(changes().length, 2, 'nothing left to save');
 });
 
+test('OK and EXIT at once: the choice of EmulatorJS\'s menu is gone although the answer comes later (review, part 7)', async () => {
+  const { harness, emulator, press, button } = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
+  const { settingsServer } = harness;
+  const handle = settingsServer.handle.bind(settingsServer);
+  let answer;
+  settingsServer.handle = (request) => new Promise((resolve) => { answer = () => resolve(handle(request)); });
+  button.click();
+  press('ArrowRight');
+  press('Enter');
+  await flushAsync();
+  harness.api.closeInlinePlayer();
+  answer();
+  await flushAsync();
+  assert.match(settingsServer.text, /player\.shader=crt-yeetron/);
+  assert.deepEqual(emulator.settings, {}, 'else it would win at the next start');
+});
+
+test('OK keeps the shader in use when only EmulatorJS\'s menu holds it, and leaves one the settings do not know', async () => {
+  const known = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
+  known.button.click();
+  known.press('Enter');
+  await flushAsync();
+  assert.deepEqual(known.changes().map((change) => change.value), ['crt-lottes']);
+  assert.deepEqual(known.emulator.settings, {});
+  known.press('Enter');
+  known.press('Enter');
+  await flushAsync();
+  assert.equal(known.changes().length, 1, 'saved already');
+
+  const unknown = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'sabr' });
+  unknown.button.click();
+  unknown.press('Enter');
+  await flushAsync();
+  assert.deepEqual([unknown.changes(), unknown.emulator.settings], [[], { shader: 'sabr' }]);
+});
+
+test('a ROM path the settings file cannot hold keeps EmulatorJS\'s choice and says so', async () => {
+  const { harness, emulator, press, button, changes } = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
+  harness.api.playerSession.romPath = `/games/roms/nes/${'x'.repeat(1100)}.nes`;
+  button.click();
+  press('ArrowRight');
+  press('Enter');
+  await flushAsync();
+  assert.deepEqual([changes(), emulator.settings], [[], { shader: 'crt-lottes' }]);
+  assert.match(harness.elements.get('es-player-dialog-help').textContent, /could not be saved/);
+});
+
 test('a gamepad drives the shader strip: left and right, A keeps, B undoes', async () => {
   let pad = standardPad([]);
   const { harness, emulator, button, dialog, changes } = await shaderHarness(
@@ -4462,7 +4509,7 @@ test('a save or score of the game that could not be stored is said in the launch
   const saves = { LobbyPlayerSaves: {
     adapter: { capabilities: () => ({ state: true, pause: true }), pause() { calls.push('pause'); }, resume() { calls.push('play'); }, isGameClosed: () => closed },
     saveState: async (kind) => { calls.push(kind); },
-    leaveGame: async () => { stores += 1; return works; },
+    leaveGame: async () => { stores += 1; calls.push('store'); return works; },
     unstoredText: () => 'THE SAVE OF ANOTHER GAME (ZELDA)',
   } };
   const shown = (name) => !harness.elements.get(`es-player-dialog-${name}`).hidden;
@@ -4472,7 +4519,7 @@ test('a save or score of the game that could not be stored is said in the launch
   // The page may hold the only copy of the save: it stays, and asks.
   harness.api.requestPlayerExit();
   await press('save');
-  assert.deepEqual([harness.api.isInlinePlayerActive(), stores, calls], [true, 1, ['pause', 'play', 'manual', 'pause']]);
+  assert.deepEqual([harness.api.isInlinePlayerActive(), stores, calls], [true, 1, ['pause', 'play', 'manual', 'pause', 'store']], 'it runs for the state alone');
   assert.match(harness.elements.get('es-player-dialog-text').textContent, /^THE SAVE OF ANOTHER GAME \(ZELDA\) MAY NOT BE STORED\. EXIT\?$/);
   assert.deepEqual(['exit', 'resume', 'save', 'fullscreen'].map(shown), [true, true, false, false]);
   await press('resume');
@@ -5280,6 +5327,13 @@ test('a held key that closed the system picker does not act on the main screen',
   pressKey(harness, 'Enter');
   assert.equal(plays, 1, 'a press of its own does');
   if (api.isInlinePlayerActive()) api.closeInlinePlayer();
+
+  // A focused button (the star) would be clicked by each repeat.
+  const focus = harness.document.activeElement;
+  harness.document.activeElement = { tagName: 'BUTTON' };
+  assert.equal(pressKey(harness, 'Enter'), false, 'the press itself is the button\'s');
+  assert.equal(pressKey(harness, 'Enter', { repeat: true }), true);
+  harness.document.activeElement = focus;
 
   for (const [key, openAfter] of [['b', true], ['b', false], ['b', true], ['Escape', false]]) {
     pressKey(harness, key);

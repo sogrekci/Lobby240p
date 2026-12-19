@@ -206,9 +206,13 @@ function handleLauncherKeydown(e) {
     return;
   }
 
+  // Held, it would also click a focused button again and again.
+  if (e.key === 'Enter' && e.repeat) {
+    e.preventDefault();
+    return;
+  }
   if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
     e.preventDefault();
-    if (e.repeat) return;
     activateCurrentAction('keyboard');
   }
 }

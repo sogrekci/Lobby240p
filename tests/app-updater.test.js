@@ -12,6 +12,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
+const { closeServer } = require('./helpers/closeServer');
 
 const { createAppUpdater, parseRelease, isGitHubFileServer } = require('../system/appUpdater');
 const { createDataStore } = require('../system/dataStore');
@@ -70,7 +71,7 @@ async function github({ version = '1.2.0', zip = packageOf(version), signature =
     const server = http.createServer((req, res) => { hub.requests.push(req.url); handler(req, res); });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    cleanups.push(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
+    cleanups.push(() => closeServer(server));
     return `http://127.0.0.1:${server.address().port}`;
   };
   hub.files = await listen((req, res) => {
@@ -307,7 +308,7 @@ test('/api/update answers for this copy; nothing here goes online', async () => 
       assert.equal((await fetch(`${url}/${route}`, { method: 'POST', headers: { Origin: 'http://example.com' } })).status, 403);
     }
   } finally {
-    await new Promise((resolve) => { server.close(resolve); });
+    await closeServer(server);
   }
 });
 

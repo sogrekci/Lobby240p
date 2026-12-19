@@ -102,7 +102,10 @@ test('missing shared files, partial cores and corrupt files make a version incom
   assert.deepEqual(entry.issues.sort(), ['cores/fceumm-legacy-wasm.data: missing', 'localization/en-US.json: missing']);
 
   install('4.2.3', FILES);
-  fs.writeFileSync(path.join(versionDir('4.2.3'), 'cores', 'ppsspp-thread-wasm.data'), 'ppsspp THREAD'); // same size, other bytes
+  const core = path.join(versionDir('4.2.3'), 'cores', 'ppsspp-thread-wasm.data');
+  fs.writeFileSync(core, 'ppsspp THREAD'); // same size, other bytes
+  const later = new Date(Date.now() + 5000); // a fast disk writes both in one tick of the clock
+  fs.utimesSync(core, later, later);
   [entry] = inventory.listInstalled();
   assert.equal(entry.label, 'incomplete');
   assert.deepEqual(entry.issues, ['cores/ppsspp-thread-wasm.data: wrong']);

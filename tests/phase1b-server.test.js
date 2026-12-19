@@ -8,6 +8,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { EventEmitter, once } = require('node:events');
 const { Writable } = require('node:stream');
+const { closeServer } = require('./helpers/closeServer');
 
 process.env.LOBBY240P_TEST_ARCHIVE_ROOT = path.resolve(__dirname, 'fixtures', 'archive');
 const { server: appServer, HOST, pipeFile } = require('../system/server');
@@ -23,9 +24,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  await new Promise((resolve, reject) => {
-    appServer.close((error) => (error ? reject(error) : resolve()));
-  });
+  await closeServer(appServer);
 });
 
 test('static read-stream errors are owned locally and end with a 500 when possible', async () => {
@@ -111,7 +110,8 @@ test('launch scripts delegate browser opening until the server listen callback',
   assert.match(shell, /command -v node/, 'a missing Node.js is explained');
   // macOS runs a double-clicked .command in Terminal (a .sh only opens in an editor).
   assert.match(command, /exec \.\/start\.sh/);
-  for (const script of ['start.sh', 'start.command']) {
+  // Windows has no such permission.
+  for (const script of process.platform === 'win32' ? [] : ['start.sh', 'start.command']) {
     assert.ok(fs.statSync(path.join(ROOT, script)).mode & 0o111, `${script} is executable`);
   }
   assert.match(batch, /where node/);

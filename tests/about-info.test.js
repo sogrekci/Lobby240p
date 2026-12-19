@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { closeServer } = require('./helpers/closeServer');
 
 const { createAboutInfo, parseChangelog } = require('../system/aboutInfo');
 
@@ -116,6 +117,6 @@ test('/api/about answers for this copy, whose changelog names its version', asyn
     assert.equal((await fetch(url, { method: 'POST' })).status, 405);
     assert.equal((await fetch(url, { headers: { Origin: 'http://example.com' } })).status, 403);
   } finally {
-    await new Promise((resolve) => { server.close(resolve); });
+    await closeServer(server);
   }
 });

@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { closeServer } = require('./helpers/closeServer');
 
 const FIXTURE_ARCHIVE = path.resolve(__dirname, 'fixtures', 'archive');
 process.env.LOBBY240P_TEST_ARCHIVE_ROOT = FIXTURE_ARCHIVE;
@@ -147,6 +148,6 @@ test('the server delivers the manifest, the icons and /favicon.ico with their ty
     const favicon = Buffer.from(await (await fetch(`${base}/favicon.ico`)).arrayBuffer());
     assert.ok(favicon.equals(fs.readFileSync(path.join(ICON_DIR, 'favicon.ico'))));
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await closeServer(server);
   }
 });

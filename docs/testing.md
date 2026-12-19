@@ -135,6 +135,11 @@ extend the older files where the behaviour belongs.
   sending the whole body (the close resets a sender still writing).
 - Wait for a spawned process's `'close'` event, not `'exit'`, before
   reading its output (its pipes may still hold data at `'exit'`).
+- A test that starts a server ends it with `closeServer()`
+  (`tests/helpers/closeServer.js`): under Node 18 a plain `server.close()`
+  can wait for ever.
+- A file changed right after it was written can keep its time on a fast
+  disk; set a later one (`fs.utimesSync`) where the time matters.
 
 ## EmulatorJS reference version
 

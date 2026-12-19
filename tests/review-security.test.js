@@ -12,6 +12,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
+const { closeServer } = require('./helpers/closeServer');
 
 const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby240p-review-security-'));
 const ARCHIVE = path.join(TEMP_ROOT, 'archive');
@@ -50,7 +51,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  await closeServer(server);
   fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
 });
 

@@ -10,6 +10,7 @@ const zlib = require('node:zlib');
 
 const { listZip, hashZipMember } = require('../system/zipReader');
 const { createBiosChecker, loadBiosManifest } = require('../system/biosCheck');
+const { createStoredZip, crc32 } = require('../system/zipWriter'); // zlib.crc32 is missing in Node 18
 
 const MANIFEST_PATH = path.resolve(__dirname, '..', 'system', 'data', 'bios.json');
 const md5 = (data) => crypto.createHash('md5').update(data).digest('hex');
@@ -23,7 +24,7 @@ function createZip(entries) {
     const nameBytes = Buffer.from(name, utf8 ? 'utf8' : 'latin1');
     const body = method === 'store' ? data : zlib.deflateRawSync(data);
     const methodId = method === 'store' ? 0 : 8;
-    const crc = zlib.crc32(data) >>> 0;
+    const crc = crc32(data);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
@@ -336,6 +337,7 @@ test('/api/bios reports the library read-only, per system on request', async () 
       const post = await fetch(base + '/api/bios', { method: 'POST' });
       console.log(JSON.stringify({ full, psx, unknown, postStatus: post.status }));
       server.close();
+      server.closeAllConnections?.();
     });`;
   try {
     const result = spawnSync(process.execPath, ['-e', script], {
@@ -381,7 +383,6 @@ test('one Kickstart is enough, and an unknown extra file is a note, not a warnin
 
 // ---------- Phase 7.4a: BIOS assembled from loose files ----------
 
-const { createStoredZip, crc32 } = require('../system/zipWriter');
 const { readZipMember } = require('../system/zipReader');
 
 function zipContents(buffer) {
@@ -498,6 +499,7 @@ test('/api/bios/pack serves an assembled BIOS and nothing else', async () => {
       console.log(JSON.stringify({ status: pack.status, type: pack.headers.get('content-type'), magic: bytes.subarray(0, 2).toString(), asIs: asIs.status, unknown: unknown.status, post: post.status,
         head: [head.status, Number(head.headers.get('content-length')) === bytes.length] }));
       server.close();
+      server.closeAllConnections?.();
     });`;
   try {
     const result = spawnSync(process.execPath, ['-e', script], {
@@ -526,6 +528,7 @@ test('hiscore.dat: the user\'s own goes first, loose or in fbneo/; else MAME\'s 
       const post = await fetch(url, { method: 'POST' });
       console.log(JSON.stringify({ bytes: text.length, start: text.slice(0, 5), post: post.status }));
       server.close();
+      server.closeAllConnections?.();
     });`;
   for (const [files, expected] of [
     [{ 'bios/Hiscore.dat': 'loose', 'bios/fbneo/hiscore.dat': 'inner' }, { bytes: 5, start: 'loose', post: 405 }],

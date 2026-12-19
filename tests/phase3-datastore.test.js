@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { closeServer } = require('./helpers/closeServer');
 
 const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby240p-phase3-datastore-'));
 const ARCHIVE = path.join(TEMP_ROOT, 'archive');
@@ -44,9 +45,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  await new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
+  await closeServer(server);
   fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
 });
 

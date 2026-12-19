@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
+const { closeServer } = require('./helpers/closeServer');
 
 const FIXTURE_SOURCE = path.resolve(__dirname, 'fixtures', 'canonical-archive');
 const TEMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'lobby240p-phase1d-'));
@@ -64,9 +65,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  await new Promise((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
+  await closeServer(server);
   fs.rmSync(TEMP_ROOT, { recursive: true, force: true });
 });
 

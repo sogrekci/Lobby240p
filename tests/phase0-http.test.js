@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const { closeServer } = require('./helpers/closeServer');
 
 const FIXTURE_ARCHIVE = path.resolve(__dirname, 'fixtures', 'archive');
 process.env.LOBBY240P_TEST_ARCHIVE_ROOT = FIXTURE_ARCHIVE;
@@ -27,9 +28,7 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  await new Promise((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()));
-  });
+  await closeServer(server);
 });
 
 async function request(urlPath, options = {}) {

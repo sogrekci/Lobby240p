@@ -401,7 +401,10 @@ async function exitWithSave(kind) {
   const adapter = playerEmulatorAdapter();
   let running = true;
   const stop = () => {
-    if (running) adapter?.pause();
+    if (running) {
+      adapter?.pause();
+      adapter?.holdRedraws?.(); // no frame while the state goes to the disk
+    }
     running = false;
   };
   adapter?.resume();
@@ -414,8 +417,12 @@ async function exitWithSave(kind) {
   }
   if (!playerSession.active) return;
   stop(); // also when no state could be taken
-  if (saved) await leavePlayer();
-  else showPlayerDialog('failed');
+  if (saved) {
+    await leavePlayer();
+    return;
+  }
+  showPlayerDialog('failed');
+  adapter?.allowRedraws?.();
 }
 
 function confirmPlayerExit() {
@@ -605,19 +612,18 @@ function closeShaderStrip(keep) {
 }
 
 // Kept as the game's own setting. What the game would have without one
-// needs none: its line goes. EmulatorJS's own choice goes at once (the player
+// needs none: its line goes. OK always writes: a save before it may still be
+// on its way, so what the settings say here proves nothing. EmulatorJS's own choice goes at once (the player
 // may close before the answer) and comes back when this one could not be
 // saved; the menu then says so and OK tries again.
 async function keepPlayerShader(shader) {
-  const { iframe, systemId, romPath, shaderUnsaved } = playerSession;
+  const { iframe, systemId, romPath } = playerSession;
   const adapter = playerShaderAdapter();
   // One that only EmulatorJS's menu has stays a choice of that menu.
   if (!LobbySettingsSchema.getDefinition(SHADER_SETTING).values.includes(shader)) {
     playerSession.shaderUnsaved = false;
     return;
   }
-  // After a failed save the settings read here may be the unsaved ones.
-  if (playerSetting(SHADER_SETTING) === shader && !shaderUnsaved && !adapter?.hasSavedShader()) return;
   const gamePath = LobbySettingsSchema.gamePathFor(systemId, romPath);
   if (!gamePath) { // a path the settings file cannot hold
     playerSession.shaderUnsaved = true;
@@ -632,7 +638,10 @@ async function keepPlayerShader(shader) {
   const saved = await saveSettingChange(scope, SHADER_SETTING, shader === inherited ? null : shader);
   if (playerSession.iframe !== iframe) return;
   if (playerSession.shaderSave !== save) {
-    if (saved) playerSession.shaderSave.putBack = null; // this one is the settings' now
+    // This one is the settings' now. A choice made in EmulatorJS's menu
+    // after it is still the later one's to put back.
+    const later = playerSession.shaderSave;
+    if (saved && later?.putBack === save.putBack) later.putBack = null;
     return;
   }
   playerSession.shaderSave = null;

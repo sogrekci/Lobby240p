@@ -81,7 +81,7 @@ const state = {
   gamepadNavigation: null,
   // Client copy of settings/lobby240p.conf (see settingsView.js). Entries use
   // the settingsSchema shape: { scope: { level, systemId, gamePath }, key, value }.
-  settings: { loaded: false, exists: false, readError: null, issues: [], entries: [] },
+  settings: { loaded: false, exists: false, readError: null, issues: [], entries: [], savedEntries: [] },
   settingsScreen: null, // the SETTINGS screen while it is open (settingsScreen.js)
   gameMenu: null, // the GAME MENU while it is open (gameMenu.js)
   saves: { game: null, states: [], battery: [] }, // the selected game's save states and in-game saves (saveViews.js)

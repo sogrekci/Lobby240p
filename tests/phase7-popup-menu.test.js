@@ -43,6 +43,7 @@ function harness({ autosave = false, saves = { state: true }, fullscreen = false
     pause: () => calls.push('pause'),
     resume: () => calls.push('resume'),
     isGameClosed: () => saves?.closes === true && calls.includes('store'),
+    ...(saves?.taken ? { holdRedraws: () => calls.push('hold'), allowRedraws: () => calls.push('draw') } : {}),
   };
   const api = saves ? {
     adapter,
@@ -227,7 +228,7 @@ test('the popup stops the game once the state is taken, before it goes to the di
     h.menu.open();
     h.elements.get('popup-menu-save').click();
     await flush();
-    assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'pause', 'to disk', ...(fail ? [] : ['close'])]);
+    assert.deepEqual(h.calls, ['pause', 'resume', 'save:manual', 'pause', 'hold', 'to disk', fail ? 'draw' : 'close']);
   }
 });
 

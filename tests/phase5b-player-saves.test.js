@@ -339,7 +339,6 @@ test('the adapter shows a shader without saving it and forgets the one of Emulat
   assert.equal(adapter.runningOptions().shader, 'none');
   const putBack = adapter.forgetSavedShader();
   assert.deepEqual(calls, [['shader', 'crt-lottes', true], ['shader', 'disabled', true], { volume: 1 }]);
-  assert.equal(adapter.hasSavedShader(), false);
   putBack();
   assert.deepEqual(calls.at(-1), { volume: 1, shader: 'crt-beam' });
   adapter.forgetSavedShader();
@@ -422,6 +421,17 @@ test('no frame runs from the moment the saves are stored for an exit until RESUM
   await page.redrawPaused(); // the window resized under the question
   saves.allowRedraws();
   assert.deepEqual(loop.slice(-2), ['store', 1], 'drawn on the way back');
+  frame += 1;
+  await page.redrawPaused();
+
+  // An exit stops a frame on its way: it is drawn after all on the way back.
+  loop.length = 0;
+  const stopped = page.redrawPaused();
+  saves.holdRedraws();
+  await stopped;
+  assert.deepEqual(loop, [1, 0]);
+  saves.allowRedraws();
+  assert.deepEqual(loop, [1, 0, 1]);
   frame += 1;
   await page.redrawPaused();
 

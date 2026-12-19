@@ -270,7 +270,8 @@ picked up.
   too low for all of them.
 - Changes are applied locally first (so quick presses build on each other)
   and saved in order (`PUT /api/settings`); the server's answer replaces
-  the local copy. A failed save shows a message and reloads the file.
+  the local copy. A failed save shows a message and reloads the file;
+  with the server away too, the values saved last count again.
 - Esc, B, M or Start close the screen; the launcher's other shortcuts do
   nothing while it is open.
 

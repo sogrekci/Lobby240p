@@ -3710,10 +3710,6 @@ test('a shader that could not be saved keeps EmulatorJS\'s own choice, says so, 
   assert.match(harness.settingsServer.text, /Game\.nes"\]\.player\.shader=crt-yeetron/);
   assert.deepEqual(emulator.settings, {});
   assert.match(help(), /keep one for it/);
-  press('Enter');
-  press('Enter');
-  await flushAsync();
-  assert.equal(changes().length, 2, 'nothing left to save');
 });
 
 test('OK and EXIT at once: the choice of EmulatorJS\'s menu is gone although the answer comes later (review, part 7)', async () => {
@@ -3758,10 +3754,58 @@ test('after a failed save with the server away, OK sends the same shader again (
   assert.match(help(), /keep one for it/);
 });
 
+test('a shader that could not be saved with the server away is not the launcher\'s either: the next start has the old one (review, part 7)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { harness, press, button, changes } = await shaderHarness('global.player.shader=crt-zfast\n');
+  const { settingsServer } = harness;
+  const { handle } = settingsServer;
+  settingsServer.handle = () => { throw new TypeError('Failed to fetch'); };
+  button.click();
+  press('ArrowLeft');
+  press('Enter');
+  await flushAsync();
+  assert.equal(harness.api.effectiveSetting('player.shader', 'nes', '/games/roms/nes/Game.nes'), 'crt-zfast');
+  harness.api.closeInlinePlayer();
+  settingsServer.handle = handle;
+  harness.elements.get('es-play-btn').click();
+  assert.match(playerIframe(harness).src, /shader=crt-zfast/);
+  attachFakeShaders(harness);
+  harness.api.requestPlayerExit();
+  button.click();
+  press('ArrowLeft');
+  press('Enter');
+  await flushAsync();
+  assert.deepEqual(changes().map((change) => change.value), ['crt-yeetron']);
+});
+
+test('A, B and A again kept while the answers are on their way end with A in the file (review, part 7)', async () => {
+  const { harness, press, button } = await shaderHarness('global.player.shader=crt-zfast\n');
+  const { settingsServer } = harness;
+  const handle = settingsServer.handle.bind(settingsServer);
+  const waiting = [];
+  settingsServer.handle = (request) => (request.method !== 'PUT' ? handle(request) : new Promise((resolve) => {
+    waiting.push(() => resolve(handle(request)));
+  }));
+  const keep = (key) => { press('Enter'); press(key); press('Enter'); };
+  button.click();
+  press('ArrowLeft');
+  press('Enter'); // A: crt-yeetron
+  keep('ArrowRight'); // B: crt-zfast, the inherited one
+  await flushAsync();
+  waiting.shift()(); // A is saved, B on its way
+  await flushAsync();
+  keep('ArrowLeft'); // A again
+  while (waiting.length) {
+    waiting.shift()();
+    await flushAsync();
+  }
+  assert.match(settingsServer.text, /Game\.nes"\]\.player\.shader=crt-yeetron/);
+});
+
 test('of several shaders kept quickly the last one decides about EmulatorJS\'s own choice (review, part 7)', async (t) => {
   t.mock.method(console, 'error', () => {});
   // answers: whether the first and the second save work.
-  const play = async (answers, between = () => {}) => {
+  const play = async (answers, between = () => {}, beforeSecond = () => {}) => {
     const shown = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'crt-lottes' });
     const { harness, press, button } = shown;
     const { settingsServer } = harness;
@@ -3773,6 +3817,7 @@ test('of several shaders kept quickly the last one decides about EmulatorJS\'s o
     button.click();
     press('ArrowRight');
     press('Enter');
+    beforeSecond(shown);
     press('Enter');
     press('ArrowRight');
     press('Enter');
@@ -3790,6 +3835,7 @@ test('of several shaders kept quickly the last one decides about EmulatorJS\'s o
   assert.deepEqual(await play([true, false]), {}, 'the first one is');
   const choose = ({ emulator }) => { emulator.settings.shader = 'crt-beam'; };
   assert.deepEqual(await play([true, true], choose), { shader: 'crt-beam' }, 'chosen in its menu since');
+  assert.deepEqual(await play([true, false], undefined, choose), { shader: 'crt-beam' }, 'chosen there between the two');
 });
 
 test('OK keeps the shader in use when only EmulatorJS\'s menu holds it, and leaves one the settings do not know', async () => {
@@ -3799,10 +3845,6 @@ test('OK keeps the shader in use when only EmulatorJS\'s menu holds it, and leav
   await flushAsync();
   assert.deepEqual(known.changes().map((change) => change.value), ['crt-lottes']);
   assert.deepEqual(known.emulator.settings, {});
-  known.press('Enter');
-  known.press('Enter');
-  await flushAsync();
-  assert.equal(known.changes().length, 1, 'saved already');
 
   const unknown = await shaderHarness('global.player.shader=crt-zfast\n', { menuShader: 'sabr' });
   unknown.button.click();

@@ -200,7 +200,10 @@
         // until the state is taken.
         let running = true;
         const stop = () => {
-          if (running) adapter()?.pause?.();
+          if (running) {
+            adapter()?.pause?.();
+            adapter()?.holdRedraws?.(); // no frame while the state goes to the disk
+          }
           running = false;
         };
         adapter()?.resume?.();
@@ -213,10 +216,11 @@
           state.row = 0;
           text.textContent = 'SAVE FAILED — EXIT WITHOUT SAVING?';
           render();
-          return;
-        } finally {
           stop(); // also when no state could be taken
+          adapter()?.allowRedraws?.();
+          return;
         }
+        stop();
         state.busy = false;
       }
       // The game's own saves (battery memory) are stored before the window goes.

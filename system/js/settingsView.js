@@ -32,6 +32,7 @@ function applySettingsPayload(payload) {
     readError: typeof payload.readError === 'string' ? payload.readError : null,
     issues: payload.issues.filter((issue) => issue && typeof issue === 'object'),
     entries,
+    savedEntries: entries, // as the server has them; a change not saved yet is in `entries` only
   };
   cacheFullscreenPromptPreference();
 }
@@ -301,7 +302,8 @@ function stepSetting(definition, level, context, delta) {
 }
 
 // Applies a change locally first (so fast repeated input builds on it), then
-// saves it. Saves are serialized; the server response replaces local state.
+// saves it. Saves are serialized; the server response replaces local state,
+// and a change that could not be saved is taken back.
 // Resolves whether this change was saved.
 function saveSettingChange(scope, key, value) {
   if (heldByRestart()) return state.settingsSaveChain.then(() => false);
@@ -330,7 +332,9 @@ function saveSettingChange(scope, key, value) {
       state.saveFailed = true;
       console.error('Settings could not be saved:', error);
       showStatus('SETTINGS COULD NOT BE SAVED — CHECK THE settings/ FOLDER.', { scope: 'settings' });
-      await loadSettings();
+      // With the server away too, what was saved last counts again: nothing
+      // may go on as if the change were in the file.
+      if (!(await loadSettings())) state.settings.entries = state.settings.savedEntries;
     }
     afterSettingsChanged(key);
     return saved;

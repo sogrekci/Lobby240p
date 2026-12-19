@@ -289,16 +289,16 @@ menu, on SHADER. The choices are those of `player.shader`; one the running
 EmulatorJS lacks is skipped.
 
 - **Kept for this game:** as `player.shader` at the THIS GAME level, written
-  once, on OK. The shader the game would have without a line of its own
-  removes that line instead. A shader chosen in EmulatorJS's menu, which
+  on each OK, also when nothing changed. The shader the game would have
+  without a line of its own removes that line instead. A shader chosen in EmulatorJS's menu, which
   would win at the next start, is cleared (`forgetSavedShader`): at once,
   as the player may close before the answer comes. When the setting could
   not be saved and the player is still open, it is put back, the menu says
   so under SHADER, and OK on the strip tries again; after the player closed,
   the launcher says that the settings could not be saved, and the next start
-  uses the shader of the settings file. OK on the shader in use saves it too when only
-  EmulatorJS's menu held it; one that `player.shader` does not know stays a
-  choice of that menu. Known limit: the levels above are those the launcher
+  uses the shader of the settings file. A shader that only EmulatorJS's menu
+  held is saved too; one that `player.shader` does not know stays a choice
+  of that menu. Known limit: the levels above are those the launcher
   read last. When the settings file is edited by hand while a game runs, OK
   may take the old value for the inherited one and write no line, and the
   next start uses the edited one.
@@ -307,10 +307,12 @@ EmulatorJS lacks is skipped.
   second. The same frame draws the picture again when the window changes
   its size during a pause, which left it black before (`player.js`; also in
   the popup and under the LOAD STATE list). One frame runs at a time, and
-  quick steps share the next one. From the moment the saves are stored for
-  an exit until RESUME none runs: an arcade game is unloaded by then.
+  quick steps share the next one. From the moment the state is taken or the
+  saves are stored for an exit none runs until the exit has failed or
+  RESUME: an arcade game is unloaded by then.
   SAVE & EXIT runs the game only until its state and picture are taken, not
-  while they go to the disk, in the popup too.
+  while they go to the disk, in the popup too; a window that changes its
+  size then is drawn once the exit has failed.
 - **EmulatorJS 4.2.0** does not say which shader is in use; there the
   adapter notes each one set from its first own step on, EmulatorJS's menu
   included (`watchShaderChoice`).

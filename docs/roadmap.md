@@ -90,10 +90,13 @@ And without touching the application:
 - [x] **Why Lobby240p** (2026-12-19, for 1.1): two or three sentences at the
   top of the README (no Docker, no database, no account; the folder you
   already have), naming no other project.
-- [ ] **Tests on GitHub (Actions)** for every push: macOS, Windows and Linux,
+- [~] **Tests on GitHub (Actions)** for every push: macOS, Windows and Linux,
   Node 18 and the current one. No linter (a dependency). Linux has never
-  been tried, so this is its first check. The workflow runs on GitHub: it
-  is pushed only with the maintainer's OK.
+  been tried, so this is its first check. Written 2026-12-19
+  ([testing.md](testing.md#on-github)).
+  - [ ] The first run, before 1.1 is released: the branch alone is pushed,
+    with the maintainer's OK, so GitHub's front page stays as it is; what
+    fails on Linux or Windows is mended before the release.
 
 ## 1.1 — Everyday use
 

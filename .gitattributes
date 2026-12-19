@@ -1,0 +1,4 @@
+# Every file is checked out byte for byte as it is stored. Git for Windows
+# would otherwise turn line endings into CRLF, which breaks start.sh and
+# changes files whose checksums are known. (start.bat is stored with CRLF.)
+* -text

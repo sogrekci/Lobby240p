@@ -16,11 +16,26 @@ node --test tests/*.test.js
 ```
 
 Node's built-in test runner (`node:test`, `node:assert`) and nothing else:
-no npm packages, no browser. About 300 tests run in a few seconds.
+no npm packages, no browser. More than 600 tests run in about ten seconds.
 
 The tests use deterministic, non-playable fixtures under `tests/fixtures/`
 and temporary directories; they never touch the personal `games/` library
 or the `settings/`, `saves/` and `runtime/` folders.
+
+### On GitHub
+
+`.github/workflows/tests.yml` runs the same command for every push and pull
+request on macOS, Windows and Linux, each with Node 18 (the oldest version
+the README names) and the current LTS. The results are under *Actions* on
+GitHub. It may only read the repository and installs nothing but Node.js;
+its two ready-made steps (`actions/checkout`, `actions/setup-node`) are fixed
+by commit. There is no linter: it would be a dependency.
+
+- When a new Node.js becomes LTS (each October), change the second version.
+- When GitHub says that a step's version is too old, take the commit of its
+  newest release and write the version behind it.
+- `.gitattributes` keeps every file byte for byte as it is stored, also in a
+  clone on Windows.
 
 ### What runs where
 

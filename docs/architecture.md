@@ -58,6 +58,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   start.bat                   macOS (double-click), Linux, Windows
 ├── guide/                       the user guide (and its screenshots)
 ├── docs/                        this documentation
+├── .github/workflows/           the tests on GitHub, for every push
 ├── system/                      the application (served at /system/)
 │   ├── start.js                 starts the chosen version's server (and again)
 │   ├── versions.js, aboutInfo.js            versions of Lobby240p; its own version

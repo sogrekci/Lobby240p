@@ -81,7 +81,8 @@ panel's ↻ LOOK AGAIN button, and the help bar's LOOK AGAIN do the same.
 Such a card keeps the library from counting as empty: no demo offer. A
 system folder found by its name (in the library folder or `games/roms/`)
 that may not be read gets its NOT READABLE card too, and LIBRARY HEALTH
-names it under SYSTEMS.
+names it under SYSTEMS. When only a folder inside it may not be read, its
+other games are listed as usual; without any, the card names that folder.
 
 LOOK AGAIN clears the cached game lists and reads the library again;
 `init()` always asks `GET /api/folders?chosen` first (the chosen folders'
@@ -126,9 +127,12 @@ answers it:
 - With `path` (a full path): the folders inside, by name only, sorted; no
   files and no hidden folders (`.` or `$` first, Windows' own system
   folders), at most 2,000. Links to folders are listed (`~/Dropbox` is one);
-  one that gives no answer in 1.5 s (a share that is gone) is left out. The
-  folder itself has 5 s. SETTINGS shows the last folder asked for, whatever
-  answers first.
+  one that gives no answer in 1.5 s (a share that is gone) is left out. All
+  that opening a folder asks has 5 s together. Links that do not answer
+  leave a place for opening other folders. Known limit: three drives that do
+  not answer at once hold every place until the system gives them up (on
+  Windows about half a minute); folders opened meanwhile give no answer.
+  SETTINGS shows the last folder asked for, whatever answers first.
   With them `about`: `roms` and `bios` (whether they are there), `systems`
   (the folders named after a system id, in `roms/` when there is one),
   `files` (how many are directly in it), `lobby240p` (`own` for Lobby240p's
@@ -316,7 +320,8 @@ no gamelist:
 - the game name is the file name without its extension; the list is sorted
   by name;
 - `diagnostics` counts classified and ignored files by reason for Library
-  Health.
+  Health, and the folders inside that may not be read: the games beside them
+  are listed, and LIBRARY HEALTH names the system under ROM CHECK.
 
 ## Game identity
 

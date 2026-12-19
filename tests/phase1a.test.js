@@ -2113,7 +2113,7 @@ test('LIBRARY HEALTH, a section of SETTINGS, derives ROM, media, BIOS and system
           status: 200,
           json: async () => ({
             games: [game('Advance', { romPath: '/games/roms/gba/Advance.gba' })],
-            diagnostics: { ignoredFiles: 3, unsupportedFiles: 2 },
+            diagnostics: { ignoredFiles: 3, unsupportedFiles: 2, unreadableFolders: 1 },
           }),
         };
       }
@@ -2148,6 +2148,7 @@ test('LIBRARY HEALTH, a section of SETTINGS, derives ROM, media, BIOS and system
   assert.match(reportText, /2 PLAYABLE/);
   assert.match(reportText, /2 PLAYABLE GAMES/);
   assert.match(reportText, /3 IGNORED FILES · 2 UNSUPPORTED FILES/);
+  assert.match(reportText, /1 FOLDER IN IT MAY NOT BE READ/);
   assert.match(reportText, /1 MISSING GAMELIST ENTRY\b/);
   assert.match(reportText, /1 GAME WITHOUT PREVIEW ART/);
   assert.match(reportText, /2 GAMES WITHOUT VIDEO · 1 BROKEN MEDIA REFERENCE\b/);

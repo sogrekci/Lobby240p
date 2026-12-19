@@ -191,7 +191,8 @@ const SAFE_SYSTEM_ID = /^[a-zA-Z0-9_.-]+$/;
 
 // Walks a system folder (and its subfolders, e.g. "roms/") up to a bounded
 // depth, skipping media/. This first step only finds files; romPolicy then
-// classifies system extensions and playlist sidecars.
+// classifies system extensions and playlist sidecars. readErrors gets
+// { code, folder } for each folder that cannot be read ('' is dir itself).
 function findLibraryFiles(dir, maxDepth = 4, readErrors = null) {
   const results = [];
   function walk(currentDir, relPrefix, depth) {
@@ -200,7 +201,7 @@ function findLibraryFiles(dir, maxDepth = 4, readErrors = null) {
     try {
       entries = fs.readdirSync(currentDir, { withFileTypes: true });
     } catch (e) {
-      if (readErrors) readErrors.push(e);
+      if (readErrors) readErrors.push({ code: e.code, folder: relPrefix });
       return;
     }
     for (const entry of entries) {
@@ -299,7 +300,9 @@ function scanFolder(req, res, systemId) {
   const readErrors = [];
   const classification = discoverRomFiles(systemId, systemDir, 4, readErrors);
   const { romFiles, ignored } = classification;
-  if (readErrors.length > 0) {
+  // A folder in it that cannot be read is only counted: the other games are
+  // there (the same games /api/systems has seen).
+  if (readErrors.some((error) => error.folder === '')) {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ error: 'system folder could not be read' }));
   }
@@ -345,6 +348,7 @@ function scanFolder(req, res, systemId) {
       ignoredFiles: ignored.length,
       unsupportedFiles: ignoredByReason['unsupported-extension'] || 0,
       ignoredByReason,
+      unreadableFolders: readErrors.length,
     },
   }));
 }
@@ -390,8 +394,9 @@ function listSystems(req, res) {
         // disappearing entirely.
         const readErrors = [];
         const hasGames = hasGamelist || discoverRomFiles(id, systemDir, 4, readErrors).romFiles.length > 0;
-        if (!hasGames && readErrors.some((error) => error.code === 'EACCES' || error.code === 'EPERM')) {
-          systems.push({ id, hasGamelist, hasGames, source: folder.source, folder: 'unreadable', path: systemDir });
+        const closed = !hasGames && readErrors.find((error) => error.code === 'EACCES' || error.code === 'EPERM');
+        if (closed) {
+          systems.push({ id, hasGamelist, hasGames, source: folder.source, folder: 'unreadable', path: path.join(systemDir, closed.folder) });
           continue;
         }
         systems.push(folder.source === 'games' ? { id, hasGamelist, hasGames } : { id, hasGamelist, hasGames, source: folder.source });

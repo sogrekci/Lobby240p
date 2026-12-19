@@ -95,67 +95,94 @@ function hiddenName(name) {
 
 // A network drive that is gone can take Windows half a minute to say so.
 // Such a question holds one of Node's four file threads, so only a few are
-// asked at a time (saves and games need the rest) and the server waits for
-// none of them.
+// asked at a time (saves and games need the rest), one fewer about links, so
+// that folders can still be opened meanwhile; and the server waits for none
+// of them. LATE: no answer in time. A question whose turn comes when nobody
+// waits for it any more is not asked.
+const LATE = Symbol('late');
 const MAX_QUESTIONS = 3;
-let questions = 0;
-const waiting = [];
-async function ask(question) {
-  if (questions >= MAX_QUESTIONS) await new Promise((resolve) => waiting.push(resolve));
-  else questions += 1;
-  try {
-    return await question();
-  } finally {
-    if (waiting.length) waiting.shift()();
-    else questions -= 1;
-  }
-}
-
-// The answer, or `late` when it takes longer.
-function inTime(answer, ms, late) {
-  let timer;
-  return Promise.race([
-    answer,
-    new Promise((resolve) => { timer = setTimeout(() => resolve(late), ms); }),
-  ]).finally(() => clearTimeout(timer));
-}
-
-// Whether dir is a folder. No answer in time counts as no, and the same
-// drive is not asked again while it thinks.
+const MAX_CHECKS = 2;
 const PLACE_TIMEOUT_MS = 1500;
 const FOLDER_TIMEOUT_MS = 5000;
-const askedPlaces = new Map(); // dir → promise
-function isDirectorySoon(dir, { stat = fs.promises.stat, timeoutMs = PLACE_TIMEOUT_MS } = {}) {
-  if (!askedPlaces.has(dir)) {
-    askedPlaces.set(dir, ask(() => stat(dir))
-      .then((stats) => stats.isDirectory(), () => false)
-      .finally(() => askedPlaces.delete(dir)));
+
+// ask(key, question, ms, { check }) resolves the answer, or LATE when it takes
+// longer than ms. `check`: about a link.
+function createAsking() {
+  let questions = 0;
+  let checks = 0;
+  const queue = [];
+  const asked = new Map(); // key → question; the same is not asked twice at once
+
+  function askNext() {
+    while (questions < MAX_QUESTIONS) {
+      const index = queue.findIndex((item) => !item.check || checks < MAX_CHECKS);
+      if (index < 0) return;
+      const [item] = queue.splice(index, 1);
+      if (Date.now() >= item.until) {
+        asked.delete(item.key);
+        item.resolve(LATE);
+        continue;
+      }
+      questions += 1;
+      if (item.check) checks += 1;
+      Promise.resolve().then(item.question).then(item.resolve, item.reject).finally(() => {
+        questions -= 1;
+        if (item.check) checks -= 1;
+        asked.delete(item.key);
+        askNext();
+      });
+    }
   }
-  return inTime(askedPlaces.get(dir), timeoutMs, false);
+
+  return function ask(key, question, ms, { check = false } = {}) {
+    let item = asked.get(key);
+    if (item) {
+      item.until = Math.max(item.until, Date.now() + ms);
+    } else {
+      item = { key, question, check, until: Date.now() + ms };
+      item.answer = new Promise((resolve, reject) => Object.assign(item, { resolve, reject }));
+      item.answer.catch(() => {}); // for those who still wait
+      asked.set(key, item);
+      queue.push(item);
+      askNext();
+    }
+    let timer;
+    return Promise.race([
+      item.answer,
+      new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), ms); }),
+    ]).finally(() => clearTimeout(timer));
+  };
 }
 
-// The folders in dir (links to folders included: ~/Dropbox is one), sorted.
-// Rejects with FolderBrowserError not-found, not-allowed or no-answer.
-const readingFolders = new Map(); // dir → promise
-async function readFolders(dir, { readdir = fs.promises.readdir, stat, timeoutMs, folderTimeoutMs = FOLDER_TIMEOUT_MS } = {}) {
-  if (!readingFolders.has(dir)) {
-    const reading = ask(() => readdir(dir, { withFileTypes: true })).finally(() => readingFolders.delete(dir));
-    reading.catch(() => {}); // reported to the request that still waits
-    readingFolders.set(dir, reading);
+// Whether dir is a folder. No answer in time counts as no.
+async function isDirectorySoon(dir, { ask, stat = fs.promises.stat, timeoutMs = PLACE_TIMEOUT_MS, left = () => Infinity, check = false }) {
+  try {
+    const stats = await ask(`stat ${dir}`, () => stat(dir), Math.min(timeoutMs, left()), { check });
+    return stats !== LATE && stats.isDirectory();
+  } catch (error) {
+    return false;
   }
+}
+
+const noAnswer = () => new FolderBrowserError('no-answer', 'The folder did not answer in time');
+
+// The folders in dir (links to folders included: ~/Dropbox is one), sorted.
+// left(): how many ms the request has left. Rejects with FolderBrowserError
+// not-found, not-allowed or no-answer.
+async function readFolders(dir, { ask, readdir = fs.promises.readdir, stat, timeoutMs, left }) {
   let entries;
   try {
-    entries = await inTime(readingFolders.get(dir), folderTimeoutMs, null);
+    entries = await ask(`readdir ${dir}`, () => readdir(dir, { withFileTypes: true }), left());
   } catch (error) {
     if (error.code === 'EACCES' || error.code === 'EPERM') {
       throw new FolderBrowserError('not-allowed', 'This folder may not be read');
     }
     throw new FolderBrowserError('not-found', 'Folder not found');
   }
-  if (!entries) throw new FolderBrowserError('no-answer', 'The folder did not answer in time');
+  if (entries === LATE) throw noAnswer();
   const shown = entries.filter((entry) => !hiddenName(entry.name));
   const isFolder = await Promise.all(shown.map((entry) => entry.isDirectory() ||
-    (entry.isSymbolicLink() && isDirectorySoon(path.join(dir, entry.name), { stat, timeoutMs }))));
+    (entry.isSymbolicLink() && isDirectorySoon(path.join(dir, entry.name), { ask, stat, timeoutMs, left, check: true }))));
   const folders = shown.filter((entry, index) => isFolder[index]).map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const files = Math.min(MAX_COUNTED_FILES, shown.filter((entry) => entry.isFile()).length);
@@ -166,8 +193,8 @@ async function readFolders(dir, { readdir = fs.promises.readdir, stat, timeoutMs
 const MACOS_SYSTEM_VOLUMES = Object.freeze(['Recovery', 'Preboot', 'VM', 'Update', 'xarts', 'iSCPreboot', 'Hardware']);
 
 // isOwnData(realPath), containsOwnFolder(realPath): from libraryFolders.js.
-function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir(), readdir, stat, timeoutMs, folderTimeoutMs }) {
-  const asking = { readdir, stat, timeoutMs, folderTimeoutMs };
+function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.platform, home = os.homedir(), readdir, stat, realpath = fs.promises.realpath, timeoutMs, folderTimeoutMs = FOLDER_TIMEOUT_MS }) {
+  const ask = createAsking();
 
   // Where browsing could start: the home folder, the start disk and the
   // drives. Names only: whether a drive is there is asked by places().
@@ -208,14 +235,14 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
 
   async function places() {
     const list = possiblePlaces();
-    const there = await Promise.all(list.map((place) => place.path === home || isDirectorySoon(place.path, { stat, timeoutMs })));
+    const there = await Promise.all(list.map((place) => place.path === home || isDirectorySoon(place.path, { ask, stat, timeoutMs })));
     return list.filter((place, index) => there[index]);
   }
 
   // What Lobby240p would find in a folder: roms/ and bios/, the system
   // folders by their ids, the files directly in it, and whether it is
   // Lobby240p's own (own: never usable; contains: not as a system folder).
-  async function about(dir, listing) {
+  async function about(dir, listing, asking) {
     const has = (name) => listing.folders.some((folder) => folder.toLowerCase() === name);
     const romsName = listing.folders.find((folder) => folder.toLowerCase() === 'roms');
     let systemFolders = listing.folders;
@@ -223,15 +250,17 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
       try {
         systemFolders = (await readFolders(path.join(dir, romsName), asking)).folders;
       } catch (error) {
+        if (error.code === 'no-answer') throw error;
         systemFolders = [];
       }
     }
     let real = dir;
     try {
-      real = await fs.promises.realpath(dir);
+      real = await ask(`realpath ${dir}`, () => realpath(dir), asking.left());
     } catch (error) {
       // The listing worked, so the folder is there; keep its path.
     }
+    if (real === LATE) throw noAnswer();
     return {
       roms: !!romsName,
       bios: has('bios'),
@@ -242,10 +271,13 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
     };
   }
 
-  // { path, parent, place, folders, more, about } for a full path.
+  // { path, parent, place, folders, more, about } for a full path. All its
+  // questions together have folderTimeoutMs.
   async function browse(dir) {
     if (!isFullPath(dir)) throw new FolderBrowserError('invalid', 'Expected a full path');
     const normal = path.resolve(dir);
+    const end = Date.now() + folderTimeoutMs;
+    const asking = { ask, readdir, stat, timeoutMs, left: () => Math.max(0, end - Date.now()) };
     const listing = await readFolders(normal, asking);
     const place = possiblePlaces().find((entry) => entry.path === normal) || null;
     const parent = path.dirname(normal);
@@ -255,7 +287,7 @@ function createFolderBrowser({ isOwnData, containsOwnFolder, platform = process.
       place: place?.label || null,
       folders: listing.folders,
       more: listing.more,
-      about: await about(normal, listing),
+      about: await about(normal, listing, asking),
     };
   }
 

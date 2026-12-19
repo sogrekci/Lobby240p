@@ -254,6 +254,21 @@ test('a folder that is there but may not be read is neither empty nor missing', 
   const alone = await state(closed, path.join(closed, 'roms', 'snes'));
   assert.equal(alone.chosen.library.error, null);
   assert.deepEqual(alone.list.snes, { id: 'snes', hasGamelist: false, hasGames: false, source: 'library', folder: 'unreadable', path: path.join(closed, 'roms', 'snes') });
+
+  // A folder inside it: the games beside that one are listed.
+  const inner = path.join(closed, 'roms', 'snes', 'Hacks');
+  write(path.join(inner, 'Hack.sfc'));
+  fs.chmodSync(inner, 0o000);
+  try {
+    assert.deepEqual((await systems()).snes, { id: 'snes', hasGamelist: false, hasGames: true, source: 'library' });
+    const { status, body } = await scan('snes');
+    assert.deepEqual([status, body.games.map((game) => game.name), body.diagnostics.unreadableFolders], [200, ['Game'], 1]);
+    fs.rmSync(path.join(closed, 'roms', 'snes', 'Game.sfc'));
+    const { folder, path: shut } = (await systems()).snes;
+    assert.deepEqual([folder, path.resolve(shut)], ['unreadable', inner], 'no other game: the card names that folder');
+  } finally {
+    fs.chmodSync(inner, 0o755);
+  }
   const own = path.join(ARCHIVE, 'games', 'roms', 'nes');
   assert.equal((await state(STICK, own)).list.nes.folder, 'unreadable');
   settings();
@@ -471,7 +486,7 @@ test('a folder, or a link in it, that does not answer holds nothing up either', 
     containsOwnFolder: () => false,
     home,
     timeoutMs: 20,
-    folderTimeoutMs: 20,
+    folderTimeoutMs: 200,
     async readdir(dir) {
       if (path.basename(dir) === 'Gone') { gone += 1; return new Promise(() => {}); }
       return [entry('Games'), entry('Share', true), entry('Cloud', true)];
@@ -481,6 +496,43 @@ test('a folder, or a link in it, that does not answer holds nothing up either', 
   assert.deepEqual((await browser.browse(home)).folders, ['Cloud', 'Games']);
   for (let i = 0; i < 2; i++) await assert.rejects(browser.browse(path.join(home, 'Gone')), { code: 'no-answer' });
   assert.equal(gone, 1, 'not asked again while it thinks');
+});
+
+test('links that do not answer leave the other folders to be opened', async () => {
+  const { createFolderBrowser } = require('../system/folderBrowser');
+  const links = ['A', 'B', 'C', 'D'];
+  const asked = [];
+  const browser = createFolderBrowser({
+    isOwnData: () => false,
+    containsOwnFolder: () => false,
+    home: path.resolve('/home/you'),
+    timeoutMs: 20,
+    folderTimeoutMs: 200,
+    readdir: async (dir) => (path.basename(dir) === 'shares' ? links : ['Games'])
+      .map((name) => ({ name, isDirectory: () => name === 'Games', isSymbolicLink: () => name !== 'Games', isFile: () => false })),
+    stat: (dir) => { asked.push(path.basename(dir)); return new Promise(() => {}); },
+    realpath: async (dir) => dir,
+  });
+  assert.deepEqual((await browser.browse(path.resolve('/shares'))).folders, []);
+  assert.deepEqual((await browser.browse(path.resolve('/local'))).folders, ['Games']);
+  assert.deepEqual(asked, ['A', 'B'], 'the others are not asked once nobody waits');
+});
+
+test('opening a folder has one time limit for all it asks', async () => {
+  const { createFolderBrowser } = require('../system/folderBrowser');
+  const entry = (name) => ({ name, isDirectory: () => true, isSymbolicLink: () => false, isFile: () => false });
+  const base = { isOwnData: () => false, containsOwnFolder: () => false, home: path.resolve('/home/you'), folderTimeoutMs: 40 };
+  const never = () => new Promise(() => {});
+  const dir = path.resolve('/share/one');
+  const real = createFolderBrowser({ ...base, readdir: async () => [entry('Games')], realpath: never });
+  await assert.rejects(real.browse(dir), { code: 'no-answer' }, 'gone right after the folder was listed');
+  const roms = createFolderBrowser({ ...base, readdir: async (name) => (path.basename(name) === 'roms' ? never() : [entry('roms')]), realpath: async (name) => name });
+  await assert.rejects(roms.browse(path.resolve('/share/two')), { code: 'no-answer' }, 'or before its roms/ was');
+  const slow = (value) => new Promise((resolve) => { setTimeout(() => resolve(value), 30); });
+  const sum = createFolderBrowser({ ...base, readdir: () => slow([entry('Games')]), realpath: (name) => slow(name) });
+  await assert.rejects(sum.browse(path.resolve('/share/three')), { code: 'no-answer' }, 'each in time, together not');
+  const quick = createFolderBrowser({ ...base, readdir: async () => [entry('Games')], realpath: async (name) => name });
+  assert.deepEqual((await quick.browse(path.resolve('/share/four'))).folders, ['Games']);
 });
 
 test('a folder\'s name suggests its system', () => {

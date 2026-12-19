@@ -14,7 +14,7 @@ const media = (overrides = {}) => ({
 test('diagnostics derives detected, playable, empty, error, and ROM scan totals', () => {
   const report = Diagnostics.deriveReport([
     { id: 'nes', label: 'NES', core: 'nes', status: 'ok', gamesCount: 3, ignoredFiles: 5, unsupportedFiles: 4, media: media() },
-    { id: 'gba', label: 'GBA', core: 'gba', status: 'ok', gamesCount: 0, ignoredFiles: 1, unsupportedFiles: 1, media: media() },
+    { id: 'gba', label: 'GBA', core: 'gba', status: 'ok', gamesCount: 0, ignoredFiles: 1, unsupportedFiles: 1, unreadableFolders: 2, media: media() },
     { id: 'broken', label: 'Broken', core: 'snes', status: 'error', gamesCount: 0, error: 'bad XML', media: media() },
   ], []);
   assert.deepEqual(report.systems, {
@@ -24,7 +24,7 @@ test('diagnostics derives detected, playable, empty, error, and ROM scan totals'
     errors: 1,
     errorSystems: [{ id: 'broken', label: 'Broken', message: 'bad XML' }],
   });
-  assert.deepEqual(report.roms, { playableGames: 3, ignoredFiles: 6, unsupportedFiles: 5 });
+  assert.deepEqual(report.roms, { playableGames: 3, ignoredFiles: 6, unsupportedFiles: 5, unreadableFolders: [{ id: 'gba', label: 'GBA', count: 2 }] });
 });
 
 test('missing gamelist ROM references are counted and grouped deterministically', () => {

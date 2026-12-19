@@ -68,6 +68,7 @@ async function analyzeScannedSystem(system, info) {
     gamesCount: entry.games.length,
     ignoredFiles: entry.scanDiagnostics.ignoredFiles,
     unsupportedFiles: entry.scanDiagnostics.unsupportedFiles,
+    unreadableFolders: entry.scanDiagnostics.unreadableFolders,
     missingRoms: 0,
     media: await analyzeDiagnosticMedia(entry.games, true),
   };
@@ -274,7 +275,8 @@ function renderLibraryHealth(report) {
   appendDiagnosticSection(root, 'ROM CHECK', [
     countOf(report.roms.playableGames, 'PLAYABLE GAME'),
     `${countOf(report.roms.ignoredFiles, 'IGNORED FILE')} · ${countOf(report.roms.unsupportedFiles, 'UNSUPPORTED FILE')}`,
-  ]);
+  ], report.roms.unreadableFolders.map((system) => (
+    toned(`${system.label}: ${countOf(system.count, 'FOLDER')} IN IT MAY NOT BE READ, ITS GAMES ARE NOT LISTED`, 'warn'))));
   appendDiagnosticSection(root, 'MISSING ROMS', [
     report.missingRoms.total === 0
       ? toned('NO BROKEN GAMELIST ROM REFERENCES', 'ok')

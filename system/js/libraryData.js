@@ -128,11 +128,12 @@ async function loadSystemGamesUncached(systemId) {
 function normalizeScanDiagnostics(value) {
   const safe = (number) => Number.isSafeInteger(number) && number >= 0 ? number : 0;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { ignoredFiles: 0, unsupportedFiles: 0 };
+    return { ignoredFiles: 0, unsupportedFiles: 0, unreadableFolders: 0 };
   }
   return {
     ignoredFiles: safe(value.ignoredFiles),
     unsupportedFiles: safe(value.unsupportedFiles),
+    unreadableFolders: safe(value.unreadableFolders),
   };
 }
 

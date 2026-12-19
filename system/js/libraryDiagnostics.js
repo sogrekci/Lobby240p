@@ -135,6 +135,8 @@
           .reduce((total, system) => total + safeCount(system.gamesCount), 0),
         ignoredFiles: systems.reduce((total, system) => total + safeCount(system.ignoredFiles), 0),
         unsupportedFiles: systems.reduce((total, system) => total + safeCount(system.unsupportedFiles), 0),
+        unreadableFolders: systems.filter((system) => safeCount(system.unreadableFolders) > 0)
+          .map((system) => ({ id: system.id, label: system.label || system.id, count: safeCount(system.unreadableFolders) })),
       },
       missingRoms: {
         total: missingRomSystems.reduce((total, system) => total + system.count, 0),

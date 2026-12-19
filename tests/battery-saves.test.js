@@ -17,7 +17,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 // The server: the real save store, on a disk in memory. `clock` is the
 // computer's, for the browsers' files too.
 function fakeServer() {
-  const server = { clock: 1000, posts: [], fail: false, failPosts: false, gone: new Set(), hold: null, holdPosts: null };
+  const server = { clock: 1000, posts: [], fail: false, failPosts: false, hold: null, holdPosts: null };
   const disk = new Map();
   const store = SaveStore.createSaveStore({
     now: () => ++server.clock,
@@ -46,7 +46,6 @@ function fakeServer() {
     if (post && server.holdPosts) await server.holdPosts;
     if (init.signal?.aborted) throw new DOMException('aborted', 'AbortError');
     if (server.fail || (post && server.failPosts)) return json({ error: 'disk full' }, 500);
-    if (server.gone.has(rom)) return json({ error: 'not found' }, 404);
     if (url.startsWith('/api/saves?')) return json(store.list(system, path(rom)));
     if (url.startsWith('/api/saves/battery/use')) return json(await store.useBattery(system, path(rom), id));
     if (!post) return new Response(store.readBattery(system, path(rom), id, Number(params.get('file'))));
@@ -289,7 +288,6 @@ test('what a play leaves uncopied never replaces the copy of the play before', a
 });
 
 test('another game with the same ROM name: its uncopied save goes to its own copies first', async (t) => {
-  t.mock.method(console, 'warn', () => {});
   t.mock.method(console, 'error', () => {});
   const server = fakeServer();
   const browser = fakeBrowser(server);
@@ -329,11 +327,9 @@ test('another game with the same ROM name: its uncopied save goes to its own cop
   play = await browser.play('hack').start();
   assert.equal(text(browser.files.get(FILE).data), 'third 2');
   server.fetch = list;
-
-  // A game that is gone from the library holds nothing up.
-  server.gone.add('third');
   play = await browser.play('hack').start();
   assert.equal(play.loaded, 'hack 2');
+  assert.deepEqual(contents(server, 'third'), ['third 2', 'third']);
 });
 
 test('a save that some copy has already adds none, so no other copy is dropped for it', async () => {
@@ -367,8 +363,8 @@ test('a comparison the game did not wait for writes nothing any more', async (t)
   server.hold = null;
   answer();
   for (let i = 0; i < 10; i++) await flush();
-  assert.equal(server.posts.length, posts);
-  assert.deepEqual(contents(server), ['a']);
+  assert.equal(server.posts.length, posts + 1, 'only what the browser held, which the running game copies');
+  assert.deepEqual(contents(server), ['b']);
 });
 
 // ---------- the same, second round ----------
@@ -559,12 +555,13 @@ test('nothing a start asked for changes the disk or the notes after the time lim
   const late = async (server, play, hold) => {
     let answer;
     server[hold] = new Promise((resolve) => { answer = resolve; });
+    const posts = server.posts.length;
     await play.start({ timeoutMs: 5 });
-    const notes = JSON.stringify([...play.browser.links]);
     server[hold] = null;
     answer();
     for (let i = 0; i < 20; i++) await flush();
-    assert.equal(JSON.stringify([...play.browser.links]), notes);
+    assert.equal(server.posts.length, posts + 1, 'the running game\'s own copy of what the browser held');
+    assert.equal(text(play.browser.files.get(FILE).data), 'later', 'the running game\'s file is left alone');
   };
   for (const hold of ['hold', 'holdPosts']) {
     const server = fakeServer();
@@ -574,15 +571,45 @@ test('nothing a start asked for changes the disk or the notes after the time lim
     await play.exit();
     browser.files.set(FILE, { data: bytes('later'), mtime: ++server.clock });
     await late(server, Object.assign(browser.play('a'), { browser }), hold);
-    assert.deepEqual(contents(server, 'a'), ['first'], hold);
+    assert.deepEqual(contents(server, 'a'), ['later'], hold);
 
     // The other game's list comes late.
     play = await fakeBrowser(server).play('b').start();
     play.save('b');
     await play.exit();
+    browser.files.set(FILE, { data: bytes('later'), mtime: ++server.clock });
+    browser.links.delete(`lobby240p.battery.${NAME}`);
     await late(server, Object.assign(browser.play('b'), { browser }), hold);
-    assert.deepEqual([contents(server, 'a'), contents(server, 'b')], [['first'], ['b']], hold);
+    assert.deepEqual([contents(server, 'a'), contents(server, 'b')], [['later'], ['later', 'b']], hold);
   }
+});
+
+// ---------- the same, third round ----------
+
+test('after a start that failed, EXIT stores what the browser held and the new save, and replaces no copy', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  browser.files.set(FILE, { data: bytes('weeks of play'), mtime: 500 });
+  server.fail = true;
+  let play = await browser.play().start();
+  play.save('a new game in the same slot');
+  assert.equal(await play.exit(), false, 'still not on disk: it says so');
+  server.fail = false;
+  assert.equal(await play.exit(), true);
+  assert.deepEqual(contents(server), ['a new game in the same slot', 'weeks of play']);
+
+  // Another browser's copy, which this start has not seen, stays.
+  const other = fakeBrowser(server);
+  other.files.set(FILE, { data: bytes('an old save'), mtime: 5 });
+  server.fail = true;
+  play = await other.play().start();
+  server.fail = false;
+  assert.equal(await play.exit(), true);
+  assert.deepEqual(contents(server), ['a new game in the same slot', 'weeks of play', 'an old save']);
+  play.save('played on');
+  assert.equal(await play.exit(), true);
+  assert.deepEqual(contents(server), ['played on', 'a new game in the same slot', 'weeks of play', 'an old save']);
 });
 
 test('after the clock was set back, play from a copy gone back to still goes on', async () => {
@@ -646,11 +673,10 @@ test('a disk that fails or does not answer: the game starts, nothing is overwrit
   assert.equal(play.loaded, 'mine');
   server.fail = false;
   play.save('changed');
-  await play.exit();
-  assert.deepEqual([contents(server).length, play.errors.length, play.timers.length], [0, 1, 0], 'not compared: not copied');
+  assert.equal(await play.exit(), true);
+  assert.deepEqual([contents(server), play.errors.length, play.timers.length], [['changed', 'mine'], 1, 1], 'not compared: copied, nothing replaced');
 
   // It answers after the game has started: too late to touch its files.
-  await SavesClient.create(server.fetch).saveBattery({ systemId: 'snes', romPath: 'zelda' }, { files: [{ name: NAME, bytes: bytes('disk') }] });
   browser.files.clear();
   let answer;
   server.hold = new Promise((resolve) => { answer = resolve; });

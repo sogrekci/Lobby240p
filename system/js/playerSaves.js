@@ -34,7 +34,7 @@
     busy: false,
     padFrame: null,
     padPrevious: [],
-    warned: false, // said that the game's own save is not on disk
+    warned: null, // the state that choosing again loads, own save on disk or not
   };
 
   const el = (id) => doc.getElementById(id);
@@ -110,6 +110,7 @@
     if (overlay.entries.length === 0) return;
     overlay.index = (overlay.index + delta + overlay.entries.length) % overlay.entries.length;
     overlay.confirmDelete = false;
+    overlay.warned = null;
     renderStates();
   }
 
@@ -119,9 +120,14 @@
     overlay.busy = true;
     try {
       const bytes = await client.readState(game, entry.id);
-      // Said once; choosing a state again loads it.
-      if (!overlay.warned && !await ownSaveKept()) {
-        overlay.warned = true;
+      // Said for each state; choosing the same one again loads it. Not once
+      // the list was closed while this waited.
+      const agreed = overlay.warned === entry.id;
+      overlay.warned = null;
+      const kept = agreed || await ownSaveKept();
+      if (!overlay.open || !overlay.entries.includes(entry)) return;
+      if (!kept) {
+        if (overlay.entries[overlay.index] === entry) overlay.warned = entry.id;
         toast('THE GAME\'S OWN SAVE IS NOT ON DISK YET — AGAIN LOADS THE STATE ANYWAY');
         return;
       }
@@ -232,6 +238,7 @@
   function closeStates() {
     if (!overlay.open) return;
     overlay.open = false;
+    overlay.warned = null;
     el('states-overlay').classList.remove('open');
     root.removeEventListener('keydown', onOverlayKey, true);
     root.removeEventListener('keyup', onOverlayKey, true);

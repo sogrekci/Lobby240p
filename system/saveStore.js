@@ -368,9 +368,10 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   // old.
   // A replacement is written beside the old files under an id of its own; the
   // index then names it and only after that the old ones go, so a full disk
-  // or a crash half-way leaves the copy before whole. cancelled(): whether
-  // the player has given up waiting; then nothing is written.
-  function saveBattery(systemId, romPath, { files, id = null, at = null, name = '', cancelled = () => false } = {}) {
+  // or a crash half-way leaves the copy before whole. cancelled() resolves
+  // whether the player has given up waiting; it is asked again once the files
+  // are written (a slow disk), and then the index stays as it was.
+  function saveBattery(systemId, romPath, { files, id = null, at = null, name = '', cancelled = async () => false } = {}) {
     const folder = gameFolder(systemId, romPath);
     if (id !== null) validateId(id);
     if (!Array.isArray(files) || files.length === 0 || files.length > MAX_BATTERY_FILES ||
@@ -378,8 +379,11 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
         new Set(files.map((file) => file.name)).size !== files.length) {
       throw new SaveStoreError('invalid-content', 'Invalid save files');
     }
+    const checkWanted = async () => {
+      if (await cancelled()) throw new SaveStoreError('cancelled', 'The player did not wait for this copy');
+    };
     return serialized(folder, async () => {
-      if (cancelled()) throw new SaveStoreError('cancelled', 'The player did not wait for this copy');
+      await checkWanted();
       const index = readIndex(folder) || emptyIndex(systemId, romPath, name);
       if (name) index.name = cleanName(name);
       const replaced = id === null ? null : index.battery.find((item) => item.id === id) || null;
@@ -389,6 +393,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       const same = index.battery.find((item) => holdsFiles(folder, item, files));
       if (same) {
         if (!old && same !== index.battery[0]) {
+          await checkWanted();
           same.usedAt = time;
           index.battery.sort(inUseFirst);
           writeIndex(folder, index);
@@ -409,6 +414,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       index.battery = [entry, ...others.slice(0, KEEP_BATTERY - 1)].sort(inUseFirst);
       try {
         files.forEach((file, number) => dataStore.writeFile('saves', batteryPath(folder, entry.id, number), file.data));
+        await checkWanted();
         writeIndex(folder, index);
       } catch (error) {
         try {

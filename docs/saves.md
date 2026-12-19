@@ -169,7 +169,7 @@ compared with the browser's file:
 | a save that follows the newest copy | the browser's is used and copied: into that copy when the last play here made it (it was closed before its last minute was copied), else as a new one |
 | another save, newer by its time | the browser's is used and copied as a new one |
 | another save, older | it is kept as an older copy, and the disk's is put in place |
-| the save of another game whose ROM has the same name | it goes to **that** game's copies (unless they have it or the game is gone), then the disk's is put in place |
+| the save of another game whose ROM has the same name | it goes to **that** game's copies (unless they have it), also when that game is not in the library now (its drive is out), then the disk's is put in place |
 
 **The notes.** Which copy a browser's file follows is noted in its
 `localStorage` (`lobby240p.battery.<file>`):
@@ -200,9 +200,9 @@ which has no copy to compare with) is read then and copied at once, dated as
 the browser has it. If that fails it is held and tried again before every
 later copy. No state is loaded before it is on disk, since an old state
 would take the only save away: CONTINUE then says NOT CONTINUED and the game
-runs on from its own save; in the LOAD STATE list choosing the state again
-loads it all the same. The same holds after a start that could not be
-compared: what the browser had is copied before a state is loaded.
+runs on from its own save; in the LOAD STATE list choosing the same state
+again loads it all the same (another state, or the list opened again, is
+asked about anew). The same holds after a start that could not be compared.
 
 **Going back to an older copy:** IN-GAME SAVES in the GAME MENU lists the
 copies by the time they were saved; choosing one twice
@@ -217,11 +217,15 @@ in Chrome and Safari with Zelda: A Link to the Past and a Pokémon game (the
 same day): it works. Not tried in Firefox.
 
 **When something fails,** the game goes on and a message says once that the
-save could not be copied. If the start could not be compared (an error, or no
-answer within 5 s), nothing is copied for that play, so no copy is replaced
-unseen; the requests are given up, and an answer that comes later changes
-nothing either (the server writes nothing for a request whose connection is
-closed). Exit waits at most 3 s for the copy.
+save could not be copied; it is tried again every minute and on exit, and
+EXIT asks once more when it still failed. If the start could not be compared
+(an error, or no answer within 5 s), the game starts with the browser's save.
+What the browser held then goes to disk first, compared with the copies there
+are by then, and the play makes a copy of its own: no copy is replaced
+unseen. The start's own requests are given up, and an answer that comes later
+changes nothing: the server looks whether the connection is still open before
+it writes the files and again before the index names them. Exit waits at most
+3 s for the copy.
 
 ### Arcade scores
 

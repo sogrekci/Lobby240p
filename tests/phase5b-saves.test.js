@@ -264,7 +264,11 @@ test('a save that a copy holds makes no second copy; one the player gave up writ
   assert.equal(fs.readdirSync(path.join(FOLDER, 'battery')).length, 3);
 
   const store = SaveStore.createSaveStore({ dataStore: require('../system/dataStore').createDataStore(ARCHIVE) });
-  await assert.rejects(store.saveBattery('nes', ROM, { files: [{ name, data: Buffer.from('late') }], cancelled: () => true }), { code: 'cancelled' });
+  await assert.rejects(store.saveBattery('nes', ROM, { files: [{ name, data: Buffer.from('late') }], cancelled: async () => true }), { code: 'cancelled' });
+  // Given up while its files were written: no copy, and none of its files.
+  let asked = 0;
+  await assert.rejects(store.saveBattery('nes', ROM, { files: [{ name, data: Buffer.from('late') }], id: made[1].id, cancelled: async () => ++asked > 1 }), { code: 'cancelled' });
+  assert.equal(fs.readdirSync(path.join(FOLDER, 'battery')).length, 3);
   assert.equal((await getJson('/api/saves')).body.battery.length, 3);
 });
 
@@ -324,7 +328,7 @@ test('a PSP game\'s many save slots fit into one copy (1.1)', async () => {
   assert.equal(Buffer.from(await last.arrayBuffer()).toString(), 'slot 299');
 });
 
-test('battery copies: bad names, sizes, ids and unknown games are refused without writing (1.1)', async () => {
+test('battery copies: bad names, sizes, ids and paths are refused without writing (1.1)', async () => {
   fs.rmSync(SAVES, { recursive: true, force: true });
   const data = Buffer.from('x');
   for (const name of ['../x.srm', '/x.srm', 'a//b', 'a/./b', 'a\\b', 'a\u0000b', '', 'x'.repeat(301)]) {
@@ -336,8 +340,13 @@ test('battery copies: bad names, sizes, ids and unknown games are refused withou
     assert.equal((await postBattery({}, [['a', data]], list)).status, 400, list);
   }
   assert.equal((await postBattery({ id: '../x' }, [['a', data]])).status, 400);
-  assert.equal((await postBattery({ rom: '/games/roms/nes/None.nes' }, [['a', data]])).status, 404);
+  for (const rom of ['/games/roms/nes/../None.nes', '/games/roms/nes/.hidden/None.nes', '/games/roms/nes/', '/settings/None.nes', '']) {
+    assert.equal((await postBattery({ rom }, [['a', data]])).status, 404, rom);
+  }
   assert.equal(fs.existsSync(SAVES) && fs.readdirSync(SAVES).length > 0, false);
+
+  // Its drive was taken out: the browser may hold its only save.
+  assert.equal((await postBattery({ rom: '/games/roms/nes/None.nes' }, [['a', data]])).status, 200);
 });
 
 test('an index from before 1.1 has no battery copies and keeps its saves', async () => {

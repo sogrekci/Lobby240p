@@ -761,7 +761,7 @@ test('CONTINUE downloads the state at once and loads it after the core ran 30 fr
 test('no state is loaded over the game\'s own save before that is on disk; choosing it again in the list does (1.1)', async () => {
   let kept = false;
   const battery = { beforeStateLoad: async () => kept };
-  const states = [{ id: '0000000000001-aaaa', kind: 'manual', savedAt: 1, screenshot: null }];
+  const states = [1, 2].map((n) => ({ id: `000000000000${n}-aaaa`, kind: 'manual', savedAt: n, screenshot: null }));
   const start = () => {
     const fake = fakeEmulator();
     fake.emulator.frames = 30;
@@ -781,11 +781,31 @@ test('no state is loaded over the game\'s own save before that is on disk; choos
   await flush();
   assert.deepEqual([loads(), harness.overlayOpen()], [0, true]);
   assert.match(harness.toast(), /NOT ON DISK YET/);
+  // Another state, or the list opened again: said again, nothing loaded.
+  harness.key('ArrowDown');
+  harness.key('Enter');
+  await flush();
+  assert.deepEqual([loads(), harness.overlayOpen()], [0, true]);
+  harness.key('Escape');
+  harness.context.EJS_onLoadState();
+  await flush();
+  for (const key of ['ArrowDown', 'Enter']) harness.key(key);
+  await flush();
+  assert.deepEqual([loads(), harness.overlayOpen()], [0, true]);
   harness.key('Enter');
   await flush();
   assert.deepEqual([loads(), harness.overlayOpen()], [1, false]);
 
+  // Closed while the disk is asked: nothing is loaded any more.
   kept = true;
+  ({ harness, loads } = start());
+  harness.context.EJS_onLoadState();
+  await flush();
+  harness.key('Enter');
+  harness.key('Escape');
+  await flush();
+  assert.equal(loads(), 0);
+
   ({ harness, loads } = start());
   done = harness.context.LobbyPlayerSaves.continueFrom('autosave');
   await harness.tick();

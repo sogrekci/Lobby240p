@@ -12,8 +12,9 @@
 // One copy per time the game was played: the first change makes it, later
 // ones replace it. What the browser held when the game started is on disk
 // before this play can change it: another play's copy is never replaced. A
-// failure never stops the game; a start that could not be compared turns the
-// copying off for that game, so nothing is overwritten unseen.
+// failure never stops the game, and is tried again: also after a start that
+// could not be compared, what the browser held goes to disk first and the play
+// makes a copy of its own.
 (function exposeBatterySaves(root, factory) {
   'use strict';
 
@@ -71,7 +72,6 @@
   function create({ game, client, adapter, storage = null, onError = () => {}, timers = globalThis }) {
     const gameKey = keyOf(game);
     const giveUp = new AbortController(); // the game does not wait any longer
-    let ready = false; // the start was compared: copying is safe
     let started = false;
     let copyId = null; // this play's copy on disk
     let known = null; // the files both sides have
@@ -150,21 +150,15 @@
     }
 
     // The same for the game the files belong to: another one when its ROM has
-    // the same name. One that is no longer in the library gets no copy.
-    // Returns the copy only when it is this game's.
+    // the same name, also when that one is not in the library now (its drive
+    // is out). Returns the copy only when it is this game's.
     async function store(found, { copies = null, signal } = {}) {
       const other = !!found.note && found.note.game !== gameKey;
       const cut = other ? found.note.game.indexOf('|') : 0;
       const owner = other ? { systemId: found.note.game.slice(0, cut), romPath: found.note.game.slice(cut + 1) } : game;
-      try {
-        const list = other || !copies ? (await wait(client.list(owner, { signal }), signal)).battery || [] : copies;
-        const copy = await keep(owner, found, list, signal);
-        return other ? null : copy;
-      } catch (error) {
-        if (!other || error.status !== 404) throw error;
-        console.warn('The browser\'s save belongs to a game that is not in the library any more:', found.note.game);
-        return null;
-      }
+      const list = other || !copies ? (await wait(client.list(owner, { signal }), signal)).battery || [] : copies;
+      const copy = await keep(owner, found, list, signal);
+      return other ? null : copy;
     }
 
     async function compare(signal) {
@@ -204,7 +198,7 @@
     // until it is, and from now on the files are this game's.
     function holdOriginal() {
       const files = adapter.browserSaveFiles(adapter.gameSaveFiles().map((file) => file.name));
-      if (ready && known && sameFiles(files, known)) return;
+      if (known && sameFiles(files, known)) return;
       const found = look(files);
       const mine = found.note?.game === gameKey ? found.note : null;
       writeNotes([...adapter.saveFileNames(), ...files.map((file) => file.name)], files,
@@ -240,7 +234,6 @@
             limit = timers.setTimeout(() => reject(new Error('The saves on disk did not answer in time')), timeoutMs);
           }),
         ]);
-        ready = true;
       } catch (error) {
         giveUp.abort();
         known = null;
@@ -270,7 +263,7 @@
 
     // Copies the save to disk if it has changed. Resolves false on failure.
     function copy() {
-      return ready ? queue(copyChanges) : Promise.resolve(true);
+      return started ? queue(copyChanges) : Promise.resolve(true);
     }
 
     function queue(work) {
@@ -301,7 +294,6 @@
       } catch (error) {
         report(error);
       }
-      if (!ready) return;
       queue(storeOriginal);
       timer = timers.setInterval(() => {
         try {

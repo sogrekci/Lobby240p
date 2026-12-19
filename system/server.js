@@ -745,6 +745,12 @@ function libraryFileExists(rawPath) {
   return createLibraryFileCheck()(rawPath);
 }
 
+// Whether a path could be a library file's, there or not.
+function isLibraryFilePath(rawPath) {
+  return /^\/games\/(?:demo\/)?roms\/[^/]+\/./.test(rawPath) && !/[\0-\x1f]/.test(rawPath) &&
+    rawPath.split('/').slice(1).every((part) => part !== '' && !part.startsWith('.'));
+}
+
 function sendJson(res, status, payload, extraHeaders = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', ...extraHeaders });
   res.end(JSON.stringify(payload));
@@ -1372,7 +1378,7 @@ function handleSaves(req, res, requestPath) {
   const id = params.get('id');
   const label = `${req.method} ${requestPath}`;
   const run = (fn) => Promise.resolve().then(fn).catch((error) => sendSaveError(res, error, label));
-  // Writes are accepted only for a game that exists in the library.
+  // States and exported files are taken only for a game that is in the library.
   const requireGame = () => {
     if (!libraryFileExists(romPath)) throw new SaveStoreError('not-found', 'Game not found in the library');
   };
@@ -1436,13 +1442,17 @@ function handleSaves(req, res, requestPath) {
       return run(() => sendBinary(res, saveStore.readBattery(systemId, romPath, id, Number(params.get('file') || 0)), 'application/octet-stream'));
     }
     if (req.method !== 'POST') return methodNotAllowed(res, ['GET', 'POST']);
+    // Also for a game that is not there now: its drive was taken out, while
+    // the browser holds the only copy of its last save.
     return readBinaryBody(req, res, MAX_BATTERY_BODY_BYTES, label, async (body) => {
-      requireGame();
-      // A start waits only so long. That a request was given up meanwhile (the
-      // server was busy) is seen when its connection is read once more.
-      for (let turn = 0; turn < 2; turn++) await new Promise((resolve) => setImmediate(resolve));
+      if (!isLibraryFilePath(romPath)) requireGame();
       sendJson(res, 200, await saveStore.saveBattery(systemId, romPath, {
-        cancelled: () => req.socket.destroyed,
+        // A start waits only so long. That a request was given up meanwhile
+        // (the server was busy) is seen when its connection is read once more.
+        cancelled: async () => {
+          for (let turn = 0; turn < 2; turn++) await new Promise((resolve) => setImmediate(resolve));
+          return req.socket.destroyed;
+        },
         files: splitBatteryBody(body, Number(req.headers['x-list-bytes']) || 0),
         id,
         at: Number(params.get('at')) || null,

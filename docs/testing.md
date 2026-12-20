@@ -393,6 +393,8 @@ and on Windows (`start.bat`).
 | | Edge | | not tested for v1.0.0 (maintainer, 2026-12-11) | | | | |
 | 2026-12-13 | Firefox 157 | macOS | | | | | only 1.0.1's in-game saves after every exit, headless ✅; the rest is not tested |
 | 2026-12-06 | Safari | macOS | ✅ | ✅ | ✅ | | a click or key per game (PRESS START) |
+| 2026-12-20 | Chrome, Safari | macOS | ✅ | ✅ | ✅ | | before 1.1 (maintainer): fullscreen and the shader strip |
+| 2026-12-20 | Chrome | Windows 10 | ✅ | | ✅ | | before 1.1 (maintainer): found the white scrollbars and the bar in place of a rating, both mended |
 
 ## Core matrix (EmulatorJS 4.2.3)
 

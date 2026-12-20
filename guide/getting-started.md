@@ -80,8 +80,8 @@ mark before you unpack it:
 3. Unpack it and double-click `start.bat`.
 
 If it is unpacked already, do the same with `start.bat` itself. Without this
-Windows may ask whether to run the file, or Smart App Control, where it is
-on, may block it.
+Windows may ask whether to run the file (choose **Run**), or Smart App
+Control, where it is on, may block it.
 
 ## The start screen
 

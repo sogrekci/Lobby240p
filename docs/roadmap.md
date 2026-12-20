@@ -84,9 +84,11 @@ And without touching the application:
   try. On Windows 11, Smart App Control blocks downloaded `.bat` files and
   has no exception for one file; the guide says to Unblock the ZIP before
   unpacking it, and does not suggest to switch the protection off.
-  - [ ] **(verify)** on Windows 11, with a ZIP downloaded by a browser: that
-    Unblock is enough, also where Smart App Control is on.
-  - [ ] **(verify)** on macOS, the same way: the steps as written.
+  - [x] On Windows 10 (maintainer, 2026-12-20, 1.0.1's ZIP from GitHub):
+    after Unblock `start.bat` starts at once; without it Windows asks, and
+    Run starts it.
+  - [x] On macOS, the same way: the steps as written (2026-12-20).
+  - [ ] **(verify)** on Windows 11, also where Smart App Control is on.
 - [x] **Why Lobby240p** (2026-12-19, for 1.1): two or three sentences at the
   top of the README (no Docker, no database, no account; the folder you
   already have), naming no other project.

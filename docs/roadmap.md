@@ -705,6 +705,19 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   MEDIA section of the GAME MENU (a PDF opens in a new tab); ES-DE's media
   folders.
 
+### Attract mode (mockup)
+
+Moved here from the unscheduled ideas (maintainer, 2026-12-20).
+
+- [ ] After some time without input the launcher shows preview videos of
+  random games, large, one after another, as an arcade does. The videos are
+  the ones the gamelists already name.
+  - Proposed: Enter or A plays the game shown; any other key, button or the
+    mouse only goes back to the launcher, so no game starts by accident.
+  - Open: after how long, and whether it is on by default; which games
+    (the system shown, all, Favorites); sound; what a library without videos
+    shows; never while a game, a screen or a download is open.
+
 ## 1.3 — Playing together
 
 Planned with the maintainer on 2026-12-05 as Phase 8 (its 8.1–8.4 are
@@ -771,6 +784,10 @@ CONTINUEs on the computer. The base for 1.3b–1.3d.
   is a later, separate item.
 - [ ] Performance on the devices that join: the 7.8 measurements, repeated
   on an iPad.
+- [ ] **A marquee on a second screen** (small, last; maintainer, 2026-12-20):
+  a page for an old phone or tablet that shows the `marquee` picture of the
+  game being played, and the game's name where there is none. It only
+  looks: no browsing, no input. No list of moves: gamelists have none.
 
 ### 1.3b Input from the network
 
@@ -954,7 +971,16 @@ history; descriptions.
 - **Two pads of the same model** have not been tried together (none at
   hand); a known limitation until then.
 
-- **Attract mode**, and background music (or never).
+- **Scene cards (a strong candidate; maintainer, 2026-12-20).** A save state
+  gets a name and is pinned: a favourite boss or level becomes a card that
+  starts right there. A pinned state is not overwritten or pushed out by
+  later saves, and playing from it leaves it as it was. Needs a mockup.
+  Known limit: a state may not load in another EmulatorJS version or core.
+  Not part of it: challenges that notice a win or take the time; they need
+  the game's memory, which the probe of the computer player (above) looks
+  into.
+
+- **Background music** (or never).
 
 - **EmulatorJS CDN.** In AUTO mode a runtime that is not installed loads
   from `cdn.emulatorjs.org` (versioned paths), and the runtime installer
@@ -993,3 +1019,12 @@ history; descriptions.
 - Writing to library content (`games/`, or a library folder elsewhere)
   under any circumstances.
 - Interface languages other than English.
+- Bezels or frames around the game or the previews: the console frames were
+  built and removed (Phase 7.9), and "no frames anywhere" was decided
+  2026-12-05.
+- Sliders for scanlines, curvature and the like: choosing a shader on the
+  paused game covers most of it (maintainer, 2026-12-20).
+- Translating a Japanese game's screen: it needs large models to download or
+  an outside service that gets the picture, against local-first and zero
+  dependencies (maintainer, 2026-12-20). A phone's translation app pointed at
+  the paused game does it today.

@@ -258,6 +258,7 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
   -webkit-font-smoothing: antialiased;
 }
 .es-jump-label.is-long{ font-size: 112px; }
+.es-jump-star{ margin-left: 0.18em; color: #ffd166; }
 .es-jump-label.visible{ opacity: 1; visibility: visible; transition: opacity 0.12s; }
 @media (prefers-reduced-motion: reduce){ .es-jump-label, .es-jump-label.visible{ transition: none; } }
 .es-sidebar-list.is-grid{ display: grid; gap: 10px; align-content: start; grid-auto-rows: max-content; }

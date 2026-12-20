@@ -44,7 +44,8 @@ GRID, for all systems or one.
 
 In a list of more than 250 games, hold **Up** or **Down**: after a moment
 the selection jumps letter by letter (year by year when sorted by year),
-and the letter shows over the list.
+and the letter shows over the list. Sorted by rating it shows the rating,
+such as 4.3 ★; sorted by what you played, how far down the list you are.
 
 ## Search
 

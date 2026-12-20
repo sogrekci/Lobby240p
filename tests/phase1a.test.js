@@ -714,7 +714,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    playerSession, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -6316,6 +6316,29 @@ test('holding ↑ ↓ moves a row for 1.2 s, then jumps by letter 4 times a seco
   assert.equal(selected(), 'A 01');
   pressKey(harness, 'ArrowDown');
   assert.equal(selected(), 'A 04', 'the keyboard moves a row');
+});
+
+test('sorted by rating, holding ↑ ↓ shows the rating of the game found, not a percentage (1.1)', async () => {
+  const games = Array.from({ length: 300 }, (_, index) => game(`Game ${String(index).padStart(3, '0')}`, {
+    romPath: `/games/roms/A/${index}.zip`,
+    rating: index < 100 ? 0.85 : index < 200 ? 0.5 : 0,
+  }));
+  const harness = await collectionHarness({ games: { A: games, B: [] }, settingsText: 'global.list.sort=rating\n' });
+  const { api } = harness;
+  const list = api.state.filteredGames;
+  const label = (index, sort) => ({ ...api.heldJumpLabel({ index, label: '34%' }, list, sort) });
+  assert.deepEqual(label(0), { text: '4.3', star: true });
+  assert.deepEqual(label(150), { text: '2.5', star: true });
+  assert.deepEqual(label(299), { text: '—', star: false }, 'without a rating');
+  assert.deepEqual(label(0, 'playtime'), { text: '34%', star: false }, 'the other sorts as before');
+  assert.equal(api.heldJumpLabel({ index: 0 }, [{ rating: 4.5 }], 'rating').text, '4.5', 'a gamelist that counts to 5');
+
+  api.heldVerticalAction(1, false, 0);
+  api.heldVerticalAction(1, true, 1200);
+  const node = harness.elements.get('es-sidebar').children.find((child) => child.id === 'es-jump-label');
+  assert.ok(node.classList.contains('is-long'));
+  assert.equal(api.heldMove.label, '4.3');
+  assert.equal(findNodes(node, (child) => child.className === 'es-jump-star').length, 1);
 });
 
 test('holding ↑ ↓ jumps only in a list of more than 250 games (the one on screen, after a search)', async () => {

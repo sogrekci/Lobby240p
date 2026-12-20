@@ -47,6 +47,8 @@
 - The start screen's strip shows the name and the version.
 - The number of games stands in the search box and counts along while you
   type.
+- Holding Up/Down in a long list sorted by rating shows the rating of the
+  games passing by, not how far down the list they are.
 
 ### Fixed
 

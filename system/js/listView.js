@@ -373,7 +373,17 @@ function heldJumpTarget(games, index, delta, page, keyOf) {
   return { index: target, label: keyOf(games[target]) };
 }
 
-function showHeldJumpLabel(text) {
+// What shows over the list for the game a jump found: its group, or under
+// RATING its rating out of 5 (a percentage there read as one). The steps
+// stay 1 % of the list: thousands of games may share a rating.
+function heldJumpLabel(jump, games, sort = effectiveSetting('list.sort') || 'default') {
+  if (sort !== 'rating') return { text: jump.label, star: false };
+  const rating = Number(games[jump.index]?.rating) || 0;
+  if (rating <= 0) return { text: '—', star: false };
+  return { text: Math.min(5, rating <= 1 ? rating * 5 : rating).toFixed(1), star: true };
+}
+
+function showHeldJumpLabel({ text, star = false }) {
   heldMove.label = text;
   clearTimeout(heldMove.labelTimer);
   const sidebar = document.getElementById('es-sidebar');
@@ -395,7 +405,13 @@ function showHeldJumpLabel(text) {
     height: `${list.offsetHeight || 0}px`,
   });
   label.textContent = text;
-  label.classList.toggle('is-long', [...text].length > 1);
+  if (star) {
+    const mark = document.createElement('span');
+    mark.className = 'es-jump-star';
+    mark.textContent = '★';
+    label.appendChild(mark);
+  }
+  label.classList.toggle('is-long', star || [...text].length > 1);
   label.classList.add('visible');
   heldMove.labelTimer = setTimeout(() => {
     label.classList.remove('visible');
@@ -428,7 +444,7 @@ function heldVerticalAction(delta, repeat, now = Date.now()) {
   const page = gameListPageSize() * (state.gridColumns || 1);
   const jump = heldJumpTarget(games, games.indexOf(state.activeGame), delta, page, heldJumpGrouping());
   if (!jump) return;
-  showHeldJumpLabel(jump.label);
+  showHeldJumpLabel(heldJumpLabel(jump, games));
   // The found game heads the view going down, ends it going up.
   selectGameAt(jump.index, delta > 0);
 }

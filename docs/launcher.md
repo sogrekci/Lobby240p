@@ -464,7 +464,9 @@ fewer (`HELD_JUMP_MIN_GAMES`; the list on screen, after a search) only
 moves by rows while held. A jump moves at least a
 screen of games (a badly sorted gamelist still goes fast). While jumping a dark
 veil (75 %) covers the list and the letter shows in its middle, white, at
-256 px; a year or a percentage at 112 px (`.es-jump-label`, `is-long`). It
+256 px; a year, a percentage or, under RATING, the game's rating out of 5
+with a star (`heldJumpLabel`; — without one) at 112 px (`.es-jump-label`,
+`is-long`). It
 goes 0.6 s after the last jump. The keyboard's
 repeats (`event.repeat`) and the gamepad's (`{ repeat: true }`,
 gamepadNavigation.js) take the same path; the preview waits for the

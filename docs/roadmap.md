@@ -459,6 +459,15 @@ own.
   when the window changes its size while the game is paused.
   Not taken: the menu moved to the side (asymmetric), a shader row in the
   menu itself.
+- [x] **The rating while holding ↑ ↓.** Under RATING the label over the list
+  showed how far down the list is (3%, 10%), which reads as a rating
+  (maintainer, 2026-12-20). It shows the rating of the game found instead,
+  out of 5, with a star: 4.3 ★; — without one. A letter would jump about, as
+  names start again at each rating. The speed stays (1 % of the list), and
+  so do the percentages of LAST PLAYED, PLAY COUNT and PLAY TIME, where most
+  games have no value. Not taken after a mockup
+  (`system/mockups/rating-jump.png`): five stars, which stay the same for
+  half the list.
 - **Recently added (a sort by the file's date): dropped** (maintainer,
   2026-12-19). Most libraries are copied in one go, and a copy may keep a
   file's old date or give it a new one, so the order would often look wrong.

@@ -326,20 +326,22 @@ const HELD_JUMP_LABEL_MS = 600;
 const HELD_JUMP_PERCENT = 0.01;
 const heldMove = { direction: 0, since: 0, lastJump: 0, label: '', labelTimer: null };
 
+// The letter a jump shows for a game: A–Z, # for any other.
+function jumpInitial(game) {
+  const first = gameInitial(game);
+  return /[a-z]/.test(first) ? first.toUpperCase() : '#';
+}
+
 // What a jump groups by under the sort: a game's group key, or null for
-// steps of 1 % of the list. LIST ORDER on the history cards is by play, not
+// steps of 1 % of the list. Games without a year come last, by name. LIST ORDER on the history cards is by play, not
 // by name.
 function heldJumpGrouping(sort = effectiveSetting('list.sort') || 'default', cardId = currentCardId()) {
-  const initial = (game) => {
-    const first = gameInitial(game);
-    return /[a-z]/.test(first) ? first.toUpperCase() : '#';
-  };
-  if (sort === 'name') return initial;
+  if (sort === 'name') return jumpInitial;
   if (sort === 'default') {
     const byPlay = Object.hasOwn(COLLECTION_HISTORY_MODES, cardId) && cardId !== 'auto-favorites';
-    return byPlay ? null : initial;
+    return byPlay ? null : jumpInitial;
   }
-  if (sort === 'year') return (game) => String(gameYear(game) ?? '—');
+  if (sort === 'year') return (game) => String(gameYear(game) ?? jumpInitial(game));
   return null;
 }
 
@@ -374,12 +376,14 @@ function heldJumpTarget(games, index, delta, page, keyOf) {
 }
 
 // What shows over the list for the game a jump found: its group, or under
-// RATING its rating out of 5 (a percentage there read as one). The steps
-// stay 1 % of the list: thousands of games may share a rating.
+// RATING its rating out of 5 (a percentage there read as one), or the letter
+// of one without: they come last, by name. The steps stay 1 % of the list:
+// thousands of games may share a rating.
 function heldJumpLabel(jump, games, sort = effectiveSetting('list.sort') || 'default') {
   if (sort !== 'rating') return { text: jump.label, star: false };
-  const rating = Number(games[jump.index]?.rating) || 0;
-  if (rating <= 0) return { text: '—', star: false };
+  const game = games[jump.index];
+  const rating = Number(game?.rating) || 0;
+  if (rating <= 0) return { text: jumpInitial(game), star: false };
   return { text: Math.min(5, rating <= 1 ? rating * 5 : rating).toFixed(1), star: true };
 }
 

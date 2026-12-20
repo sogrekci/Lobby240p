@@ -6288,7 +6288,7 @@ test('a held jump lands on the next letter, at least a screen of games on', () =
   // YEAR: by year; the play-ordered sorts and cards: 1 % of the list.
   const years = ['1985', '1985', '1990', ''].map((year, index) => game(`G${index}`, { releaseDate: year ? `${year}0101T000000` : '' }));
   assert.equal(api.heldJumpTarget(years, 0, 1, 1, api.heldJumpGrouping('year')).label, '1990');
-  assert.equal(api.heldJumpTarget(years, 2, 1, 1, api.heldJumpGrouping('year')).label, '—');
+  assert.match(api.heldJumpTarget(years, 2, 1, 1, api.heldJumpGrouping('year')).label, /^[A-Z#]$/, 'without a year: its letter');
   const many = Array.from({ length: 1000 }, (_, index) => game(`G${index}`));
   assert.equal(api.heldJumpGrouping('playtime'), null);
   assert.deepEqual({ ...api.heldJumpTarget(many, 0, 1, 3, null) }, { index: 10, label: '1%' });
@@ -6348,7 +6348,7 @@ test('sorted by rating, holding ↑ ↓ shows the rating of the game found, not 
   const label = (index, sort) => ({ ...api.heldJumpLabel({ index, label: '34%' }, list, sort) });
   assert.deepEqual(label(0), { text: '4.3', star: true });
   assert.deepEqual(label(150), { text: '2.5', star: true });
-  assert.deepEqual(label(299), { text: '—', star: false }, 'without a rating');
+  assert.deepEqual(label(299), { text: 'G', star: false }, 'without a rating: its letter');
   assert.deepEqual(label(0, 'playtime'), { text: '34%', star: false }, 'the other sorts as before');
   assert.equal(api.heldJumpLabel({ index: 0 }, [{ rating: 4.5 }], 'rating').text, '4.5', 'a gamelist that counts to 5');
 
@@ -6391,6 +6391,14 @@ test('holding ↑ ↓ jumps only in a list of more than 250 games (the one on sc
   large.api.heldMove.label = '';
   hold(large.api, 1500);
   assert.equal(large.api.heldMove.label, '');
+});
+
+test('every scrolling area has the launcher\'s scrollbar colours, not the browser\'s white ones (1.1, Windows)', () => {
+  const system = path.join(__dirname, '..', 'system');
+  const css = fs.readFileSync(path.join(system, 'css', 'es.css'), 'utf8');
+  assert.match(css, /\.es-body\{[^}]*scrollbar-color: var\(--card-red\)/, 'inherited by all of them');
+  assert.match(css, /\.es-screen-sections\{[^}]*scrollbar-width: thin; overflow-x: hidden;/);
+  assert.match(fs.readFileSync(path.join(system, 'player.html'), 'utf8'), /#states-list \{[^}]*scrollbar-color:/);
 });
 
 test('the jump label: a letter at 256 px, a longer label at 112 px, clear over a dimmed list', () => {

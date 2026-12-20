@@ -466,8 +466,8 @@ moves by rows while held. A jump moves at least a
 screen of games (a badly sorted gamelist still goes fast). While jumping a dark
 veil (75 %) covers the list and the letter shows in its middle, white, at
 256 px; a year, a percentage or, under RATING, the game's rating out of 5
-with a star (`heldJumpLabel`; — without one) at 112 px (`.es-jump-label`,
-`is-long`). It
+with a star (`heldJumpLabel`) at 112 px (`.es-jump-label`, `is-long`). Games
+without a year or a rating come last, by name, and show their letter. It
 goes 0.6 s after the last jump. The keyboard's
 repeats (`event.repeat`) and the gamepad's (`{ repeat: true }`,
 gamepadNavigation.js) take the same path; the preview waits for the

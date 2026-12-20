@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## [1.1.0] - 2026-12-20
+
+Your games stay in the folder they are in, what games save by themselves is
+kept on disk, and the selected game's preview is much larger. Version 1.0 has
+no one-click updates yet: [update by hand](guide/getting-started.md#from-10-or-by-hand)
+this once.
 
 ### Added
 
@@ -14,8 +19,9 @@
   LOOK AGAIN; nothing about its games is forgotten.
 - **First start:** with no games yet, Lobby240p asks for your games folder
   first (CHOOSE MY GAMES FOLDER), then offers the demo.
-- **SETTINGS → ABOUT** shows the version of Lobby240p you have and, in
-  WHAT'S NEW, what changed in it. LIBRARY HEALTH starts with the version too.
+- **The version and what is new:** SETTINGS → ABOUT shows the version of
+  Lobby240p you have and, in WHAT'S NEW, what changed in it. LIBRARY HEALTH
+  starts with the version too.
 - **All systems on one screen:** the key B, the gamepad's B or a click on
   the system's logo shows every system and collection with its number of
   games; choose one to go straight to it.
@@ -32,7 +38,7 @@
   when it has changed, and put back in a browser that does not have it. When
   both differ the newer is used and the other kept; the newest five copies
   stay. **IN-GAME SAVES** in the GAME MENU goes back to an older one.
-- **Arcade high scores** are kept, with the machines' own settings, and
+- **Arcade high scores:** they are kept, with the machines' own settings, and
   copied into `saves/` the same way. MAME's `hiscore.dat`, which says where
   each game has its scores, comes with Lobby240p; your own in `games/bios/`
   goes first.
@@ -44,28 +50,28 @@
   edge. The system's logo is above the game list, and a wide window
   gives the list the room that is left, with more columns of pictures. The
   game's name is level with the logo and the picture with the search box.
-- The start screen's strip shows the name and the version.
-- The number of games stands in the search box and counts along while you
-  type.
-- Holding Up/Down in a long list sorted by rating shows the rating of the
+- **The start screen:** its strip shows the name and the version.
+- **The number of games:** it stands in the search box and counts along while
+  you type.
+- **Sorted by rating:** holding Up/Down in a long list shows the rating of the
   games passing by, not how far down the list they are.
-- The keys `,` and `.` also change the section in SETTINGS and the GAME MENU,
+- **Keys:** `,` and `.` also change the section in SETTINGS and the GAME MENU,
   and on a Mac the help bar shows FN ↑↓ in place of PGUP/PGDN.
 
 ### Fixed
 
-- The CRT effect stretched preview videos to the shape of their area;
-  upright arcade games and the Game Boy keep their own shape now.
-- A game's picture turned black when the window changed its size while the
-  game was paused.
-- On Windows the lists of SETTINGS and of the saved states had the browser's
-  white scrollbars.
-- On Windows a long list did not show the game selected last when Lobby240p
-  started: far down the list it stood some rows off.
-- The question about fullscreen flashed up for a moment at the start, also
-  with "Never Lecture Me Again!" ticked.
-- In a window up to 1100 pixels wide the lower part of the page could not be
-  reached.
+- **Preview videos:** the CRT effect stretched preview videos to the shape of
+  their area; upright arcade games and the Game Boy keep their own shape now.
+- **A paused game:** its picture turned black when the window changed its
+  size.
+- **White scrollbars on Windows:** the lists of SETTINGS and of the saved
+  states had the browser's own.
+- **Long lists on Windows:** they did not show the game selected last when
+  Lobby240p started: far down the list they stood some rows off.
+- **The question about fullscreen:** it flashed up for a moment at the start,
+  also with "Never Lecture Me Again!" ticked.
+- **Narrow windows:** up to 1100 pixels wide, the lower part of the page could
+  not be reached.
 - **PSP games that seemed to hang on a grey screen** were waiting for an
   answer in a PSP window that showed nothing: a file of the PSP core was
   missing from the installation. The window now shows the button to press

@@ -58,6 +58,8 @@
   upright arcade games and the Game Boy keep their own shape now.
 - A game's picture turned black when the window changed its size while the
   game was paused.
+- The question about fullscreen flashed up for a moment at the start, also
+  with "Never Lecture Me Again!" ticked.
 - In a window up to 1100 pixels wide the lower part of the page could not be
   reached.
 - **PSP games that seemed to hang on a grey screen** were waiting for an

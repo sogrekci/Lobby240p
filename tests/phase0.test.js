@@ -85,6 +85,14 @@ test('launcher passes gameId and player assigns it before loader startup', () =>
   assert.ok(playerSource.indexOf('window.EJS_gameID = gameId;') < playerSource.indexOf('loadEmulatorJS();'));
 });
 
+test('the fullscreen question is hidden in the markup: the page is drawn before splash.js can hide it (1.1)', () => {
+  const systemDir = path.join(__dirname, '..', 'system');
+  const html = fs.readFileSync(path.join(systemDir, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(systemDir, 'css', 'es.css'), 'utf8');
+  assert.match(html, /<div id="fullscreen-prompt" class="pending"/);
+  assert.match(css, /#fullscreen-prompt\.pending\{ display: none; \}/);
+});
+
 test('splash reference matches the on-disk filename case exactly', () => {
   const systemDir = path.resolve(__dirname, '..', 'system');
   const html = fs.readFileSync(path.join(systemDir, 'index.html'), 'utf8');

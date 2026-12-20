@@ -17,7 +17,8 @@
     <img src="img/splash.PNG" alt="Lobby240p">
   </button>
 
-  <div id="fullscreen-prompt" role="dialog" aria-modal="true" aria-label="Fullscreen choice">
+  <!-- Hidden in the markup: the page is drawn before splash.js runs. -->
+  <div id="fullscreen-prompt" class="pending" role="dialog" aria-modal="true" aria-label="Fullscreen choice">
     <div class="fs-prompt-buttons">
       <button class="fs-btn fs-btn-big" id="fs-go-fullscreen">GO FULLSCREEN<br>DO IT PROPERLY!</button>
       <button class="fs-btn fs-btn-small" id="fs-skip">SURE. GUARD THE TASKBAR, HERO!</button>

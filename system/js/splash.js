@@ -14,15 +14,15 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
 // Fullscreen prompt: a translucent overlay above the splash, controlled by the
 // ui.fullscreenPrompt setting (settings/lobby240p.conf). Checking "Never
 // Lecture Me Again!" saves that setting as false. The overlay stays hidden
-// ("pending") until the setting is known; if the server cannot be asked, a
-// localStorage cache of the last known value is used. Keyboard and gamepad:
+// ("pending", in index.html already: this script runs last) until the setting
+// is known; if the server cannot be asked, a localStorage cache of the last
+// known value is used. Keyboard and gamepad:
 // Up/Down walk the two buttons and the checkbox, Enter / A activates the
 // selected one (on the checkbox: ticks or clears it).
 (function initFullscreenPrompt() {
   const CACHE_KEY = 'lobby240p_skip_fullscreen_prompt';
   const overlay = document.getElementById('fullscreen-prompt');
   if (!overlay) return;
-  overlay.classList.add('pending');
 
   function cachedPromptEnabled() {
     try { return localStorage.getItem(CACHE_KEY) !== 'true'; } catch (e) { return true; }

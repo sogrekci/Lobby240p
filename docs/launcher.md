@@ -318,8 +318,8 @@ series of races where a late response rendered another system's data.
 ## Start-up
 
 1. `splash.js` shows the splash screen and, unless
-   `ui.fullscreenPrompt=false`, the fullscreen prompt above it (hidden until
-   the setting is known; a `localStorage` copy is used when the server does
+   `ui.fullscreenPrompt=false`, the fullscreen prompt above it (hidden in
+   `index.html` already, as this script runs last, until the setting is known; a `localStorage` copy is used when the server does
    not answer). "Never Lecture Me Again!" saves the setting. ↑ ↓ (keyboard,
    D-pad or either stick) walk the two buttons and the checkbox; Enter or A
    runs a button or ticks the box. On the splash, Enter, A or Start enters.

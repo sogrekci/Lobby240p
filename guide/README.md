@@ -18,7 +18,7 @@ it. This guide explains every feature, one page per topic.
 | [The demo library](demo.md) | The fictional games you can try before adding your own. |
 | [Browser notes](browsers.md) | Chrome, Edge, Safari, Firefox, and gamepads in each. |
 | [Troubleshooting](troubleshooting.md) | What to do when something does not work. |
-| [Known limitations](limitations.md) | What Lobby240p 1.0 does not do, or does not do everywhere. |
+| [Known limitations](limitations.md) | What Lobby240p does not do, or does not do everywhere. |
 | [Privacy and your files](privacy.md) | What Lobby240p writes, where, and what it sends over the network. |
 
 How Lobby240p is built is in the [technical documentation](https://github.com/sogrekci/Lobby240p/blob/main/docs/README.md).

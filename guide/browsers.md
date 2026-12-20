@@ -5,9 +5,9 @@
 | Browser | Status |
 |---|---|
 | **Chrome** | The most tested browser, on macOS and Windows. |
-| **Edge** | Not tested with Lobby240p 1.0. It uses Chrome's engine, so it is expected to work as Chrome does. |
+| **Edge** | Not tested with Lobby240p. It uses Chrome's engine, so it is expected to work as Chrome does. |
 | **Safari** | Tested on macOS. Needs one click or key per game (below). |
-| **Firefox** | Not tested with Lobby240p 1.0. It supports what Lobby240p uses, so it may well work, but nothing is promised. |
+| **Firefox** | Not tested with Lobby240p. It supports what Lobby240p uses, so it may well work, but nothing is promised. |
 
 Open Lobby240p at `http://127.0.0.1:8080/`, as the start script does.
 Opening its HTML files directly (`file://…`) does not work.

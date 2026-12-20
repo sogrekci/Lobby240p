@@ -466,9 +466,9 @@ own.
   (maintainer, 2026-12-20). It shows the rating of the game found instead,
   out of 5, with a star: 4.3 ★. A letter would jump about, as names start
   again at each rating; only the games without one, last and by name, show
-  theirs (a — at this size was a white bar; seen on Windows). The speed stays (1 % of the list), and
-  so do the percentages of LAST PLAYED, PLAY COUNT and PLAY TIME, where most
-  games have no value. Not taken after a mockup
+  theirs (a — at this size was a white bar; seen on Windows). The speed
+  stays (1 % of the list), and so do the percentages of LAST PLAYED, PLAY
+  COUNT and PLAY TIME, where most games have no value. Not taken after a mockup
   (`system/mockups/rating-jump.png`): five stars, which stay the same for
   half the list.
 - [x] **The paging keys on a Mac** (maintainer, 2026-12-20). `,` and `.`

@@ -2,17 +2,17 @@
 
 [User guide](README.md) › Known limitations
 
-What Lobby240p 1.0 does not do, or has not been tested to do.
+What Lobby240p does not do, or has not been tested to do.
 
 ## Where it runs
 
 - **One computer, one person.** Lobby240p answers only the computer it runs
   on: it cannot be opened from a phone, a TV or another computer on your
-  network. (Access from your network is planned after 1.0.)
+  network. (Access from your network is planned.)
 - **Desktop browsers with a mouse, keyboard or gamepad.** Touch screens and
   mobile browsers are not supported.
 - **Tested on macOS and Windows.** Linux is expected to work (`start.sh`
-  is the same as on macOS) but was not tried on a Linux desktop for 1.0.
+  is the same as on macOS) but was not tried on a Linux desktop.
 - **Edge and Firefox have not been tested.** Chrome (on macOS and
   Windows) and Safari (on macOS) are; Edge uses Chrome's engine and is
   expected to work as Chrome does. See [Browser notes](browsers.md).

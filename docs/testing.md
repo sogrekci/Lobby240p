@@ -36,6 +36,8 @@ by commit. There is no linter: it would be a dependency.
   newest release and write the version behind it.
 - `.gitattributes` keeps every file byte for byte as it is stored, also in a
   clone on Windows.
+- A test that pretends to be on macOS or Linux with paths such as `/mnt` is
+  skipped on Windows, whose path rules make `D:\mnt` of them.
 
 ### What runs where
 
@@ -322,6 +324,10 @@ and on Windows (`start.bat`).
 4. GO BACK TO and RESTART WITH again. Stop and start: the version chosen
    last starts.
 5. Started in full screen: what the browser does with it on the reload.
+
+The published 1.1.0 was tried so on macOS (2026-12-20), through the server's
+API: a copy whose changelog said 1.0.9 found it, downloaded it, accepted its
+signature, started it and went back. Windows has not been tried.
 
 ### Gamepad (standard mapping)
 

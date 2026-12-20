@@ -518,7 +518,10 @@ test('links that do not answer leave the other folders to be opened', async () =
   assert.deepEqual(asked, ['A', 'B'], 'the others are not asked once nobody waits');
 });
 
-test('a share mounted on /mnt that does not answer holds up neither the places nor a local folder', async () => {
+// Windows' path rules make D:\mnt of /mnt; these two run on macOS and Linux.
+const POSIX_PATHS = { skip: process.platform === 'win32' && 'needs the paths of macOS and Linux' };
+
+test('a share mounted on /mnt that does not answer holds up neither the places nor a local folder', POSIX_PATHS, async () => {
   const { createFolderBrowser } = require('../system/folderBrowser');
   const entry = (name) => ({ name, isDirectory: () => true, isSymbolicLink: () => false, isFile: () => false });
   const asked = [];
@@ -544,7 +547,7 @@ test('a share mounted on /mnt that does not answer holds up neither the places n
   assert.equal((await browser.browse('/media/you/STICK/roms')).parent, '/media/you/STICK');
 });
 
-test('macOS: the start disk\'s link in /Volumes is no place; UP goes back to /Volumes', async () => {
+test('macOS: the start disk\'s link in /Volumes is no place; UP goes back to /Volumes', POSIX_PATHS, async () => {
   const { createFolderBrowser } = require('../system/folderBrowser');
   const entry = (name, link = false) => ({ name, isDirectory: () => !link, isSymbolicLink: () => link, isFile: () => false });
   const isLink = (dir) => path.basename(dir) === 'Macintosh HD';

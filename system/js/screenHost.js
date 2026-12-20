@@ -81,6 +81,9 @@ const SCREEN_KEYS = Object.freeze({
   Escape: 'back',
   PageUp: 'previousSection',
   PageDown: 'nextSection',
+  // As in the launcher: a Mac keyboard has no PgUp/PgDn without Fn.
+  ',': 'previousSection',
+  '.': 'nextSection',
   Delete: 'delete',
   Backspace: 'delete',
 });
@@ -104,7 +107,8 @@ function screenKeydown(event) {
     if (!event.repeat) screenCommand('level', event.shiftKey ? -1 : 1);
     return true;
   }
-  const command = SCREEN_KEYS[event.key];
+  // A screen's own characters go first (the on-screen keyboard types a dot).
+  const command = screen.keys?.[event.key] ? null : SCREEN_KEYS[event.key];
   if (command) {
     event.preventDefault?.();
     if (!event.repeat || SCREEN_REPEAT_COMMANDS.has(command) || (screen.typing && command === 'delete')) screenCommand(command);

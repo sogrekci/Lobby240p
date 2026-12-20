@@ -8,7 +8,7 @@
 the right side of the screen. Changes are saved at once; Escape, M, B or
 Start closes it.
 
-- **Sections** are on the left (PageUp/PageDown, L1/R1, or a click).
+- **Sections** are on the left (PageUp/PageDown or **,** and **.**, L1/R1, or a click).
 - **Rows:** Up/Down select one; Left/Right or Enter change its value (with
   the mouse: ◀ or ▶).
 - **The panel on the right** explains the selected setting, says where its

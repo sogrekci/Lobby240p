@@ -44,7 +44,8 @@ bar off, it shows only while you move the mouse.
 The letter keys are ignored while you type in the search box and together
 with Ctrl, Cmd or Alt, so browser shortcuts keep working. They avoid the
 keys games often use (A S D Z X C). A Mac keyboard has no PageUp/PageDown
-without Fn, so **,** and **.** do the same.
+without Fn, so **,** and **.** do the same, here and in the screens below;
+on a Mac the help bar names Fn with the arrows.
 
 ## SETTINGS, the GAME MENU and other screens
 
@@ -52,7 +53,7 @@ without Fn, so **,** and **.** do the same.
 |---|---|---|
 | Select a row | Up / Down | D-pad or stick up/down |
 | Change a value | Left / Right, or Enter | left/right, or A |
-| Section | PageUp / PageDown | L1 / R1 |
+| Section | PageUp / PageDown, or , and . | L1 / R1 |
 | Level (GLOBAL, THIS SYSTEM, THIS GAME) | Tab | Select |
 | Delete (a save, a collection) | Delete, twice | X, twice |
 | Close | Escape (or the screen's own key: M, G, T, H) | B (SETTINGS: also Start) |

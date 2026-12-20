@@ -2335,6 +2335,11 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
   pressKey(harness, 'PageUp');
   pressKey(harness, 'PageUp');
   assert.equal(harness.api.currentSettingsSection().id, 'about', 'sections wrap around');
+  pressKey(harness, '.');
+  pressKey(harness, '.');
+  assert.equal(harness.api.currentSettingsSection().id, 'player', ', and . as in the launcher (1.1)');
+  pressKey(harness, ',');
+  assert.notEqual(harness.api.currentSettingsSection().id, 'player');
 
   pressKey(harness, 'Escape');
   assert.equal(harness.api.isScreenOpen(), false);
@@ -4358,6 +4363,17 @@ test('the main screen\'s help bar pages follow the selected game', () => {
   assert.equal(api.helpBarLauncherPages('launcher', 'keyboard', 'plain', false)[0][0][0], 'PGUP/PGDN', ', and . are left to the docs');
 });
 
+test('the help bar and SETTINGS name the paging keys a Mac has (1.1)', async () => {
+  for (const [platform, keys] of [['MacIntel', 'FN ↑↓'], ['Win32', 'PGUP/PGDN']]) {
+    const harness = await inlinePlayerHarness({ helpBar: true, navigator: { platform } });
+    const shown = () => findNodes(harness.elements.get('help-bar'), (node) => node.tagName === 'B').map((node) => node.textContent);
+    harness.api.renderHelpBar();
+    assert.equal(shown()[0], keys, `${platform}: one label`);
+    harness.api.openSettingsScreen();
+    assert.ok(screenDetailText(harness).includes(`${keys} SECTION`));
+  }
+});
+
 test('the help bar draws its pages, turns them on time, holds under the pointer and waits for the selection to rest', async () => {
   const harness = await inlinePlayerHarness({ helpBar: true, saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] } });
   await flushAsync();
@@ -4459,6 +4475,9 @@ test('R2 opens the on-screen keyboard: the gamepad, the keyboard and the mouse s
   pad.onDown();
   assert.equal(findNodes(harness.elements.get('es-screen'), hasClass('active'))[0].dataset.key, 'SPACE');
 
+  pressKey(harness, '.');
+  assert.equal(search.value, '.', 'a character here, not the next section');
+  pressKey(harness, 'Backspace');
   pressKey(harness, 'm'); // a physical keyboard types too
   pressKey(harness, 'e');
   assert.equal(search.value, 'me');

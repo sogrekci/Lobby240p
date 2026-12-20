@@ -167,7 +167,8 @@ with a clickable ☆ / ★ (F, or Y), and system · year · genre. Sections
   current settings (`restartGamePreview`), nothing else.
 - While a screen is open it owns the input. `handleLauncherKeydown` passes
   every key to `screenKeydown`, which maps them to commands (arrows,
-  Enter = `primary`, Esc = `back`, PgUp / PgDn = sections, Tab / Shift+Tab
+  Enter = `primary`, Esc = `back`, PgUp / PgDn or `,` / `.` = sections
+  (unless the screen has that character: the on-screen keyboard), Tab / Shift+Tab
   = `level`) or to the screen's own letters (SETTINGS: M closes, H goes to
   LIBRARY HEALTH). The gamepad actions call `screenCommand` first (Select =
   `select`, Start = `start`, L1 / R1 = sections). A command the screen does
@@ -552,8 +553,8 @@ row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
   saves PLAY · SETTINGS; a game that cannot start (PLAY disabled: no core,
   BIOS or EmulatorJS) SETTINGS · LIBRARY HEALTH; no game SETTINGS. Page 2
   holds the rest, then SURPRISE, LIST, STATISTICS and the direction hints.
-  A favourite's item reads UNFAVORITE. SYSTEM shows PGUP/PGDN only (`,` `.`
-  work too). LIST, STATISTICS and LIBRARY HEALTH have no gamepad key and
+  A favourite's item reads UNFAVORITE. SYSTEM and SECTION show PGUP/PGDN
+  only, on a Mac FN ↑↓ (`pagingKeysText`; `,` `.` work too). LIST, STATISTICS and LIBRARY HEALTH have no gamepad key and
   show for the keyboard only.
 - **Other screens** show their items (`HELP_BAR_TEXT`) on one page.
 - The **start screen** (the splash and the fullscreen question over it) also

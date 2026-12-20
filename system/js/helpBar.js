@@ -306,6 +306,12 @@ function shownHelpBarContext(now) {
   return now < helpBar.peekUntil && !HELP_BAR_NO_PEEK.has(context) ? context : null;
 }
 
+// PgUp/PgDn as this computer's keyboard has them: a MacBook's are Fn with
+// the arrows.
+function pagingKeysText() {
+  return /^Mac/.test(navigator.platform || '') ? 'FN ↑↓' : 'PGUP/PGDN';
+}
+
 function helpBarItemNode(entry) {
   if (entry === HELP_BAR_DIVIDER) {
     const divider = document.createElement('span');
@@ -325,9 +331,10 @@ function helpBarItemNode(entry) {
     item.addEventListener('mousedown', (event) => event.preventDefault?.());
     item.addEventListener('click', () => action());
   }
-  // Each key is its own label ("HOLD SPACE" and "HOLD L2" are one); gamepad
+  // Each key is its own label ("HOLD SPACE", "HOLD L2" and "FN ↑↓" are one); gamepad
   // face buttons are drawn as badges (the pixel font has no circled letters).
-  for (const key of keys.split(/ (?!(?:SPACE|L2)$)/)) {
+  const shown = keys === 'PGUP/PGDN' ? pagingKeysText() : keys;
+  for (const key of shown.split(/ (?!(?:SPACE|L2|↑↓)$)/)) {
     const keyLabel = document.createElement('b');
     keyLabel.textContent = key;
     if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';

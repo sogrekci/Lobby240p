@@ -321,11 +321,11 @@ function screenNode(tag, className = '', text = null) {
 function settingsKeysText(row, { levels = true } = {}) {
   const gamepad = currentInputDevice() === 'gamepad';
   if (row?.keysText) return row.keysText(gamepad);
-  if (row?.type === 'action') return gamepad ? 'A RUN · L1 / R1 SECTION · B BACK' : 'ENTER RUN · PGUP / PGDN SECTION · ESC BACK';
+  if (row?.type === 'action') return gamepad ? 'A RUN · L1 / R1 SECTION · B BACK' : `ENTER RUN · ${pagingKeysText()} SECTION · ESC BACK`;
   const level = levels ? (gamepad ? ' · SELECT LEVEL' : ' · TAB LEVEL') : '';
   return gamepad
     ? `◀ ▶ CHANGE · L1 / R1 SECTION${level} · B BACK`
-    : `← → CHANGE · PGUP / PGDN SECTION${level} · ESC BACK`;
+    : `← → CHANGE · ${pagingKeysText()} SECTION${level} · ESC BACK`;
 }
 
 function settingsTitleText() {

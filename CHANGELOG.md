@@ -49,6 +49,8 @@
   type.
 - Holding Up/Down in a long list sorted by rating shows the rating of the
   games passing by, not how far down the list they are.
+- The keys `,` and `.` also change the section in SETTINGS and the GAME MENU,
+  and on a Mac the help bar shows FN ↑↓ in place of PGUP/PGDN.
 
 ### Fixed
 

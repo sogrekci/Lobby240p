@@ -468,6 +468,10 @@ own.
   games have no value. Not taken after a mockup
   (`system/mockups/rating-jump.png`): five stars, which stay the same for
   half the list.
+- [x] **The paging keys on a Mac** (maintainer, 2026-12-20). `,` and `.`
+  changed the system but not the section in SETTINGS, the GAME MENU and
+  STATISTICS; now they do. The help bar and SETTINGS name FN ↑↓ on a Mac,
+  whose own keyboards have no PgUp/PgDn; `, .` there still reads like a typo.
 - **Recently added (a sort by the file's date): dropped** (maintainer,
   2026-12-19). Most libraries are copied in one go, and a copy may keep a
   file's old date or give it a new one, so the order would often look wrong.

@@ -143,6 +143,20 @@ function renderListWindow(force = false) {
   if (!kept.has(listView.active)) el.sidebarList.removeAttribute('aria-activedescendant');
 }
 
+// Measures the rows again after a resize and keeps the same rows in view:
+// Windows' scrollbar appears with the first rows and makes tiles a few
+// pixels lower, which adds up to many rows far down a list.
+function remeasureListRows() {
+  const { rowStep } = listView;
+  const rowsAbove = rowStep > 0 ? (el.sidebarList.scrollTop || 0) / rowStep : 0;
+  listView.rowStep = 0;
+  renderListWindow(true);
+  if (rowStep > 0 && listView.rowStep !== rowStep) {
+    el.sidebarList.scrollTop = rowsAbove * listView.rowStep;
+    renderListWindow();
+  }
+}
+
 // The element of row `index` when it is drawn.
 function listElement(index) {
   if (index < 0) return null;

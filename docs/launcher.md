@@ -273,7 +273,8 @@ of a grid hold its columns of tiles.
 
 - Scrolling (`scroll`, one animation frame at a time) draws the rows that
   come into view and keeps those that stay, so their pictures do not
-  reload; a resize measures the rows again.
+  reload; a resize measures the rows again and keeps the same ones in view
+  (`remeasureListRows`).
 - Moving the selection scrolls to it (`scrollListToIndex`) and draws that
   window; the highlight touches only the old and the new row, and
   `aria-activedescendant` names the active row while it is drawn. The

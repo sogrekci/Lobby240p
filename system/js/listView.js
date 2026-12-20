@@ -599,10 +599,7 @@ function scheduleListRelayout() {
   listRelayoutTimer = setTimeout(() => {
     // Same columns: a virtual list measures its rows again (a tile's height
     // follows the sidebar's width) and draws the rows now in view.
-    if (!relayoutList() && listView.virtual) {
-      listView.rowStep = 0;
-      renderListWindow(true);
-    }
+    if (!relayoutList() && listView.virtual) remeasureListRows();
   }, 100);
 }
 if (typeof window.ResizeObserver === 'function') {

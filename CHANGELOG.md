@@ -60,6 +60,8 @@
   game was paused.
 - On Windows the lists of SETTINGS and of the saved states had the browser's
   white scrollbars.
+- On Windows a long list did not show the game selected last when Lobby240p
+  started: far down the list it stood some rows off.
 - The question about fullscreen flashed up for a moment at the start, also
   with "Never Lecture Me Again!" ticked.
 - In a window up to 1100 pixels wide the lower part of the page could not be

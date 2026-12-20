@@ -702,7 +702,7 @@ function createHarness(options = {}) {
     ownsSystemGeneration, ownsMediaGeneration, updatePlayAvailability,
     init, showStatus, hideStatus, scanSystemFallback, displaySystemEntry,
     resolveRecordedGames, loadCollectionGames, stepCarousel, pageGameList,
-    uiSounds, playUiSound, searchGridLayout, relayoutList, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
+    uiSounds, playUiSound, searchGridLayout, relayoutList, remeasureListRows, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
     updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
@@ -6557,6 +6557,21 @@ test('a long grid is virtual too: rows of tiles, the window follows the selectio
   api.moveGameSelection(899);
   assert.equal(api.state.activeGame.name, 'A 903');
   assert.ok(drawnRows(list).some((tile) => tile.title === 'A 903' && tile.getAttribute('aria-selected') === 'true'));
+});
+
+test('rows measured again keep the same games in view: a scrollbar that appears makes tiles lower (1.1, Windows)', async () => {
+  const { harness, list } = await virtualHarness({ A: artGames('A', 1000, 1000), B: [] });
+  const { api } = harness;
+  const step = (width) => ((width - 24 - 20) / 3) * 0.75 + 44 + 10;
+  api.selectGameAt(900, true);
+  const top = list.scrollTop;
+  assert.equal(top, 300 * step(558));
+  api.remeasureListRows();
+  assert.equal(list.scrollTop, top, 'the same size: nothing moves');
+  list.clientWidth = 543;
+  api.remeasureListRows();
+  assert.equal(Math.round(list.scrollTop), Math.round(300 * step(543)));
+  assert.ok(drawnRows(list).some((tile) => tile.title === 'A 901'));
 });
 
 test('the focused list draws no frame of its own; the active row shows the focus', () => {

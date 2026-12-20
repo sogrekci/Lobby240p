@@ -17,7 +17,7 @@ the document is a bug.
 |---|---|
 | [architecture.md](architecture.md) | The big picture: components, folders, how a request and a game launch flow, the ordered launcher scripts, the writable data areas, the principles every change must keep. Read this first. |
 | [decisions.md](decisions.md) | The decision log: what was decided, when and why, phase by phase. |
-| [roadmap.md](roadmap.md) | What comes next: how releases are numbered, the plan for 1.0.x and for 1.1 (everyday use) to 1.4 (playing together is 1.3), unscheduled work, what is out of scope. |
+| [roadmap.md](roadmap.md) | What comes next: how releases are numbered, the plan for 1.1.x and for 1.2 (genres, game recognition, cheats) to 1.4 (playing together is 1.3), unscheduled work, what is out of scope. |
 
 ### Subsystems
 

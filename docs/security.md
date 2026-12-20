@@ -96,7 +96,7 @@ authentication: these checks only tell this browser's pages from others.
   ([library.md](library.md#library-folders)). A library folder without
   `roms/` gives only its folders named after a system Lobby240p knows: the
   home folder chosen by mistake does not serve `Documents/`. Reviewed as a
-  whole on 2026-12-18 (roadmap, step 4). Known limits: a hidden folder
+  whole on 2026-12-18. Known limits: a hidden folder
   written into the settings file by hand is used (the folder browser never
   offers one); a library on a drive whose letter changes on Windows is NOT
   CONNECTED until it is chosen again.

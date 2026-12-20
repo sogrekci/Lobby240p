@@ -135,8 +135,8 @@ maintainer (2026-12-13).
 
 Since 1.1 `batterySaves.js` copies the game's own save between the browser's
 storage and `saves/…/battery/`, always on, without a setting. It covers the
-cores with one save file, which `getSaveFilePath()` names (the roadmap has
-what each core writes), [arcade](#arcade-scores) and [PSP](#psp-saves).
+cores with one save file, which `getSaveFilePath()` names (what each core
+writes is in [decisions.md](decisions.md#battery-saves-on-disk)), [arcade](#arcade-scores) and [PSP](#psp-saves).
 
 **A copy** is an entry of the index's `battery` list: `id`, `savedAt` and
 `files` (`name` under `/data/saves/`, `bytes`), and `usedAt` once the user

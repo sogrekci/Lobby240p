@@ -9,6 +9,8 @@ allows. It works with the mouse, the keyboard or a gamepad alone.
 
 ![Lobby240p's main screen: a system as a grid of box art](guide/img/grid.webp)
 
+https://github.com/user-attachments/assets/bd23a2c4-7b43-476f-9fff-846cefda0a67
+
 **Why Lobby240p?** Because a folder of games should be enough. No Docker, no
 database, no account: start one file, and the folder you already have
 becomes a launcher. Your games are never changed, and your saves stay on

@@ -402,7 +402,7 @@ own.
   decided: theirs showed the layout of 1.0. All 16 were taken again, with
   the system picker, the folder browser and the shader strip new; how, in
   [maintenance.md](maintenance.md#screenshots).
-- [~] **A video of about 30 seconds** for the README, after the mockups are
+- [x] **A video of about 30 seconds** for the README, after the mockups are
   decided, so it does not show an old look (maintainer, 2026-12-13). Agreed
   (2026-12-19):
   - Scenes: the start screen; a grid with previews; the systems changing
@@ -423,8 +423,8 @@ own.
     out of the repository.
   - The captions use the pixel font; a plain font on a black strip was tried
     and not taken (maintainer, 2026-12-19).
-  - Recorded and approved (2026-12-19): 38 seconds, 9.2 MB. Left: the
-    upload and the link, a step of the [release](maintenance.md).
+  - Recorded and approved (2026-12-19): 38 seconds, 9.2 MB. Uploaded by the
+    maintainer and linked after the release (2026-12-20).
 
 ### Small additions
 

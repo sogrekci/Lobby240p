@@ -182,7 +182,7 @@ function lostGamesBack() {
 
 // The server changes files that this page holds too. What waits to be saved
 // is saved first, and the files are read again afterwards; otherwise the next
-// save would be refused as another tab's.
+// save of the collections would be refused as another tab's.
 async function savedBeforeJoining() {
   if (!tabGuard.isActive() || libraryStateSync.mode !== 'server') return false;
   if (libraryStateSync.saveTimer !== null || libraryStateSync.failureReported) {

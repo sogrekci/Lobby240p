@@ -230,3 +230,80 @@ test('a save naming an older revision is refused (412) and changes nothing; with
   assert.equal((await put({ version: 4, selection: null, games: {} }, chrome.body.revision)).status, 200);
   assert.equal((await put({ version: 4, selection: null, games: {} })).status, 200);
 });
+
+// ---------- changes (1.3) ----------
+
+const ROM = '/games/roms/nes/A.nes';
+const GAME = { systemId: 'nes', romPath: ROM };
+const stateOf = (games, selection = null) => ({
+  version: 4, selection, games: Object.fromEntries(games.map((game) => [key(game.systemId, game.romPath), game])),
+});
+
+test('diffStates and applyChanges: a state plus the changes is the new state', () => {
+  const months = Object.fromEntries(Array.from({ length: 24 }, (_, index) => [`${2024 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`, [1, 10]]));
+  const other = { systemId: 'snes', romPath: '/games/roms/snes/B.sfc' };
+  const cases = [
+    [stateOf([]), stateOf([{ ...GAME, favorite: true }])],
+    [stateOf([{ ...GAME, favorite: true }]), stateOf([])],
+    [stateOf([]), stateOf([{ ...GAME, lastPlayed: 5, playCount: 1, months: { '2027-01': [1, 0] } }], { systemId: 'nes', romPath: ROM })],
+    [stateOf([{ ...GAME, lastPlayed: 5, playCount: 1 }]), stateOf([{ ...GAME, lastPlayed: 5, playCount: 1, playTime: 60, months: { '2027-01': [0, 60] } }])],
+    [stateOf([{ ...GAME, lastPlayed: 5, playCount: 1, favorite: true }, { ...other, favorite: true }], { systemId: 'nes', romPath: ROM }), stateOf([{ ...other, favorite: true }])],
+    [stateOf([{ ...GAME, lastPlayed: 5, playCount: 24, months }]), stateOf([{ ...GAME, lastPlayed: 9, playCount: 25, months: Object.fromEntries([...Object.entries(months).slice(1), ['2027-01', [1, 0]]]) }])],
+  ];
+  for (const [before, after] of cases) {
+    const changes = JSON.parse(JSON.stringify(LibraryState.diffStates(before, after)));
+    assert.deepEqual(LibraryState.applyChanges(before, changes), LibraryState.normalizeStoredState(after));
+  }
+  assert.equal(LibraryState.diffStates(cases[3][1], cases[3][1]), null);
+});
+
+test('applyChanges keeps what another page did meanwhile', () => {
+  const played = { ...GAME, lastPlayed: 50, playCount: 4 };
+  const apply = (state, change) => LibraryState.applyChanges(state, { games: [{ ...GAME, ...change }] }).games[key('nes', ROM)];
+  // A Favorite taken back here; the game was played elsewhere since.
+  const taken = LibraryState.diffStates(stateOf([{ ...GAME, favorite: true }]), stateOf([]));
+  assert.deepEqual(LibraryState.applyChanges(stateOf([{ ...played, favorite: true }]), taken).games[key('nes', ROM)], played);
+  assert.deepEqual(apply(stateOf([played]), { lastPlayed: 10, plays: 1 }), { ...GAME, lastPlayed: 50, playCount: 5 });
+  assert.equal(apply(stateOf([]), { playTime: 60 }), undefined, 'time alone is no history');
+  // Invalid parts are left out.
+  assert.deepEqual(apply(stateOf([played]), { plays: -1, playTime: 'x', lastPlayed: 1.5, months: { nonsense: [1, 1] }, favorite: 'yes' }), played);
+  assert.deepEqual(LibraryState.applyChanges(stateOf([played]), { games: [null, 7, { systemId: 'nes', romPath: '/etc/passwd', favorite: true }] }), stateOf([played]));
+});
+
+const postChanges = (body) => fetch(`${baseUrl}/api/library-state/changes`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+}).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }));
+
+test('POST changes: two pages from the same revision both count; the second gets the whole state', async () => {
+  resetFile();
+  const play = (at) => ({ games: [{ ...GAME, lastPlayed: at, plays: 1 }] });
+  const first = await postChanges({ id: 'page-one-1', revision: 'none', changes: play(10) });
+  assert.equal(first.status, 200);
+  assert.equal('state' in first.body, false, 'the page knows the file');
+  assert.equal(first.body.revision, (await request('GET')).body.revision);
+  const second = await postChanges({ id: 'page-two-1', revision: 'none', changes: play(20) });
+  assert.equal(second.body.state.games[key('nes', ROM)].playCount, 2);
+
+  // The first one again: its answer was lost.
+  const again = await postChanges({ id: 'page-one-1', revision: 'none', changes: play(10) });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.revision, second.body.revision);
+  assert.equal(again.body.state.games[key('nes', ROM)].playCount, 2);
+  assert.equal(JSON.parse(fs.readFileSync(STATE_PATH, 'utf8')).games[key('nes', ROM)].playCount, 2);
+});
+
+test('POST changes refuses what is no change, and never touches a damaged file', async () => {
+  resetFile();
+  for (const body of [null, [], {}, { id: 'page-one-2' }, { id: 'x', changes: { games: [] } }, { id: 'page-one-2', changes: { games: {} } }]) {
+    assert.equal((await postChanges(body)).status, 400, JSON.stringify(body));
+  }
+  assert.equal(fs.existsSync(STATE_PATH), false);
+  for (const text of ['{not json', '{"version":99}', 'null']) {
+    resetFile(text);
+    assert.equal((await postChanges({ id: 'page-one-3', revision: 'none', changes: { games: [{ ...GAME, favorite: true }] } })).status, 409);
+    assert.equal(fs.readFileSync(STATE_PATH, 'utf8'), text);
+  }
+  const response = await fetch(`${baseUrl}/api/library-state/changes`);
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'POST');
+});

@@ -91,7 +91,7 @@ extend the older files where the behaviour belongs.
 | `phase2d-gamepad.test.js` | the gamepad adapter |
 | `phase2e-discovery.test.js`, `phase2f-diagnostics.test.js` | the collection card derivations (`libraryDiscovery.js`), Library Health derivations |
 | `phase3-datastore.test.js` | the data areas and atomic writes |
-| `phase3-library-state.test.js` | the library state file and its API |
+| `phase3-library-state.test.js` | the library state file, its API and the changes that launchers send |
 | `phase3-settings.test.js` | the settings format, schema, resolution, API, reset |
 | `phase3-bios.test.js`, `phase6-bios.test.js` | the BIOS manifest, ZIP reader, checks, hints, report |
 | `phase4-*.test.js` | runtime inventory, installer, runtime serving and API |

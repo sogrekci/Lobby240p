@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Two browsers at once:** Favorites and play history made in Lobby240p in
+  two different browsers are both kept, and neither page has to stop. Only a
+  change of the collections still makes the older page say OPEN IN ANOTHER
+  TAB OR BROWSER.
+
 ## [1.2.0] - 2027-01-01
 
 Cheats by name in the pause menu, a card for each genre, a way back for games

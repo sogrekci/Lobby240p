@@ -148,8 +148,9 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
 
 **What the plan found:**
 
-- Two launchers cannot be used side by side today: each saves the whole
-  library state, so the older page stops with OPEN IN ANOTHER TAB OR BROWSER.
+- Two launchers could not be used side by side: each saved the whole
+  library state, so the older page stopped with OPEN IN ANOTHER TAB OR BROWSER
+  (solved by the first step below).
 - Without `Sec-Fetch-Site` the origin check does not catch a GET from another
   site: on the LAN the pairing cookie has to.
 - Whoever listens on the network can take a device's token (plain HTTP). Not
@@ -159,7 +160,7 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
 
 - [~] **Try the devices.** macOS is done (above). **(verify)** An iPad: the
   gamepad, sound and touch.
-- [ ] **Library state as changes:** the launcher sends what changed (a
+- [x] **Library state as changes:** the launcher sends what changed (a
   Favorite, a play, play time) and the server merges it, so several launchers
   work at once.
 - [ ] **A table of who may use which route:** a device gets only what is

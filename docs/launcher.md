@@ -337,8 +337,8 @@ series of races where a late response rendered another system's data.
 
 ## One active tab
 
-The launcher saves whole documents (library state, custom collections),
-so two launcher tabs would overwrite each other's changes. `tabGuard.js`
+The launcher saves the custom collections as a whole document, so two
+launcher tabs would overwrite each other's changes. `tabGuard.js`
 (loaded before the launcher scripts; `tabGuard` in `appState.js`) opens a
 `BroadcastChannel` (`lobby240p-launcher`) and announces the tab when it
 loads. Every older launcher tab then:
@@ -357,13 +357,14 @@ A game playing in that tab's page is not covered; the notice follows when
 the player closes (its play time is not saved). The player window takes no
 part.
 
-A channel joins only the tabs of one browser and one address, so the
-server checks too: every save of either document names, in `If-Match`, the
-revision the page read or last saved (`libraryStateSync.revision`,
-`state.customCollections.revision`). When another browser (or the same
-one at `localhost` next to `127.0.0.1`) saved since, the server refuses
-with 412 and writes nothing; the page then stops exactly as above
-(`stopOnSaveConflict` → `tabGuard.release()`): its refused change is not
+A channel joins only the tabs of one browser and one address. Launchers in
+two browsers (or at `localhost` next to `127.0.0.1`) both stay in use: each
+sends only its changes of the library state
+([library.md](library.md#library-state-selection-favorites-play-history)). The collections are checked by the
+server: a save names, in `If-Match`, the revision the page read or last saved
+(`state.customCollections.revision`). When another browser saved them since,
+the server refuses with 412 and writes nothing; the page then stops exactly as
+above (`stopOnSaveConflict` → `tabGuard.release()`): its refused change is not
 saved, USE HERE loads what the other page saved. This also covers a new
 tab that read the file just before an older tab's last save landed.
 

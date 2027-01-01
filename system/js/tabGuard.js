@@ -1,11 +1,12 @@
-// One active launcher tab. The launcher saves whole documents (library
-// state, collections), so an older tab still open would write its stale copy
+// One active launcher tab. The launcher saves the collections as a whole
+// document, so an older tab still open would write its stale copy
 // over what a newer tab saved. A launcher tab announces itself on a
 // BroadcastChannel when it loads; every older tab then stops saving and
 // shows "OPEN IN ANOTHER TAB" (launcher.js), until it is reloaded and so
 // becomes the newest tab itself. The player window does not take part.
-// Another browser (or 127.0.0.1 next to localhost) shares no channel: there
-// the server's revision check (If-Match, 412) stops the stale page instead.
+// Another browser (or 127.0.0.1 next to localhost) shares no channel: both
+// stay in use, and the server's revision check (If-Match, 412) stops a page
+// that would save stale collections.
 (function exposeTabGuard(root) {
   'use strict';
 

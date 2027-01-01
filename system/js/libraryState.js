@@ -265,6 +265,82 @@
     return normalizeCurrentState({ version: SCHEMA_VERSION, selection, games });
   }
 
+  const addCounts = (a, b) => Math.min(Number.MAX_SAFE_INTEGER, (a || 0) + (b || 0));
+  const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+
+  // What a page changed (1.3): the difference between the state it last had in
+  // common with the server (`base`) and its state now, so that several
+  // launchers can save side by side. Plays and times are what came on top;
+  // null when nothing changed.
+  // { selection?, games: [{ systemId, romPath, favorite?, lastPlayed?, plays?,
+  //   playTime?, months?, removed? }] }
+  function diffStates(base, now) {
+    const a = normalizeStoredState(base) || emptyState();
+    const b = normalizeStoredState(now) || emptyState();
+    const games = [];
+    for (const [key, game] of Object.entries(b.games)) {
+      const before = a.games[key] || {};
+      const change = {};
+      if ((before.favorite === true) !== (game.favorite === true)) change.favorite = game.favorite === true;
+      const more = (name) => Math.max(0, (game[name] || 0) - (before[name] || 0));
+      if (more('playCount')) change.plays = more('playCount');
+      if (more('playTime')) change.playTime = more('playTime');
+      if (game.lastPlayed !== undefined && (change.plays || game.lastPlayed !== before.lastPlayed)) {
+        change.lastPlayed = game.lastPlayed;
+      }
+      const months = {};
+      for (const [month, [plays, seconds]] of Object.entries(game.months || {})) {
+        const old = before.months?.[month] || [0, 0];
+        const added = [Math.max(0, plays - old[0]), Math.max(0, seconds - old[1])];
+        if (added[0] || added[1]) months[month] = added;
+      }
+      if (Object.keys(months).length) change.months = months;
+      if (Object.keys(change).length) games.push({ systemId: game.systemId, romPath: game.romPath, ...change });
+    }
+    for (const [key, { systemId, romPath, lastPlayed }] of Object.entries(a.games)) {
+      if (b.games[key]) continue;
+      // A Favorite that was never played leaves no record; another page may
+      // have played it meanwhile, so only the Favorite goes.
+      games.push({ systemId, romPath, ...(lastPlayed === undefined ? { favorite: false } : { removed: true }) });
+    }
+    const changes = { games };
+    if (JSON.stringify(a.selection) !== JSON.stringify(b.selection)) changes.selection = b.selection;
+    return games.length || 'selection' in changes ? changes : null;
+  }
+
+  // `value` with the changes of diffStates in it, as a new state. Whatever is
+  // not valid in them is left out.
+  function applyChanges(value, changes) {
+    const state = normalizeStoredState(value) || emptyState();
+    const games = { ...state.games };
+    for (const change of Array.isArray(changes?.games) ? changes.games : []) {
+      const key = createGameKey(change?.systemId, change?.romPath);
+      if (!key) continue;
+      if (change.removed === true) {
+        delete games[key];
+        continue;
+      }
+      const game = { ...games[key], systemId: change.systemId, romPath: change.romPath };
+      if (isCount(change.lastPlayed)) {
+        game.lastPlayed = Math.max(game.lastPlayed ?? 0, change.lastPlayed);
+        game.playCount = game.playCount || 0;
+      }
+      // Time alone is no history: the game was removed on another page.
+      if (game.lastPlayed !== undefined) {
+        if (isCount(change.plays)) game.playCount = addCounts(game.playCount, change.plays);
+        if (isCount(change.playTime)) game.playTime = addCounts(game.playTime, change.playTime);
+        for (const [month, [plays, seconds]] of Object.entries(normalizeMonths(change.months) || {})) {
+          game.months = addToMonth(game.months, month, plays, seconds);
+        }
+      }
+      if (change.favorite === true) game.favorite = true;
+      else if (change.favorite === false) delete game.favorite;
+      games[key] = game;
+    }
+    const selection = changes && 'selection' in changes ? changes.selection : state.selection;
+    return normalizeCurrentState({ version: SCHEMA_VERSION, selection, games });
+  }
+
   function createLibraryState(storageOverride) {
     function getStorage() {
       if (storageOverride !== undefined) return storageOverride;
@@ -444,6 +520,8 @@
     normalizeStoredState,
     mergeStates,
     joinGames,
+    diffStates,
+    applyChanges,
     setStorage,
     createLibraryState,
     load: state.load,

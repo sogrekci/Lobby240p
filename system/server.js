@@ -1267,12 +1267,13 @@ function endForRestart() {
 
 // ---------- whole documents saved by the launcher ----------
 
-// The library state and the collections are saved whole, so a launcher page
-// that read an older file (another tab or browser saved since) would write
-// its stale copy over the newer one. GET answers the file's revision (a
-// hash of its text, "none" when it does not exist); a PUT that names one in
-// If-Match is refused (412) when the file changed since. A PUT without
-// If-Match is accepted (tools, older pages).
+// The collections are saved whole, so a launcher page that read an older file
+// (another tab or browser saved since) would write its stale copy over the
+// newer one. The same holds for a PUT of the library state; the launcher
+// sends that one's changes instead (POST /api/library-state/changes).
+// GET answers the file's revision (a hash of its text, "none" when it does
+// not exist); a PUT that names one in If-Match is refused (412) when the file
+// changed since. A PUT without If-Match is accepted (tools, older pages).
 function documentRevision(text) {
   return text === null ? 'none' : crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
@@ -1290,7 +1291,7 @@ function sendRevisionConflict(res, what) {
 // ---------- library state (settings/library-state.json) ----------
 
 // Selection, play history and Favorites. The browser keeps a synchronous
-// in-memory copy (libraryState.js) and saves the whole state here.
+// in-memory copy (libraryState.js) and sends what changed in it.
 function getLibraryState(req, res) {
   let text;
   try {
@@ -1338,6 +1339,43 @@ function putLibraryState(req, res) {
       return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'library state could not be saved' });
     }
     sendJson(res, 200, { exists: true, state, readError: null, revision: documentRevision(text) });
+  });
+}
+
+// Body { id, revision, changes }: what one launcher page changed
+// (libraryState.js diffStates), put into the file as it is now, so several
+// pages save side by side (1.3). `id` is new for every save: one that is sent
+// again because its answer was lost is not counted twice. `revision` is the
+// file the page knows; when it was another one, the answer has the whole state.
+const MAX_REMEMBERED_CHANGES = 1000;
+const appliedChanges = new Set();
+function postLibraryStateChanges(req, res) {
+  readJsonBody(req, res, MAX_LIBRARY_STATE_BODY_BYTES, '/api/library-state/changes', (payload) => {
+    const { id, revision, changes } = payload || {};
+    if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id) || !changes || typeof changes !== 'object' || !Array.isArray(changes.games)) {
+      return sendJson(res, 400, { error: 'invalid library state changes' });
+    }
+    try {
+      // (Read, changed and written in one go: no other request comes between.)
+      const current = dataStore.readText('settings', LIBRARY_STATE_FILE);
+      let state = null;
+      try { state = libraryState.normalizeStoredState(current === null ? { version: libraryState.SCHEMA_VERSION } : JSON.parse(current)); } catch (error) { state = null; }
+      if (!state) return sendJson(res, 409, { error: 'the library state file is damaged; fix or remove it first' });
+      let text = current;
+      const again = appliedChanges.has(id);
+      if (!again) {
+        state = libraryState.applyChanges(state, changes);
+        text = `${JSON.stringify(state, null, 2)}\n`;
+        dataStore.writeText('settings', LIBRARY_STATE_FILE, text);
+        appliedChanges.add(id);
+        if (appliedChanges.size > MAX_REMEMBERED_CHANGES) appliedChanges.delete(appliedChanges.values().next().value);
+      }
+      const known = !again && revision === documentRevision(current);
+      sendJson(res, 200, { revision: documentRevision(text), ...(known ? {} : { state }) });
+    } catch (error) {
+      console.error('Library state write error:', error);
+      sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'library state could not be saved' });
+    }
   });
 }
 
@@ -1934,6 +1972,11 @@ const server = http.createServer((req, res) => {
       if (req.method === 'GET') return getCollections(req, res);
       if (req.method === 'PUT') return putCollections(req, res);
       return methodNotAllowed(res, ['GET', 'PUT']);
+    }
+
+    if (requestPath === '/api/library-state/changes') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return postLibraryStateChanges(req, res);
     }
 
     if (requestPath === '/api/library-state') {

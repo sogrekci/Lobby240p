@@ -567,7 +567,7 @@ The launcher does this in SETTINGS → GAMES NOT FOUND (`lostGamesView.js`,
 server, so it first saves what waits to be saved (if that fails, nothing is
 joined), and afterwards, also after a failure, reads the library state, the
 collections and the settings again; then the cards. Another open tab or browser
-with the old state has its next save refused.
+with the old collections has its next save of them refused.
 
 ## Library state: selection, Favorites, play history
 
@@ -607,15 +607,20 @@ with the old state has its next save refused.
   the next play. A Lobby240p older than 7.3 cannot read a version 4 file
   (it reports it as unsupported and changes nothing).
 - **Sync:** the launcher keeps the state in memory (a synchronous API) and
-  saves the whole state with `PUT /api/library-state`, coalesced (300 ms)
+  sends what changed with `POST /api/library-state/changes`, coalesced (300 ms)
   and serialized, with `keepalive` when the page closes. On load, data found
   in the browser's old `localStorage` is merged in once.
-- **One active tab:** the whole state is sent on every save, so an older
-  launcher tab would write its stale copy over a newer tab's changes.
-  Only the newest launcher tab saves (`tabGuard.js`), and a save based on
-  an older revision of the file (another browser saved since) is refused
-  by the server (412); see [launcher.md](launcher.md#one-active-tab). The
-  same holds for the custom collections.
+- **Several launchers at once (1.3):** a save is the difference between the
+  state the page last had in common with the server (`libraryStateSync.base`)
+  and its state now. The server puts it into the file as it is then: plays and
+  times are added, the later `lastPlayed` counts, and a Favorite is set or
+  taken back as it was done last. When the file held something the page did
+  not know, the answer has the whole state and the page goes on with it, with
+  what it changed meanwhile on top; its own selection stays. What is on the
+  screen shows it when it is drawn the next time. A save without an answer is
+  sent again under the same `id`, which the server counts once. The custom
+  collections are still saved whole; see
+  [launcher.md](launcher.md#one-active-tab).
 - **Merge rule** (import, old browser data, failed-save fallback): per game
   the larger `playCount` and `playTime`, the newer `lastPlayed`, Favorite if
   either side has it; the primary selection wins.
@@ -658,10 +663,13 @@ cases (see [code-review.md](code-review.md)):
   before that failure is then sent with the reloaded revision, and may
   replace what another browser saved meanwhile (it needs a failed write
   first).
-- Removing the demo from a page another browser has saved over since:
-  the demo files go, but the page stops (OPEN IN ANOTHER TAB OR BROWSER)
-  before forgetting the demo games, so their records stay in the library
-  state and collections, pointing at games that no longer exist.
+- Removing the demo from a page after another browser changed the collections:
+  the demo files go and its records are forgotten, but the page stops (OPEN IN
+  ANOTHER TAB OR BROWSER) before its games leave the collections.
+- A play is counted twice when the answer to its save is lost and the server
+  starts again before the page sends it once more.
+- A Favorite taken back in one browser comes back when another one holds
+  changes it could not save, and is reloaded (the merge rule above).
 
 ## Collection cards
 

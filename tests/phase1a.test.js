@@ -33,6 +33,7 @@ const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
     source: index === LAUNCHER_SCRIPTS.length - 1 ? source.replace(/\ninit\(\);\s*$/, '\n') : source,
   };
 });
+const LibraryStateModule = require('../system/js/libraryState');
 const TabGuard = require('../system/js/tabGuard.js');
 const LIBRARY_STATE_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'libraryState.js'), 'utf8');
 const PARSER_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'gamelistParser.js'), 'utf8');
@@ -392,22 +393,31 @@ function createHarness(options = {}) {
     failPut: !!options.libraryStatePutFails,
     failGet: false,
     puts: [],
-    conflicts: 0,
-    revision: 1, // like the server's: If-Match must name it
+    loseAnswer: false, // the next save arrives, its answer does not
+    revision: 1,
+    applied: new Set(),
     // Another tab or browser saves the file.
     writeElsewhere(state) { this.state = state; this.revision++; },
-    handle(request) {
-      if ((request.method || 'GET') === 'PUT') {
-        const wanted = request.headers?.['If-Match'];
-        if (wanted && wanted !== `"${this.revision}"`) {
-          this.conflicts++;
-          return { ok: false, status: 412, json: async () => ({ error: 'changed', conflict: true }) };
-        }
-        this.puts.push(JSON.parse(request.body));
-        if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
-        this.state = JSON.parse(request.body);
+    // POST /api/library-state/changes, as the server does it.
+    handleChanges(request) {
+      const { id, revision, changes } = JSON.parse(request.body);
+      this.puts.push({ id, changes });
+      if (this.failPut) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+      const known = !this.applied.has(id) && revision === String(this.revision);
+      if (!this.applied.has(id)) {
+        this.applied.add(id);
+        this.state = LibraryStateModule.applyChanges(this.state, changes);
         this.revision++;
-      } else if (this.failGet) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+      }
+      if (this.loseAnswer) {
+        this.loseAnswer = false;
+        throw new TypeError('Failed to fetch');
+      }
+      const payload = { revision: String(this.revision), ...(known ? {} : { state: this.state }) };
+      return { ok: true, status: 200, json: async () => payload };
+    },
+    handle() {
+      if (this.failGet) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
       const payload = {
         exists: this.state !== null || !!this.readError,
         state: this.readError ? null : this.state,
@@ -652,6 +662,7 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     }
     if (url === '/api/settings') return settingsServer.handle(request);
+    if (url === '/api/library-state/changes') return libraryStateServer.handleChanges(request);
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/demo') return demoServer.handle(request);
@@ -2635,39 +2646,88 @@ test('an older launcher tab stops saving and is covered once a newer tab opens',
   assert.equal(harness.window.location.reloads, 2);
 });
 
-test('a save refused because another browser saved since stops this page (412), for both documents', async () => {
-  const harness = await collectionHarness({
-    games: collectionGames(),
-    collections: shmups([['A', '/games/roms/A/Zeta.zip']]),
+test('two browsers save the library state side by side: nothing of either is lost, and neither page stops', async () => {
+  const harness = createHarness({
     realLibraryState: true,
     localStorage: new FakeLocalStorage(),
-    serverLibraryState: stateWith({}),
-    console: QUIET_CONSOLE,
+    serverLibraryState: stateWith({ [gameKey('nes', ROM_A)]: { systemId: 'nes', romPath: ROM_A, lastPlayed: 10, playCount: 3 } }),
   });
   await harness.api.loadLibraryState();
   const library = harness.api.LobbyLibraryState;
+  library.setSelection('nes', ROM_A);
+  await harness.api.flushLibraryState();
 
-  // This page's own saves follow each other.
-  const before = harness.libraryStateServer.puts.length;
-  library.toggleFavorite('nes', ROM_A);
+  // The iPad plays the same game, makes another a Favorite and is elsewhere.
+  harness.libraryStateServer.writeElsewhere(stateWith({
+    [gameKey('nes', ROM_A)]: { systemId: 'nes', romPath: ROM_A, lastPlayed: 900, playCount: 4, playTime: 60 },
+    [gameKey('snes', ROM_B)]: { systemId: 'snes', romPath: ROM_B, favorite: true },
+  }, { systemId: 'snes', romPath: ROM_B }));
+  library.recordPlay('nes', ROM_A, 500);
   assert.equal(await harness.api.flushLibraryState(), true);
-  library.toggleFavorite('snes', ROM_B);
-  assert.equal(await harness.api.flushLibraryState(), true);
-  assert.equal(harness.libraryStateServer.puts.length, before + 2);
 
-  // Safari saved in the meantime: this page's next save is refused.
-  const theirs = stateWith({ [gameKey('nes', ROM_B)]: { systemId: 'nes', romPath: ROM_B, favorite: true } });
-  harness.libraryStateServer.writeElsewhere(theirs);
-  library.toggleFavorite('nes', ROM_A);
+  const saved = harness.libraryStateServer.state;
+  assert.equal(saved.games[gameKey('nes', ROM_A)].playCount, 5, 'both plays count');
+  assert.equal(saved.games[gameKey('nes', ROM_A)].lastPlayed, 900);
+  assert.equal(saved.games[gameKey('nes', ROM_A)].playTime, 60);
+  assert.equal(saved.games[gameKey('snes', ROM_B)].favorite, true);
+  assert.equal(harness.api.tabGuard.isActive(), true);
+  // This page knows the iPad's changes now, and stays where it is.
+  assert.equal(library.isFavorite('snes', ROM_B), true);
+  assert.equal(library.load().games[gameKey('nes', ROM_A)].playCount, 5);
+  assert.equal(library.getSelection().systemId, 'nes');
+  const count = harness.libraryStateServer.puts.length;
+  assert.equal(await harness.api.flushLibraryState(), true);
+  assert.equal(harness.libraryStateServer.puts.length, count, 'nothing changed, nothing is sent');
+});
+
+test('a play made while a save is under way is kept and sent next', async () => {
+  const harness = createHarness({ realLibraryState: true, localStorage: new FakeLocalStorage(), serverLibraryState: stateWith({}) });
+  await harness.api.loadLibraryState();
+  const library = harness.api.LobbyLibraryState;
+  harness.libraryStateServer.writeElsewhere(stateWith({ [gameKey('snes', ROM_B)]: { systemId: 'snes', romPath: ROM_B, favorite: true } }));
+  library.recordPlay('nes', ROM_A, 500);
+  const saving = harness.api.flushLibraryState();
+  await Promise.resolve();
+  library.recordPlay('nes', ROM_A, 600);
+  await saving;
+  assert.equal(library.load().games[gameKey('nes', ROM_A)].playCount, 2);
+  assert.equal(library.isFavorite('snes', ROM_B), true);
+  await harness.api.flushLibraryState();
+  assert.equal(harness.libraryStateServer.state.games[gameKey('nes', ROM_A)].playCount, 2);
+});
+
+test('a save whose answer was lost is not counted twice, sent again or loaded again', async () => {
+  const localStorage = new FakeLocalStorage();
+  const harness = createHarness({ realLibraryState: true, localStorage, serverLibraryState: stateWith({}), console: QUIET_CONSOLE });
+  await harness.api.loadLibraryState();
+  const library = harness.api.LobbyLibraryState;
+  library.recordPlay('nes', ROM_A, 500);
+  harness.libraryStateServer.loseAnswer = true;
   assert.equal(await harness.api.flushLibraryState(), false);
-  assert.equal(harness.libraryStateServer.conflicts, 1);
-  assert.deepEqual(harness.libraryStateServer.state, theirs, 'the other browser\'s file stays');
-  assert.equal(harness.api.tabGuard.isActive(), false);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.match(collectElementText(harness.document.body.children.find((child) => child.id === 'other-tab-notice')),
-    /OPEN IN ANOTHER TAB OR BROWSER/);
+  assert.ok(localStorage.getItem(STATE_KEY), 'kept in the browser meanwhile');
 
-  // Collections: the same check.
+  // A reload now merges the browser's copy with the file by their totals.
+  const reloaded = createHarness({
+    realLibraryState: true, localStorage: new FakeLocalStorage({ [STATE_KEY]: localStorage.getItem(STATE_KEY) }),
+    serverLibraryState: harness.libraryStateServer.state,
+  });
+  await reloaded.api.loadLibraryState();
+  await reloaded.api.libraryStateSync.saving;
+  assert.equal(reloaded.libraryStateServer.state.games[gameKey('nes', ROM_A)].playCount, 1);
+
+  // Without one, the same save goes again, then what came after it.
+  library.recordPlay('nes', ROM_A, 600);
+  assert.equal(await harness.api.flushLibraryState(), true);
+  const ids = harness.libraryStateServer.puts.map((put) => put.id);
+  assert.equal(ids.length, 3);
+  assert.equal(ids[0], ids[1]);
+  assert.notEqual(ids[1], ids[2]);
+  assert.equal(harness.libraryStateServer.state.games[gameKey('nes', ROM_A)].playCount, 2);
+  assert.equal(library.load().games[gameKey('nes', ROM_A)].playCount, 2);
+  assert.equal(localStorage.getItem(STATE_KEY), null);
+});
+
+test('a collections save refused because another browser saved since stops this page (412)', async () => {
   const other = await collectionHarness({
     games: collectionGames(),
     collections: shmups([['A', '/games/roms/A/Zeta.zip']]),
@@ -8825,7 +8885,7 @@ test('JOIN saves what waits, sends both games and reads the changed files again'
   LobbyLibraryState.toggleFavorite('nes', '/games/roms/nes/Third.nes');
   assert.equal(await harness.api.flushLibraryState(), true);
   assert.equal(await harness.api.saveCustomCollections({ version: 1, collections: [] }), true);
-  assert.equal(harness.libraryStateServer.conflicts + harness.collectionsServer.conflicts, 0);
+  assert.equal(harness.collectionsServer.conflicts, 0);
   assert.equal(harness.api.tabGuard.isActive(), true);
 });
 

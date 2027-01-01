@@ -294,6 +294,29 @@ and pictures). All slots of the running game are one copy.
   the new core, and stays on disk.
 - The same game open in two windows at once: the last one to save wins.
 
+## A renamed game
+
+A renamed or moved ROM has a save folder of its own. `saveStore.join` (1.2)
+brings the saves of the old one into it, when the user joins the two
+([library.md](library.md#joining-a-lost-game)).
+
+- **Every save comes over.** Two autosaves: the newer stays the autosave, the
+  older becomes a state like those made by hand. A joined game may then have
+  more saves than are kept; they all stay, and each new one replaces the oldest.
+- **Order:** the files are written and read back, then the index names them,
+  then the old files go. After a failure both folders are whole, and the same
+  call goes on; saves that came over are known by their id. Files that are not
+  Lobby240p's stay in the old folder.
+- **The index** keeps the old names in `joined` (`[[systemId, romPath], …]`)
+  and marks battery copies from there as `moved`.
+- **The game's own save** is named after the ROM's file, which may be renamed
+  too. Before the game starts, the player gives a `moved` copy the name of
+  the ROM it loaded (`renamedSaveFile`); not for arcade and PSP, whose saves
+  are not named after the file. A browser's save noted for a game in `joined`
+  is this game's own.
+- **Known limit:** what the browser alone had under a ROM's old file name (the
+  last minute before a crash) is not found under the new one.
+
 ## In the launcher: CONTINUE, the save picker and the GAME MENU
 
 - **▶ CONTINUE** (next to PLAY; the two share the picture column's width)

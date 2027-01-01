@@ -802,6 +802,16 @@
       return filePath.startsWith(`${SAVES_FOLDER}/`) ? [filePath.slice(SAVES_FOLDER.length + 1)] : [];
     }
 
+    // The name a save from before the ROM was renamed has for this one:
+    // "Snes9x/Old.srm" is "Snes9x/New.srm". Known before the game starts, when
+    // EmulatorJS cannot name the file yet. Arcade and PSP saves are not named
+    // after the ROM's file.
+    function renamedSaveFile(name) {
+      const rom = String(emulator()?.fileName || '').split('/').pop().replace(/\.[^.]*$/, '');
+      const match = /^(.+\/)?[^/]+(\.[^./]+)$/.exec(name);
+      return !rom || !match || isArcade() || isPsp() ? name : `${match[1] || ''}${rom}${match[2]}`;
+    }
+
     // The core's memory to its file; EmulatorJS's file system stores it in
     // the browser by itself.
     function flushSaveFiles() {
@@ -809,7 +819,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat });
   }
 
   return Object.freeze({ create });

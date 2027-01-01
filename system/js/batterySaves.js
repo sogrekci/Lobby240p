@@ -83,6 +83,7 @@
   // save, or that of the game named `other`, could not be copied.
   function create({ game, client, adapter, storage = null, onError = () => {}, timers = globalThis, copyTimeoutMs = COPY_TIMEOUT_MS }) {
     const gameKey = keyOf(game);
+    const ownKeys = new Set([gameKey]); // also the names it had before (joined)
     const giveUp = new AbortController(); // the game does not wait any longer
     let started = false;
     let copyId = null; // this play's copy on disk
@@ -156,7 +157,8 @@
       const newest = copies[0];
       const send = (options) => wait(upload(owner, files, { signal, ...options }), signal);
       if (!newest) return send({ at: savedAt });
-      const follows = note?.game === keyOf(owner) && note.id === newest.id &&
+      const isOwners = note && (owner === game ? ownKeys.has(note.game) : note.game === keyOf(owner));
+      const follows = isOwners && note.id === newest.id &&
         (note.used || 0) === (newest.usedAt || 0) && savedAt >= note.time;
       if (follows) return send(note.own ? { id: newest.id } : {});
       if (savedAt > Math.max(newest.savedAt, newest.usedAt || 0)) return send({});
@@ -164,7 +166,7 @@
       return null;
     }
 
-    const isOther = (found) => !!found?.note && found.note.game !== gameKey;
+    const isOther = (found) => !!found?.note && !ownKeys.has(found.note.game);
 
     // The same for the game the files belong to: another one when its ROM has
     // the same name, also when that one is not in the library now (its drive
@@ -182,13 +184,16 @@
     }
 
     async function compare(signal) {
-      const copies = (await wait(client.list(game, { signal }), signal)).battery || [];
+      const { battery: copies = [], joined = [] } = await wait(client.list(game, { signal }), signal);
+      for (const [systemId, romPath] of joined) ownKeys.add(keyOf({ systemId, romPath }));
       const newest = copies[0];
-      const names = newest ? newest.files.map((file) => file.name) : [];
+      // A copy from before the ROM was renamed: the core looks for the new name.
+      const nameOf = (file) => (newest.moved && newest.files.length === 1 ? adapter.renamedSaveFile(file.name) : file.name);
+      const names = newest ? newest.files.map(nameOf) : [];
       const found = adapter.browserSaveFiles(names);
       if (!newest) return; // gameStarted() looks when the core has named its file
       const onDisk = await wait(Promise.all(newest.files.map(async (file, index) => (
-        { name: file.name, bytes: await client.readBattery(game, newest.id, index, { signal }) }))), signal);
+        { name: nameOf(file), bytes: await client.readBattery(game, newest.id, index, { signal }) }))), signal);
       const same = sameFiles(found, onDisk);
 
       if (!same && !isEmpty(found)) {
@@ -221,7 +226,7 @@
       const files = adapter.browserSaveFiles(adapter.gameSaveFiles().map((file) => file.name));
       if (known && sameFiles(files, known)) return;
       const found = look(files);
-      const mine = found.note?.game === gameKey ? found.note : null;
+      const mine = found.note && !isOther(found) ? found.note : null;
       writeNotes([...adapter.saveFileNames(), ...files.map((file) => file.name)], files,
         { id: mine?.id, used: mine?.used, time: found.savedAt, before: found.note || undefined });
       if (isEmpty(files)) return;

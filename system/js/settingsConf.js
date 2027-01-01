@@ -247,6 +247,18 @@
     return model;
   }
 
+  // Gives the lines of the scopes that isOld(scope) names to the scope `to`,
+  // in their place. A key that `to` has already keeps its value there.
+  function moveScope(model, isOld, to) {
+    if (!isValidScope(to)) throw new Error('Invalid settings scope');
+    const own = new Set(model.lines.filter((line) => line.type === 'entry' && scopeId(line.scope) === scopeId(to)).map((line) => line.key));
+    model.lines = model.lines.flatMap((line) => {
+      if (line.type !== 'entry' || scopeId(line.scope) === scopeId(to) || !isOld(line.scope)) return [line];
+      return own.has(line.key) ? [] : [entryLine(to, line.key, line.value)];
+    });
+    return model;
+  }
+
   return Object.freeze({
     SYSTEM_ID_PATTERN,
     KEY_PATTERN,
@@ -265,5 +277,6 @@
     serializeConf,
     setEntry,
     removeEntry,
+    moveScope,
   });
 }));

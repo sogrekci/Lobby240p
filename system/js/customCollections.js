@@ -143,6 +143,21 @@
     return { ...doc, collections: doc.collections.map((entry) => (entry.id === id ? { ...entry, games } : entry)) };
   }
 
+  // The game under its new name in every collection, in its old place; once
+  // where both names were in.
+  function replaceGame(doc, from, to) {
+    const game = normalizeGame(to);
+    const isOld = ([systemId, romPath]) => systemId === from[0] && romPath === from[1];
+    if (!game || isOld(game)) return doc;
+    return { ...doc, collections: doc.collections.map((collection) => {
+      if (!collection.games.some(isOld)) return collection;
+      const games = hasGame(collection, ...game)
+        ? collection.games.filter((entry) => !isOld(entry))
+        : collection.games.map((entry) => (isOld(entry) ? game : entry));
+      return { ...collection, games };
+    }) };
+  }
+
   // An import: a collection with the name of an existing one adds its games
   // to it; any other is added (with a new id when the id is taken). Nothing
   // is removed.
@@ -173,6 +188,7 @@
     deleteCollection,
     hasGame,
     setGameMember,
+    replaceGame,
     mergeDocuments,
   });
 }));

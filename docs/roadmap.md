@@ -200,8 +200,12 @@ same. All are read in under 1 s. Of the maintainer's 104 games with a history
   content (2.2 s, 0.3 s the second time). Of the maintainer's 22 games 7 have
   a match, by name only. Two more are `mame` games that are in `arcade` now:
   two systems with a core each, so not offered.
-- [ ] (c) **Joining:** history, Favorite, collections, settings and saves. A
-  game's own save may be named after its ROM and then needs the new name.
+- [x] (c) **Joining** (2027-01-01): `system/joinGame.js`, `POST
+  /api/lost-games/join`; see [library.md](library.md#joining-a-lost-game) and
+  [saves.md](saves.md#a-renamed-game). In a copy of the maintainer's data all
+  7 games with a match were joined: plays, times, Favorites and every save file
+  stayed the same. **(verify)** in a browser: a game that saves by itself,
+  played, its unzipped ROM renamed, joined and played again.
 - [ ] (d) **(mockup)** GAMES NOT FOUND in LIBRARY HEALTH.
 - [ ] (e) Guide, CHANGELOG, tries with the large library.
 

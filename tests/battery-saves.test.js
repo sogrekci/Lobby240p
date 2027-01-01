@@ -27,10 +27,12 @@ function fakeServer() {
       writeText: (area, name, value) => disk.set(name, Buffer.from(value)),
       writeFile: (area, name, data) => disk.set(name, Buffer.from(data)),
       removeFile: (area, name) => disk.delete(name),
+      removeEmptyDirectories: () => true,
     },
   });
   const systems = new Map(); // ROM → its system
   const path = (rom) => `/games/roms/${systems.get(rom) || 'snes'}/${rom}`;
+  server.join = (from, to) => store.join({ systemId: 'snes', romPath: path(from) }, { systemId: 'snes', romPath: path(to) });
   server.copies = (rom) => {
     const system = systems.get(rom) || 'snes';
     return store.list(system, path(rom)).battery
@@ -46,7 +48,11 @@ function fakeServer() {
     if (post && server.holdPosts) await server.holdPosts;
     if (init.signal?.aborted) throw new DOMException('aborted', 'AbortError');
     if (server.fail || (post && server.failPosts)) return json({ error: 'disk full' }, 500);
-    if (url.startsWith('/api/saves?')) return json(store.list(system, path(rom)));
+    if (url.startsWith('/api/saves?')) {
+      const list = store.list(system, path(rom));
+      // The player knows its games by `rom` alone here.
+      return json({ ...list, joined: list.joined.map(([id, romPath]) => [id, romPath.split('/').pop()]) });
+    }
     if (url.startsWith('/api/saves/battery/use')) return json(await store.useBattery(system, path(rom), id));
     if (!post) return new Response(store.readBattery(system, path(rom), id, Number(params.get('file'))));
     server.posts.push({ rom, id, at: params.get('at') });
@@ -63,11 +69,12 @@ function fakeBrowser(server) {
   const links = new Map();
   const storage = { getItem: (key) => links.get(key) ?? null, setItem: (key, value) => links.set(key, value) };
   const browser = { files, links };
-  browser.play = (rom = 'zelda', { filePath = FILE, systemId = 'snes', copyTimeoutMs } = {}) => {
+  browser.play = (rom = 'zelda', { filePath = FILE, fileName, systemId = 'snes', copyTimeoutMs } = {}) => {
     const timers = [];
     const session = { memory: null, errors: [], timers };
     const emulator = {
       started: false,
+      fileName,
       gameManager: {
         saveSaveFiles() { if (session.memory !== null) files.set(filePath, { data: bytes(session.memory), mtime: ++server.clock }); },
         getSaveFilePath: () => filePath,
@@ -740,6 +747,45 @@ test('two games whose ROM has the same name keep their own saves', async () => {
   assert.equal(play.loaded, 'zelda', 'the browser had the hack\'s save under that name');
   assert.deepEqual(contents(server, 'zelda'), ['zelda']);
   assert.deepEqual(contents(server, 'hack'), ['hack']);
+});
+
+test('a renamed game starts with the save made under its old name, in any browser', async () => {
+  const server = fakeServer();
+  const first = fakeBrowser(server);
+  let play = await first.play('old').start();
+  play.save('hero');
+  await play.exit();
+  await server.join('old', 'new');
+  const renamed = { filePath: '/data/saves/Snes9x/Zelda (USA).srm', fileName: 'Zelda (USA).sfc' };
+  for (const browser of [first, fakeBrowser(server)]) {
+    play = await browser.play('new', renamed).start();
+    assert.equal(play.loaded, 'hero');
+    assert.equal(await play.exit(), true);
+    assert.deepEqual(contents(server, 'new'), ['hero'], 'the same save makes no second copy');
+  }
+  play = await first.play('new', renamed).start();
+  play.save('hero 2');
+  await play.exit();
+  play = await fakeBrowser(server).play('new', renamed).start();
+  assert.equal(play.loaded, 'hero 2');
+  assert.deepEqual(contents(server, 'new'), ['hero 2', 'hero']);
+});
+
+test('a joined game whose ROM kept its name inside the ZIP goes on from the browser\'s save', async () => {
+  const server = fakeServer();
+  const browser = fakeBrowser(server);
+  const rom = { fileName: 'Zelda.sfc' };
+  let play = await browser.play('old', rom).start();
+  play.save('hero');
+  await play.minute();
+  play.save('last minute');
+  play.close();
+  await server.join('old', 'new');
+  play = await browser.play('new', rom).start();
+  assert.equal(play.loaded, 'last minute');
+  await play.exit();
+  assert.deepEqual(contents(server, 'new'), ['last minute']);
+  assert.deepEqual(contents(server, 'old'), [], 'the old name gets no saves again');
 });
 
 test('a disk that fails or does not answer: the game starts, nothing is overwritten, one message', async (t) => {

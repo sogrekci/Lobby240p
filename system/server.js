@@ -39,6 +39,7 @@ const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createGameRecognition } = require('./gameRecognition');
 const { createGameFingerprints } = require('./gameFingerprints');
 const { createLostGames } = require('./lostGames');
+const { createGameJoiner, JoinError } = require('./joinGame');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -1418,6 +1419,41 @@ function getLostGames(req, res) {
   });
 }
 
+const gameJoiner = createGameJoiner({
+  dataStore, saveStore, files: { state: LIBRARY_STATE_FILE, collections: COLLECTIONS_FILE, settings: SETTINGS_FILE },
+});
+const JOIN_ERROR_STATUS = Object.freeze({
+  'invalid-game': 400, 'not-a-match': 409, damaged: 409, 'damaged-index': 409, 'invalid-name': 409, 'unsafe-path': 409,
+});
+
+// Body { from: { systemId, romPath }, to: { systemId, romPath } }: a lost game
+// and one of the files that GET /api/lost-games names for it. It is looked at
+// anew, so a game that is there again, or a file that is gone, is refused.
+let joiningGames = Promise.resolve();
+function joinLostGame(req, res) {
+  readJsonBody(req, res, MAX_SETTINGS_BODY_BYTES, '/api/lost-games/join', (payload) => {
+    const gameOf = (value) => (libraryState.createGameKey(value?.systemId, value?.romPath) ? { systemId: value.systemId, romPath: value.romPath } : null);
+    const [from, to] = [gameOf(payload?.from), gameOf(payload?.to)];
+    if (!from || !to) return sendJson(res, 400, { error: 'from and to must be games', code: 'invalid-game' });
+    const isGame = (wanted) => (game) => game.systemId === wanted.systemId && game.romPath === wanted.romPath;
+    joiningGames = joiningGames.then(async () => {
+      const { games } = await lostGames.find();
+      if (!games.find(isGame(from))?.files.some(isGame(to))) {
+        throw new JoinError('not-a-match', 'The game is not lost any more, or this file does not match it');
+      }
+      const result = await gameJoiner.join(from, to);
+      gameFingerprints.schedule();
+      sendJson(res, 200, result);
+    }).catch((error) => {
+      const status = JOIN_ERROR_STATUS[error?.code];
+      if (!status) console.error('/api/lost-games/join error:', error);
+      if (!res.headersSent && !res.destroyed) {
+        sendJson(res, status || 500, { error: status ? error.message : 'the game could not be joined', code: error?.code || 'server-error' });
+      }
+    });
+  });
+}
+
 // What can give a game something to lose, or take it away.
 const OWN_GAMES_API = /^\/api\/(?:library-state|collections|settings|saves)(?:\/|$)/;
 
@@ -1724,6 +1760,11 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/lost-games') {
       if (req.method === 'GET') return getLostGames(req, res);
       return methodNotAllowed(res, ['GET']);
+    }
+
+    if (requestPath === '/api/lost-games/join') {
+      if (req.method === 'POST') return joinLostGame(req, res);
+      return methodNotAllowed(res, ['POST']);
     }
 
     if (requestPath === '/api/recognize') {

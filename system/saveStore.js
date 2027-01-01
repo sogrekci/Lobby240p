@@ -5,11 +5,12 @@
 // One folder per game: saves/<system>/<ROM file name>--<8 hex>/, where the
 // hex is the start of SHA-256(system + NUL + raw ROM path), so two games with
 // the same file name never share a folder. A renamed or moved ROM starts a
-// new folder; the old one is left alone.
+// new folder; join() (1.2) brings the old one's saves into it.
 //
 //   index.json               system, ROM path, name, states[], savs[]
 //                            (a state records the EmulatorJS version and
 //                            core that made it, when the player knew them)
+//                            joined[]: the games whose saves came here
 //   states/<id>.state.gz     gzip-compressed EmulatorJS state
 //   states/<id>.<png|jpg|webp> screenshot (optional)
 //   sav/<id>.sav             exported save file (SRAM)
@@ -142,9 +143,22 @@ function normalizeBatteryEntry(entry) {
     savedAt: base.savedAt,
     // When the user, or the game, went back to this copy.
     ...(Number.isSafeInteger(entry.usedAt) && entry.usedAt > 0 ? { usedAt: entry.usedAt } : {}),
+    // Made under the name the ROM had before (join): the player renames it.
+    ...(entry.moved === true ? { moved: true } : {}),
     files: entry.files.map(({ name, bytes }) => ({ name, bytes })),
   };
 }
+
+// The games whose saves were joined with this one's: [[systemId, romPath], …].
+function normalizeJoined(value) {
+  return (Array.isArray(value) ? value : [])
+    .filter((game) => Array.isArray(game) && libraryState.createGameKey(game[0], game[1]))
+    .map(([systemId, romPath]) => [systemId, romPath]);
+}
+
+// How many of a game's saves are kept. A joined game has those of two: then a
+// new one replaces one, and the others stay.
+const roomFor = (index, limit, count) => (index.joined.length ? Math.max(limit, count) : limit);
 
 const newestFirst = (a, b) => b.savedAt - a.savedAt || (a.id < b.id ? 1 : -1);
 // The copy in use first: the newest one, or the one gone back to since.
@@ -192,15 +206,18 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       savs: parsed.savs.map(normalizeSavEntry).filter(Boolean).sort(newestFirst),
       // Not in an index written before 1.1.
       battery: (Array.isArray(parsed.battery) ? parsed.battery : []).map(normalizeBatteryEntry).filter(Boolean).sort(inUseFirst),
+      joined: normalizeJoined(parsed.joined),
     };
   }
 
   function writeIndex(folder, index) {
-    dataStore.writeText('saves', `${folder}/index.json`, `${JSON.stringify(index, null, 2)}\n`);
+    const { joined, ...rest } = index;
+    const stored = joined.length ? { ...rest, joined } : rest;
+    dataStore.writeText('saves', `${folder}/index.json`, `${JSON.stringify(stored, null, 2)}\n`);
   }
 
   function emptyIndex(systemId, romPath, name) {
-    return { version: INDEX_VERSION, systemId, romPath, name: cleanName(name), states: [], savs: [], battery: [] };
+    return { version: INDEX_VERSION, systemId, romPath, name: cleanName(name), states: [], savs: [], battery: [], joined: [] };
   }
 
   function statePaths(folder, entry) {
@@ -223,7 +240,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   function list(systemId, romPath) {
     const folder = gameFolder(systemId, romPath);
     const index = readIndex(folder);
-    return { folder, states: index?.states || [], savs: index?.savs || [], battery: index?.battery || [] };
+    return { folder, states: index?.states || [], savs: index?.savs || [], battery: index?.battery || [], joined: index?.joined || [] };
   }
 
   function saveState(systemId, romPath, {
@@ -259,7 +276,8 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
 
       const states = [entry, ...index.states.filter((item) => item.id !== entry.id)].sort(newestFirst);
       const manual = states.filter((item) => item.kind === 'manual');
-      const dropped = manual.slice(clampKeep(keep));
+      const held = index.states.filter((item) => item.kind === 'manual').length;
+      const dropped = manual.slice(roomFor(index, clampKeep(keep), held));
       index.states = states.filter((item) => !dropped.includes(item));
       writeIndex(folder, index);
 
@@ -320,8 +338,9 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       const entry = { id: entryId(savedAt), savedAt, bytes: data.length, fileName: cleanName(fileName) };
       dataStore.writeFile('saves', `${folder}/sav/${entry.id}.sav`, data);
       const savs = [entry, ...index.savs].sort(newestFirst);
-      const dropped = savs.slice(KEEP_SAVS);
-      index.savs = savs.slice(0, KEEP_SAVS);
+      const room = roomFor(index, KEEP_SAVS, index.savs.length);
+      const dropped = savs.slice(room);
+      index.savs = savs.slice(0, room);
       writeIndex(folder, index);
       for (const item of dropped) dataStore.removeFile('saves', `${folder}/sav/${item.id}.sav`);
       return { entry, savs: index.savs };
@@ -409,9 +428,10 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
         dataStore.removeFile('saves', batteryPath(folder, item.id, number));
       });
       const others = index.battery.filter((item) => item !== replaced);
-      const dropped = others.slice(KEEP_BATTERY - 1);
+      const room = roomFor(index, KEEP_BATTERY, index.battery.length);
+      const dropped = others.slice(room - 1);
       if (replaced) dropped.push(replaced);
-      index.battery = [entry, ...others.slice(0, KEEP_BATTERY - 1)].sort(inUseFirst);
+      index.battery = [entry, ...others.slice(0, room - 1)].sort(inUseFirst);
       try {
         files.forEach((file, number) => dataStore.writeFile('saves', batteryPath(folder, entry.id, number), file.data));
         await checkWanted();
@@ -457,6 +477,108 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     });
   }
 
+  // The files of each entry, as [path in the game's folder, …].
+  const filesOf = {
+    states: (entry) => Object.values(statePaths('.', entry)).filter(Boolean).map((file) => file.slice(2)),
+    savs: (entry) => [`sav/${entry.id}.sav`],
+    battery: (entry) => entry.files.map((file, number) => batteryPath('.', entry.id, number).slice(2)),
+  };
+
+  // Brings every save of a game into the folder of another, which is the same
+  // one under its new name (1.2). Nothing is rotated out. The older of two
+  // autosaves becomes a state like those made by hand. Files are written and
+  // read back before the index names them, and only then the old ones go, so
+  // after a failure both folders are whole and the same call goes on: what
+  // came over already is known by its id. A file that is not Lobby240p's stays
+  // in the old folder. Returns { saves }, how many came over. One at a time:
+  // it holds two folders.
+  let joining = Promise.resolve();
+  function join(from, to) {
+    const source = gameFolder(from.systemId, from.romPath);
+    const target = gameFolder(to.systemId, to.romPath);
+    if (source === target) throw new SaveStoreError('invalid-game', 'The same game');
+    const run = joining.then(() => serialized(source, () => serialized(target, async () => joinNow(source, target, from, to))));
+    joining = run.catch(() => {});
+    return run;
+  }
+
+  function joinNow(source, target, from, to) {
+    const old = readIndex(source);
+    if (!old) return { saves: 0 };
+    const index = readIndex(target) || emptyIndex(to.systemId, to.romPath, old.name);
+
+    const read = (folder, kind, entry) => {
+      const contents = filesOf[kind](entry).map((file) => dataStore.readFile('saves', `${folder}/${file}`));
+      // A screenshot may be missing; the state counts.
+      return kind === 'states' && !contents[1] ? contents.slice(0, 1) : contents;
+    };
+    const over = []; // the old files that are in the new folder now
+    const same = (a, b) => a.length === b.length && a.every((data, number) => (data && b[number] ? data.equals(b[number]) : data === b[number]));
+    const bring = (kind, entry, place = entry) => {
+      const contents = read(source, kind, entry);
+      // Without its files an entry is none; what is left of them stays.
+      if (contents.some((data) => !data)) return;
+      over.push(...filesOf[kind](entry));
+      const there = index[kind].find((item) => item.id === place.id);
+      if (there && same(read(target, kind, there), contents)) return;
+      const moved = { ...place, ...(there ? { id: entryId(place.savedAt) } : {}) };
+      if (kind === 'states' && !contents[1]) moved.screenshot = null;
+      filesOf[kind](moved).forEach((file, number) => {
+        dataStore.writeFile('saves', `${target}/${file}`, contents[number]);
+        if (!dataStore.readFile('saves', `${target}/${file}`)?.equals(contents[number])) {
+          throw new SaveStoreError('not-copied', 'A save could not be read back');
+        }
+      });
+      index[kind].push(moved);
+    };
+
+    // The same id each time, so that a second call finds it.
+    const asManual = (entry) => ({
+      ...entry, kind: 'manual', id: `${String(entry.savedAt).padStart(13, '0')}-${gameHash('autosave', String(entry.savedAt)).slice(0, 4)}`,
+    });
+    let replaced = null; // the screenshot of an autosave that stepped aside
+    for (const entry of old.states) {
+      const autosave = entry.id === AUTOSAVE_ID && index.states.find((item) => item.id === AUTOSAVE_ID);
+      if (autosave && autosave.savedAt > entry.savedAt) {
+        bring('states', entry, asManual(entry));
+      } else if (autosave && autosave.savedAt < entry.savedAt) {
+        // The target's own steps aside first, files and all.
+        const aside = asManual(autosave);
+        const contents = read(target, 'states', autosave);
+        if (contents[0]) {
+          filesOf.states(aside).forEach((file, number) => {
+            if (contents[number]) dataStore.writeFile('saves', `${target}/${file}`, contents[number]);
+          });
+          index.states.push(contents[1] ? aside : { ...aside, screenshot: null });
+          writeIndex(target, { ...index, states: index.states.filter((item) => item !== autosave).sort(newestFirst) });
+        }
+        index.states = index.states.filter((item) => item !== autosave);
+        bring('states', entry);
+        if (autosave.screenshot && autosave.screenshot !== entry.screenshot) replaced = statePaths(target, autosave).screenshot;
+      } else {
+        bring('states', entry);
+      }
+    }
+    for (const entry of old.savs) bring('savs', entry);
+    for (const entry of old.battery) bring('battery', entry, { ...entry, moved: true });
+
+    index.states.sort(newestFirst);
+    index.savs.sort(newestFirst);
+    index.battery.sort(inUseFirst);
+    const known = new Set();
+    index.joined = [...index.joined, ...old.joined, [from.systemId, from.romPath]].filter((game) => {
+      const key = JSON.stringify(game);
+      return !known.has(key) && known.add(key) && key !== JSON.stringify([to.systemId, to.romPath]);
+    });
+    writeIndex(target, index);
+
+    dataStore.removeFile('saves', `${source}/index.json`);
+    for (const file of over) dataStore.removeFile('saves', `${source}/${file}`);
+    if (replaced) dataStore.removeFile('saves', replaced);
+    dataStore.removeEmptyDirectories('saves', source);
+    return { saves: old.states.length + old.savs.length + old.battery.length };
+  }
+
   // Every game with saves, also one no longer in the library: { games:
   // [[systemId, romPath, { saves }], …], complete }. complete is false when an index
   // could not be read or names a game its folder is not for.
@@ -480,7 +602,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     return { games, complete };
   }
 
-  return Object.freeze({ listGames, list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery, useBattery });
+  return Object.freeze({ listGames, join, list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery, useBattery });
 }
 
 module.exports = {

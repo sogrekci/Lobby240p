@@ -91,6 +91,8 @@ authentication: these checks only tell this browser's pages from others.
   unpacked up to its stated size, at most 64 MB.
 - **`/api/lost-games`** reads library files only to compare their fingerprints,
   found with the check of `/api/exists`; it gives out their paths, not content.
+  `/api/lost-games/join` writes only in `settings/` and `saves/`, and only for a
+  match that the server finds itself.
 - **`/api/exists`** answers true only for regular files under `/games/`.
 - **Library folders (1.1):** the folders the user names with
   `library.folder` are read too, under `/games/roms/<system>/` only, with the

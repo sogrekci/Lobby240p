@@ -247,6 +247,22 @@ function createDataStore(archiveRoot) {
       .map((entry) => entry.name);
   }
 
+  // Removes a folder and the folders in it as far as they are empty: no file
+  // goes. Returns whether the folder is gone.
+  function removeEmptyDirectories(area, relativePath) {
+    for (const name of listDirectories(area, relativePath)) {
+      removeEmptyDirectories(area, `${relativePath}/${name}`);
+    }
+    try {
+      fs.rmdirSync(path.join(areaRoot(area), ...parseRelativePath(relativePath)));
+      return true;
+    } catch (error) {
+      if (error.code === 'ENOENT') return true;
+      if (['ENOTEMPTY', 'EEXIST', 'EPERM'].includes(error.code)) return false;
+      throw error;
+    }
+  }
+
   function removeDirectory(area, relativePath) {
     const segments = parseRelativePath(relativePath);
     const dir = ensureAreaRoot(area, false);
@@ -267,7 +283,7 @@ function createDataStore(archiveRoot) {
     return true;
   }
 
-  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeFile, removeDirectory, listDirectories });
+  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeFile, removeDirectory, removeEmptyDirectories, listDirectories });
 }
 
 module.exports = {

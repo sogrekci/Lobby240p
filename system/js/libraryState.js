@@ -227,6 +227,44 @@
     });
   }
 
+  // A game's record and the record of the same game under its new name, as
+  // one (1.2): plays and times are added up, the later lastPlayed counts, and
+  // Favorite is kept when either has it. The selection follows. Returns a new
+  // state.
+  function joinGames(value, from, to) {
+    const state = normalizeStoredState(value) || emptyState();
+    const oldKey = createGameKey(from.systemId, from.romPath);
+    const newKey = createGameKey(to.systemId, to.romPath);
+    if (!oldKey || !newKey || oldKey === newKey) return state;
+    const games = { ...state.games };
+    const old = games[oldKey];
+    if (old) {
+      const now = games[newKey] || {};
+      const sum = (a, b) => Math.min(Number.MAX_SAFE_INTEGER, (a || 0) + (b || 0));
+      const joined = { systemId: to.systemId, romPath: to.romPath };
+      if (old.lastPlayed !== undefined || now.lastPlayed !== undefined) {
+        joined.lastPlayed = Math.max(old.lastPlayed ?? 0, now.lastPlayed ?? 0);
+        joined.playCount = sum(old.playCount, now.playCount);
+        joined.playTime = sum(old.playTime, now.playTime);
+        joined.months = { ...(now.months || {}) };
+        for (const [month, [plays, seconds]] of Object.entries(old.months || {})) {
+          const mine = joined.months[month] || [0, 0];
+          joined.months[month] = [sum(mine[0], plays), sum(mine[1], seconds)];
+        }
+      }
+      if (old.favorite || now.favorite) joined.favorite = true;
+      delete games[oldKey];
+      games[newKey] = joined;
+    }
+    let { selection } = state;
+    if (selection?.romPath === from.romPath && (selection.gameSystemId || selection.systemId) === from.systemId) {
+      selection = { ...selection, romPath: to.romPath };
+      if (selection.gameSystemId) selection.gameSystemId = to.systemId;
+      else selection.systemId = to.systemId;
+    }
+    return normalizeCurrentState({ version: SCHEMA_VERSION, selection, games });
+  }
+
   function createLibraryState(storageOverride) {
     function getStorage() {
       if (storageOverride !== undefined) return storageOverride;
@@ -405,6 +443,7 @@
     createGameKey,
     normalizeStoredState,
     mergeStates,
+    joinGames,
     setStorage,
     createLibraryState,
     load: state.load,

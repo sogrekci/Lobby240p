@@ -491,7 +491,27 @@ there is counts, with all its files:
   and Windows, where the old path still opens the file. `mame` and `arcade` are
   two systems.
 
-The launcher does not show them yet; joining the games comes next
+#### Joining a lost game
+
+`POST /api/lost-games/join` gives everything of a lost game to one of the files
+found for it (`system/joinGame.js`). The server looks for the match again
+first, so a game that is back or a file that is gone is refused.
+
+1. **Saves** ([saves.md](saves.md#a-renamed-game)).
+2. **Collections:** the file takes the game's place; once where both were in.
+3. **Settings of the game:** the lines stay where they are in the file and
+   get the new name. Where the file has the same setting already, that one stays.
+4. **History and Favorite:** plays, times and months are added up, the later
+   `lastPlayed` counts, and Favorite is kept when either has it. The selection
+   follows.
+
+If one of the three files in `settings/` is damaged, nothing is moved. After a
+failure half-way the game is still listed with what is left, and joining it
+again goes on; each part is written at once, so nothing counts twice. An open
+launcher still holds the old library state; it must read it again (its save is
+refused, as with two tabs).
+
+The launcher does not show lost games yet
 ([roadmap.md](roadmap.md#games-that-were-renamed)).
 
 ## Library state: selection, Favorites, play history

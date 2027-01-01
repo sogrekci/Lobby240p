@@ -48,7 +48,7 @@ async function settle5() {
 }
 
 // files: { url: body } served by fetch (anything else is a 404).
-function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null, files = null, popupMenu = null } = {}) {
+function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioState = null, hostEvents = null, saves = null, search = null, video = null, emulator = null, files = null, popupMenu = null, touch = null } = {}) {
   const classes = new Set();
   const elements = new Map([
     ['demo-screen', { classList: fakeClassList() }],
@@ -139,7 +139,13 @@ function createPlayerHarness(extraQuery = '&runtime=cdn&fallback=1', { audioStat
     window.EJS_emulator = emulator;
   }
   if (hostEvents) {
-    window.parent = { LobbyPlayerHost: { onPlayerEvent: (event) => hostEvents.push(event) } };
+    window.parent = { LobbyPlayerHost: { onPlayerEvent: (event, detail) => hostEvents.push(event === 'touch' ? [event, detail] : event) } };
+  }
+  if (touch) {
+    window.LobbyTouchPad = {
+      layoutFor: (core) => [`the buttons of ${core}`],
+      install: (options) => { touch.push(options); options.onChange(true); },
+    };
   }
   if (popupMenu) {
     window.LobbyPopupMenu = {
@@ -546,4 +552,20 @@ test('a demo video the browser will not play with sound plays muted behind PRESS
 
   const outside = createPlayerHarness('', { search: `${DEMO_SEARCH}&video=https%3A%2F%2Fexample.com%2Fv.mp4` });
   assert.equal(outside.elements.get('demo-screen').classList.contains('test'), true, 'only library paths play');
+});
+
+test('the player gives EmulatorJS the touch buttons of its core and tells the launcher about touch', async () => {
+  const touch = [];
+  const hostEvents = [];
+  const harness = createPlayerHarness('&host=inline', { touch, hostEvents, audioState: 'suspended' });
+  assert.deepEqual([...harness.window.EJS_VirtualGamepadSettings], ['the buttons of nes']);
+  assert.deepEqual(hostEvents, [['touch', true]], 'a phone: from the start');
+  harness.window.EJS_onGameStart();
+  assert.equal(harness.elements.get('press-start-hint').textContent, 'TAP THE SCREEN TO BEGIN');
+  touch[0].onChange(false);
+  assert.equal(harness.elements.get('press-start-hint').textContent, 'CLICK OR PRESS ENTER TO BEGIN');
+
+  const demoTouch = [];
+  createPlayerHarness('', { search: '?demo=1&name=Demo&host=inline', touch: demoTouch });
+  assert.equal(demoTouch[0].layout, null, 'a demo game has the pause button alone');
 });

@@ -9409,3 +9409,24 @@ test('THREADS ON on the computer does not stop a game on a device, which has non
   assert.equal(await threads('127.0.0.1'), '1');
   assert.equal(await threads(DEVICE_HOST), null);
 });
+
+test('a game played by touch keeps the pause button and hides the help bar until it closes', async () => {
+  const harness = await inlinePlayerHarness();
+  harness.elements.get('es-play-btn').click();
+  const player = harness.elements.get('es-player');
+  const fullscreen = harness.elements.get('es-player-dialog-fullscreen');
+  assert.equal(harness.api.helpBarContext(), 'player');
+  harness.api.onPlayerEvent('touch', true);
+  assert.ok(player.classList.contains('touch'));
+  assert.equal(harness.api.helpBarContext(), null);
+  delete player.requestFullscreen;
+  harness.elements.get('es-player-exit').click();
+  assert.equal(harness.api.helpBarContext(), null, 'nor under the pause menu');
+  assert.equal(fullscreen.hidden, true, 'an iPhone has no fullscreen for it');
+  harness.api.onPlayerEvent('touch', false);
+  assert.equal(harness.api.helpBarContext(), 'pause');
+  harness.api.onPlayerEvent('touch', true);
+  harness.elements.get('es-player-dialog-exit').click();
+  await flushAsync();
+  assert.equal(player.classList.contains('touch'), false);
+});

@@ -187,10 +187,16 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   play only on the computer (both cores need threads). A removed device gets
   the pairing page at its next request, after the game it plays. Tried in
   Chromium with a stand-in for the home address, with a demo game.
-- [ ] **Touch (mockup):** EmulatorJS 4.2.3 shows its on-screen gamepad only
-  when its own start button was touched, so Lobby240p has to turn it on; a
-  button to pause and exit. A full touch layout for the launcher is a later,
-  separate item.
+- [x] **Touch** (mockup approved 2027-01-02: Lobby240p's own buttons, pause at
+  the top right): EmulatorJS's on-screen gamepad with a layout of ours for
+  each system, a pause button, and the picture above the buttons when the
+  device is held upright. They show on touch and go at a key or a gamepad
+  button ([player.md](player.md#by-touch)). Tried in Chromium's phone and
+  tablet emulation with a NES, a Super Nintendo and an arcade game.
+  **(verify)** with fingers on a real phone and tablet: size and reach, two
+  buttons at once, Safari; the numbers of arcade buttons in a few games; the
+  Virtual Boy's right D-pad. A full touch layout for the launcher is a later,
+  separate item (today PLAY has to be scrolled to on a phone).
 - [ ] **A security review,** its fixes, and the guide.
 - [ ] **(verify)** With real devices: CONTINUE from one device to another, the
   same game open on two, a device whose clock is wrong (times decide which

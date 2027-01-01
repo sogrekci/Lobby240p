@@ -90,6 +90,21 @@ const popupMenu = host === 'popup'
   ? window.LobbyPopupMenu?.install({ win: window, doc: document, autosave: params.get('autosave') === '1', fullscreen }) || null
   : null;
 
+// The buttons on a touch screen (touchPad.js, 1.3a). A demo game has none to
+// press, but it is paused and left by touch too.
+const touchLayout = demo ? null : window.LobbyTouchPad?.layoutFor(core) || null;
+let touchOn = false;
+const touchPad = window.LobbyTouchPad?.install({
+  win: window,
+  doc: document,
+  layout: touchLayout,
+  onChange: (on) => {
+    touchOn = on;
+    notifyHost('touch', on);
+    renderPressStartHint();
+  },
+});
+
 if (demo) {
   startDemo();
 } else if (!rom || !core || !Number.isSafeInteger(gameId) || gameId <= 0) {
@@ -127,8 +142,10 @@ if (demo) {
   // menu; Lobby240p's fullscreen (the pause menu's FULLSCREEN) covers both.
   // (4.2.3 rejects custom toolbar buttons, so no "back" button is added.)
   window.EJS_Buttons = { exitEmulation: false, fullscreen: false };
+  if (touchLayout) window.EJS_VirtualGamepadSettings = touchLayout;
   window.EJS_onGameStart = () => {
     notifyHost('started');
+    touchPad?.gameStarted();
     emulatorAdapter?.keepSavesMounted?.();
     window.LobbyPlayerSaves?.gameStarted?.();
     // Players 2-4 get player 1's pad buttons (EmulatorJS maps none for them).
@@ -369,6 +386,7 @@ function showPressStart(unlock) {
   const layer = document.getElementById('press-start');
   if (!layer) return;
   pressStart.visible = true;
+  renderPressStartHint();
   layer.classList.add('visible');
   notifyHost('press-start');
   const onInput = (event) => {
@@ -382,6 +400,11 @@ function showPressStart(unlock) {
   window.addEventListener('pointerdown', onInput, true);
   window.addEventListener('keydown', onInput, true);
   layer.focus?.({ preventScroll: true });
+}
+
+function renderPressStartHint() {
+  const hint = document.getElementById('press-start-hint');
+  if (hint) hint.textContent = touchOn ? 'TAP THE SCREEN TO BEGIN' : 'CLICK OR PRESS ENTER TO BEGIN';
 }
 
 function hidePressStart() {

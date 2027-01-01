@@ -894,6 +894,23 @@ span.es-screen-level{ cursor: default; }
   text-transform: none; color: var(--card-ink-muted);
 }
 
+/* Played by touch (touchPad.js in the player page): the corner has the pause
+   button alone, always there and large enough for a finger, and so are the
+   menus. */
+.es-player.touch{ bottom: 0; }
+.es-player.touch .es-player-controls{ opacity: 1; }
+.es-player.touch #es-player-fullscreen, .es-player.touch .es-player-hint{ display: none; }
+.es-player.touch #es-player-exit{ width: 48px; height: 48px; font-size: 0; }
+.es-player.touch #es-player-exit::before{ content: ""; display: block; width: 5px; height: 18px; margin: auto; border: solid #fff; border-width: 0 5px; }
+.es-player.touch .es-player-dialog-button{ min-height: 44px; }
+.es-player.touch .es-player-dialog-help{ display: none; }
+.es-player.touch .es-player-shader button{ height: 44px; min-width: 44px; }
+.es-player.touch .es-player-cheats-close{ width: 44px; height: 44px; }
+@media (max-height: 500px){
+  .es-player.touch .es-player-dialog-actions{ display: grid; grid-template-columns: 1fr 1fr; }
+  .es-player.touch #es-player-dialog-resume{ grid-column: 1 / -1; }
+}
+
 /* CHEATS: the list takes the menu's place, over the dimmed game. */
 .es-player-cheats{ display: none; }
 .es-player-dialog.choosing-cheats .es-player-dialog-card{ display: none; }

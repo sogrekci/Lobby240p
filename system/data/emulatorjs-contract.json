@@ -7,7 +7,7 @@
       "about": "EJS_* options and callbacks set by player.js and playerSaves.js, and the instance loader.js creates",
       "kind": "name",
       "names": [
-        "EJS_Buttons", "EJS_biosUrl", "EJS_core", "EJS_defaultOptions", "EJS_disableAutoLang",
+        "EJS_Buttons", "EJS_VirtualGamepadSettings", "EJS_biosUrl", "EJS_core", "EJS_defaultOptions", "EJS_disableAutoLang",
         "EJS_emulator", "EJS_externalFiles", "EJS_gameID", "EJS_gameName",
         "EJS_gameUrl", "EJS_language", "EJS_onGameStart", "EJS_onLoadSave",
         "EJS_onLoadState", "EJS_onSaveSave", "EJS_onSaveState", "EJS_pathtodata", "EJS_player",
@@ -48,6 +48,17 @@
       "about": "the update check player.js answers locally (emulatorjsRuntime.js UPDATE_CHECK_URL)",
       "kind": "text",
       "names": ["cdn.emulatorjs.org/stable/data/version.json"]
+    },
+    {
+      "file": "emulator.min.js",
+      "about": "classes of the on-screen gamepad that css/touchPad.css lays out (the touch buttons)",
+      "kind": "name",
+      "names": [
+        "ejs_canvas", "ejs_dpad_bar", "ejs_dpad_down_pressed", "ejs_dpad_horizontal", "ejs_dpad_left_pressed", "ejs_dpad_main",
+        "ejs_dpad_right_pressed", "ejs_dpad_up_pressed", "ejs_dpad_vertical", "ejs_menu_bar", "ejs_virtualGamepad_bottom", "ejs_virtualGamepad_button",
+        "ejs_virtualGamepad_button_down", "ejs_virtualGamepad_left", "ejs_virtualGamepad_open", "ejs_virtualGamepad_parent",
+        "ejs_virtualGamepad_right", "ejs_virtualGamepad_top"
+      ]
     }
   ]
 }

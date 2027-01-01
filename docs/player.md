@@ -220,6 +220,42 @@ launcher is hidden and suspended while a game runs.
   the help bar is off and when the player goes fullscreen, which hides the
   bar.
 
+### By touch
+
+On a touch screen (1.3a) the player shows buttons for the running system and
+a pause button (❚❚, top right) that opens the pause menu. `touchPad.js` in
+the player page decides when:
+
+- **On** from the start when the page's main pointer is a finger
+  (`pointer: coarse`) and no gamepad is connected; else at the first touch.
+- **Off** at a key or a gamepad button, until the next touch.
+
+It sets the `touch` class of the page's body, sends a `resize` (the picture's
+room changes) and tells the launcher (`onPlayerEvent('touch', on)`), whose
+player element then has the `touch` class too: its ✕ becomes the pause
+button and stays, ⛶, the hint and the help bar go, and the menus' buttons
+are at least 44 px high. The popup's ✕ does the same. A demo game has the
+pause button alone.
+
+The buttons are **EmulatorJS's own on-screen gamepad**, which handles the
+presses, with Lobby240p's layouts (`EJS_VirtualGamepadSettings`, one per core
+in `touchPad.js`) and look (`css/touchPad.css`). EmulatorJS's layouts lack
+L1, L2, R1 and R2 on the PlayStation and the fifth and sixth button of arcade
+games. It also shows and hides its gamepad by itself, and its bar would open
+over SELECT and START, so the stylesheet alone decides what shows; the bar
+and its ≡ button are not there by touch. The buttons come once the game runs
+(before that there is nothing to press).
+
+- Lengths count in `--u`: 1 px on a phone, 1.35 on a tablet, less on a small
+  phone. Held upright, the picture stands above the buttons
+  (`--pad-height`); held sideways, they lie at the sides, half transparent
+  where the picture reaches.
+- Arcade: the lower row is 1 2 5 and the upper 3 4 6 (RetroPad B A R and Y X
+  L), so a six-button fighting game has its punches above its kicks.
+- The PlayStation has its digital pad, no sticks; the Nintendo 64 and the PSP
+  have a stick and a small D-pad. Home computers get the Super Nintendo's
+  buttons and no keyboard.
+
 ## The pause menu
 
 Holding Esc, pressing Select + Start together, ✕, or leaving fullscreen

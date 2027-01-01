@@ -43,12 +43,14 @@ const playerSession = {
   shaderUnsaved: false, // the shader kept last is not in the settings
   shaderSave: null, // the last shader on its way to the settings
   cheats: null, // the game's cheats (playerCheats.js)
+  touch: false, // played by touch (touchPad.js in the player page)
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
 window.LobbyPlayerHost = Object.freeze({
-  onPlayerEvent(event) {
+  onPlayerEvent(event, detail) {
     if (!playerSession.active) return;
+    if (event === 'touch') setPlayerTouch(detail === true);
     if (event === 'started' && !playerSession.startedAt) playerSession.startedAt = Date.now();
     // The menu was opened while the game loaded: it starts paused.
     if (event === 'started' && playerSession.dialogOpen && playerSession.dialogMode !== 'saving') playerPauseTarget()?.pause();
@@ -59,6 +61,14 @@ window.LobbyPlayerHost = Object.freeze({
   // The arcade game's cheat files, for the core to read as it starts.
   cheatFiles: () => playerCheatFiles(),
 });
+
+// Played by touch: the pause button stays, and the help bar, which names keys,
+// gives its room to the game.
+function setPlayerTouch(on) {
+  playerSession.touch = on;
+  el.player.classList.toggle('touch', on);
+  window.LobbyHelpBar?.refresh();
+}
 
 function isInlinePlayerActive() {
   return playerSession.active;
@@ -164,6 +174,7 @@ function openInlinePlayer(url, { systemId, romPath, fullscreen = 'off' }) {
     escapeGuardUntil: 0,
     shaderUnsaved: false,
     shaderSave: null,
+    touch: false,
     cheats: startPlayerCheats(systemId, romPath),
   });
 
@@ -381,7 +392,8 @@ function showPlayerDialog(mode) {
   // With autosave on exit, EXIT saves already: no second save item.
   el.playerDialogSave.hidden = mode !== 'menu' || !playerSaves() || autosaveOnExit();
   el.playerDialogExit.hidden = mode === 'saving';
-  el.playerDialogFullscreen.hidden = mode !== 'menu';
+  // No fullscreen of a page's part on an iPhone.
+  el.playerDialogFullscreen.hidden = mode !== 'menu' || (playerSession.touch && typeof el.player.requestFullscreen !== 'function');
   el.playerDialogFullscreen.textContent = isPlayerFullscreen() ? 'LEAVE FULLSCREEN' : 'FULLSCREEN';
   renderShaderButton(mode);
   renderCheatsButton(mode);
@@ -766,7 +778,7 @@ function closeInlinePlayer() {
 
   el.playerScreen.replaceChildren();
   el.playerDialog.classList.remove('open', 'choosing-shader', 'choosing-cheats');
-  el.player.classList.remove('show-controls');
+  el.player.classList.remove('show-controls', 'touch');
   el.playerHint.classList.remove('visible');
   if (document.fullscreenElement === el.player) exitPlayerFullscreen();
   el.main.classList.remove('is-playing');

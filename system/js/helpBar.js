@@ -308,6 +308,7 @@ function helpBarContext() {
   if (prompt && !prompt.classList.contains('pending')) return 'prompt';
   if (document.getElementById('splash-screen')) return 'splash';
   if (isInlinePlayerActive()) {
+    if (playerSession.touch) return null;
     if (playerSession.dialogMode === 'shader') return 'pause-shader';
     if (playerSession.dialogMode === 'cheats') return cheatsHelpBarContext();
     if (playerSession.dialogMode === 'saving') return 'pause-saving';

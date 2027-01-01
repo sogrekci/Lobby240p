@@ -146,7 +146,7 @@ flowchart LR
   Classic scripts that share one global scope, loaded in a fixed order. See
   [launcher.md](launcher.md).
 - **Player** (`system/player.html` + `player.js`, `playerSaves.js`, `batterySaves.js`,
-  `emulatorAdapter.js`, `savesClient.js`, `popupMenu.js`,
+  `emulatorAdapter.js`, `savesClient.js`, `popupMenu.js`, `touchPad.js`,
   `playlistReferences.js`): configures and
   loads EmulatorJS for one game. It runs in an iframe inside the launcher
   (default) or in a popup window, which has its own pause menu. See [player.md](player.md) and

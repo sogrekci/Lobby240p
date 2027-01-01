@@ -11,6 +11,9 @@
   A device plays, saves and changes Favorites; its settings (volume, shaders,
   the list…) are its own and leave the computer's alone. PSP and DOS games play
   only on the computer.
+- **Touch buttons:** on a phone or tablet a game has the buttons of its system
+  on the screen and a pause button at the top right. They go away when a key or
+  a gamepad is used. Held upright, the picture stands above the buttons.
 
 ### Changed
 

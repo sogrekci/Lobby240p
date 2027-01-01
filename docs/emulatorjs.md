@@ -286,6 +286,12 @@ Other EmulatorJS internals worth knowing (4.2.3):
 
 - `getRetroArchCfg` sets `video_smooth = false`; `video_scale_integer`
   cannot be set from outside.
+- Its on-screen gamepad shows only when its own start button was touched or
+  its `virtual-gamepad` setting says so, and every window resize shows it
+  transparent and hides it again 250 ms later. Lobby240p gives it layouts
+  (`EJS_VirtualGamepadSettings`) and decides in `css/touchPad.css` when it
+  shows ([player.md](player.md#by-touch)); the class names used are in the
+  contract list.
 - The canvas backing size is the CSS size × `devicePixelRatio`.
 - Custom toolbar buttons (`EJS_Buttons` with new entries) are rejected;
   only built-in buttons can be hidden.

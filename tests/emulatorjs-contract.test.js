@@ -103,3 +103,8 @@ test('the check reads an installed runtime before the CDN', async (t) => {
   assert.deepEqual(fetched, ['https://cdn.emulatorjs.org/4.3.0-pre/data/loader.js']);
   assert.equal(remote.sources['loader.js'], 'remote');
 });
+
+test('the classes the touch buttons\' stylesheet names are in the list, and every listed one is used', () => {
+  const used = new Set([...read('system/css/touchPad.css').matchAll(/\.(ejs_\w+)/g)].map((match) => match[1]));
+  assert.deepEqual([...used].sort(), [...group('emulator.min.js', 'name', 'classes').names].sort());
+});

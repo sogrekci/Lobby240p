@@ -165,16 +165,16 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   work at once.
 - [x] **A table of who may use which route:** a device gets only what is
   listed, a new route is closed to it; folder paths are left out of its
-  answers. No LAN access yet.
+  answers.
 - [x] **Pairing** (the server's side; the page comes with the screens): a short-lived one-time code with few tries, shown only on
   the server's screen; a random token in an `HttpOnly`, `SameSite=Strict`
   cookie, kept as a hash in `settings/`; devices can be removed. An unpaired
   device gets only the pairing page.
-- [ ] **`server.lan`, off by default:** a second listener on the home
+- [x] **`server.lan`, off by default:** a second listener on the home
   network's address only (never every interface), with the exact Host and
   Origin checked and limits on requests and uploads per device; it follows a
-  changed address and stops when switched off. Not before the two steps
-  above.
+  changed address and stops when switched off. Tried on macOS at the real
+  address with Chromium: paired, browsed, set a Favorite.
 - [ ] **The screens (mockup):** the LAN section of SETTINGS (QR code, code,
   devices), the pairing page, an indicator on every screen while it is on.
 - [ ] **The launcher on a device (mockup):** without what it may not use.

@@ -92,6 +92,7 @@ const DEVICE_ROUTES = {
   '/api/cheats': [],
   '/api/bios': [],
   // Only the owner.
+  '/api/lan': [],
   '/api/devices': [],
   '/api/devices/pairing': [],
   '/api/pair': [], // a stranger's (pairing.test.js)

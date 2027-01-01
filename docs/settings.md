@@ -139,6 +139,7 @@ lines only with RESET ALL SETTINGS.
 | `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Chosen in SETTINGS → LIBRARY FOLDERS |
+| `server.lan` | on/off (off) | global | LAN access (1.3, in the works: no row in SETTINGS and no pairing page yet): also listen on the home network (see [security.md](security.md#the-listener-on-the-home-network)) |
 | `cheats.folder` | a full path, empty for none (empty) | global | the user's own cheat files, read only (1.2; see [library.md](library.md#the-cheats-folder)). Chosen in SETTINGS → CHEATS |
 | `cheats.version` | a cheat file's name without `.cht` (empty) | game | the file chosen for the game under WHICH VERSION? in the pause menu ([player.md](player.md#cheats)); the only setting of a game alone, not shown in THIS GAME |
 | `collections.show.<name>` | on/off (on; `neverplayed` and `forgotten` off since Phase 7.5d) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |

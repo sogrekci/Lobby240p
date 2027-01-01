@@ -23,7 +23,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 
 1. **Zero npm dependencies, no build step.** The server uses Node built-ins
    only; browser files are served exactly as written.
-2. **Local-first, single user.** The server binds to `127.0.0.1` only.
+2. **Local-first, single user.** The server binds to `127.0.0.1` only,
+   unless the user switches on LAN access (`server.lan`, 1.3).
    Network access happens only for EmulatorJS from its CDN (unless an offline
    runtime is installed), for downloads the user starts (EmulatorJS, a new
    version of Lobby240p) and for CHECK FOR NEW VERSIONS and CHECK FOR
@@ -68,6 +69,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── dataStore.js             the only code that writes to disk
 │   ├── accessPolicy.js          what a device on the home network may ask for
 │   ├── pairing.js               pairs a device: the code, its token, the list
+│   ├── lanListener.js, requestLimits.js     the listener on the home network; its limits
 │   ├── pathSafety.js            path containment and symlink checks
 │   ├── romPolicy.js             fallback scan: which files are games
 │   ├── saveStore.js             save states and save files

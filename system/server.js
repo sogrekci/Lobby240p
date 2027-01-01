@@ -44,6 +44,8 @@ const { createLostGames } = require('./lostGames');
 const { createGameJoiner, JoinError } = require('./joinGame');
 const accessPolicy = require('./accessPolicy');
 const { createPairing, deviceCookie, PairingError } = require('./pairing');
+const { createLanListener } = require('./lanListener');
+const { createRequestLimits } = require('./requestLimits');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -1093,6 +1095,7 @@ function putSettings(req, res) {
     try {
       dataStore.writeText('settings', SETTINGS_FILE, settingsConf.serializeConf(model));
       libraryFolders.reload();
+      applyLan();
     } catch (error) {
       console.error('Settings write error:', error);
       return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'settings could not be saved' });
@@ -1125,6 +1128,7 @@ function resetSettings(req, res) {
         if (loaded.exists) dataStore.writeText('settings', SETTINGS_BACKUP_FILE, settingsConf.serializeConf(loaded.model));
         dataStore.writeText('settings', SETTINGS_FILE, defaultText);
         libraryFolders.reload();
+        applyLan();
       } else {
         const same = (entry) => settingsConf.scopeId(entry.scope) === settingsConf.scopeId(scope);
         const model = loaded.model;
@@ -1271,7 +1275,7 @@ function restartWith(req, res) {
 const RESTART_WAIT_MS = 1500;
 function endForRestart() {
   const end = () => process.exit(EXIT_RESTART);
-  server.close(end);
+  Promise.all([lan.finish(), new Promise((resolve) => server.close(resolve))]).then(end, end);
   server.closeIdleConnections?.();
   setTimeout(end, RESTART_WAIT_MS);
 }
@@ -1400,6 +1404,35 @@ const PAIRING_ERROR_STATUS = Object.freeze({ 'wrong-code': 403, 'no-code': 409, 
 // Never the owner's, whatever it says about itself.
 function networkRole(req) {
   return pairing.deviceOf(req.headers.cookie) ? accessPolicy.DEVICE : accessPolicy.VISITOR;
+}
+
+// Every request from the home network. isOwnHost: lanListener.js.
+const requestLimits = createRequestLimits();
+function handleNetworkRequest(req, res, isOwnHost) {
+  const device = pairing.deviceOf(req.headers.cookie);
+  const key = device ? device.id : `address ${req.socket.remoteAddress}`;
+  const tooMany = () => {
+    req.resume();
+    sendJson(res, 429, { error: 'too many requests at once', code: 'too-many' }, { 'Retry-After': '1', Connection: 'close' });
+  };
+  if (!requestLimits.take(key, device ? 'device' : 'visitor')) return tooMany();
+  if (device && requestLimits.isUpload(req)) {
+    const over = requestLimits.startUpload(key);
+    if (!over) return tooMany();
+    res.once('close', over);
+  }
+  return handleRequest(req, res, networkRole(req), isOwnHost);
+}
+
+// The setting server.lan, at the start and after every change of the
+// settings. Only for a server that was started (not one in a test).
+const lan = createLanListener({ port: PORT, onRequest: handleNetworkRequest });
+let lanAllowed = false;
+function applyLan() {
+  if (!lanAllowed) return;
+  const { readError, entries } = loadSettings();
+  const wanted = !readError && settingsSchema.resolveSettings(entries)['server.lan'].value === true;
+  lan.set(wanted).catch((error) => console.error('LAN access error:', error));
 }
 
 function runPairing(res, action) {
@@ -1905,14 +1938,15 @@ function isOwner(req) {
 // Everything that reaches the listener on 127.0.0.1 is the owner's.
 const server = http.createServer((req, res) => handleRequest(req, res, accessPolicy.OWNER));
 
-function handleRequest(req, res, role) {
+// isOwnHost(req): that the request names this server's own address.
+function handleRequest(req, res, role, isOwnHost = hostAllowed) {
   requestRoles.set(req, role);
   try {
     const requestPath = (req.url || '').split('?')[0];
 
-    if (!hostAllowed(req)) {
+    if (!isOwnHost(req)) {
       res.writeHead(421, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('421 Misdirected Request: open Lobby240p at http://127.0.0.1');
+      return res.end('421 Misdirected Request: this is not the address of Lobby240p');
     }
     const writes = req.method !== 'GET' && req.method !== 'HEAD';
     // (player.html is checked the same way in serveStatic, by the file it
@@ -2029,6 +2063,11 @@ function handleRequest(req, res, role) {
     if (requestPath === '/api/pair') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return postPair(req, res);
+    }
+
+    if (requestPath === '/api/lan') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return sendJson(res, 200, lan.status());
     }
 
     if (requestPath === '/api/devices') {
@@ -2229,6 +2268,8 @@ function startServer() {
       console.log(`Lobby240p server running: ${url}`);
       console.log(`Archive root: ${ARCHIVE_ROOT}`);
       if (startedByStarter()) process.send({ type: 'listening' });
+      lanAllowed = true;
+      applyLan();
       appUpdater.started();
       gameFingerprints.schedule({ all: true });
       if (process.env.LOBBY240P_OPEN_BROWSER === '1') openBrowser(url);
@@ -2258,6 +2299,7 @@ if (require.main === module) {
 module.exports = {
   server,
   handleRequest,
+  handleNetworkRequest,
   networkRole,
   HOST,
   ARCHIVE_ROOT,

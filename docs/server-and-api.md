@@ -10,7 +10,9 @@
 
 One Node.js file, built-in modules only (`http`, `fs`, `path`, `crypto`,
 `zlib`, `child_process`, global `fetch`). It listens on `127.0.0.1` at
-`PORT` (default 8080) and:
+`PORT` (default 8080), with the setting `server.lan` also on the computer's
+address in the home network
+([security.md](security.md#the-listener-on-the-home-network)), and:
 
 - serves static files from three roots,
 - answers the JSON APIs under `/api/`,
@@ -70,13 +72,14 @@ default browser once the server listens.
   [security.md](security.md#other-sites-host-and-origin-checks)), 404, 405
   (with an `Allow` header), 409 (the target file is unsafe or damaged and
   will not be overwritten), 413 (too large) or 500. A request for another
-  host name than `127.0.0.1` or `localhost` answers 421.
+  host name than `127.0.0.1` or `localhost` answers 421 (from the home network:
+  than the address it came to), and 429 means too many requests from a device.
 - Bodies are size-limited before parsing (`readJsonBody` / `readBinaryBody`).
 - Library paths in requests are **raw** root-relative paths such as
   `/games/roms/snes/Game 100%.zip`: not URL-encoded (see
   [library.md](library.md)).
-- There is no authentication: the server is reachable only from the same
-  machine. What a device on the home network will get is decided already
+- The browser on the same machine needs no authentication. A device on the home
+  network gets only a part
   ([security.md](security.md#who-may-ask-for-what)): 403 with `code`
   `owner-only` for the rest, 401 with `not-paired` for a device that is not
   paired. Unknown `/api/…` paths answer 404.
@@ -126,11 +129,11 @@ Format and semantics: [settings.md](settings.md), [library.md](library.md).
 
 ### Devices on the home network
 
-For LAN access (1.3; nothing listens on the network yet). Rules and limits:
-[security.md](security.md#pairing).
+For LAN access (1.3). Rules and limits: [security.md](security.md#pairing).
 
 | Endpoint | Purpose |
 |---|---|
+| `GET /api/lan` | `{ enabled, url, error }`: `enabled` is the setting, `url` the address to open on a device (null while there is none), `error` null, `no-network`, `port-in-use` or `failed`. Switched with `server.lan` (`PUT /api/settings`), which takes a moment. |
 | `GET /api/devices` | `{ devices: [{ id, name, pairedAt }], readError, pairing }`; `pairing` is null or `{ code, expiresAt, triesLeft }`, the code to show on the screen. |
 | `DELETE /api/devices?id=` | Removes a device; answers the same. 404 when there is none. |
 | `POST /api/devices/pairing` | A new code; answers the same. 409 with `code` `full` (20 devices) or `damaged`. `DELETE` takes the code away. |
@@ -185,6 +188,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 |---|---|
 | `accessPolicy.js` | Which routes a device on the home network may use, and its answers without the computer's folder paths (see [security.md](security.md#who-may-ask-for-what)). |
 | `pairing.js` | Pairs devices on the home network: the code, the token's cookie, `settings/devices.json` (see [security.md](security.md#pairing)). |
+| `lanListener.js`, `requestLimits.js` | The listener on the home network and the address it takes; how much a device may ask for (see [security.md](security.md#the-listener-on-the-home-network)). |
 | `pathSafety.js` | `safeJoin` (decodes an HTTP path and keeps it inside a root), `safeJoinRaw` (the same for raw paths, no decoding), `isPathContained`, `isPathSymlinkFree`, `hasHiddenPathSegment`. |
 | `dataStore.js` | The data areas: `areaRoot`, `readFile/readText`, `writeFile/writeText` (atomic), `moveFile`, `removeFile`, `removeDirectory`; per-area size limits. The only code that writes to disk. |
 | `romPolicy.js` | Which files are games in the fallback scan (see [library.md](library.md)). |

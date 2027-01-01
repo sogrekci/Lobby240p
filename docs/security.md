@@ -10,7 +10,8 @@ Lobby240p is a single-user application on the user's own computer. What it
 protects against:
 
 - **Other machines:** the server binds to `127.0.0.1` only; nothing on the
-  network can reach it.
+  network can reach it, unless the owner switches on `server.lan`
+  ([below](#the-listener-on-the-home-network)).
 - **Other web sites in the same browser:** a page elsewhere must not change
   or read anything through the server (see below).
 - **Reading outside the allowed folders:** a crafted URL or API path must
@@ -57,13 +58,13 @@ rotated save states away):
   (`'self'`, `SAMEORIGIN`), so another site cannot show the launcher in a
   frame and make the user click in it unknowingly.
 
-The opt-in LAN work in [roadmap.md](roadmap.md) still needs real
-authentication: these checks only tell this browser's pages from others.
+These checks only tell this browser's pages from others. Requests from the
+home network are authenticated as well ([pairing](#pairing)).
 
 ## Who may ask for what
 
-(1.3, `system/accessPolicy.js`; the ground for LAN access. Nothing listens on
-the network yet: every request is the owner's.)
+(1.3, `system/accessPolicy.js`. Without LAN access every request is the
+owner's.)
 
 - **The owner** is the browser on the server's own computer: everything, as
   before. **A device** is a paired one on the home network. Everyone else is a
@@ -107,6 +108,29 @@ the network yet: every request is the owner's.)
   token and the code (the roadmap's 1.3a says why it is HTTP). A cookie belongs
   to an address, not to a port: another web server on the same computer that
   the device opens gets it too.
+
+### The listener on the home network
+
+(1.3, `system/lanListener.js`, `system/requestLimits.js`; the setting
+`server.lan`, off by default.)
+
+- **A second listener,** at the same port, on this computer's private IPv4
+  address (192.168…, 10…, 172.16–31…) and on no other: never on `0.0.0.0`, a
+  public address, or the interface of a VPN, a virtual machine or a container
+  (told by its name). With several, the one the system's own route uses; that
+  is looked up without sending anything.
+- **It follows the setting** at once: switched off, its connections are cut. A
+  settings file that cannot be read means off. It looks every 10 seconds whether the
+  address changed or the port became free. It is on again after a restart.
+- **Host:** a request must name exactly that address and port, else 421
+  (so no DNS rebinding, and no way to pass for `localhost`). Origin as above.
+- **Limits,** so that one device cannot hold up the others: 3000 requests at
+  once and 300 a second for a device, 60 and 5 for a visitor (counted by
+  address), 3 bodies over 1 MB under way for a device and 6 in all; beyond that
+  429 with `code` `too-many`. At most 256 connections. The owner has none.
+- **Known limits:** nothing tells a home network from a café's: whoever takes
+  the computer there with LAN access on is reachable there too (a visitor can
+  still only try a code). Only one network at a time, and no IPv6.
 
 ## Reading: containment and the no-symlink rule
 

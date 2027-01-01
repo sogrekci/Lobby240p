@@ -21,7 +21,7 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'cheats', 'emulatorjs', 'interface', 'list', 'collections', 'library-folders', 'library-data']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'cheats', 'emulatorjs', 'interface', 'list', 'collections', 'library-folders', 'library-data', 'network']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   //       | folder (an absolute path, or empty for none)
@@ -319,6 +319,15 @@
       category: 'list',
       label: 'Preferred region',
       help: 'The version a grouped row shows when none was played: this region first, then World, then the other regions.',
+    },
+    {
+      key: 'server.lan',
+      type: 'boolean',
+      default: false,
+      levels: ['global'],
+      category: 'network',
+      label: 'LAN access',
+      help: 'Other devices on your home network open Lobby240p and play there, each after pairing with a code. The connection is not encrypted: only for a network you trust.',
     },
     {
       key: 'cheats.folder',

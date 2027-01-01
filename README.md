@@ -150,7 +150,9 @@ Lobby240p's own code and documentation are under the [MIT License](LICENSE).
 It includes or uses third-party material under its own terms, which the MIT
 license does not change: system logos and metadata from Canvas-ES / Art Book
 Next (CC BY-NC-SA), demo media obtained through ScreenScraper,
-CRTFilterWebGL, the Press Start 2P font, and MAME's `hiscore.dat` (GPL-2.0). EmulatorJS (GPL-3.0) and its
+CRTFilterWebGL, the Press Start 2P font, MAME's `hiscore.dat` (GPL-2.0), and
+game names, genres and players from libretro-database (CC BY-SA 4.0).
+EmulatorJS (GPL-3.0) and its
 cores are not included; some cores have non-commercial terms. See
 [third-party notices](docs/legal/third-party-notices.md) before
 redistributing Lobby240p.

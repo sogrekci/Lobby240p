@@ -51,6 +51,25 @@ node tools/build-emulatorjs-manifest.js --systems-only 4.2.3
 - Review the result (file count, new or missing cores) before committing
   it.
 
+### `tools/build-game-data.js`
+
+Builds `system/data/games/<system>.json` (see
+[library.md](library.md#game-data)) from libretro-database.
+
+```sh
+node tools/build-game-data.js <commit, 40 characters> [folder]
+```
+
+- It reads `metadat/no-intro/`, `metadat/genre/` and `metadat/maxusers/` of
+  that commit: 78 files, about 18 MB. With a folder, outside the repository,
+  the files are kept there and not downloaded again. The commit the files
+  come from now is in their `source`.
+- Files kept in the folder are not checked against the commit: use a new
+  folder for another one.
+- Nothing is written unless every file was read. It prints, per system, how
+  many games have a genre and players: compare with the last run before
+  committing, and look through the diff (a game is a line).
+
 ### `tools/check-emulatorjs.js`
 
 Does an EmulatorJS version still have every name Lobby240p relies on? Step

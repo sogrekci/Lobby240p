@@ -83,7 +83,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── css/style.css, css/es.css
 │   ├── js/                      browser scripts (see launcher.md)
 │   ├── data/                    hiscore.dat (MAME); manifests: bios.json,
-│   │                            emulatorjs/<version>.json
+│   │                            emulatorjs/<version>.json; games/ (names,
+│   │                            genres, players: libretro-database)
 │   ├── img/                     splash, shader previews, icons/ (tools/icons.js)
 │   ├── fonts/                   Press Start 2P
 │   └── themes/default/systems_data/   system logos and metadata

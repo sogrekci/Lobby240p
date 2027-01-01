@@ -6,7 +6,7 @@
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
 `system/js/customCollections.js`, `system/js/libraryHealth.js`,
-`system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
+`system/data/games/`, `system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
 `system/server.js`.
 **Related:** [launcher.md](launcher.md) (the carousel and the sidebar),
 [bios.md](bios.md).
@@ -324,6 +324,34 @@ no gamelist:
 - `diagnostics` counts classified and ignored files by reason for Library
   Health, and the folders inside that may not be read: the games beside them
   are listed, and LIBRARY HEALTH names the system under ROM CHECK.
+
+## Game data
+
+`system/data/games/<system>.json` (1.2) names the games Lobby240p can
+recognise, with their genre and number of players. **Nothing in the
+application reads it yet**: the recognition in the server is the next step
+([roadmap.md](roadmap.md#genre-collections)).
+
+```json
+{
+ "version": 1, "source": "…", "license": "CC BY-SA 4.0", "changes": "…",
+ "genres": ["Action", "Platform"],
+ "games": [
+["Super Game (USA)",1,2,"3577AB04","A2C2C172"]
+]}
+```
+
+- A file is named after the first id of its system in
+  `systemDefinitions.js`, so `gb.json` serves `gbc` too. There is none for
+  arcade, PlayStation and the other systems the source has no genres for.
+- A game is its No-Intro file name without the extension, the index of its
+  genre (-1: not known), its players (0: not known), then the CRC of every
+  dump with that name. NES games have two: with the header and without it.
+  A game only older dumps are known of may have a name that is no longer
+  No-Intro's; nine PSP games have no CRC.
+- The data is libretro-database's, joined by `tools/build-game-data.js`
+  ([maintenance.md](maintenance.md#tools)). A game without a
+  genre of its own takes the one its other versions agree on.
 
 ## Game identity
 

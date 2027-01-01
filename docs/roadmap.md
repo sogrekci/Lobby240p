@@ -113,10 +113,21 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
 
 **Steps**
 
-- [ ] (a) **Data:** `metadat/genre/`, `metadat/maxusers/` and
-  `metadat/no-intro/` for the systems Lobby240p plays (78 files, about 18 MB,
-  from a fixed commit) downloaded once by the maintainer's machine; a tool
-  turns them into compact files in the repository, with the licence noted.
+- [x] (a) **Data** (2027-01-01): `tools/build-game-data.js` turns libretro's
+  files (78, about 18 MB, from a fixed commit) into `system/data/games/`: 23
+  systems, 2.9 MB, about 0.8 MB compressed; see
+  [library.md](library.md#game-data).
+  - Tried with the maintainer's 13,964 console games: 98% recognised, 97%
+    with a genre; 5,361 for two or more players.
+  - NES: the genre files know only the CRCs of dumps with a header, and the
+    library's headers differ. The No-Intro names join the two; the CRC
+    without the header finds the game.
+  - PSP genres come by serial, which a disc image's name does not give: the
+    4 PSP games here were found by title only.
+  - For the card list: Platform 2,304, Action 2,268, Sports 1,978, RPG 1,082,
+    Racing 709, Strategy 687, Puzzle 654, Adventure 628, Shoot'em Up 453,
+    Shooter 442, Board 401, Beat'em Up 336, Fighting 278, Simulation 278;
+    the other 14 have under 200 each. Arcade is not in these numbers.
 - [ ] (b) **Recognition** in the server, its cache and API.
 - [ ] (c) **Genres:** the table of names, the gamelist keywords, the LIST
   filter.

@@ -70,6 +70,29 @@ listed below.
 - MAME is a registered trademark of Gregory Ember; Lobby240p is not
   affiliated with the project.
 
+## libretro-database (game names, genres and players)
+
+- **Purpose:** recognises the user's games and gives them a genre and a
+  number of players.
+- **Bundled files:** `system/data/games/*.json` (23 files).
+- **Source:** [libretro-database](https://github.com/libretro/libretro-database),
+  folders `metadat/no-intro/`, `metadat/genre/` and `metadat/maxusers/` at
+  revision
+  [`ebd053693daaf0b355afad39ef9a0d4d0c892f2f`](https://github.com/libretro/libretro-database/tree/ebd053693daaf0b355afad39ef9a0d4d0c892f2f/metadat),
+  taken on 2027-01-01.
+- **Credit:** the libretro-database contributors; the game names and CRCs
+  follow the No-Intro catalogue.
+- **License:** Creative Commons Attribution-ShareAlike 4.0 International, as
+  the repository's `LICENSE` states for the whole of it.
+- **Changes:** the three folders were joined into one file per system, most
+  fields left out, a few genre spellings made the same, and a missing genre
+  or number of players taken from the other versions of a game
+  (`tools/build-game-data.js`). The results are adapted material and stay
+  under CC BY-SA 4.0; they are separate data files beside Lobby240p's MIT
+  code. They hold no game content.
+- **License copy:** [`licenses/CC-BY-SA-4.0.txt`](licenses/CC-BY-SA-4.0.txt)
+- No-Intro and libretro are not affiliated with Lobby240p.
+
 ## Canvas-ES / Art Book Next system logos and metadata
 
 - **Purpose:** optional system logos, labels and descriptive metadata.

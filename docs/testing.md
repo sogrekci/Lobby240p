@@ -49,7 +49,7 @@ by commit. There is no linter: it would be a dependency.
 | Launcher scripts | the launcher harness (below) | generations, collection cards, input, SETTINGS, the in-page player |
 | Player scripts | a fake window around `player.js` / `playerSaves.js` | loader fallback, PRESS START, save hooks, CONTINUE |
 | Installers | a fake `fetch` serving generated files | runtime installs: verification, retries, cancel, `loader.js` last |
-| Tools | the tool's exported functions | `tools/shader-previews.js` |
+| Tools | the tool's exported functions | `tools/shader-previews.js`, `tools/build-game-data.js` |
 
 ### The launcher harness
 
@@ -107,6 +107,7 @@ extend the older files where the behaviour belongs.
 | `library-folders.test.js` | library folders outside `games/`: systems, files, scans, BIOS, refusals and links; the folder browser (`/api/folders`) and the system a folder's name suggests |
 | `battery-saves.test.js` | the game's own saves between browser and disk, with the real save store: copying, restoring, which one wins, what must never be lost, failures |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
+| `game-data.test.js` | the game data tool's reading and joining of `.dat` files; the shape of every `system/data/games/*.json` |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 | `icons.test.js` | the icon files against `tools/icons.js`, their sizes and the maskable safe zone; the manifest; the icon links; `/favicon.ico` and the manifest's type |
 | `review-security.test.js` | the security fixes of the code review (2026-12-11): links at the roots, Host and other-site checks, sandboxed library files, playlists through a link, a damaged library state, ZIP and download limits |

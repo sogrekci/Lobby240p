@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **One set of genres:** the GENRE filter (LIST) has the same names on every
+  system, however your gamelists write them. Lobby240p recognises console
+  games by their file, so many have a genre and a number of players without a
+  gamelist too.
+
 ## [1.1.0] - 2026-12-20
 
 Your games stay in the folder they are in, what games save by themselves is

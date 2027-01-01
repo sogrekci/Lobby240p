@@ -144,7 +144,7 @@ flowchart LR
   browser as globals): `settingsConf.js`, `settingsSchema.js`,
   `libraryState.js`, `customCollections.js`, `systemDefinitions.js`, `emulatorjsRuntime.js`,
   `savesClient.js`, `emulatorAdapter.js`, `playlistReferences.js`,
-  `libraryDiscovery.js`, `libraryDiagnostics.js`, `libraryStatistics.js`, `romNames.js`. One implementation serves
+  `libraryDiscovery.js`, `libraryDiagnostics.js`, `libraryStatistics.js`, `romNames.js`, `genres.js`. One implementation serves
   both sides and the tests.
 
 ## Flows
@@ -263,10 +263,10 @@ after another in the global scope, in the order of `index.html`:
 
 1. Helpers (no launcher state): `systemDefinitions.js`, `systemMap.js`,
    `gamelistParser.js`, `gameIdentity.js`, `libraryState.js`,
-   `customCollections.js`, `libraryDiscovery.js`, `libraryStatistics.js`, `romNames.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
+   `customCollections.js`, `libraryDiscovery.js`, `libraryStatistics.js`, `romNames.js`, `genres.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
    `savesClient.js`, `tabGuard.js` (one active launcher tab).
-2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `systemView.js`,
+2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `gameFacts.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
    `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `aboutView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,

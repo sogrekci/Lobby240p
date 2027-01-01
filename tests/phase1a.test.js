@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const LibraryDiscovery = require('../system/js/libraryDiscovery');
 const CustomCollections = require('../system/js/customCollections');
 const RomNames = require('../system/js/romNames');
+const Genres = require('../system/js/genres');
 const LibraryStatistics = require('../system/js/libraryStatistics');
 const LibraryDiagnostics = require('../system/js/libraryDiagnostics');
 const SettingsConf = require('../system/js/settingsConf');
@@ -21,7 +22,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
-  'appState.js', 'uiSounds.js', 'libraryData.js', 'systemView.js', 'gamePanel.js',
+  'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
   'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
@@ -606,6 +607,12 @@ function createHarness(options = {}) {
     if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/demo') return demoServer.handle(request);
     if (url.startsWith('/api/update')) return updateServer.handle(url, request);
+    // options.recognize(paths) answers { path: { genre, players } }, or throws.
+    if (url === '/api/recognize') {
+      const { paths } = JSON.parse(request.body);
+      const games = options.recognize ? await options.recognize(paths) : {};
+      return { ok: true, status: 200, json: async () => ({ games, notDownloaded: 0 }) };
+    }
     if (url === '/api/about') {
       aboutServer.reads++;
       if (aboutServer.fail) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
@@ -663,6 +670,7 @@ function createHarness(options = {}) {
     LobbyLibraryDiscovery: LibraryDiscovery,
     LobbyCustomCollections: CustomCollections,
     LobbyRomNames: RomNames,
+    LobbyGenres: Genres,
     LobbyLibraryStatistics: LibraryStatistics,
     LobbyLibraryDiagnostics: LibraryDiagnostics,
     LobbySettingsConf: SettingsConf,
@@ -5619,6 +5627,108 @@ test('list.sort orders every list; LIST ORDER keeps the gamelist\'s and the card
   harness.api.state.settings.entries = harness.api.state.settings.entries.filter((entry) => entry.key !== 'list.sort');
   await openCard(harness, 'auto-lastplayed');
   assert.deepEqual([...listNames(harness)], ['Mu', 'alpha'], 'LIST ORDER: newest first');
+});
+
+// Recognised files: what the server says of each path, and what was asked.
+function recognizer(known) {
+  const asked = [];
+  const recognize = async (paths) => {
+    asked.push(...paths);
+    return Object.fromEntries(paths.map((romPath) => [romPath, known[romPath] || null]));
+  };
+  return { asked, recognize };
+}
+
+test('the GENRE filter has one set of names, from the recognised games and the gamelist', async () => {
+  const { asked, recognize } = recognizer({
+    '/games/roms/A/Plain.zip': { by: 'name', name: 'Plain', genre: 'Puzzle', players: 4 },
+    '/games/roms/A/Sonic.zip': { by: 'crc', name: 'Sonic', genre: 'Action', players: 1 },
+    '/games/roms/A/Race.zip': { by: 'title', name: null, genre: 'Racing', players: null },
+  });
+  const harness = await collectionHarness({
+    recognize,
+    games: {
+      A: [
+        game('Plain', { romPath: '/games/roms/A/Plain.zip', genre: null, players: null }),
+        game('Sonic', { romPath: '/games/roms/A/Sonic.zip', genre: 'Platform / Run & Jump-Platform', players: '1' }),
+        game('Race', { romPath: '/games/roms/A/Race.zip', genre: 'Sports', players: '2' }),
+        game('Arcade', { romPath: '/games/roms/A/Arcade.zip', genre: "Beat'em Up-Fighting-Fighting / 2.5D" }),
+        game('Odd', { romPath: '/games/roms/A/Odd.zip', genre: 'Xyzzy' }),
+      ],
+    },
+  });
+  const named = (name) => harness.api.state.activeGames.find((entry) => entry.name === name);
+  assert.equal(asked.length, 5, 'every game of the list, once');
+  // The panel is filled where the gamelist says nothing, else left alone.
+  const meta = () => harness.elements.get('es-game-meta').innerHTML;
+  assert.match(meta(), /Puzzle/);
+  assert.match(meta(), /1-4/);
+  harness.api.selectGame(named('Race'));
+  assert.match(meta(), /Sports/);
+  assert.equal(named('Race').genre, 'Sports', "the gamelist's own fields stay");
+
+  pressKey(harness, 'o');
+  const row = selectScreenRow(harness, /^GENRE/);
+  const values = [];
+  for (let step = 0; step < 5; step++) {
+    values.push(/◀ (.*) ▶/.exec(screenRowTexts(harness)[row])[1]);
+    pressKey(harness, 'ArrowRight');
+  }
+  assert.deepEqual(values, ['ALL', "BEAT'EM UP", 'PLATFORM', 'PUZZLE', 'RACING']);
+  harness.api.setListFilter('genre', 'Platform');
+  assert.deepEqual(listNames(harness), ['Sonic']);
+  harness.api.setListFilter('genre', null);
+  harness.api.setListFilter('players', '1-4');
+  assert.deepEqual(listNames(harness), ['Plain']);
+});
+
+test('games are recognised once, when a list with them opens, and a set filter follows', async () => {
+  const wait = deferred();
+  const known = recognizer({ '/games/roms/A/Mu.zip': { by: 'name', name: 'Mu', genre: 'Puzzle', players: 1 } });
+  const harness = await collectionHarness({
+    games: listGames(),
+    recognize: async (paths) => { await wait.promise; return known.recognize(paths); },
+  });
+  harness.api.setListFilter('genre', 'Shooter');
+  assert.deepEqual(listNames(harness), ['Zeta', 'Mu'], "the gamelist's genres work before the answer");
+  wait.resolve();
+  await flushAsync(10);
+  assert.deepEqual(listNames(harness), ['Zeta']);
+  assert.ok(known.asked.every((romPath) => romPath.startsWith('/games/roms/A/')), 'not the systems not opened');
+  // ALL GAMES lists both systems: only the other one is asked about.
+  known.asked.length = 0;
+  await openCard(harness, 'auto-allgames');
+  await flushAsync(10);
+  assert.deepEqual(known.asked, ['/games/roms/B/Beta.zip']);
+  known.asked.length = 0;
+  await openCard(harness, 'A');
+  assert.deepEqual(known.asked, []);
+});
+
+test('the preview plays on when the recognised games come', async () => {
+  const wait = deferred();
+  const harness = await collectionHarness({ games: listGames(), recognize: async () => { await wait.promise; return {}; } });
+  const before = harness.api.state.mediaGeneration;
+  wait.resolve();
+  await flushAsync(10);
+  assert.equal(harness.api.state.mediaGeneration, before);
+});
+
+test("without an answer the gamelist's genres stay, and the next list asks again", async () => {
+  let calls = 0;
+  const harness = await collectionHarness({ games: listGames(), recognize: async () => { calls++; throw new Error('down'); } });
+  harness.api.setListFilter('genre', 'Platform');
+  assert.deepEqual(listNames(harness), ['alpha']);
+  assert.equal(calls, 1);
+  await openCard(harness, 'B');
+  await openCard(harness, 'A');
+  assert.equal(calls, 3);
+});
+
+test('demo games are not asked about', async () => {
+  const { asked, recognize } = recognizer({});
+  await collectionHarness({ recognize, games: { A: [game('Demo', { romPath: '/games/demo/roms/A/Demo.zip', genre: 'Puzzle' })] } });
+  assert.deepEqual(asked, []);
 });
 
 test('LIST filters narrow the card for the session, show in the title and clear', async () => {

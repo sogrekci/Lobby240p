@@ -98,6 +98,7 @@ extend the older files where the behaviour belongs.
 | `phase5b-saves.test.js`, `phase5b-player-saves.test.js` | the save store and API; the player's save hooks and adapter |
 | `phase7-collections.test.js` | the custom collections module and `/api/collections` |
 | `phase7-popup-menu.test.js` | the popup player's pause menu (`popupMenu.js`) |
+| `genres.test.js` | a gamelist's genre by keyword, which genre goes first, the game data's names |
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
 | `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |

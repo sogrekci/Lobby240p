@@ -1,7 +1,7 @@
 # Launcher
 
 **Covers:** `system/index.html`, `system/js/appState.js`,
-`system/js/systemView.js`, `system/js/gamePanel.js`,
+`system/js/gameFacts.js`, `system/js/systemView.js`, `system/js/gamePanel.js`,
 `system/js/collectionCards.js`, `system/js/listView.js`, `system/js/virtualList.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`, `system/js/systemPicker.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`, `system/js/uiSounds.js`,
@@ -200,7 +200,9 @@ order the card loads them); `applySearch` (`systemView.js`) lists
   (`state.listFilters[cardId]`) and last for the session: another card is
   not filtered, and returning finds them again. The sidebar title shows
   `FILTERED · 12 / 166`; CLEAR FILTERS removes them. A year filter leaves
-  out games without a year.
+  out games without a year. GENRE has one set of names for every system and
+  PLAYERS fills the gamelist's gaps (`gameFacts.js`; see
+  [library.md](library.md#genres)).
 - **1G1R** (`library.group`, off by default; `library.region`): versions
   of a game within a system, whose names match once the region and
   revision tags are removed (`romNames.js`; tags are read from the name and
@@ -387,7 +389,8 @@ and the buttons, and starts the preview:
   one (an upright arcade game, the Game Boy) keeps its own shape on a dark
   ground (`previewFit`; `data-video` on the area is `fill` or `own`). The
   artwork beneath hides from the video's first picture on.
-- Meta chips: rating (stars), release year, players, genre.
+- Meta chips: rating (stars), release year, players, genre; the last two in
+  the gamelist's words, from the recognised game where it has none.
 
 ## The selected game's system
 

@@ -504,7 +504,7 @@ function renderGameMenuHead(menu) {
   title.appendChild(star);
   titles.appendChild(title);
   const year = formatYear(menu.game.releaseDate);
-  const facts = [getSystemInfo(menu.systemId).label, year === '—' ? null : year, menu.game.genre || null].filter(Boolean);
+  const facts = [getSystemInfo(menu.systemId).label, year === '—' ? null : year, gameGenreText(menu.game)].filter(Boolean);
   titles.appendChild(screenNode('p', 'es-game-menu-facts', facts.join(' · ').toUpperCase()));
   head.appendChild(titles);
   const tag = screenNode('div', 'es-screen-levels');

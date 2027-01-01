@@ -119,7 +119,9 @@ your folder names; do not rename them after emulator cores.
 
 A `gamelist.xml` in a system's folder gives each game its name,
 description, pictures, video, year, rating, developer, publisher, genre and
-number of players. Scrapers such as [Skraper](https://www.skraper.net/)
+number of players. Without one, Lobby240p still knows the genre and number of
+players of many console games, by their file; arcade and PlayStation games
+need the gamelist's. Scrapers such as [Skraper](https://www.skraper.net/)
 write it for you, together with the media. Lobby240p reads these fields:
 
 ```xml

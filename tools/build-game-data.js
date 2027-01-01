@@ -59,7 +59,7 @@ const WITHOUT_MAXUSERS = Object.freeze(['Nintendo - Nintendo 3DS', 'Nintendo - N
 
 // Stray spellings in the source, to the name it uses everywhere else; null
 // says nothing about the game.
-const GENRE_ALIASES = Object.freeze({ "Beat 'em up": "Beat'em Up", Music: 'Music / Dancing', Thinking: 'Puzzle', 'N/A': null });
+const GENRE_ALIASES = Object.freeze({ "Beat 'em up": "Beat'em Up", Music: 'Music / Dancing', Thinking: 'Puzzle', Miscellaneous: 'Various', 'N/A': null });
 
 // The games of a clrmamepro .dat: [{ name, genre, users, dumps: [{ name, crc }],
 // serials }]. Values are quoted or a single word; quotes are not escaped, so a

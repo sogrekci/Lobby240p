@@ -6,7 +6,8 @@
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
 `system/js/customCollections.js`, `system/js/libraryHealth.js`,
-`system/gameRecognition.js`, `system/data/games/`,
+`system/gameRecognition.js`, `system/js/genres.js`, `system/js/gameFacts.js`,
+`system/data/games/`,
 `system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
 `system/server.js`.
 **Related:** [launcher.md](launcher.md) (the carousel and the sidebar),
@@ -329,9 +330,8 @@ no gamelist:
 ## Which game a file is
 
 `system/gameRecognition.js` (1.2) finds a file's No-Intro name, genre and
-number of players; `POST /api/recognize` answers with them. **The launcher
-does not ask yet**: the genre filter is the next step
-([roadmap.md](roadmap.md#genre-collections)). The first that fits counts:
+number of players; `POST /api/recognize` answers with them. The launcher asks
+for the genres ([below](#genres)). The first that fits counts:
 
 1. **`name`:** the file's name without its extension is a known game's,
    whatever its case. The file is not opened.
@@ -360,6 +360,33 @@ does not ask yet**: the genre filter is the next step
   games): 97.8% of the console games recognised by name or CRC, 96.6% with a
   genre; 1.9 s the first time, 0.5 s after that. Another request waited 35 ms
   at most.
+
+### Genres
+
+One set of 28 names for every system (`system/js/genres.js`, shared), those
+of the game data. A game has one genre (`chooseGenre`), or none:
+
+1. the recognised game's, except when it is Action: the data says so of many
+   games it knows nothing narrower about (Sonic, Street Fighter II), so there
+   the gamelist's goes first if it names another one (not Various);
+2. else the gamelist's `<genre>`, matched by keyword (`genreFromText`), as
+   scrapers write one genre in many ways. Where it names several
+   (`Shooter / Run and Gun-Platform`), the first in the table's order counts:
+   the narrow ones come before the wide ones.
+
+- `gameFacts.js` asks the server in the background when a list first opens,
+  for the games of each system in it, once per loaded list; ALL GAMES asks for
+  every system. The answer is kept in `game.facts` (`{ genre, players }`): the
+  gamelist's own fields are not changed and go first in the game panel and the
+  GAME MENU. A failed request leaves the gamelist's genres, and the next list
+  asks again. Demo games are not asked about.
+- When the answer comes, a list filtered by genre or players is listed again;
+  otherwise only the panel's chips and an open GAME MENU are drawn again, so
+  the preview plays on.
+- The maintainer's library (2027-01-01): 21,490 games, 373 without a genre; of
+  650 ways its gamelists write one, none is unknown. In 13,092 games with both,
+  the gamelist and the data agree on 80%; the data says Action in 1,774 where the
+  gamelist is narrower.
 
 ### Game data
 

@@ -84,7 +84,9 @@ is Sports), and no genre files for PlayStation or arcade.
 
 - **Two sources.** libretro's data first; where it has no genre (arcade and
   PlayStation always), the gamelist's own genre, matched by keyword. Where
-  both have one, the data wins. The game panel keeps the gamelist's own
+  both have one, the data wins, except where it says Action and the gamelist
+  something narrower (changed 2027-01-01, once measured: the data calls Sonic
+  and Street Fighter II Action). The game panel keeps the gamelist's own
   words and is filled from the data when they are missing. An arcade game
   without a gamelist has no genre.
 - **One genre per game**, the most specific one.
@@ -133,8 +135,12 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
   Also without the header of FDS games and of SNES copiers. The cache keeps
   the files' CRCs, not the results.
   - **(verify)** a OneDrive file that is not downloaded, on Windows.
-- [ ] (c) **Genres:** the table of names, the gamelist keywords, the LIST
-  filter.
+- [x] (c) **Genres** (2027-01-01): the names and the gamelist keywords
+  (`genres.js`), the LIST filter and the panel (`gameFacts.js`); see
+  [library.md](library.md#genres). With arcade, for the card list: Platform
+  3,987, Sports 2,626, Shoot'em Up 2,214, Fighting 1,533, Beat'em Up 1,240,
+  Puzzle 1,193, RPG 1,173, Shooter 1,108, Racing 1,051, Action 1,019,
+  Adventure 771, Strategy 722; then Board 496 and Simulation 284.
 - [ ] (d) **(mockup)**, then the cards and their setting.
 - [ ] (e) LIBRARY HEALTH (how many games are recognised and have a genre),
   guide, README, CHANGELOG, tries in the browser.

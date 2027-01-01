@@ -75,7 +75,9 @@ which games it shows.
   [Lists and grids](#lists-and-grids) and [1G1R](#one-row-per-game-1g1r)).
 - **Filters:** genre, players, developer, publisher, years from and to,
   Favorites only. They apply to the current system or card until you
-  clear them (CLEAR FILTERS) or close Lobby240p.
+  clear them (CLEAR FILTERS) or close Lobby240p. The genres have the same
+  names on every system; on ALL GAMES, GENRE shows, say, every fighting game
+  you have.
 
 ## One row per game (1G1R)
 

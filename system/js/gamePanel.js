@@ -291,17 +291,21 @@ function selectGame(game, systemGeneration = state.systemGeneration) {
   el.gameDesc.textContent = game.desc || 'No description available.';
 
   const info = getSystemInfo(systemId);
-  const items = [
-    ['Rating', `<span class="stars">${ratingToStars(game.rating)}</span>`],
-    ['Released', escapeHtml(formatYear(game.releaseDate))],
-    ['Players', escapeHtml(game.players || '—')],
-    ['Genre', escapeHtml(game.genre || '—')],
-  ];
-  el.gameMeta.innerHTML = items.map(([label, value]) => metaChip(label, value)).join('');
+  renderGameMeta(game);
 
   el.playBtn.onclick = () => launchGame(game, info, systemGeneration);
   updatePlayAvailability();
   refreshSaveButtons(game);
+}
+
+function renderGameMeta(game) {
+  const items = [
+    ['Rating', `<span class="stars">${ratingToStars(game.rating)}</span>`],
+    ['Released', escapeHtml(formatYear(game.releaseDate))],
+    ['Players', escapeHtml(gamePlayersText(game) || '—')],
+    ['Genre', escapeHtml(gameGenreText(game) || '—')],
+  ];
+  el.gameMeta.innerHTML = items.map(([label, value]) => metaChip(label, value)).join('');
 }
 
 function metaChip(label, valueHtml) {

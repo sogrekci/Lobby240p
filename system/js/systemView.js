@@ -333,6 +333,7 @@ function displaySystemEntry(sys, entry, generation, restore = null) {
   state.pendingQuery = null;
   el.searchInput.value = query;
   applySearch(query, restored?.romPath || null, restored?.systemId || null);
+  recognizeListedGames();
 }
 
 function displaySystemLoadFailure(sys, error, generation, restore = null) {

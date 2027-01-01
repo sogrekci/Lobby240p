@@ -5,8 +5,8 @@
 // (gameMenu.js) changes them.
 
 const LIST_FILTERS = Object.freeze([
-  { id: 'genre', label: 'GENRE', field: 'genre', help: 'Only games of this genre (as the gamelist names it).' },
-  { id: 'players', label: 'PLAYERS', field: 'players', help: 'Only games for this number of players (as the gamelist names it).' },
+  { id: 'genre', label: 'GENRE', value: gameGenre, help: 'Only games of this genre. The names are the same on every system.' },
+  { id: 'players', label: 'PLAYERS', value: gamePlayersText, help: 'Only games for this number of players.' },
   { id: 'developer', label: 'DEVELOPER', field: 'developer', help: 'Only games by this developer.' },
   { id: 'publisher', label: 'PUBLISHER', field: 'publisher', help: 'Only games by this publisher.' },
   { id: 'yearFrom', label: 'YEAR FROM', year: 'from', help: 'Only games released in this year or later. Games without a year are left out.' },
@@ -32,7 +32,7 @@ function gameYear(game) {
 }
 
 function filterFieldValue(game, filter) {
-  const value = game?.[filter.field];
+  const value = filter.value ? filter.value(game) : game?.[filter.field];
   return typeof value === 'string' ? value.trim() : '';
 }
 

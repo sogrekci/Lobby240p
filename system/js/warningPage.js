@@ -17,7 +17,9 @@
     if (/Edg/.test(agent)) return { browser: 'Edge', steps: ['Choose Advanced.', `Choose Continue to ${host}.`] };
     if (/Firefox/.test(agent)) return { browser: 'Firefox', steps: ['Choose Advanced.', 'Choose Accept the Risk and Continue.'] };
     if (/Chrome|CriOS/.test(agent)) return { browser: 'Chrome', steps: ['Choose Advanced.', `Choose Proceed to ${host}.`] };
-    if (/Safari/.test(agent)) return { browser: 'Safari', steps: ['Choose Show Details.', 'Choose visit this website.', 'Choose Visit Website.'] };
+    // The last step: an iPhone's Safari can stay on the warning without asking
+    // the server for anything (docs/lessons-and-studies.md).
+    if (/Safari/.test(agent)) return { browser: 'Safari', steps: ['Choose Show Details.', 'Choose visit this website.', 'Choose Visit Website.', 'If nothing happens, reload the page.'] };
     return other;
   }
 

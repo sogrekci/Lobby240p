@@ -74,6 +74,19 @@ headers. (Requiring two `closed` readings 500 ms apart did not help,
 because the false reading is permanent; the check stays as harmless
 insurance.)
 
+### Safari can stay on the certificate warning
+
+**Symptom:** on an iPhone (Safari 27.2), Visit Website on the warning about our
+own certificate does nothing; reloading the page opens it.
+**Measured (2027-01-02):** four pages, each with a warning of its own, with and
+without our redirect and COOP/COEP headers. The first one hung, the other three
+opened at once. While it hung, the server got no request at all, so nothing in
+our answers causes it. It was the first warning passed in that session; whether
+that is the reason was not tried.
+**What we do:** the last step on `warning.html` says to reload.
+**Beware:** the page opened by the reload reports its navigation type as
+`navigate`, not `reload`; ask the person, or look at when the request came.
+
 ### Safari keeps audio suspended per page
 
 **Symptom:** in Safari, PSP games stayed on a black screen.

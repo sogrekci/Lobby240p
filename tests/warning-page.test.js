@@ -16,7 +16,7 @@ const AGENTS = {
 test('each browser gets the words on its own buttons', () => {
   for (const [browser, agent] of Object.entries(AGENTS)) assert.equal(stepsFor(agent, '10.0.0.5').browser, browser);
   assert.match(stepsFor(AGENTS.Chrome, '10.0.0.5').steps.join(' '), /Proceed to 10\.0\.0\.5/);
-  assert.match(stepsFor(AGENTS.Safari, '10.0.0.5').steps.join(' '), /Show Details.*visit this website/);
+  assert.match(stepsFor(AGENTS.Safari, '10.0.0.5').steps.join(' '), /Show Details.*visit this website.*reload the page/);
   for (const agent of ['', undefined, 'Something', AGENTS.Chrome.replace('Mobile', 'SamsungBrowser/29.0 Mobile')]) {
     assert.equal(stepsFor(agent, '10.0.0.5').browser, 'The browser', agent);
   }
@@ -44,7 +44,7 @@ test('ENTER and a gamepad\'s button go on as a tap does', () => {
     LobbyGamepadNavigation: { create: (options) => { gamepad = options.actions; return { start() {} }; } },
   });
   assert.match(nodes.help.textContent, /^Safari will say/);
-  assert.equal(nodes.steps.children.length, 3);
+  assert.equal(nodes.steps.children.length, 4);
   assert.equal(nodes.go.href, 'https://10.0.0.5:8080/#pair=482915');
   const press = (key, more) => listeners.keydown({ key, preventDefault() {}, ...more });
   press('Enter');

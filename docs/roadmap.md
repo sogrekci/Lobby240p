@@ -221,10 +221,13 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   Tried in Chromium on this computer: that page, and what comes behind the
   warning (pairing, a paired device coming back) without the certificate; the
   certificate itself with OpenSSL and Node.
-  **(verify)** The QR code's way through Safari's warning with the code kept;
-  how long Safari remembers the exception; the words in Chrome, Edge, Firefox and
-  on Android; then a gamepad in Safari, PSP and DOS on a device (they are no
-  longer held back there).
+  Tried by the maintainer on an iPhone with iOS 27 (Safari): pairing and the games
+  work. After the warning is passed Safari may stay on it until the page is
+  reloaded; the page says so
+  ([lessons-and-studies.md](lessons-and-studies.md#safari-can-stay-on-the-certificate-warning)).
+  **(verify)** How long Safari remembers the exception; the words in Chrome,
+  Edge, Firefox and on Android; then a gamepad in Safari, PSP and DOS on a device
+  (they are no longer held back there).
 - [ ] **A security review,** its fixes, and the guide.
 - [ ] **(verify)** With real devices: CONTINUE from one device to another, the
   same game open on two, a device whose clock is wrong (times decide which

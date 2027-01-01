@@ -81,13 +81,13 @@ function settingsSectionRows(section, level, context) {
   if (section.report) return [];
   if (section.rows) return section.rows(level, context);
   const rows = LobbySettingsSchema.DEFINITIONS
-    .filter((definition) => definition.category === section.id && definition.levels.includes(level))
+    .filter((definition) => definition.category === section.id && definition.levels.includes(level) && (isOwnersPage() || isDeviceSetting(definition.key)))
     .map((definition) => ({ type: 'setting', definition }));
   return [...(section.lead?.(level, context) || []), ...rows, ...(section.actions?.(level, context) || [])];
 }
 
 function visibleSettingsSections(level, context) {
-  return SETTINGS_SECTIONS.filter((section) => (!section.visible || section.visible(level)) && (
+  return SETTINGS_SECTIONS.filter((section) => (isOwnersPage() || !COMPUTER_SECTIONS.has(section.id)) && (!section.visible || section.visible(level)) && (
     section.report ? level === 'global' : settingsSectionRows(section, level, context).length > 0
   ));
 }
@@ -151,7 +151,7 @@ async function openSettingsScreen({ section = null } = {}) {
   });
   renderSettingsScreen();
 
-  loadLostGames(screen); // GAMES NOT FOUND appears when it has any
+  if (isOwnersPage()) loadLostGames(screen); // GAMES NOT FOUND appears when it has any
   // Pick up hand edits and runtime changes made since startup.
   await Promise.all([loadSettings(), loadRuntimeInfo()]);
   refreshSettingsScreen();
@@ -166,6 +166,7 @@ function settingsBack() {
 // M / Start: open or close. H / Select: open on LIBRARY HEALTH, go there, or
 // close when it is already shown.
 function toggleSettingsScreen(section = null) {
+  if (isDevicePage() && COMPUTER_SECTIONS.has(section)) return Promise.resolve();
   const screen = state.settingsScreen;
   if (isScreenOpen('settings') && screen && (!section || currentSettingsSection()?.id === section)) {
     closeScreen();
@@ -544,7 +545,9 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     if (network) lanAddressNodes().forEach((node) => detail.appendChild(node));
     detail.appendChild(screenNode('p', 'es-screen-help', definition.help));
     if (network) lanNoteNodes().forEach((node) => detail.appendChild(node));
-    detail.appendChild(screenNode('p', 'es-screen-source', settingSourceText(rowState)));
+    detail.appendChild(screenNode('p', 'es-screen-source', isDevicePage()
+      ? deviceSettingSourceText(definition, settingsScope(row.level || screen.level, screen.context))
+      : settingSourceText(rowState)));
     // Status colours (Phase 7.7c): is-ok, is-warn, is-error, is-hint.
     const note = (text, tone = null) => screenNode('p', tone ? `es-screen-note is-${tone}` : 'es-screen-note', text);
     if (definition.type === 'version') {
@@ -646,7 +649,7 @@ function renderSettingsScreen() {
     const list = screenNode('ul', 'es-screen-rows');
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', section ? section.label : 'Settings');
-    const banner = section?.banner?.(screen.level, screen.context);
+    const banner = section?.banner?.(screen.level, screen.context) || (isDevicePage() ? deviceSettingsBanner() : null);
     if (banner) {
       const line = screenNode('li', 'es-screen-banner');
       line.setAttribute('role', 'presentation');

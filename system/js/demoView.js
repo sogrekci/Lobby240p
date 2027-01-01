@@ -349,7 +349,7 @@ function chooseGamesFolder() {
 // ui.demoPrompt is on; TRY THE DEMO only when the demo can be installed.
 function maybeOfferDemo() {
   const demo = state.demo;
-  if (demo.offered || !demo.entered || !demo.libraryEmpty || isScreenOpen()) return;
+  if (isDevicePage() || demo.offered || !demo.entered || !demo.libraryEmpty || isScreenOpen()) return;
   if (!state.settings.loaded || effectiveSetting('ui.demoPrompt') === false) return;
   if (demo.status?.installed) return;
   const withDemo = !!demo.status?.poolEntries;

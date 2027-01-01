@@ -109,8 +109,9 @@ function settingsForDevice(payload, isFolder) {
   };
 }
 
-// POST /api/library-state/changes: a device forgets no game's history.
-function changesFromDevice(changes) {
+// POST /api/library-state/changes: a device forgets no game's history, and
+// where it is in the library is not where the computer is.
+function changesFromDevice({ selection, ...changes }) {
   return { ...changes, games: changes.games.filter((game) => game?.removed !== true) };
 }
 

@@ -768,6 +768,8 @@ span.es-screen-level{ cursor: default; }
    as the facts under them. */
 .es-game-actions > .es-play-btn, .es-continue{ flex: 1 1 0; min-width: 0; }
 .es-play-btn{ padding: 12px 4px; font-size: 16px; white-space: nowrap; }
+/* PLAYS ONLY ON THE COMPUTER, on a device (deviceView.js). */
+.es-play-btn.needs-computer{ font-size: 10px; letter-spacing: 0; white-space: normal; line-height: 1.6; }
 .es-continue{ position: relative; display: flex; }
 /* Holding Space / L2 on CONTINUE opens the save picker: a line fills. */
 .es-continue-hold{ position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: #ffd166; pointer-events: none; }

@@ -36,7 +36,7 @@ const GAME_MENU_SECTIONS = Object.freeze([
 function gameMenuSections(menu) {
   if (!menu.game) return GAME_MENU_SECTIONS.filter((section) => section.id === 'list');
   const grouped = versionsOf(menu.game).length > 1;
-  return GAME_MENU_SECTIONS.filter((section) => section.id !== 'versions' || grouped);
+  return GAME_MENU_SECTIONS.filter((section) => (section.id !== 'versions' || grouped) && (section.id !== 'collections' || isOwnersPage()));
 }
 
 // VERSIONS: every version of the game's group by file name; Enter shows it.
@@ -118,7 +118,7 @@ async function useOlderBattery(menu, copy) {
 
 function gameMenuSettingsRows(menu) {
   const rows = LobbySettingsSchema.DEFINITIONS
-    .filter((definition) => definition.levels.includes('game') && !definition.inPlayer)
+    .filter((definition) => definition.levels.includes('game') && !definition.inPlayer && (isOwnersPage() || isDeviceSetting(definition.key)))
     .map((definition) => ({ type: 'setting', definition }));
   return [...rows, settingsResetRow('game')];
 }

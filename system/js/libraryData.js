@@ -251,6 +251,7 @@ const libraryStateStorage = {
   setItem(key, value) {
     if (key !== LobbyLibraryState.STORAGE_KEY) return;
     libraryStateSync.memory = String(value);
+    if (isDevicePage()) keepDeviceSelection(libraryStateSync.memory);
     scheduleLibraryStateSave();
   },
   removeItem(key) {
@@ -297,6 +298,9 @@ function nextLibraryStateSave() {
   const now = parseLibraryStateText(libraryStateSync.memory);
   const changes = LobbyLibraryState.diffStates(libraryStateSync.base, now);
   if (!changes) return null;
+  // A device's own place is not the computer's (deviceView.js).
+  if (isDevicePage()) delete changes.selection;
+  if (!changes.games.length && !('selection' in changes)) return null;
   const random = () => Math.random().toString(36).slice(2, 12).padEnd(10, '0');
   return { id: `${Date.now().toString(36)}-${random()}${random()}`, changes, state: now };
 }
@@ -384,7 +388,7 @@ async function loadLibraryState() {
         libraryStateSync.mode = 'local';
         if (libraryStateSync.memory !== null) writeLibraryStateFallback(libraryStateSync.memory);
       }
-      showStatus('LIBRARY STATE FILE IS DAMAGED — CHANGES ARE KEPT IN THIS BROWSER. SEE LIBRARY HEALTH.', {
+      showStatus(`LIBRARY STATE FILE IS DAMAGED — CHANGES ARE KEPT IN THIS BROWSER. ${whereToFix('SEE LIBRARY HEALTH.')}`, {
         scope: 'library-state',
       });
       if (again) return;
@@ -392,6 +396,7 @@ async function loadLibraryState() {
       libraryStateSync.readError = null;
       libraryStateSync.revision = typeof payload.revision === 'string' ? payload.revision : null;
       serverState = payload.state ? LobbyLibraryState.normalizeStoredState(payload.state) : null;
+      if (isDevicePage()) serverState = withDeviceSelection(serverState);
       serverUsable = true;
     }
   } catch (error) {

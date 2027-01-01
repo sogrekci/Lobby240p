@@ -22,7 +22,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // Each file is evaluated as its own script, exactly like separate <script>
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
-  'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
+  'appState.js', 'deviceView.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
   'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'lanView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
@@ -298,7 +298,8 @@ function createHarness(options = {}) {
     },
     addEventListener(type, listener) { (windowListeners[type] ||= []).push(listener); },
     navigator: {},
-    location: { reloads: 0, reload() { this.reloads++; } },
+    // options.hostname: the page's address; a home one makes it a device's.
+    location: { hostname: options.hostname, reloads: 0, reload() { this.reloads++; } },
   };
   const gamepadController = options.gamepad ? {
     startCount: 0,
@@ -9256,4 +9257,155 @@ test('every system Lobby240p knows has a logo, also under another folder name', 
   assert.deepEqual(missing, ['segacd32x'], 'the theme has none');
   assert.equal(api.systemLogoUrl('segaSaturn'), 'themes/default/systems_data/logo/saturn.svg');
   assert.equal(api.systemLogoUrl('nes'), 'themes/default/systems_data/logo/nes.svg');
+});
+
+// ---------- the launcher on a device (1.3, deviceView.js) ----------
+
+const DEVICE_HOST = '192.168.1.20';
+
+test('a device keeps its settings in its browser, over those of the computer', async () => {
+  const localStorage = new FakeLocalStorage();
+  const options = { hostname: DEVICE_HOST, localStorage, settingsText: 'global.player.volume=70\nnes.player.shader=crt-easymode.glslp\n' };
+  const { harness } = await settingsHarness(options);
+  const { api } = harness;
+  const scope = (level) => ({ level, systemId: level === 'global' ? null : 'nes', gamePath: null });
+  assert.equal(api.effectiveSetting('player.volume'), 70, 'as on the computer at first');
+
+  assert.equal(await api.saveSettingChange(scope('global'), 'player.volume', 20), true);
+  await api.saveSettingChange(scope('system'), 'player.shader', null);
+  assert.equal(api.effectiveSetting('player.volume'), 20);
+  assert.notEqual(api.effectiveSetting('player.shader', 'nes'), 'crt-easymode.glslp', 'the computer\'s line is set aside');
+  assert.equal(await api.saveSettingChange(scope('global'), 'library.folder', '/tmp'), false);
+  assert.equal(harness.settingsServer.requests.length, 0, 'the computer is asked for nothing');
+
+  // The page is loaded again; the computer's other settings still count.
+  const { harness: later } = await settingsHarness({ ...options, settingsText: `${options.settingsText}global.list.sort=rating\n` });
+  assert.equal(later.api.effectiveSetting('player.volume'), 20);
+  assert.equal(later.api.effectiveSetting('list.sort'), 'rating');
+  await later.api.saveSettingChange(scope('global'), 'player.volume', 70);
+  assert.deepEqual(JSON.parse(localStorage.getItem('lobby240p_device_settings')).map(({ key }) => key), ['player.shader'],
+    'back at the computer\'s value it follows the computer');
+});
+
+test('a device whose browser keeps nothing, or holds nonsense, still has settings', async () => {
+  const localStorage = new FakeLocalStorage();
+  localStorage.setItem('lobby240p_device_settings', JSON.stringify([
+    null, { level: 'global', key: 'library.folder', value: '/x' }, { level: 'global', key: 'player.volume', value: 'loud' },
+    { level: 'global', key: 'ui.sounds', value: false },
+  ]));
+  localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  const { harness } = await settingsHarness({ hostname: DEVICE_HOST, localStorage });
+  assert.equal(harness.api.effectiveSetting('library.folder'), '');
+  assert.equal(harness.api.effectiveSetting('player.volume'), 50);
+  assert.equal(harness.api.effectiveSetting('ui.sounds'), false);
+  assert.equal(await harness.api.saveSettingChange({ level: 'global', systemId: null, gamePath: null }, 'player.volume', 30), true);
+  assert.equal(harness.api.effectiveSetting('player.volume'), 30);
+  assert.match(harness.elements.get('es-status-text').textContent, /UNTIL THE PAGE IS CLOSED/);
+});
+
+test('SETTINGS on a device has only what is its own, and AS ON THE COMPUTER forgets it', async () => {
+  const { harness } = await settingsHarness({ hostname: DEVICE_HOST, localStorage: new FakeLocalStorage() });
+  await openSettings(harness, 'player');
+  assert.deepEqual(screenSectionIds(harness), ['previews', 'player', 'shaders', 'saves', 'interface', 'list', 'collections', 'statistics', 'reset']);
+  assert.equal(harness.lostGamesServer.reads, 0);
+  assert.match(screenBannerText(harness), /ONLY ON THIS DEVICE Everything is as on the computer/);
+  selectScreenRow(harness, /GAME VOLUME/);
+  assert.match(screenDetailText(harness), /As on the computer\./);
+  pressKey(harness, 'ArrowRight');
+  assert.match(screenDetailText(harness), /Changed on this device\./);
+  assert.match(screenBannerText(harness), /1 setting changed here/);
+
+  harness.api.selectSettingsSection('saves');
+  assert.equal(screenRowTexts(harness).length, 1, 'not how many saves are kept');
+  harness.api.selectSettingsSection('reset');
+  assert.match(screenRowTexts(harness)[0], /AS ON THE COMPUTER ENTER/);
+  pressKey(harness, 'Enter');
+  assert.match(screenRowTexts(harness)[0], /PRESS AGAIN/);
+  pressKey(harness, 'Enter');
+  assert.match(screenRowTexts(harness)[0], /NO CHANGES/);
+  pressKey(harness, 'Enter');
+  assert.match(screenRowTexts(harness)[0], /NO CHANGES/, 'nothing to ask about');
+  assert.equal(harness.api.effectiveSetting('player.volume'), 50);
+  assert.equal(harness.settingsServer.resets.length, 0);
+
+  pressKey(harness, 'Escape');
+  pressKey(harness, 'h');
+  await flushAsync();
+  assert.equal(harness.api.isScreenOpen(), false, 'there is no LIBRARY HEALTH');
+});
+
+test('a device remembers its own place and leaves the computer\'s alone', async () => {
+  const localStorage = new FakeLocalStorage();
+  const serverLibraryState = { ...stateWith({}), selection: { systemId: 'nes', romPath: ROM_A } };
+  const options = { hostname: DEVICE_HOST, realLibraryState: true, localStorage, serverLibraryState };
+  const harness = createHarness(options);
+  await harness.api.loadLibraryState();
+  const library = harness.api.LobbyLibraryState;
+  assert.equal(library.getSelection().romPath, ROM_A, 'a new device starts where the computer is');
+  library.setSelection('snes', ROM_B);
+  await harness.api.flushLibraryState();
+  assert.equal(harness.libraryStateServer.puts.length, 0);
+  library.toggleFavorite('snes', ROM_B);
+  await harness.api.flushLibraryState();
+  assert.equal('selection' in harness.libraryStateServer.puts[0].changes, false);
+  assert.equal(harness.libraryStateServer.state.selection.romPath, ROM_A);
+
+  const again = createHarness(options);
+  await again.api.loadLibraryState();
+  assert.equal(again.api.LobbyLibraryState.getSelection().romPath, ROM_B);
+  const owner = createHarness({ ...options, hostname: '127.0.0.1' });
+  await owner.api.loadLibraryState();
+  assert.equal(owner.api.LobbyLibraryState.getSelection().romPath, ROM_A);
+});
+
+test('a device deletes no saves and changes no collections', async () => {
+  const harness = await inlinePlayerHarness({ hostname: DEVICE_HOST, saveStates: { [`nes|${SAVED_ROM}`]: SAVED_STATES } });
+  await harness.api.toggleGameMenu('saves');
+  await flushAsync();
+  assert.doesNotMatch(screenText(harness), /DELETE|COLLECTIONS/);
+  pressKey(harness, 'Delete');
+  pressKey(harness, 'Delete');
+  await flushAsync();
+  assert.equal(harness.savesServer.requests.some((request) => request.method === 'DELETE'), false);
+  const labels = harness.api.helpBarLauncherPages('launcher', 'keyboard', 'unplayable', false).flat().map((item) => item?.[1]);
+  assert.equal(labels.includes('LIBRARY HEALTH'), false);
+});
+
+test('a game whose core needs threads says on a device that it plays only on the computer', async () => {
+  const play = async (hostname, core) => {
+    const { harness } = await settingsHarness({ hostname, infoFor: (id) => ({ label: 'PSP', core, bios: null }) });
+    return harness;
+  };
+  for (const core of ['psp', 'dos']) {
+    const device = await play(DEVICE_HOST, core);
+    assert.equal(device.elements.get('es-play-btn').disabled, true);
+    assert.equal(device.elements.get('es-play-btn').textContent, 'PLAYS ONLY ON THE COMPUTER');
+    assert.match(device.elements.get('es-status-text').textContent, /PSP GAMES NEED A SECURE CONNECTION/);
+    assert.equal((await play('127.0.0.1', core)).elements.get('es-play-btn').disabled, false);
+  }
+  const plain = await play(DEVICE_HOST, 'nes');
+  assert.equal(plain.elements.get('es-play-btn').disabled, false);
+  assert.notEqual(plain.elements.get('es-play-btn').textContent, 'PLAYS ONLY ON THE COMPUTER');
+});
+
+test('a device that was removed loads the page again, which then pairs it', async () => {
+  const refuse = async () => ({ ok: false, status: 401, json: async () => ({ code: 'not-paired' }) });
+  for (const [hostname, reloads] of [[DEVICE_HOST, 1], ['localhost', 0]]) {
+    const harness = createHarness({ hostname, fetch: refuse });
+    await harness.api.checkExistingPaths(['/games/roms/nes/A.nes']).catch(() => {});
+    assert.equal(harness.window.location.reloads, reloads);
+    harness.api.state.playerOpen = true;
+    await harness.api.checkExistingPaths(['/games/roms/nes/A.nes']).catch(() => {});
+    assert.equal(harness.window.location.reloads, reloads, 'not under a running game');
+  }
+});
+
+test('THREADS ON on the computer does not stop a game on a device, which has none', async () => {
+  const threads = async (hostname) => {
+    const harness = await inlinePlayerHarness({ hostname, settingsText: 'global.emulatorjs.threads=on\n' });
+    harness.elements.get('es-play-btn').onclick();
+    return new URLSearchParams(playerIframe(harness).src.split('?')[1]).get('threads');
+  };
+  assert.equal(await threads('127.0.0.1'), '1');
+  assert.equal(await threads(DEVICE_HOST), null);
 });

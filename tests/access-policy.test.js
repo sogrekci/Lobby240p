@@ -230,6 +230,15 @@ test('a device adds to the library state and forgets no history', async () => {
   assert.deepEqual(await games(), []);
 });
 
+test('where a device is in the library is not where the computer is', async () => {
+  const change = (who, romPath) => ask(who, 'POST', '/api/library-state/changes',
+    JSON.stringify({ id: `select-${who}-1`, revision: 'none', changes: { selection: { systemId: 'nes', romPath }, games: [] } }), json);
+  const selection = async () => (await ask('owner', 'GET', '/api/library-state')).json.state.selection;
+  await change('owner', ROM);
+  assert.equal((await change('device', '/games/roms/nes/Other.nes')).status, 200);
+  assert.equal((await selection()).romPath, ROM);
+});
+
 test('the checks of the host name and of other sites come first for a device too', async () => {
   assert.equal((await ask('device', 'GET', '/api/systems', undefined, { Origin: 'http://attacker.example' })).status, 403);
   const status = await new Promise((resolve, reject) => {

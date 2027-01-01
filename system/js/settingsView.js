@@ -31,7 +31,7 @@ function applySettingsPayload(payload) {
     exists: payload.exists === true,
     readError: typeof payload.readError === 'string' ? payload.readError : null,
     issues: payload.issues.filter((issue) => issue && typeof issue === 'object'),
-    entries,
+    entries: isDevicePage() ? withDeviceSettings(entries) : entries,
     savedEntries: entries, // as the server has them; a change not saved yet is in `entries` only
   };
   cacheFullscreenPromptPreference();
@@ -50,7 +50,7 @@ function cacheFullscreenPromptPreference() {
 
 function reportSettingsProblems() {
   if (state.settings.readError) {
-    showStatus('SETTINGS FILE COULD NOT BE USED — DEFAULTS ARE ACTIVE. SEE LIBRARY HEALTH.', { scope: 'settings' });
+    showStatus(`SETTINGS FILE COULD NOT BE USED — DEFAULTS ARE ACTIVE. ${whereToFix('SEE LIBRARY HEALTH.')}`, { scope: 'settings' });
   } else if (state.settings.issues.length > 0) {
     const count = state.settings.issues.length;
     showStatus(`${count} SETTINGS ${count === 1 ? 'LINE WAS' : 'LINES WERE'} IGNORED — SEE LIBRARY HEALTH.`, { scope: 'settings' });
@@ -152,12 +152,14 @@ function settingsResetConfirming(level) {
 function settingsResetRow(level) {
   const texts = SETTINGS_RESET_ROWS[level];
   const confirming = settingsResetConfirming(level);
+  const device = isDevicePage();
+  const changed = !device || (currentSettingsView() && deviceChangesAt(settingsScope(level, currentSettingsView().context)).length > 0);
   return {
     type: 'action',
-    label: texts.label,
-    value: confirming ? 'PRESS AGAIN' : 'ENTER',
-    help: confirming ? 'Press ENTER again to reset. Anything else cancels.' : texts.help,
-    run: () => resetSettingsLevel(level),
+    label: device ? 'AS ON THE COMPUTER' : texts.label,
+    value: confirming ? 'PRESS AGAIN' : changed ? 'ENTER' : 'NO CHANGES',
+    help: confirming ? 'Press ENTER again to reset. Anything else cancels.' : device ? DEVICE_RESET_TEXTS[level].help : texts.help,
+    run: () => { if (changed) resetSettingsLevel(level); },
   };
 }
 
@@ -175,6 +177,12 @@ function resetSettingsLevel(level) {
   screen.confirmReset = null;
   if (heldByRestart()) return state.settingsSaveChain;
   const scope = settingsScope(level, screen.context);
+  if (isDevicePage()) {
+    forgetDeviceSettings(scope);
+    showStatus(DEVICE_RESET_TEXTS[level].done, { scope: 'settings', transient: true });
+    afterSettingsReset();
+    return state.settingsSaveChain;
+  }
   const body = { level: scope.level };
   if (scope.systemId) body.systemId = scope.systemId;
   if (scope.gamePath) body.gamePath = scope.gamePath;
@@ -190,10 +198,14 @@ function resetSettingsLevel(level) {
       showStatus('SETTINGS COULD NOT BE RESET — CHECK THE settings/ FOLDER.', { scope: 'settings' });
       await loadSettings();
     }
-    // Any setting may have changed: one representative key per reaction.
-    for (const key of ['emulatorjs.version', 'ui.fullscreenPrompt', 'preview.crt', 'collections.position', 'list.sort', 'library.group']) afterSettingsChanged(key);
+    afterSettingsReset();
   });
   return state.settingsSaveChain;
+}
+
+// Any setting may have changed: one representative key per reaction.
+function afterSettingsReset() {
+  for (const key of ['emulatorjs.version', 'ui.fullscreenPrompt', 'preview.crt', 'collections.position', 'list.sort', 'library.group']) afterSettingsChanged(key);
 }
 
 // POST /api/settings/reset (body { level, systemId?, gamePath? }); the
@@ -304,8 +316,10 @@ function stepSetting(definition, level, context, delta) {
 // Applies a change locally first (so fast repeated input builds on it), then
 // saves it. Saves are serialized; the server response replaces local state,
 // and a change that could not be saved is taken back.
-// Resolves whether this change was saved.
+// Resolves whether this change was saved. A device on the home network keeps
+// it to itself (deviceView.js).
 function saveSettingChange(scope, key, value) {
+  if (isDevicePage()) return saveDeviceSetting(scope, key, value);
   if (heldByRestart()) return state.settingsSaveChain.then(() => false);
   state.settings.entries = state.settings.entries.filter((entry) => (
     entry.key !== key || !sameSettingsScope(entry.scope, scope)

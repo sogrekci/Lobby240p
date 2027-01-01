@@ -5,7 +5,7 @@
 `system/js/collectionCards.js`, `system/js/listView.js`, `system/js/virtualList.js`, `system/js/screenHost.js`, `system/js/gameMenu.js`,
 `system/js/searchKeyboard.js`, `system/js/systemPicker.js`,
 `system/js/launcher.js`, `system/js/input.js`, `system/js/gamepadNavigation.js`, `system/js/uiSounds.js`,
-`system/js/helpBar.js`, `system/js/splash.js`,
+`system/js/helpBar.js`, `system/js/splash.js`, `system/js/deviceView.js`,
 `system/js/crtVideoEffect.js`, `system/css/style.css`, `system/css/es.css`.
 **Related:** [architecture.md](architecture.md) (script order),
 [library.md](library.md), [settings.md](settings.md),
@@ -584,6 +584,32 @@ at the top right of every screen on the server's own computer, whatever the
 help bar does; a click opens SETTINGS → HOME NETWORK. It is not shown over a
 game, which has its own buttons there, but is in its pause menu. The help
 bar's timer keeps it up to date.
+
+## The launcher on a device
+
+(1.3, `deviceView.js`.) A page whose address is not 127.0.0.1 or `localhost`
+is a device's (`isDevicePage()`), also the computer's own browser at its home
+address: the server treats it as one. What the server would refuse
+([security.md](security.md#who-may-ask-for-what)) is left out:
+
+- **SETTINGS** has only what a device can have for itself, kept in its browser
+  ([settings.md](settings.md#on-a-device)). H and the help bar's LIBRARY
+  HEALTH are gone; messages that send the owner there say that the computer
+  has to put it right.
+- **The GAME MENU** has no COLLECTIONS, and save cards no DELETE (nor Del / X).
+- **No demo or folder question** when the library is empty.
+- **Its own place:** the last selection is kept in the browser
+  (`lobby240p_device_selection`) and never sent; a new device starts at the
+  computer's. Favorites, plays and play time are shared.
+- **PSP and DOS games:** their cores (`ppsspp`, `dosbox_pure`) need threads,
+  which a browser gives only to a secure page. PLAY reads PLAYS ONLY ON THE
+  COMPUTER, and a message says why once per selected game. For the other games
+  `emulatorjs.threads` ON on the computer is ignored on the device.
+- **Removed:** a 401 loads the page again, which is then the pairing page; not
+  under a running game.
+
+Both are kept per address: when the computer gets another one, the device is
+paired again and starts without them.
 
 ## Interface sounds
 

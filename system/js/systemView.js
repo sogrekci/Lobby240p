@@ -11,6 +11,7 @@ function updatePlayAvailability() {
   const systemId = activeGameSystemId();
   if (!systemId || !state.activeGame?.romPath) {
     el.playBtn.disabled = true;
+    showNeedsComputer(null);
     return;
   }
   const info = getSystemInfo(systemId);
@@ -19,6 +20,7 @@ function updatePlayAvailability() {
     ? updateRuntimeBadge(systemId, info.core, state.activeGame.romPath)
     : updateRuntimeBadge(null, null);
   el.playBtn.disabled = !info.core || !isBiosReady(info, systemId) || !!runtimeBlocked;
+  showNeedsComputer(runtimeBlocked?.code === 'needs-computer' ? runtimeBlocked : null);
   renderSaveButtons();
 }
 
@@ -611,6 +613,7 @@ function clearGamePanel() {
   el.gameDesc.textContent = '';
   el.gameMeta.innerHTML = '';
   el.playBtn.disabled = true;
+  showNeedsComputer(null);
   el.playBtn.onclick = null;
   setFavoriteButtonState(false, true);
 }

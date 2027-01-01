@@ -689,7 +689,7 @@ function goneCardText(card) {
     return {
       state: 'NOT USED',
       heading: `THE ${name} IS NOT USED:`,
-      text: `${refusedFolderText(where)} SETTINGS → LIBRARY FOLDERS changes it. ${kept}`,
+      text: `${refusedFolderText(where)} ${isDevicePage() ? 'It is changed on the computer.' : 'SETTINGS → LIBRARY FOLDERS changes it.'} ${kept}`,
     };
   }
   if (card.error === 'unreadable') {

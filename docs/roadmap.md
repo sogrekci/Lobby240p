@@ -135,7 +135,7 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
 
 **Decided:**
 
-- **Plain HTTP,** with the losses documented: no PSP on a device that joins,
+- **Plain HTTP,** with the losses documented: no PSP or DOS on a device that joins,
   no gamepad in Safari. HTTPS would need a certificate trusted by hand on
   every device. **Provisional for the iPad:** if a gamepad does not work
   there either, this is discussed again.
@@ -180,7 +180,13 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   screen while it is on (not in the help bar, which can be switched off).
   Tried in Chromium with a stand-in for the home address. **(verify)** The QR
   code with a real phone, the pairing page with a gamepad.
-- [ ] **The launcher on a device (mockup):** without what it may not use.
+- [x] **The launcher on a device** (mockup approved 2027-01-02): without what it
+  may not use. A device has settings of its own, kept in its browser; the
+  computer's are not touched. Each device remembers its own place in the
+  library; Favorites and history are shared. PSP and DOS games say that they
+  play only on the computer (both cores need threads). A removed device gets
+  the pairing page at its next request, after the game it plays. Tried in
+  Chromium with a stand-in for the home address, with a demo game.
 - [ ] **Touch (mockup):** EmulatorJS 4.2.3 shows its on-screen gamepad only
   when its own start button was touched, so Lobby240p has to turn it on; a
   button to pause and exit. A full touch layout for the launcher is a later,

@@ -95,10 +95,11 @@ function launchGame(game, info, systemGeneration = state.systemGeneration, { sta
   params.set('volume', String(setting('player.volume') ?? 50));
   params.set('keep', String(setting('saves.keepStates') ?? 10));
   // Threads (Phase 7.8b): AUTO leaves it to the player (PSP only); ON is
-  // ignored for a core whose threaded build does not run.
+  // ignored for a core whose threaded build does not run, and on a device
+  // that has none (EmulatorJS would refuse to start).
   const threads = setting('emulatorjs.threads');
   if (!demo && threads === 'off') params.set('threads', '0');
-  if (!demo && threads === 'on' && !threadsBrokenCore(systemId, game.romPath)) params.set('threads', '1');
+  if (!demo && threads === 'on' && !lacksThreads() && !threadsBrokenCore(systemId, game.romPath)) params.set('threads', '1');
   if (setting('player.showPerformance') === true) params.set('perf', '1');
   if (fullscreen !== 'off' && !inline) params.set('fullscreen', '1');
   // A popup's own pause menu saves the autosave slot on EXIT (inline, the

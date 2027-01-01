@@ -194,6 +194,7 @@ function helpBarLauncherPages(context, device, gameState, favorite) {
   const item = (label) => {
     const name = label === 'FAVORITE' && favorite ? 'UNFAVORITE' : label;
     const spec = HELP_BAR_LAUNCHER_ITEMS[name];
+    if (isDevicePage() && name === 'LIBRARY HEALTH') return null;
     return spec[device] ? [spec[device], name, { action: spec.action }] : null;
   };
   const hints = gameState === 'gone' ? [] : context === 'grid'
@@ -483,7 +484,7 @@ function renderHelpBar({ settle = false, now = Date.now() } = {}) {
 
   let pages = [];
   if (main) pages = helpBarLauncherPages(context, device, gameState, favorite);
-  else if (context) pages = [HELP_BAR_TEXT[context][device].filter(([, , options]) => !options?.saves || hasSaves)];
+  else if (context) pages = [HELP_BAR_TEXT[context][device].filter(([, , options]) => (!options?.saves || hasSaves) && (options?.action !== 'delete' || isOwnersPage()))];
   pages = pages.filter((entries) => entries.length > 0);
 
   helpBar.pages = pages.map((entries) => {

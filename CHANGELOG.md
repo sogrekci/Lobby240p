@@ -8,6 +8,9 @@
   another computer at home open Lobby240p in its browser. Each is paired once,
   with a QR code or six numbers. Off by default; LAN ON at the top right says
   when it is on. The connection is not encrypted: only for a network you trust.
+  A device plays, saves and changes Favorites; its settings (volume, shaders,
+  the list…) are its own and leave the computer's alone. PSP and DOS games play
+  only on the computer.
 
 ### Changed
 

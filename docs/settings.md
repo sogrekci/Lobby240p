@@ -326,6 +326,22 @@ Favorites, play history, saves and downloads are never touched by a reset.
 The GAME MENU's GAME SETTINGS section edits the same game-level settings
 for the selected game (see [launcher.md](launcher.md#the-game-menu)).
 
+### On a device
+
+(1.3, `deviceView.js`.) On a paired device SETTINGS changes that device only.
+Its changes are kept in its browser (`localStorage`,
+`lobby240p_device_settings`) and laid over the computer's entries: a change
+replaces the entry of the same level, system or game, and `null` sets it aside.
+Otherwise the levels count as always, so a system's shader on the computer
+still wins over a global one chosen on the device. A setting put back to the
+computer's value follows the computer again. The line above the rows counts the
+changes, the detail says "Changed on this device" or "As on the computer", and
+AS ON THE COMPUTER takes the place of RESET.
+
+Left to the computer (`COMPUTER_SECTIONS`, `COMPUTER_SETTINGS`): CHEATS,
+EMULATORJS, LIBRARY FOLDERS, LIBRARY DATA, HOME NETWORK, LIBRARY HEALTH, GAMES
+NOT FOUND, ABOUT and `saves.keepStates`.
+
 ## Adding a setting
 
 1. Add one definition to `DEFINITIONS` in `settingsSchema.js`: `key`,

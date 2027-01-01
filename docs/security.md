@@ -87,8 +87,11 @@ owner's.)
   hold a folder, ignored lines of the settings file, the path of a folder that
   may not be read and the names of folders without games are left out.
 - **Saves of a device** push out older states only as `saves.keepStates` says; the
-  number in its request is not used. A request to remove a game's history is
-  left out of its library state changes.
+  number in its request is not used. A request to remove a game's history, and
+  the device's last selection, are left out of its library state changes.
+- **The launcher leaves out** what a device is refused
+  ([launcher.md](launcher.md#the-launcher-on-a-device)); that is for the eye, the
+  server's list is what protects.
 
 ### Pairing
 

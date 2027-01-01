@@ -6,7 +6,7 @@
 // save passes its id to the player, which loads it once the game runs
 // (playerSaves.js continueFrom), so this also works in popup mode.
 
-const savesClient = LobbySavesClient.create((...args) => fetch(...args));
+const savesClient = LobbySavesClient.create(async (...args) => noteDeviceAnswer(await fetch(...args)));
 const SAVE_PICKER_COLUMNS = 3;
 
 // A demo game (Phase 7.4c) runs no emulator and has no saves.
@@ -214,6 +214,7 @@ el.continueMore.addEventListener('click', () => { toggleSavePicker(); });
 // ✕ DELETE (or Del / X) deletes after a second press.
 
 function saveKeysText() {
+  if (isDevicePage()) return currentInputDevice() === 'gamepad' ? 'A START FROM THIS SAVE · B BACK' : 'ENTER START FROM THIS SAVE · ESC BACK';
   return currentInputDevice() === 'gamepad'
     ? 'A START FROM THIS SAVE · X TWICE DELETE · B BACK'
     : 'ENTER START FROM THIS SAVE · DEL TWICE DELETE · ESC BACK';
@@ -240,16 +241,19 @@ function renderSaveCards(view, rerender, { columns = 2 } = {}) {
     card.appendChild(picture);
     if (entry.cheats) card.appendChild(screenNode('span', 'es-save-cheats', 'CHEATS'));
     const confirming = view.confirmDelete === entry.id;
-    const remove = screenNode('button', `es-save-delete${confirming ? ' confirm' : ''}`, confirming ? 'PRESS AGAIN' : '✕ DELETE');
-    remove.type = 'button';
-    remove.tabIndex = -1;
-    remove.setAttribute('aria-label', 'Delete this save');
-    remove.addEventListener('click', (event) => {
-      event?.stopPropagation?.();
-      view.save = index;
-      deleteSelectedSave(view, rerender);
-    });
-    card.appendChild(remove);
+    // A device on the home network deletes no saves (deviceView.js).
+    const remove = isDevicePage() ? null : screenNode('button', `es-save-delete${confirming ? ' confirm' : ''}`, confirming ? 'PRESS AGAIN' : '✕ DELETE');
+    if (remove) {
+      remove.type = 'button';
+      remove.tabIndex = -1;
+      remove.setAttribute('aria-label', 'Delete this save');
+      remove.addEventListener('click', (event) => {
+        event?.stopPropagation?.();
+        view.save = index;
+        deleteSelectedSave(view, rerender);
+      });
+      card.appendChild(remove);
+    }
     card.appendChild(screenNode('span', 'es-save-kind', entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'));
     card.appendChild(screenNode('span', 'es-save-when', LobbySavesClient.formatSaveTime(entry.savedAt)));
     if (runtime) {
@@ -291,7 +295,7 @@ function startSelectedSave(view) {
 
 async function deleteSelectedSave(view, rerender) {
   const entry = state.saves.states[view.save];
-  if (!entry) return;
+  if (!entry || isDevicePage()) return;
   if (view.confirmDelete !== entry.id) {
     view.confirmDelete = entry.id;
     rerender();

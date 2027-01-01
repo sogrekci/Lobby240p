@@ -135,11 +135,19 @@ function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
   const source = effectiveSetting('emulatorjs.source') || 'auto';
   const result = { version, source, runtime: 'cdn', fallback: source === 'auto', blocked: null, core: launch.param };
 
+  if (needsTheComputer(launch)) {
+    result.blocked = {
+      code: 'needs-computer',
+      badge: '⚠ NEEDS THE COMPUTER',
+      message: `${String(getSystemInfo(systemId).label).toUpperCase()} GAMES NEED A SECURE CONNECTION, WHICH A DEVICE ON THE HOME NETWORK DOES NOT HAVE. PLAY THEM ON THE COMPUTER.`,
+    };
+    return result;
+  }
   if (core === null && launch.chosen && launch.cores.length > 0) {
     result.blocked = {
       code: 'no-chosen-core',
       badge: `⚠ NO ${launch.chosen.toUpperCase()} IN EMULATORJS ${version}`,
-      message: `EMULATORJS ${version} HAS NO ${launch.chosen.toUpperCase()} CORE — CHOOSE ANOTHER CORE OR VERSION IN SETTINGS.`,
+      message: `EMULATORJS ${version} HAS NO ${launch.chosen.toUpperCase()} CORE — ${whereToFix('CHOOSE ANOTHER CORE OR VERSION IN SETTINGS.')}`,
     };
     return result;
   }
@@ -147,7 +155,7 @@ function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
     result.blocked = {
       code: 'no-core',
       badge: `⚠ NO CORE IN EMULATORJS ${version}`,
-      message: `EMULATORJS ${version} HAS NO CORE FOR THIS SYSTEM — CHOOSE ANOTHER VERSION IN SETTINGS.`,
+      message: `EMULATORJS ${version} HAS NO CORE FOR THIS SYSTEM — ${whereToFix('CHOOSE ANOTHER VERSION IN SETTINGS.')}`,
     };
     return result;
   }
@@ -166,13 +174,13 @@ function resolveLaunchRuntime(systemId, ejsSystem, romPath = null) {
       result.blocked = {
         code: 'not-checked',
         badge: '⚠ EMULATORJS NOT CHECKED',
-        message: 'THE INSTALLED EMULATORJS COULD NOT BE CHECKED — RELOAD THE PAGE, SEE LIBRARY HEALTH, OR SWITCH THE SOURCE TO AUTO.',
+        message: `THE INSTALLED EMULATORJS COULD NOT BE CHECKED — ${whereToFix('RELOAD THE PAGE, SEE LIBRARY HEALTH, OR SWITCH THE SOURCE TO AUTO.')}`,
       };
     } else if (!localReady) {
       result.blocked = {
         code: 'not-installed',
         badge: '⚠ CORE NOT INSTALLED',
-        message: `CORE NOT INSTALLED FOR OFFLINE USE — INSTALL EMULATORJS ${version} IN SETTINGS OR SWITCH THE SOURCE TO AUTO.`,
+        message: `CORE NOT INSTALLED FOR OFFLINE USE — ${whereToFix(`INSTALL EMULATORJS ${version} IN SETTINGS OR SWITCH THE SOURCE TO AUTO.`)}`,
       };
     }
     return result;
@@ -193,13 +201,13 @@ function updateRuntimeBadge(systemId, ejsSystem, romPath = null) {
   el.runtimeBadge.hidden = !blocked;
   if (blocked) {
     el.runtimeBadge.textContent = `${badgeSystemPrefix(systemId)}${blocked.badge}`;
-    el.runtimeBadge.title = `${blocked.message} (opens SETTINGS)`;
+    el.runtimeBadge.title = isDevicePage() ? blocked.message : `${blocked.message} (opens SETTINGS)`;
   }
   return blocked;
 }
 
 el.runtimeBadge.addEventListener('click', () => {
-  openSettingsScreen({ section: 'emulatorjs' });
+  if (isOwnersPage()) openSettingsScreen({ section: 'emulatorjs' });
 });
 
 // ---------- installing runtimes (SETTINGS) ----------

@@ -82,7 +82,7 @@ extend the older files where the behaviour belongs.
 | File | Area |
 |---|---|
 | `phase0.test.js`, `phase0-http.test.js` | path containment, byte ranges, static serving rules, methods |
-| `phase1a.test.js` | the launcher harness: generations, collection cards, search, input, SETTINGS, player host (the largest file) |
+| `phase1a.test.js` | the launcher harness: generations, collection cards, search, input, SETTINGS, player host, the launcher on a device (`options.hostname`) (the largest file) |
 | `phase1b-crt.test.js` | the preview CRT effect attach/detach and rollback |
 | `phase1b-player.test.js` | the EmulatorJS loader, fallback, player parameters |
 | `phase1b-server.test.js` | server robustness as a separate process |

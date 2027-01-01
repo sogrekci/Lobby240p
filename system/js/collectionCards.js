@@ -356,7 +356,7 @@ async function loadCustomCollections() {
     store.revision = typeof payload?.revision === 'string' ? payload.revision : null;
     store.doc = LobbyCustomCollections.normalizeDocument(payload?.collections) || LobbyCustomCollections.emptyDocument();
     if (store.readError) {
-      showStatus('COLLECTIONS FILE IS DAMAGED — SEE LIBRARY HEALTH.', { scope: 'collections' });
+      showStatus(`COLLECTIONS FILE IS DAMAGED — ${whereToFix('SEE LIBRARY HEALTH.')}`, { scope: 'collections' });
     }
   } catch (error) {
     store.readError = 'Collections could not be loaded';

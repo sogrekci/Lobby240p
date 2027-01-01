@@ -18,11 +18,6 @@ const lan = {
   asking: false,
 };
 
-function isOwnersPage() {
-  const host = window.location?.hostname;
-  return !host || host === '127.0.0.1' || host === 'localhost';
-}
-
 const lanSectionShown = () => isScreenOpen('settings') && currentSettingsSection()?.id === 'network';
 const lanWanted = () => effectiveSetting('server.lan') === true;
 const lanAddress = () => lan.status?.url?.replace(/\/$/, '') || null;

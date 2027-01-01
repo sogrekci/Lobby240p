@@ -1,5 +1,6 @@
 // Entry splash screen: disappears on click and reveals the launcher beneath
-// it. Deliberately independent of the launcher scripts.
+// it. Independent of the launcher scripts but for a
+// device's own settings (deviceView.js).
 
 document.getElementById('splash-screen').addEventListener('click', function onSplashClick() {
   const splash = document.getElementById('splash-screen');
@@ -33,6 +34,8 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
       const response = await fetch('/api/settings');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const value = (await response.json())?.global?.['ui.fullscreenPrompt']?.value;
+      // A device's own choice comes first (deviceView.js); the cache has it too.
+      if (isDevicePage()) return deviceChanges().find((change) => change.key === 'ui.fullscreenPrompt')?.value ?? value ?? true;
       if (typeof value === 'boolean') return value;
     } catch (e) {
       // Fall back to the cached preference.
@@ -47,6 +50,10 @@ document.getElementById('splash-screen').addEventListener('click', function onSp
 
   function saveNeverAgain() {
     try { localStorage.setItem(CACHE_KEY, 'true'); } catch (e) {}
+    if (isDevicePage()) {
+      saveDeviceSetting({ level: 'global', systemId: null, gamePath: null }, 'ui.fullscreenPrompt', false);
+      return;
+    }
     fetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

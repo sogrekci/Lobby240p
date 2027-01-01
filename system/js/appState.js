@@ -231,6 +231,7 @@ function createLoadError(kind, message, cause = null) {
 }
 
 async function readJsonResponse(response, label) {
+  noteDeviceAnswer(response);
   if (!response || response.ok !== true) {
     const status = response && Number.isFinite(response.status) ? ` (HTTP ${response.status})` : '';
     throw createLoadError('http', `${label} failed${status}`);

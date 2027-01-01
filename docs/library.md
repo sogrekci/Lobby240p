@@ -401,7 +401,7 @@ for the genres ([below](#genres)). The first that fits counts:
 - **A file a cloud folder has not downloaded is not opened**, as that would
   download it: it has a size but takes no place on the disk
   (`isNotDownloaded`). Its name and title still count. Not tried with OneDrive
-  on Windows yet.
+  on Windows (the maintainer has none).
 - The CRCs of opened files are kept in `runtime/recognition/<system>.json`
   (`{ "version": 1, "files": { "<raw path>": [size, time, CRC …] } }`), at most
   50,000 a system: a file is opened again only when its size or time changes.

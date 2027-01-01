@@ -37,6 +37,10 @@ What Lobby240p does not do, or has not been tested to do.
   two in [GAMES NOT FOUND](library.md#renamed-and-moved-games).
 - **Genres without a gamelist** are known for most console games only. Arcade,
   PlayStation and most DS games need a gamelist that names them.
+- **A library in OneDrive on Windows** has not been tested. Lobby240p should
+  leave files alone that OneDrive has not downloaded; if it downloads them
+  while you browse, choose *Always keep on this device* for the folder or keep
+  the games elsewhere, and please report it.
 - **7z, RAR and encrypted ZIP BIOS files** cannot be read; use a plain ZIP
   or loose files.
 

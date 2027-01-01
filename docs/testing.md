@@ -458,7 +458,9 @@ had no logo. The display sleeps at the system's own time while the videos play (
 
 ### C. Windows
 
-Not done yet.
+Not done before 1.2.0, and the release does not wait for it (maintainer,
+2027-01-01): the suite passes on Windows, the start scripts are 1.1.0's, and the
+maintainer has no OneDrive to try (2) with.
 
 1. The [first start](#fresh-install) with Smart App Control on.
 2. A OneDrive file that is not downloaded: it stays so after its system's list

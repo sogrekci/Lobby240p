@@ -64,6 +64,9 @@ Not tried yet:
   is on (that Unblock is enough).
 - [ ] **(verify)** The one-click update on Windows; the first real one is from
   1.1.0 to the release after it ([testing.md](testing.md#one-click-update)).
+- [ ] **(verify)** A OneDrive file that is not downloaded stays so on Windows
+  while games are recognised (1.2). The maintainer has no OneDrive: a user's
+  report would tell.
 
 ## 1.2 — Genres, game recognition and cheats
 
@@ -78,9 +81,8 @@ Left before the release ([maintenance.md](maintenance.md#releases)):
 - [x] Safari and a gamepad (maintainer, 2027-01-01), the code review and its
   fixes, the test suite on macOS, Windows and Linux.
 - [x] The README and the guide.
-- [ ] Windows, by hand: part C of [the live
-  round](testing.md#the-live-round-of-12).
-  - [ ] **(verify)** A OneDrive file that is not downloaded stays so.
+- [x] Windows, by hand: [not waited for](testing.md#c-windows) (maintainer,
+  2027-01-01).
 - [x] A short try of the review's four fixes in the browser (maintainer, 2027-01-01).
 - [ ] New screenshots: those in `guide/img/` are 1.1's.
 - [ ] The changelog's date, the package, its signature and the release.

@@ -105,8 +105,11 @@ which can use more than one processor core and needs `SharedArrayBuffer`
 (the server sends `player.html` with COOP/COEP). It loads it when
 `EJS_threads` is true, unless a choice saved in its own menu (Threads,
 `ejs_threads`) says otherwise. `emulatorjs.threads` (Phase 7.8b, per
-system and game): AUTO leaves it as before (only PSP, whose core requires
-it), ON sends `threads=1`, OFF `threads=0`; PSP keeps threads either way.
+system and game): AUTO leaves it as before (only PSP and DOS), ON sends
+`threads=1`, OFF `threads=0`. PSP (`ppsspp`) and DOS (`dosbox_pure`) keep
+threads either way: they have no other build, and EmulatorJS
+(`requiresThreads()`) stops with "Error for site owner" when `EJS_threads`
+is not set for them.
 An offline install already holds every build of an installed core.
 
 Not every threaded build runs: 4.2.3's `pcsx_rearmed-thread` starts a game
@@ -343,8 +346,8 @@ The checklist:
    4.2.0 lacks `gamepadSelection`, `allSettings` and
    `EJS_disableAutoLang`.
 3. Core table: added or removed cores and each system's **default core**.
-4. Core-specific behaviour: PSP threads, threaded builds that do not run
-   (`THREADS_BROKEN_CORES`), DOS support.
+4. Core-specific behaviour: PSP and DOS threads (`requiresThreads()`),
+   threaded builds that do not run (`THREADS_BROKEN_CORES`), DOS support.
 5. Offline CSP and COOP/COEP: any new network request.
 6. The core matrix in [testing.md](testing.md), Safari sound,
    save / load / CONTINUE, and loading states saved with the previous

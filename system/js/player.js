@@ -37,7 +37,7 @@ const allowFallback = params.get('fallback') === '1';
 //   fullscreen=1        popup only, done by popupMenu.js; inline fullscreen is
 //                       done by the launcher
 //   threads=1|0         EmulatorJS's threaded core build (emulatorjs.threads);
-//                       without it only PSP gets threads, which it needs
+//                       without it only PSP and DOS get threads, which they need
 //   perf=1              the performance readout (player.showPerformance)
 //   autosave=1          popup only: EXIT saves the autosave slot first
 //                       (player.autosaveOnExit; inline, the launcher does it)
@@ -165,12 +165,13 @@ if (demo) {
     window.LobbyPlayerSaves.continueFrom(stateId);
   }
 
-  // The PSP (ppsspp) core requires EJS_threads = true, which needs
-  // SharedArrayBuffer. server.js always serves player.html with COOP/COEP
+  // The PSP (ppsspp) and DOS (dosbox_pure) cores exist only as threaded
+  // builds: EmulatorJS stops with an error unless EJS_threads is true, which
+  // needs SharedArrayBuffer. server.js always serves player.html with COOP/COEP
   // headers, so this works for both CDN and local loading. threads=1|0 is
   // emulatorjs.threads (Phase 7.8b); a choice in EmulatorJS's own menu
   // (Threads) still wins.
-  if (core === 'psp' || core === 'ppsspp') window.EJS_threads = true;
+  if (['psp', 'ppsspp', 'dos', 'dosbox_pure'].includes(core)) window.EJS_threads = true;
   else if (threadsParam === '1' || threadsParam === '0') window.EJS_threads = threadsParam === '1';
 
   if (/\.m3u$/i.test(rom)) loadPlaylistDiscs().then(loadEmulatorJS);

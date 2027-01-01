@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **DOS games start:** they stopped with "Error for site owner" unless Threads
+  was ON. DOS now always gets the threads its core needs, like the PSP.
+
 ## [1.2.0] - 2027-01-01
 
 Cheats by name in the pause menu, a card for each genre, a way back for games

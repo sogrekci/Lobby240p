@@ -530,6 +530,9 @@ Moved here from the unscheduled ideas (maintainer, 2026-12-20).
 The videos do not keep the display awake: in Safari on macOS, with the preview
 sound off, it slept at the system's own time, 10 minutes (maintainer,
 2027-01-01). Not tried with the sound on.
+**Decided** (maintainer, 2027-01-01): it stays so, no Screen Wake Lock. Who has
+not touched the computer for that long is probably not there, and the system's
+own setting is respected.
 Safari and a real gamepad: done (maintainer, 2027-01-01).
 
 ## 1.3 — Playing together

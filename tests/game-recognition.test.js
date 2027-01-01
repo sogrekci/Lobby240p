@@ -197,6 +197,21 @@ test('a request nobody waits for stops, and keeps what it read', async () => {
   assert.equal(kept['/games/roms/nes/j.nes'], undefined);
 });
 
+test('the game being started does not wait for a list of files', async () => {
+  const recognition = newRecognition();
+  const files = Array.from({ length: 20 }, (_, index) => libraryFile('nes', `list ${index}.nes`, NES_GAME));
+  const one = libraryFile('nes', 'started.nes', NES_GAME);
+  const order = [];
+  const list = recognition.recognize(files).then(({ games }) => { order.push('list'); return games; });
+  const next = recognition.recognize([one]).then(() => order.push('next list'));
+  const { games } = await recognition.recognize([one], { waits: false });
+  order.push('started');
+  assert.equal(games[0].name, 'Dumped Game (Japan)');
+  assert.ok((await list).every((game) => game.name === 'Dumped Game (Japan)'));
+  await next;
+  assert.deepEqual(order, ['started', 'list', 'next list']);
+});
+
 // ---------- POST /api/recognize, with the real game data ----------
 
 async function recognize(body, options = {}) {

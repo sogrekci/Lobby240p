@@ -156,7 +156,7 @@ const cheatInstaller = createCheatInstaller({ dataStore });
 const cheatLibrary = createCheatLibrary({
   readSetting: () => settingsSchema.resolveSettings(loadSettings().entries)[CHEATS_FOLDER_KEY].value,
   isOwnData: libraryFolders.isOwnData,
-  recognize: async (file) => (await gameRecognition.recognize([file])).games[0]?.name || null,
+  recognize: async (file) => (await gameRecognition.recognize([file], { waits: false })).games[0]?.name || null,
   installedFiles: cheatInstaller.files,
 });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');

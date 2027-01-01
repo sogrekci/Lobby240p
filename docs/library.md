@@ -407,6 +407,9 @@ for the genres ([below](#genres)). The first that fits counts:
   50,000 a system: a file is opened again only when its size or time changes.
   The results are not kept, so new game data needs no new reading. Deleting
   the folder costs one slower look.
+- One list of files is read at a time. Only the game being started, whose cheats
+  are asked for, does not wait for it: a list of large unzipped files takes
+  longer than the 5 seconds the player waits.
 - A name goes before the CRC: a hack or a bad dump named like the original
   counts as the original.
 - The maintainer's library (2027-01-01; 13,964 console games and 7,521 arcade

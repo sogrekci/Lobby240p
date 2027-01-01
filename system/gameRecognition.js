@@ -232,8 +232,11 @@ function createGameRecognition({ dataDir, dataStore }) {
   // or null for each file, in order; withData counts the files of systems
   // that have game data. One call at a time, so that a disk is not read
   // from two places; isStopped ends one nobody waits for (what it read is
-  // kept).
-  function recognize(files, { isStopped = () => false } = {}) {
+  // kept). waits: false is for the one game that is being started: a list of
+  // large files before it takes many seconds. (The list may then write the
+  // kept CRCs without this game's: it is read once more.)
+  function recognize(files, { isStopped = () => false, waits = true } = {}) {
+    if (!waits) return recognizeNow(files, isStopped);
     const result = queue.then(() => recognizeNow(files, isStopped));
     queue = result.catch(() => {});
     return result;

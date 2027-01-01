@@ -93,7 +93,7 @@ one; DEFAULT is the version's own choice, and the panel lists what the
 version offers.
 
 **Threads** runs the threaded build of a core, which can use more than one
-processor core. AUTO uses it only where the core needs it (the PSP).
+processor core. AUTO uses it only where the core needs it (the PSP and DOS).
 
 ## Licenses
 

@@ -516,6 +516,7 @@ the same files (the CDN spot check in [emulatorjs.md](emulatorjs.md#trust)).
 | nds | melonds | required | ✅ | – | Chrome, Safari | to 2026-12-05 | |
 | nds | desmume, desmume2015 (`emulatorjs.core`) | required | | | Chrome | 2026-11 | DeSmuME chosen for one game (7.6c); source not recorded |
 | psp | ppsspp (threads) | — | – | ✅ | Chrome, Safari | 2026-09-21 – 12-05 | threaded build, intro video in the Phase 4 probe |
+| dos | dosbox_pure (threads) | — | – | ✅ | Chrome (headless) | 2027-01-02 | threaded build, a small test program of our own; no real game yet |
 | arcade | fbneo | — | – | ✅ | Chrome, Safari | to 2026-12-05 | |
 | atari2600 | stella2014 | — | ✅ | – | Chrome, Safari | to 2026-12-05 | |
 | atari5200 | a5200 | — | – | ✅ | Chrome, Safari | to 2026-12-05 | |

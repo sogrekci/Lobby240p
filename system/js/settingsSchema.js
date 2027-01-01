@@ -205,7 +205,7 @@
       levels: ['global', 'system', 'game'],
       category: 'emulatorjs',
       label: 'Threads',
-      help: 'ON runs the threaded build of the core, which can use more than one processor core. AUTO uses it only where the core needs it (PSP). OFF never, except there. A choice in EmulatorJS\'s own menu still wins.',
+      help: 'ON runs the threaded build of the core, which can use more than one processor core. AUTO uses it only where the core needs it (PSP and DOS). OFF never, except there. A choice in EmulatorJS\'s own menu still wins.',
     },
     {
       key: 'ui.fullscreenPrompt',

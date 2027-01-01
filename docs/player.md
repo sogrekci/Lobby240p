@@ -36,7 +36,7 @@ validated again:
 | `state` | start from this save state (CONTINUE, the SAVES list) |
 | `demo` | `1`: a game of the demo library; no EmulatorJS (below) |
 | `stick` | `dpad`: the system has no analog stick (or, the PlayStation, starts with the digital pad), so the sticks press the D-pad too |
-| `threads` | `1` / `0`: `EJS_threads` (`emulatorjs.threads` ON / OFF; absent for AUTO); PSP gets threads either way |
+| `threads` | `1` / `0`: `EJS_threads` (`emulatorjs.threads` ON / OFF; absent for AUTO); PSP and DOS get threads either way |
 | `perf` | `1`: the performance readout (`player.showPerformance`) |
 | `autosave` | `1`: popup only, the popup's EXIT saves the autosave slot first (`player.autosaveOnExit`) |
 | `video` | the demo game's preview video, a raw `/games/…` path |
@@ -64,7 +64,7 @@ Other things `player.js` sets up:
   custom toolbar buttons, so there is no "back to Lobby" button in its bar.)
 - `EJS_language = 'en-US'` (it would otherwise guess from the OS and request
   missing translation files).
-- `EJS_threads = true` for PSP (it needs `SharedArrayBuffer`, available
+- `EJS_threads = true` for PSP and DOS (it needs `SharedArrayBuffer`, available
   because the server sends COOP/COEP).
 - The EmulatorJS update check is answered locally.
 - **PRESS START:** Safari keeps Web Audio suspended in the iframe until it

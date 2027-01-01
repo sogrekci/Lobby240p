@@ -431,12 +431,16 @@ test('a playlist that cannot be read still starts EmulatorJS; other games load a
   assert.equal(plain.window.EJS_externalFiles, undefined);
 });
 
-test('threads=1|0 sets EmulatorJS\'s threads; PSP keeps them whatever the setting', () => {
+test('threads=1|0 sets EmulatorJS\'s threads; PSP and DOS keep them whatever the setting', () => {
   const run = (query) => createPlayerHarness('', { search: `?rom=%2Fgames%2Froms%2Fnds%2FGame.nds&name=Game&gameId=12345${query}` }).window.EJS_threads;
   assert.equal(run('&core=nds&threads=1'), true);
   assert.equal(run('&core=nds&threads=0'), false);
   assert.equal(run('&core=nds'), undefined, 'AUTO: EmulatorJS\'s own default');
-  assert.equal(run('&core=psp&threads=0'), true, 'the PSP core needs threads');
+  // By system id, or by the core chosen with emulatorjs.core.
+  for (const core of ['psp', 'ppsspp', 'dos', 'dosbox_pure']) {
+    assert.equal(run(`&core=${core}`), true, `${core} needs threads`);
+    assert.equal(run(`&core=${core}&threads=0`), true, `${core} keeps threads with OFF`);
+  }
 });
 
 test('perf=1 shows the game\'s and the screen\'s frame rate, the core, threads, shader and canvas', () => {

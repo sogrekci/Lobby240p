@@ -414,8 +414,7 @@ a note) or n/a. Items 2 to 5 change saves and settings: use a copy of them.
 
 ✅ 2027-01-01 (maintainer, macOS), all six. Found and fixed: UPDATE downloaded the
 same cheats again every time (2), and a `segasaturn` folder, like 16 other ids,
-had no logo. Whether the display sleeps while the videos play (6) was not
-noted.
+had no logo. The display sleeps at the system's own time while the videos play (6).
 
 1. **Genres:** SETTINGS → COLLECTIONS → Genre cards on. ALL SYSTEMS (B) has a
    GENRES heading with logos; a card opens and lists games of several systems.

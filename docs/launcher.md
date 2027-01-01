@@ -636,7 +636,8 @@ game's picture, system and facts beside them.
 - **It starts** only on the plain launcher: not while a game, a screen, the start
   screen, an install or update, or the notice of another tab is there, nor in a
   hidden page or a window without the focus (the user works elsewhere).
-- **It ends** by itself after 30 minutes and then waits for input. A video plays
+- **It ends** by itself after 30 minutes and then waits for input. It does not
+  keep the display awake: Safari on macOS let it sleep at the system's time. A video plays
   for a minute at most.
 - **Which game:** a system first, by the root of its number of titles (arcade
   would be a third of them all otherwise), then a title, then one of its

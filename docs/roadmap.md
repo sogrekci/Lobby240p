@@ -527,7 +527,9 @@ Moved here from the unscheduled ideas (maintainer, 2026-12-20).
 - Tried in headless Chrome on the maintainer's library with real keys, the
   mouse and a pretended gamepad: it starts in 0.2 to 1.5 s.
 
-**(verify)** whether a playing video keeps the display awake.
+The videos do not keep the display awake: in Safari on macOS, with the preview
+sound off, it slept at the system's own time, 10 minutes (maintainer,
+2027-01-01). Not tried with the sound on.
 Safari and a real gamepad: done (maintainer, 2027-01-01).
 
 ## 1.3 — Playing together

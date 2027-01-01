@@ -104,6 +104,7 @@ extend the older files where the behaviour belongs.
 | `access-policy.test.js` | what a device on the home network may ask for: every route decided, refusals, no folder path in any answer, its saves and library state changes |
 | `pairing.test.js` | pairing a device: the code's time and tries, the token and its hash, removal, a damaged or unwritable list; what a stranger gets |
 | `lan-listener.test.js` | LAN access: which address is the home network's, switching on and off, a changed address, a port in use, the limits, and the real server behind it (on 127.0.0.1) |
+| `pair-page.test.js` | the page that pairs a device: typing, refusals, the QR code's fragment; the QR encoder, read back bit by bit |
 | `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |
 | `start.test.js` | the starter (`start.js`, `versions.js`): which version starts, starting again, an update that fails, an occupied port; the real server from `runtime/lobby240p/`, restarting to another version and back |
 | `app-updater.test.js` | one-click updates against a pretended GitHub: the check, the download and its limits, refused signatures and packages, cancelling, what is written; restarting, going back, removing old versions |

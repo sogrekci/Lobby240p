@@ -6,7 +6,8 @@
 // everything. A DEVICE is a paired one on the home network: it browses, plays,
 // makes saves and changes Favorites. It gets only what is listed here, so a
 // new route is closed to devices until someone decides otherwise. Everyone
-// else is a VISITOR, who may only send a pairing code (pairing.js).
+// else is a VISITOR, who gets the page that pairs a device and may send its code
+// (pairing.js).
 
 const OWNER = 'owner';
 const DEVICE = 'device';
@@ -49,12 +50,27 @@ const DEVICE_API = new Map(Object.entries({
 
 const VISITOR_API = new Set(['POST /api/pair']);
 
+// At the launcher's own addresses a visitor gets PAIRING_PAGE instead
+// (server.js), and the files that page needs; exactly these.
+const PAIRING_PAGE = '/system/pair.html';
+const LAUNCHER_PAGES = new Set(['/system/', '/system/index.html']);
+const VISITOR_FILES = new Set([
+  '/', ...LAUNCHER_PAGES, PAIRING_PAGE, '/favicon.ico',
+  '/system/css/pair.css', '/system/js/pairPage.js', '/system/js/gamepadNavigation.js',
+  '/system/fonts/PressStart2P-Regular.ttf', '/system/img/icons/favicon.ico', '/system/img/icons/apple-touch-icon.png',
+]);
+
+// What is served for a page's address: the launcher, or the pairing page.
+function pageFor(role, requestPath) {
+  return role !== OWNER && role !== DEVICE && LAUNCHER_PAGES.has(requestPath) ? PAIRING_PAGE : requestPath;
+}
+
 // url: the request's, with its query.
 function mayRequest(role, method, url) {
   if (role === OWNER) return true;
   const [requestPath, query = ''] = String(url || '').split('?');
-  if (role !== DEVICE) return VISITOR_API.has(`${method} ${requestPath}`);
   const reads = method === 'GET' || method === 'HEAD';
+  if (role !== DEVICE) return VISITOR_API.has(`${method} ${requestPath}`) || (reads && VISITOR_FILES.has(requestPath));
   // Files: what is served at all is decided by the server.
   if (requestPath !== '/api' && !requestPath.startsWith('/api/')) return reads;
   if (requestPath.startsWith('/api/bios/pack/')) return reads;
@@ -99,5 +115,5 @@ function changesFromDevice(changes) {
 }
 
 module.exports = {
-  OWNER, DEVICE, VISITOR, mayRequest, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
+  OWNER, DEVICE, VISITOR, VISITOR_FILES, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
 };

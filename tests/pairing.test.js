@@ -191,15 +191,26 @@ async function ask(who, method, url, { body, cookie, headers = {} } = {}) {
   return { status: response.status, json, text, cookie: response.headers.get('set-cookie') };
 }
 
-test('a stranger gets nothing but the pairing; the code from the owner\'s screen makes it a device', async () => {
+test('a stranger gets nothing but the pairing page; the code from the owner\'s screen makes it a device', async () => {
   clear();
-  for (const [method, url] of [['GET', '/'], ['GET', '/system/'], ['GET', '/system/index.html'], ['GET', '/games/roms/nes/Game.nes'],
+  for (const [method, url] of [['GET', '/system/js/launcher.js'], ['GET', '/system/css/es.css'], ['GET', '/system/player.html'], ['GET', '/system/PAIR.html'],
+    ['GET', '/system/js/../js/launcher.js'], ['GET', '/system/js/%70airPage.js'], ['POST', '/system/'], ['GET', '/games/roms/nes/Game.nes'],
     ['HEAD', '/games/roms/nes/Game.nes'], ['GET', '/api/systems'], ['GET', '/api/devices'], ['POST', '/api/devices/pairing'],
     ['GET', '/api/bios/pack/x'], ['GET', '/runtime/emulatorjs/4.2.3/loader.js'], ['GET', '/api/pair'], ['GET', '/nothing']]) {
     const answer = await ask('network', method, url);
     assert.equal(answer.status, 401, `${method} ${url}`);
     if (method !== 'HEAD') assert.equal(answer.json.code, 'not-paired');
   }
+  for (const url of ['/system/', '/system/index.html', '/system/pair.html']) {
+    assert.match((await ask('network', 'GET', url)).text, /PAIR THIS DEVICE/, url);
+  }
+  assert.equal((await ask('network', 'GET', '/')).status, 302);
+  // Every file the page names is one a stranger gets.
+  const page = (await ask('network', 'GET', '/system/')).text;
+  const files = [...page.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
+  files.push(.../url\('([^']+)'\)/.exec((await ask('network', 'GET', '/system/css/pair.css')).text).slice(1));
+  assert.equal(files.length, 6);
+  for (const url of files) assert.equal((await ask('network', 'GET', url)).status, 200, url);
   assert.equal((await ask('network', 'POST', '/api/pair', { body: { code: '123456' } })).json.code, 'no-code');
 
   const started = await ask('owner', 'POST', '/api/devices/pairing');
@@ -216,6 +227,7 @@ test('a stranger gets nothing but the pairing; the code from the owner\'s screen
   const paired = await ask('network', 'POST', '/api/pair', { body: { code, name: 'iPad' } });
   assert.equal(paired.status, 200);
   const cookie = paired.cookie.split(';')[0];
+  assert.match((await ask('network', 'GET', '/system/', { cookie })).text, /id="app-view"/, 'the launcher, at the same address');
   assert.equal(paired.text.includes(cookie.split('=')[1]), false, 'the token is only in the cookie');
 
   assert.equal((await ask('network', 'GET', '/games/roms/nes/Game.nes', { cookie })).text, 'ROM');

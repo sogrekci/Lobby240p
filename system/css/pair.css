@@ -1,0 +1,39 @@
+/* The page that pairs a device (pair.html). On its own: a device that is not
+   paired gets no other style sheet. Colours as in es.css. */
+@font-face{ font-family: 'Press Start 2P'; src: url('/system/fonts/PressStart2P-Regular.ttf') format('truetype'); font-display: swap; }
+*{ box-sizing: border-box; }
+html, body{ height: 100%; margin: 0; }
+body{
+  background: #0a0514 radial-gradient(circle at 50% 0, #3a1450 0, #150924 55%, #0a0514 100%) no-repeat;
+  color: #f8e4ff; font-family: 'Press Start 2P', monospace; text-align: center;
+  -webkit-text-size-adjust: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+main{ min-height: 100%; padding: 22px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+.text{ display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.name{ font-size: 16px; color: #e879f9; }
+h1{ margin: 0; font-size: 12px; font-weight: normal; line-height: 1.6; color: #fff; }
+/* Three lines kept free: the numbers do not move when the text changes. */
+.help{
+  margin: 0; width: min(300px, 88vw); min-height: 4.5em; display: flex; align-items: center; justify-content: center;
+  font: 15px/1.5 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; color: #d4a3e0;
+}
+.help.is-warn{ color: #ffd166; }
+.help.is-ok{ color: #7ee2a8; }
+.boxes{ display: flex; gap: 6px; }
+.boxes i{
+  width: 36px; height: 46px; display: grid; place-items: center; border: 1px solid rgba(232, 121, 249, 0.45); border-radius: 6px;
+  background: rgba(8, 3, 16, 0.6); font-style: normal; font-size: 18px; color: #fff;
+}
+.boxes i:nth-child(3){ margin-right: 10px; }
+.boxes i.next{ border-color: #e879f9; box-shadow: 0 0 10px rgba(232, 121, 249, 0.5); }
+.pad{ display: grid; grid-template-columns: repeat(3, 76px); gap: 8px; }
+.pad.busy{ opacity: 0.45; }
+.pad button{
+  height: 54px; padding: 0; border: 1px solid rgba(232, 121, 249, 0.3); border-radius: 8px; cursor: pointer;
+  background: rgba(232, 121, 249, 0.1); color: #fff; font: 15px 'Press Start 2P', monospace;
+}
+.pad button.small{ font-size: 9px; }
+@media (hover: hover){ .pad button:hover{ background: rgba(232, 121, 249, 0.28); } }
+.pad button:active, .pad button.selected{ border-color: #fff; background: linear-gradient(90deg, #c0266f 0%, #c0266f 70%, #e879f9 100%); }
+/* A phone held sideways, a tablet, a computer. */
+@media (min-width: 620px) and (orientation: landscape){ main{ flex-direction: row; gap: 48px; } }

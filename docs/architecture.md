@@ -90,6 +90,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)
+│   ├── pair.html                what a device gets until it is paired (pairPage.js, pair.css)
 │   ├── manifest.webmanifest     the web app manifest (install as an app)
 │   ├── css/style.css, css/es.css
 │   ├── js/                      browser scripts (see launcher.md)
@@ -275,10 +276,10 @@ after another in the global scope, in the order of `index.html`:
    `gamelistParser.js`, `gameIdentity.js`, `libraryState.js`,
    `customCollections.js`, `libraryDiscovery.js`, `libraryStatistics.js`, `romNames.js`, `genres.js`, `libraryDiagnostics.js`, `gamepadNavigation.js`,
    `emulatorjsRuntime.js`, `settingsConf.js`, `settingsSchema.js`,
-   `savesClient.js`, `tabGuard.js` (one active launcher tab).
+   `savesClient.js`, `qrCode.js`, `tabGuard.js` (one active launcher tab).
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `gameFacts.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
-   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `cheatsView.js`, `lostGamesView.js`, `aboutView.js`, `settingsScreen.js`,
+   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `cheatsView.js`, `lostGamesView.js`, `aboutView.js`, `lanView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `systemPicker.js`, `playerHost.js`, `playerCheats.js`,
    `attractMode.js`, `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).

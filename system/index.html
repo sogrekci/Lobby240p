@@ -34,6 +34,9 @@
 
   <div class="help-bar" id="help-bar" aria-label="Controls" hidden></div>
 
+  <!-- While LAN ACCESS is on. Managed by js/lanView.js. -->
+  <button class="lan-mark" id="lan-mark" type="button" tabindex="-1" title="Devices on your home network can open Lobby240p. Click for HOME NETWORK." hidden>LAN ON</button>
+
   <div id="app-view" lang="en">
     <!-- Left: the system's logo, the game count, the search and the game list -->
     <aside class="es-sidebar" id="es-sidebar">
@@ -155,6 +158,7 @@
   <script src="js/settingsConf.js"></script>
   <script src="js/settingsSchema.js"></script>
   <script src="js/savesClient.js"></script>
+  <script src="js/qrCode.js"></script>
   <script src="js/tabGuard.js"></script>
   <!-- Launcher scripts share one global scope and must stay in this order. -->
   <script src="js/appState.js"></script>
@@ -175,6 +179,7 @@
   <script src="js/cheatsView.js"></script>
   <script src="js/lostGamesView.js"></script>
   <script src="js/aboutView.js"></script>
+  <script src="js/lanView.js"></script>
   <script src="js/settingsScreen.js"></script>
   <script src="js/runtimeState.js"></script>
   <script src="js/saveViews.js"></script>

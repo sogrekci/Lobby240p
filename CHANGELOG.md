@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- **Play on other devices:** SETTINGS → HOME NETWORK lets a tablet, a phone or
+  another computer at home open Lobby240p in its browser. Each is paired once,
+  with a QR code or six numbers. Off by default; LAN ON at the top right says
+  when it is on. The connection is not encrypted: only for a network you trust.
+
 ### Changed
 
 - **Two browsers at once:** Favorites and play history made in Lobby240p in

@@ -577,6 +577,14 @@ row; the strip is 40 px high (`--help-bar-height`). **Pages** (2026-12-05):
   the same screen is drawn 0.3 s after the selection rests (so holding an
   arrow does not make the strip flicker) and keeps the page shown.
 
+## The LAN ON mark
+
+(1.3, `refreshLanMark` in `lanView.js`.) While LAN ACCESS is on, LAN ON stands
+at the top right of every screen on the server's own computer, whatever the
+help bar does; a click opens SETTINGS → HOME NETWORK. It is not shown over a
+game, which has its own buttons there, but is in its pause menu. The help
+bar's timer keeps it up to date.
+
 ## Interface sounds
 
 `uiSounds.js` makes short chiptune-style sounds with the Web Audio API:

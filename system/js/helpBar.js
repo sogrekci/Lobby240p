@@ -524,6 +524,7 @@ if (helpBar.element) {
   setInterval(() => {
     renderHelpBar({ settle: true });
     turnHelpBarPage();
+    refreshLanMark();
   }, HELP_BAR_REFRESH_MS);
   renderHelpBar();
   if (document.getElementById('splash-screen')) void loadAbout(); // the version; the next refresh draws it

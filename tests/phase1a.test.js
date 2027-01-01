@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'lanView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -35,6 +35,7 @@ const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
 });
 const LibraryStateModule = require('../system/js/libraryState');
 const TabGuard = require('../system/js/tabGuard.js');
+const QrCode = require('../system/js/qrCode.js');
 const LIBRARY_STATE_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'libraryState.js'), 'utf8');
 const PARSER_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', 'gamelistParser.js'), 'utf8');
 const INDEX_SOURCE = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'index.html'), 'utf8');
@@ -666,6 +667,7 @@ function createHarness(options = {}) {
     if (url === '/api/library-state') return libraryStateServer.handle(request);
     if (url === '/api/collections') return collectionsServer.handle(request);
     if (url === '/api/demo') return demoServer.handle(request);
+    if (options.lanServer && /^\/api\/(lan|devices)/.test(url)) return options.lanServer(url, request);
     if (url.startsWith('/api/update')) return updateServer.handle(url, request);
     // options.recognize(paths) answers { path: { genre, players } }, or throws.
     if (url === '/api/recognize') {
@@ -737,6 +739,7 @@ function createHarness(options = {}) {
     LobbySettingsSchema: SettingsSchema,
     LobbyEmulatorJsRuntime: EmulatorJsRuntime,
     LobbySavesClient: SavesClient,
+    LobbyQrCode: QrCode,
     LobbyTabGuard: TabGuard,
     ...(options.BroadcastChannel ? { BroadcastChannel: options.BroadcastChannel } : {}),
     Image: FakeImage,
@@ -782,7 +785,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    refreshLanMark, playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -2417,6 +2420,139 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
   assert.equal(harness.elements.get('es-screen').hidden, true);
   assert.equal(harness.elements.get('app-view').classList.contains('has-screen'), false);
   assert.ok(harness.video.src.endsWith('v.mp4'), 'the preview starts again');
+});
+
+// The server side of HOME NETWORK, as lanListener.js and pairing.js answer.
+function createLanServer() {
+  const server = {
+    status: { enabled: true, url: 'http://192.168.1.20:8080/', error: null },
+    devices: [], readError: null, pairing: null, requests: [],
+    handle: async (url, { method = 'GET' } = {}) => {
+      if (method !== 'GET') server.requests.push(`${method} ${url}`);
+      const answer = (payload) => ({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(payload)) });
+      if (url === '/api/lan') return answer(server.status);
+      if (url === '/api/devices/pairing') server.pairing = method === 'POST' ? { code: '482915', expiresAt: Date.now() + 300000, triesLeft: 5 } : null;
+      if (method === 'DELETE' && url.startsWith('/api/devices?id=')) server.devices = server.devices.filter(({ id }) => !url.endsWith(`=${id}`));
+      const { devices, readError, pairing } = server;
+      return answer({ devices, readError, pairing });
+    },
+  };
+  return server;
+}
+
+async function networkHarness({ on = true } = {}) {
+  const lanServer = createLanServer();
+  const timers = [];
+  const { harness } = await settingsHarness({
+    settingsText: `global.server.lan=${on}\n`,
+    lanServer: lanServer.handle,
+    setTimeout: (callback, ms) => { timers.push({ callback, ms }); return timers.length; },
+  });
+  // The next read of the section, whenever it is due.
+  const tick = async () => {
+    for (const timer of timers.splice(0)) if (timer.ms === 0 || timer.ms === 1000) timer.callback();
+    await flushAsync(10);
+  };
+  await openSettings(harness, 'network');
+  await tick();
+  return { harness, lanServer, tick };
+}
+
+test('HOME NETWORK shows a code, says which device used it, and removes one after a second ENTER', async () => {
+  const { harness, lanServer, tick } = await networkHarness();
+  assert.deepEqual(screenRowTexts(harness), ['LAN ACCESS ◀ ON ▶', 'PAIR A DEVICE SHOW CODE']);
+  assert.match(screenBannerText(harness), /ON: 192\.168\.1\.20:8080.*No device is paired yet/);
+  assert.match(screenDetailText(harness), /http:\/\/192\.168\.1\.20:8080 .*not encrypted.*also after a restart/);
+
+  selectScreenRow(harness, /PAIR A DEVICE/);
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  assert.match(screenDetailText(harness), /482 915 [45]:\d\d LEFT/);
+  const picture = findNodes(harness.elements.get('es-screen'), hasClass('lan-qr'))[0];
+  assert.equal(picture.src, `data:image/svg+xml,${encodeURIComponent(QrCode.toSvg('http://192.168.1.20:8080/#pair=482915'))}`);
+
+  // A device uses it: the next read says so.
+  lanServer.pairing = null;
+  lanServer.devices = [{ id: 'a'.repeat(16), name: 'iPad, Safari', pairedAt: Date.UTC(2027, 0, 2, 12) }];
+  await tick();
+  assert.match(screenBannerText(harness), /PAIRED iPad, Safari may play now/);
+  assert.match(screenRowTexts(harness)[1], /SHOW CODE/);
+
+  selectScreenRow(harness, /iPad, Safari/);
+  assert.match(screenDetailText(harness), /Paired 2027-01-02/);
+  pressKey(harness, 'Enter');
+  assert.equal(lanServer.requests.length, 1, 'only the code so far');
+  assert.match(screenRowTexts(harness)[2], /PRESS AGAIN/);
+  pressKey(harness, 'Enter');
+  await flushAsync(10);
+  assert.deepEqual(lanServer.requests, ['POST /api/devices/pairing', `DELETE /api/devices?id=${'a'.repeat(16)}`]);
+  assert.match(screenBannerText(harness), /REMOVED/);
+  assert.equal(screenRowTexts(harness).length, 2);
+});
+
+test('Escape takes the code away before it leaves SETTINGS, and so does leaving the section', async () => {
+  const { harness, lanServer, tick } = await networkHarness();
+  const show = async () => {
+    selectScreenRow(harness, /PAIR A DEVICE/);
+    pressKey(harness, 'Enter');
+    await flushAsync(10);
+    assert.ok(lanServer.pairing);
+  };
+  await show();
+  pressKey(harness, 'Escape');
+  await flushAsync(10);
+  assert.equal(lanServer.pairing, null);
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.doesNotMatch(screenBannerText(harness), /ENDED/, 'taken away, not ended');
+  await show();
+  // Its time is up.
+  lanServer.pairing = null;
+  await tick();
+  assert.match(screenBannerText(harness), /THE CODE HAS ENDED/);
+  await show();
+  pressKey(harness, 'PageDown');
+  await tick();
+  assert.equal(lanServer.pairing, null);
+});
+
+test('HOME NETWORK says when nothing can reach the computer, and offers no code then', async () => {
+  const { harness, lanServer, tick } = await networkHarness();
+  lanServer.status = { enabled: true, url: null, error: 'no-network' };
+  await tick();
+  assert.match(screenBannerText(harness), /NO HOME NETWORK/);
+  assert.deepEqual(screenRowTexts(harness), ['LAN ACCESS ◀ ON ▶']);
+  lanServer.status.error = 'port-in-use';
+  await tick();
+  assert.match(screenBannerText(harness), /Another program uses the port/);
+  lanServer.readError = 'The list of devices cannot be read';
+  await tick();
+  assert.match(screenBannerText(harness), /NO DEVICE GETS IN/);
+
+  const off = await networkHarness({ on: false });
+  assert.deepEqual(screenRowTexts(off.harness), ['LAN ACCESS ◀ OFF ▶']);
+  assert.match(screenBannerText(off.harness), /PLAY ON OTHER DEVICES/);
+  off.harness.api.selectSettingsLevel('system');
+  assert.equal(screenSectionIds(off.harness).includes('network'), false);
+});
+
+test('LAN ON is there while the setting is on, but not over a game', async () => {
+  const { harness } = await networkHarness();
+  const mark = { hidden: true };
+  harness.elements.set('lan-mark', mark);
+  const { api } = harness;
+  api.refreshLanMark();
+  assert.equal(mark.hidden, false);
+  api.playerSession.active = true;
+  api.refreshLanMark();
+  assert.equal(mark.hidden, true);
+  api.playerSession.dialogOpen = true;
+  api.refreshLanMark();
+  assert.equal(mark.hidden, false, 'the pause menu');
+  Object.assign(api.playerSession, { active: false, dialogOpen: false });
+  api.state.settings.entries = [];
+  api.refreshLanMark();
+  assert.equal(mark.hidden, true);
+  assert.match(INDEX_SOURCE, /id="lan-mark"[^>]* hidden>LAN ON</);
 });
 
 test('THIS SYSTEM and THIS GAME list only their settings and INHERIT removes the override', async () => {

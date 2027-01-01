@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lobby240p — Pair this device</title>
+<link rel="icon" href="/system/img/icons/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/system/img/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#140a22">
+<link rel="stylesheet" href="/system/css/pair.css">
+</head>
+<body>
+  <!-- What a device on the home network gets until it is paired, instead of
+       the launcher (server.js). A file added here has to be named in
+       accessPolicy.js. Managed by js/pairPage.js. -->
+  <main>
+    <div class="text">
+      <div class="name">LOBBY240P</div>
+      <h1>PAIR THIS DEVICE</h1>
+      <p class="help" id="help" role="status" aria-live="polite"></p>
+      <div class="boxes" id="boxes" role="img"></div>
+    </div>
+    <div class="pad" id="pad" role="group" aria-label="Code"></div>
+  </main>
+  <script src="/system/js/gamepadNavigation.js"></script>
+  <script src="/system/js/pairPage.js"></script>
+</body>
+</html>

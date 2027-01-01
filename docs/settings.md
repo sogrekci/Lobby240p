@@ -139,7 +139,7 @@ lines only with RESET ALL SETTINGS.
 | `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Chosen in SETTINGS → LIBRARY FOLDERS |
-| `server.lan` | on/off (off) | global | LAN access (1.3, in the works: no row in SETTINGS and no pairing page yet): also listen on the home network (see [security.md](security.md#the-listener-on-the-home-network)) |
+| `server.lan` | on/off (off) | global | LAN access (1.3): also listen on the home network, for paired devices. SETTINGS → HOME NETWORK (see [security.md](security.md#the-listener-on-the-home-network)) |
 | `cheats.folder` | a full path, empty for none (empty) | global | the user's own cheat files, read only (1.2; see [library.md](library.md#the-cheats-folder)). Chosen in SETTINGS → CHEATS |
 | `cheats.version` | a cheat file's name without `.cht` (empty) | game | the file chosen for the game under WHICH VERSION? in the pause menu ([player.md](player.md#cheats)); the only setting of a game alone, not shown in THIS GAME |
 | `collections.show.<name>` | on/off (on; `neverplayed` and `forgotten` off since Phase 7.5d) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
@@ -205,7 +205,7 @@ picked up.
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
   SHADERS, SAVES, CHEATS, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus LIBRARY
-  FOLDERS (below), STATISTICS (see [library.md](library.md#statistics)),
+  FOLDERS and HOME NETWORK (below), STATISTICS (see [library.md](library.md#statistics)),
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
   there (THIS GAME: PLAYER, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
   lacks falls back to the first. PgUp / PgDn or L1 / R1 step through them,
@@ -265,6 +265,17 @@ picked up.
   Below it is INSTALL CHEATS (`cheatsView.js`): one row for the console and
   the arcade cheats, with a progress bar while it downloads (ENTER cancels);
   once installed it is INSTALLED CHEATS, and ENTER offers UPDATE and REMOVE.
+- **HOME NETWORK** (1.3, `lanView.js`, after LIBRARY DATA, global level, only
+  on the server's own computer) has LAN ACCESS (`server.lan`); while it is on,
+  PAIR A DEVICE and a row for each paired device. SHOW CODE puts a QR code,
+  the code and its time left in the detail column; the QR code holds the
+  address with the code in its fragment (`#pair=`). Esc / B, CANCEL and leaving
+  the section take the code away. The section asks `/api/lan` and
+  `/api/devices` every second while it is shown and is drawn again only when
+  something changed, so it says by itself which device was paired. REMOVE needs
+  a second ENTER within 4 seconds. The line above the rows has the address, or
+  why there is none. Devices are named by their browser ("iPad, Safari"); two
+  alike differ only in the day they were paired.
 - **GAMES NOT FOUND** (1.2, `lostGamesView.js`, after LIBRARY HEALTH, global
   level) is there only while a game of the user's is lost (a section's
   `visible`); `/api/lost-games` is asked once per opening of SETTINGS. The

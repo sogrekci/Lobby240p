@@ -455,6 +455,26 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 /* ABOUT → WHAT'S NEW: an entry of the changelog, its kind in the value. */
 .es-screen-row.is-about-news .es-screen-row-label{ text-transform: none; line-height: 1.7; }
 .es-screen-row.is-about-news .es-screen-run{ color: var(--screen-muted); cursor: default; }
+/* HOME NETWORK (lanView.js): the paired devices, apart from the rows above;
+   the code for a new one. */
+.es-screen-row.is-device-first{ margin-top: 12px; box-shadow: 0 -7px 0 -6px var(--screen-line-strong); }
+.es-screen-row:is(.is-device, .is-device-first) .es-screen-row-label{ text-transform: none; }
+.es-screen-row:is(.is-device, .is-device-first) .es-screen-run{ flex: none; }
+.lan-pair{ display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.lan-qr{ display: block; width: min(100%, 200px); border-radius: 6px; }
+.lan-code{ font-size: 24px; color: #fff; white-space: nowrap; user-select: text; }
+.lan-left{ font-size: 9px; color: var(--screen-gold); }
+.lan-url{ margin: 0; font-family: var(--body-font); font-size: 17px; color: #fff; text-transform: none; overflow-wrap: anywhere; user-select: text; }
+.lan-mark{
+  position: fixed; z-index: 1101; right: 14px; top: 8px; display: flex; align-items: center; gap: 9px; padding: 6px 9px;
+  border: 1px solid currentColor; border-radius: 999px; background: rgba(8, 3, 16, 0.88); cursor: pointer;
+  font-family: 'Press Start 2P', var(--body-font); font-size: 9px; color: var(--status-ok); white-space: nowrap;
+}
+.lan-mark[hidden]{ display: none; }
+.lan-mark::before{ content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.lan-mark:hover{ color: #fff; }
+/* A click on the start screen enters, wherever it is. */
+.es-body:has(#splash-screen) .lan-mark{ pointer-events: none; }
 .es-screen-banner{
   display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 10px 12px;
   border: 1px solid var(--screen-line); border-radius: 6px; font-size: 9px; line-height: 1.6;

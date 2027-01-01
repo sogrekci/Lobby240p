@@ -601,7 +601,7 @@ function serveStatic(req, res, target) {
         return res.end('404 Not Found');
       }
       const isPlayerPage = realName === 'player.html';
-      const isIndexPage = realName === 'index.html';
+      const isIndexPage = realName === 'index.html' || realName === 'pair.html';
       // The player is opened by the launcher only; a link on another site
       // may not open it with parameters of its choosing. (A bookmark or a
       // typed address is not "another site".)
@@ -2200,7 +2200,7 @@ function handleRequest(req, res, role, isOwnHost = hostAllowed) {
       return methodNotAllowed(res, ['GET', 'HEAD']);
     }
 
-    let staticRequestPath = requestPath;
+    let staticRequestPath = accessPolicy.pageFor(role, requestPath);
     if (staticRequestPath.endsWith('/')) staticRequestPath += 'index.html';
     // Browsers ask for /favicon.ico on pages that name no icon.
     if (staticRequestPath === '/favicon.ico') staticRequestPath = '/system/img/icons/favicon.ico';

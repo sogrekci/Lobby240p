@@ -65,6 +65,7 @@ const SETTINGS_SECTIONS = Object.freeze([
     label: 'LIBRARY DATA',
     actions: (level) => (level === 'global' ? [...(libraryDataActionsAvailable() ? LIBRARY_DATA_ROWS : []), ...demoLibraryRows()] : []),
   },
+  { id: 'network', label: 'HOME NETWORK', visible: (level) => level === 'global' && isOwnersPage(), rows: lanRows, banner: lanBanner, back: lanBack },
   { id: 'statistics', label: 'STATISTICS', report: true },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
   {
@@ -531,6 +532,7 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
       }
       detail.appendChild(facts);
     }
+    if (row.content) detail.appendChild(row.content());
     if (row.note) detail.appendChild(screenNode('p', `es-screen-note is-${row.note.tone}`, row.note.text));
     if (row.help) detail.appendChild(screenNode('p', row.tone ? `es-screen-note is-${row.tone}` : 'es-screen-help', row.help));
     if (row.error) detail.appendChild(screenNode('p', 'es-screen-warning is-warn', `⚠ ${row.error}`));
@@ -538,7 +540,10 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     const { definition } = row;
     const rowState = settingRowState(definition, row.level || screen.level, screen.context);
     detail.appendChild(screenNode('h3', 'es-screen-detail-title', definition.label.toUpperCase()));
+    const network = definition.key === 'server.lan';
+    if (network) lanAddressNodes().forEach((node) => detail.appendChild(node));
     detail.appendChild(screenNode('p', 'es-screen-help', definition.help));
+    if (network) lanNoteNodes().forEach((node) => detail.appendChild(node));
     detail.appendChild(screenNode('p', 'es-screen-source', settingSourceText(rowState)));
     // Status colours (Phase 7.7c): is-ok, is-warn, is-error, is-hint.
     const note = (text, tone = null) => screenNode('p', tone ? `es-screen-note is-${tone}` : 'es-screen-note', text);

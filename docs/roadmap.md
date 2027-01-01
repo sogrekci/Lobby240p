@@ -175,8 +175,11 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   Origin checked and limits on requests and uploads per device; it follows a
   changed address and stops when switched off. Tried on macOS at the real
   address with Chromium: paired, browsed, set a Favorite.
-- [ ] **The screens (mockup):** the LAN section of SETTINGS (QR code, code,
-  devices), the pairing page, an indicator on every screen while it is on.
+- [x] **The screens** (mockup approved 2027-01-02): HOME NETWORK in SETTINGS
+  (QR code, code, devices), the pairing page, LAN ON at the top right of every
+  screen while it is on (not in the help bar, which can be switched off).
+  Tried in Chromium with a stand-in for the home address. **(verify)** The QR
+  code with a real phone, the pairing page with a gamepad.
 - [ ] **The launcher on a device (mockup):** without what it may not use.
 - [ ] **Touch (mockup):** EmulatorJS 4.2.3 shows its on-screen gamepad only
   when its own start button was touched, so Lobby240p has to turn it on; a

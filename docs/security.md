@@ -68,8 +68,9 @@ owner's.)
 
 - **The owner** is the browser on the server's own computer: everything, as
   before. **A device** is a paired one on the home network. Everyone else is a
-  **visitor**, who may only send a pairing code (401 with `code` `not-paired`
-  for the rest, the pages and files included). `handleRequest` in `server.js`
+  **visitor**, who gets the page that pairs a device (`pair.html`, at the
+  launcher's addresses, with the few files it needs: `VISITOR_FILES`) and may
+  send a code; 401 with `code` `not-paired` for the rest. `handleRequest` in `server.js`
   is told the role by the listener a request came to; a request from the
   network is never the owner's (`networkRole`).
 - **A list of what is allowed, not of what is forbidden:** a device gets the
@@ -102,6 +103,10 @@ owner's.)
 - **The token** is 32 random bytes, told once, in a cookie that scripts cannot
   read and that no other site's request carries (`HttpOnly`,
   `SameSite=Strict`, 400 days). `settings/devices.json` holds only its SHA-256.
+- **The QR code** holds the address with the code in its fragment, which a
+  browser does not send to a server; the page takes it out of the address and
+  sends it as if it had been typed. It is drawn in the launcher
+  (`qrCode.js`), by no service.
 - **Removing a device** counts from its next request. A `devices.json` that
   cannot be read lets no device in and is not overwritten. At most 20 devices.
 - **Known limits:** over plain HTTP whoever listens on the network can read the

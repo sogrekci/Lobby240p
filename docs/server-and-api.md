@@ -53,6 +53,8 @@ default browser once the server listens.
   answered with 206 (ROM and video streaming); invalid, multiple or
   unsatisfiable ranges answer 416. Range requests skip 304 evaluation;
   `If-Range` is not implemented.
+- A device that is not paired gets `pair.html` instead of the launcher
+  ([security.md](security.md#who-may-ask-for-what)).
 - `index.html` and `player.html` get `Cross-Origin-Opener-Policy:
   same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The player
   needs them for `SharedArrayBuffer` (threaded cores such as PSP); the

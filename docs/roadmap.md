@@ -69,6 +69,10 @@ Not tried yet:
 
 Its parts rest on knowing which game a file is.
 
+The code of all its topics is in `main` (2027-01-01). Left before the release:
+[the live round](testing.md#the-live-round-of-12), which gathers the **(verify)**
+items below.
+
 ### Genre collections
 
 Planned 2026-12-05. Cards such as Fighting, Beat'em Up or Shoot'em Up across

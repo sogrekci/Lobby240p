@@ -403,6 +403,60 @@ signature, started it and went back. Windows has not been tried.
    `start.bat` again: the launcher, settings, Favorites and saves are all
    there.
 
+## The live round of 1.2
+
+What headless Chrome and the test suite could not show: **Safari** and a **real
+gamepad**. Do part A in Safari with the mouse and the keyboard, part B with the
+gamepad alone (Safari or Chrome), part C on Windows. Mark each item ✅, ❌ (with
+a note) or n/a. Items 2 to 5 change saves and settings: use a copy of them.
+
+### A. Safari, mouse and keyboard
+
+1. **Genres:** SETTINGS → COLLECTIONS → Genre cards on. ALL SYSTEMS (B) has a
+   GENRES heading with logos; a card opens and lists games of several systems.
+   O → GENRE filters a list. LIBRARY HEALTH → GENRES has numbers.
+2. **INSTALL CHEATS** (SETTINGS → CHEATS, about 43 MB): the progress moves, Enter
+   cancels; again, to INSTALLED CHEATS. There UPDATE ends well, and REMOVE
+   brings INSTALL CHEATS back. Install once more for the next item.
+3. **Cheats in a game:** Super Mario World or another SNES game, then an arcade
+   game. Esc held → CHEATS: one on (`CHEATS: 1 ON`), its effect shows, ALL OFF.
+   `/` searches a long list, PgUp/PgDn change the heading. ←→ change an arcade
+   cheat with several choices.
+4. **Saves and cheats:** a state saved with a cheat on has the yellow CHEATS
+   mark. CONTINUE starts with every cheat off; a state saved then has the mark
+   too.
+5. **Renamed game:** in a library that may be changed, play a game that saves by
+   itself (unzipped, for example NES or Game Boy), exit, rename its file,
+   reload. SETTINGS → GAMES NOT FOUND → the game → the file → JOIN: JOINED, the
+   section is gone, and the game goes on from its own save.
+6. **Attract mode** set to AFTER 2 MIN (SETTINGS → INTERFACE):
+   - It starts by itself after two minutes; the picture is smooth, and there is
+     sound when *Preview video sound* is on.
+   - → shows another game; Enter goes to it without starting it. Another time a
+     moved mouse goes back to where you were.
+   - It does not start in a game, in SETTINGS, or with another app in front.
+   - Left alone: note whether the display still goes to sleep while the videos
+     play, and after they end (30 minutes).
+
+### B. Gamepad alone
+
+1. **Cheats list:** SELECT+START → CHEATS. A held direction goes on through the
+   list, L1/R1 change the heading, A switches, R2 opens the search with the
+   on-screen keyboard, B goes back step by step to the game.
+2. **INSTALL CHEATS:** install, cancel, UPDATE, REMOVE.
+3. **GAMES NOT FOUND:** choose a game, choose a file, B goes back, JOIN.
+4. **Genres:** a genre card opens from ALL SYSTEMS (B); the GENRE filter.
+5. **Attract mode:** ← → show other games, A goes to one, B goes back, and so
+   does any other button, without doing anything else. An analog stick that
+   drifts must not keep it from starting.
+
+### C. Windows
+
+1. The [first start](#fresh-install) with Smart App Control on.
+2. A OneDrive file that is not downloaded: it stays so after its system's list
+   was opened, and the attract mode leaves its video out.
+3. The [one-click update](#one-click-update) from 1.1.0, once 1.2.0 is out.
+
 ## Browser matrix
 
 | Date | Browser + version | OS | Launcher | Gamepad | In-page player | Popup launch | Notes |

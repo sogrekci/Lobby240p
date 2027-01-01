@@ -4,7 +4,8 @@
 // players, from system/data/games/<system>.json. In this order:
 //   name    the file's name is a known game's (the file is not opened);
 //   crc     a CRC stored in its zip, or of the file itself, is a known dump's;
-//   title   only the title is known: a genre its versions agree on, no name.
+//   title   only the title is known, as written or but for its punctuation,
+//           spaces and a list number: a genre its versions agree on, no name.
 // Files are only read. The CRCs found are kept in
 // runtime/recognition/<system>.json, so a file is opened once as long as its
 // size and time stay the same; the results are not kept, so new game data
@@ -40,6 +41,22 @@ const HEADERS = Object.freeze([
 
 const crcText = (value) => (value >>> 0).toString(16).toUpperCase().padStart(8, '0');
 const nameKey = (name) => name.normalize('NFC').toLowerCase();
+
+// A title without what sources write differently: case, accents, punctuation,
+// spaces and the articles ("Legend of Foo, The" is "the_legend_of_foo"). Null
+// when too little is left to tell games apart.
+const SKIPPED_WORDS = new Set(['the', 'a', 'an', 'and']);
+function looseTitle(title) {
+  const words = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/['’`´]/g, '').split(/[^a-z0-9]+/);
+  const key = words.filter((word) => !SKIPPED_WORDS.has(word)).join('');
+  return key.length >= 3 ? key : null;
+}
+
+// The number of a numbered set before a title: "0001 - Game", "12. Game",
+// "001 Game". A number that may be the title's ("1942 Joint Strike") stays.
+const LIST_NUMBER = /^(?:\d{1,5}\s*[-.)]\s*|0\d{1,4}\s+)(?=.*[a-z])/i;
+
 const nextTurn = () => new Promise((resolve) => { setImmediate(resolve); });
 
 // A cloud folder's file that is not on this computer: it has a size but takes
@@ -107,15 +124,32 @@ function createGameRecognition({ dataDir, dataStore }) {
     const byName = new Map();
     const byCrc = new Map();
     const byTitle = new Map(); // title → genre, or null when versions differ
+    const byLooseTitle = new Map();
+    const addTitle = (titles, title, genre) => titles.set(title, titles.has(title) && titles.get(title) !== genre ? null : genre);
     for (const [name, genreIndex, players, ...crcs] of doc.games) {
       const game = { name, genre: doc.genres[genreIndex] || null, players: players || null };
       if (!byName.has(nameKey(name))) byName.set(nameKey(name), game);
       for (const crc of crcs) if (!byCrc.has(crc)) byCrc.set(crc, game);
       if (!game.genre) continue;
-      const title = parseRomName(name).key;
-      byTitle.set(title, byTitle.has(title) && byTitle.get(title) !== game.genre ? null : game.genre);
+      const { title, key } = parseRomName(name);
+      addTitle(byTitle, key, game.genre);
+      const loose = looseTitle(title);
+      if (loose) addTitle(byLooseTitle, loose, game.genre);
     }
-    return { byName, byCrc, byTitle };
+    return { byName, byCrc, byTitle, byLooseTitle };
+  }
+
+  // The genre of a file's title: as written, then loosely, then without a
+  // list number. The first that is known decides, also when its versions
+  // differ (null).
+  function genreByTitle(data, name) {
+    const { title, key } = parseRomName(name.replace(/_/g, ' '));
+    if (data.byTitle.has(key)) return data.byTitle.get(key);
+    for (const text of [title, title.replace(LIST_NUMBER, '')]) {
+      const loose = looseTitle(text);
+      if (data.byLooseTitle.has(loose)) return data.byLooseTitle.get(loose);
+    }
+    return null;
   }
 
   const cacheFile = (systemId) => `recognition/${systemId}.json`;
@@ -183,7 +217,7 @@ function createGameRecognition({ dataDir, dataStore }) {
         }
         game = crcs.map((crc) => data.byCrc.get(crc)).find(Boolean);
       }
-      const genre = game?.genre || data.byTitle.get(parseRomName(name).key) || null;
+      const genre = game?.genre || genreByTitle(data, name);
       if (game) games.push({ by, name: game.name, genre, players: game.players });
       else games.push(genre ? { by: 'title', name: null, genre, players: null } : null);
     }

@@ -134,6 +134,10 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
   `POST /api/recognize`; see [library.md](library.md#which-game-a-file-is).
   Also without the header of FDS games and of SNES copiers. The cache keeps
   the files' CRCs, not the results.
+  - Titles are compared loosely too, for the genre alone (2027-01-01): in the
+    maintainer's whole archive, by file names only, about 89% of the console
+    games have a genre without opening a file (DS left out: the source has
+    genres for 3% of its games).
   - **(verify)** a OneDrive file that is not downloaded, on Windows.
 - [x] (c) **Genres** (2027-01-01): the names and the gamelist keywords
   (`genres.js`), the LIST filter and the panel (`gameFacts.js`); see

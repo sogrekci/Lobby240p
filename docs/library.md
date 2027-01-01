@@ -341,7 +341,10 @@ for the genres ([below](#genres)). The first that fits counts:
    `.7z` files and disc images (`.iso`, `.chd`, `.cue` …) are never opened.
 3. **`title`:** the name without its tags ([1G1R](launcher.md#the-list-sort-filters-az-search))
    is a known title whose versions all have the same genre: that genre, and
-   no name.
+   no name. A title not known as written is compared without case, accents,
+   punctuation, spaces and articles, then without the number of a numbered set
+   (`0012_legend_of_foo` is `Legend of Foo, The`). Only the genre comes this
+   way: a game's identity needs its exact name or CRC.
 
 - A system without game data (arcade, PlayStation …) has nothing to
   recognise.
@@ -360,6 +363,11 @@ for the genres ([below](#genres)). The first that fits counts:
   games): 97.8% of the console games recognised by name or CRC, 96.6% with a
   genre; 1.9 s the first time, 0.5 s after that. Another request waited 35 ms
   at most.
+- Other names and no gamelist, tried with the same games (2027-01-01): with
+  meaningless names, 94% of the zips have a genre by their CRC; with the files
+  closed, 93% by title, whether `Game`, `Game (U) [!]`, `game_name` or
+  `0001 - Game`. Of 25,285 names of the data rewritten as `0001_-_game_name`
+  none got another genre than its own.
 
 ### Genres
 

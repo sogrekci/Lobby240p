@@ -35,6 +35,7 @@ write(path.join(DATA, 'nes.json'), JSON.stringify({
     ['Known Name (USA)', 0, 2, '00000001'],
     ['Dumped Game (Japan)', 1, 0, hex(NES_GAME)],
     ['No Genre (USA)', -1, 1, '00000002'],
+    ['Legend of Foo-Bar II, The (USA)', 1, 1], ['1942 (USA)', 0, 1], ["Rock n' Roll (USA)", 0, 1],
     ['Two Minds (USA)', 0, 1], ['Two Minds (Japan)', 1, 1],
   ],
 }));
@@ -116,6 +117,25 @@ test('a title whose versions agree gives a genre and no name', async () => {
   assert.deepEqual(await one(libraryFile('nes', 'Known Name (Europe) (Beta).7z', 'x')), { by: 'title', name: null, genre: 'Platform', players: null });
   assert.equal(await one(libraryFile('nes', 'Two Minds (Europe).nes', 'x')), null);
   assert.deepEqual(await one(libraryFile('nes', 'No Genre (USA).nes', 'x')), { by: 'name', name: 'No Genre (USA)', genre: null, players: 1 });
+});
+
+test('a title written another way gives its genre, and never a name', async () => {
+  const genreOf = async (name) => {
+    const game = await one(libraryFile('nes', `${name}.7z`, 'x'));
+    assert.equal(game?.name ?? null, null, name);
+    return game?.genre ?? null;
+  };
+  for (const name of ['The Legend of Foo Bar II', 'legend_of_foo_bar_ii_(usa)', 'LegendOfFooBarII', 'Légend of Foo Bar II (U) [!]',
+    '0012 - Legend of Foo-Bar II, The (USA)', '12. Legend of Foo-Bar II', '0012_legend_of_foo_bar_ii']) {
+    assert.equal(await genreOf(name), 'Puzzle', name);
+  }
+  assert.equal(await genreOf('Rock N Roll'), 'Platform');
+  assert.equal(await genreOf('1942'), 'Platform', 'a title that is a number');
+  assert.equal(await genreOf('001 - 1942'), null, 'only a number would be left to tell it by');
+  // Another game, or one whose versions differ, is not guessed.
+  for (const name of ['Legend of Foo-Bar', 'Legend of Foo-Bar III', 'Two_Minds', '1942 Joint Strike', 'ゲーム', 'The']) {
+    assert.equal(await genreOf(name), null, name);
+  }
 });
 
 test('a file that is no game, is damaged or has no data is null, in its place', async () => {

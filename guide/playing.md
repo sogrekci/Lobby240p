@@ -57,7 +57,8 @@ CHEATS choose one of these, or both:
   collection RetroArch uses (licence CC BY-SA 4.0), the arcade cheats from
   [FBNeo-cheats](https://github.com/finalburnneo/FBNeo-cheats), which states
   no licence. Lobby240p does not make or check them. Once installed, the same
-  row updates or removes them.
+  row updates or removes them; an update downloads only when there are newer
+  files.
 - **CHEATS FOLDER** uses files you have, such as RetroArch's `cheats` folder.
   It is only read, and it goes before the installed cheats.
 

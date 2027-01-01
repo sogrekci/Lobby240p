@@ -359,7 +359,7 @@ function renderSettingsLevels(screen) {
       const logo = screenNode('img', 'es-screen-level-logo');
       logo.alt = screen.context.systemLabel;
       logo.addEventListener('error', () => logo.replaceWith?.(screenNode('span', 'es-screen-level-name', `${screen.context.systemLabel} ·\u00a0`)));
-      logo.src = `${THEME_DATA_BASE}/logo/${screen.context.systemId}.svg`;
+      logo.src = systemLogoUrl(screen.context.systemId);
       tab.appendChild(logo);
       tab.appendChild(screenNode('span', '', 'THIS SYSTEM'));
       tab.title = screen.context.systemLabel;

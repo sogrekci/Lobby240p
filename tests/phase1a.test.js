@@ -762,7 +762,7 @@ function createHarness(options = {}) {
     uiSounds, playUiSound, searchGridLayout, relayoutList, remeasureListRows, refreshActiveScreen, listedGames, setListFilter, clearListFilters, jumpToLetter, searchAllGames, sortedGames,
     analyzeDiagnosticSystem, collectLibraryHealth, renderLibraryHealth,
     analyzeDiagnosticBios, analyzeDiagnosticMedia, checkExistingPaths,
-    updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
+    systemLogoUrl, updateFavoriteButton, toggleActiveFavorite, pickSurpriseCandidate, surpriseMe,
     stepSystem, activateCurrentAction, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     maybeOfferDemo, lookAgain, installDemo, removeDemo, requestDemoRemoval, demoLibraryRows, isDemoRomPath, systemFolderUrl,
@@ -7760,7 +7760,14 @@ test('INSTALL CHEATS downloads with its progress, can be cancelled, and then upd
   assert.match(screenRowTexts(harness)[1], /^INSTALLED CHEATS\s*2027-01-01$/);
   assert.match(screenDetailText(harness), /Cheats for 2,000 console games and versions .* and 3,418 arcade games\. ENTER updates or removes them/);
   pressKey(harness, 'Enter');
-  assert.deepEqual(screenRowTexts(harness).map((text) => text.replace(/\s*(ENTER|BACK)$/, '')), ['UPDATE ABOUT 38 MB', 'REMOVE', 'CANCEL']);
+  assert.deepEqual(screenRowTexts(harness).map((text) => text.replace(/\s*(ENTER|BACK)$/, '')), ['UPDATE UP TO 38 MB', 'REMOVE', 'CANCEL']);
+  // An update that finds nothing newer says so.
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  server.cheatInstall.job = { status: 'done', unchanged: true };
+  await harness.api.pollCheatInstall();
+  assert.match(harness.elements.get('es-status-text').textContent, /UP TO DATE — NOTHING WAS DOWNLOADED/);
+  pressKey(harness, 'Enter');
   pressKey(harness, 'Escape');
   assert.match(screenRowTexts(harness)[1], /^INSTALLED CHEATS/);
   pressKey(harness, 'Enter');
@@ -7768,7 +7775,7 @@ test('INSTALL CHEATS downloads with its progress, can be cancelled, and then upd
   pressKey(harness, 'Enter');
   await flushAsync();
   assert.match(screenRowTexts(harness)[1], /^INSTALL CHEATS/);
-  assert.deepEqual(actions, ['install', 'cancel', 'install', 'install', 'remove']);
+  assert.deepEqual(actions, ['install', 'cancel', 'install', 'install', 'install', 'remove']);
 });
 
 test('CHEATS chooses, changes and removes the CHEATS FOLDER with the same browser, apart from LIBRARY FOLDERS', async () => {
@@ -8998,4 +9005,13 @@ test('the attract mode picks a system by the root of its size, then a title, how
   assert.equal(pick(0.89, 0.6), 'b');
   assert.equal(pick(0.999999, 0.999999), 'b');
   assert.equal(api.pickAttractGame([]), null);
+});
+
+test('every system Lobby240p knows has a logo, also under another folder name', () => {
+  const { api } = createHarness();
+  const { SYSTEM_DEFINITIONS } = require('../system/js/systemDefinitions.js');
+  const missing = Object.keys(SYSTEM_DEFINITIONS).filter((id) => !fs.existsSync(path.resolve(__dirname, '..', 'system', api.systemLogoUrl(id))));
+  assert.deepEqual(missing, ['segacd32x'], 'the theme has none');
+  assert.equal(api.systemLogoUrl('segaSaturn'), 'themes/default/systems_data/logo/saturn.svg');
+  assert.equal(api.systemLogoUrl('nes'), 'themes/default/systems_data/logo/nes.svg');
 });

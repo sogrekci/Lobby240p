@@ -32,7 +32,8 @@ async function pollCheatInstall() {
   }
   const { job } = cheatInstall;
   await readCheatInstall();
-  if (job?.status === 'done') showStatus('CHEATS INSTALLED — THEY ARE IN THE PAUSE MENU OF THE GAMES THAT HAVE SOME.', { scope: 'cheats', transient: true });
+  if (job?.status === 'done' && job.unchanged) showStatus('THE CHEATS ARE UP TO DATE — NOTHING WAS DOWNLOADED.', { scope: 'cheats', transient: true });
+  else if (job?.status === 'done') showStatus('CHEATS INSTALLED — THEY ARE IN THE PAUSE MENU OF THE GAMES THAT HAVE SOME.', { scope: 'cheats', transient: true });
   else if (job?.status === 'cancelled') showStatus('THE CHEATS DOWNLOAD WAS CANCELLED.', { scope: 'cheats', transient: true });
   else if (job?.status === 'failed') showStatus(`THE CHEATS COULD NOT BE INSTALLED — ${String(job.error || 'unknown error').toUpperCase()}.`, { scope: 'cheats' });
 }
@@ -109,8 +110,8 @@ function cheatInstallEditRows() {
   return [
     folderAction({
       label: 'UPDATE',
-      value: aboutMegabytes(cheatInstall.downloadBytes),
-      help: `Downloads the newest files; the ones you have stay until the new ones are there. ${CHEATS_SOURCES_TEXT}`,
+      value: aboutMegabytes(cheatInstall.downloadBytes).replace('ABOUT', 'UP TO'),
+      help: `Asks for newer files, and downloads them only when there are some; the ones you have stay until the new ones are there. ${CHEATS_SOURCES_TEXT}`,
       run: () => change('install'),
     }),
     folderAction({

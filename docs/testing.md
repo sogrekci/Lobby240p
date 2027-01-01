@@ -412,6 +412,11 @@ a note) or n/a. Items 2 to 5 change saves and settings: use a copy of them.
 
 ### A. Safari, mouse and keyboard
 
+✅ 2027-01-01 (maintainer, macOS), all six. Found and fixed: UPDATE downloaded the
+same cheats again every time (2), and a `segasaturn` folder, like 16 other ids,
+had no logo. Whether the display sleeps while the videos play (6) was not
+noted. Parts B and C are not done yet.
+
 1. **Genres:** SETTINGS → COLLECTIONS → Genre cards on. ALL SYSTEMS (B) has a
    GENRES heading with logos; a card opens and lists games of several systems.
    O → GENRE filters a list. LIBRARY HEALTH → GENRES has numbers.

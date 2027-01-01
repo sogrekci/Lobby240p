@@ -108,7 +108,7 @@ function createSystemTile(entry, index) {
     name.style.backgroundImage = `url("${picture.src}")`;
   };
   picture.onerror = () => { name.textContent = label; };
-  picture.src = `${THEME_DATA_BASE}/logo/${entry.id}.svg`;
+  picture.src = systemLogoUrl(entry.id);
   tile.replaceChildren(name, count);
   tile.addEventListener('click', () => chooseSystemTile(index));
   return tile;

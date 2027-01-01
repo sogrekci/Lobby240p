@@ -45,13 +45,15 @@ function setup(answers = {}) {
       console: { ...SOURCES.console, bytes: 1000, maxBytes: 100000 },
       arcade: { ...SOURCES.arcade, bytes: 500, maxBytes: 100000, sha256 },
     },
-    fetchImpl: async (url, { signal }) => {
+    fetchImpl: async (url, { signal, headers }) => {
       requests.push(url);
       if (url.startsWith('https://github.com/')) return new Response(null, { status: 302, headers: { location: internet.redirect || `https://codeload.github.com/${SOURCES.arcade.version}` } });
       const body = url === SOURCES.console.url ? internet.console : internet.arcade;
       if (typeof body === 'number') return new Response('no', { status: body });
       if (body === 'silent') return new Promise((resolve, reject) => { signal.addEventListener('abort', () => reject(new Error('aborted'))); });
-      return new Response(body, { headers: { 'content-length': String(body.length) } });
+      const etag = internet.noEtag ? null : `"${body.length}"`;
+      if (etag && headers['If-None-Match'] === etag) return new Response(null, { status: 304 });
+      return new Response(body, { headers: { 'content-length': String(body.length), ...(etag ? { etag } : {}) } });
     },
   });
   const library = createCheatLibrary({ readSetting: () => internet.folder || '', isOwnData: () => false, installedFiles: installer.files });
@@ -123,6 +125,30 @@ test('an update gets the console cheats again, not the fixed arcade ones', async
   assert.deepEqual(requests, [SOURCES.console.url]);
   assert.deepEqual((await names('snes', 'Star Courier (USA).sfc'))[2], ['New one here']);
   assert.deepEqual((await names('arcade', 'kettle.zip'))[2], ['Credits']);
+});
+
+test('an update downloads nothing when the server has nothing newer', async () => {
+  const { root, installer, requests, internet, names, install } = setup();
+  await install();
+  const record = () => fs.readFileSync(path.join(root, 'runtime', 'cheats', 'install.json'), 'utf8');
+  const before = record();
+  requests.length = 0;
+  const job = await install();
+  assert.deepEqual([job.status, job.unchanged, job.doneBytes], ['done', true, 0]);
+  assert.deepEqual(requests, [SOURCES.console.url], 'only asked');
+  assert.equal(record(), before, 'the date stays that of the files');
+  assert.deepEqual((await names('snes', 'Star Courier (USA).sfc'))[2], ['Lives', 'Time']);
+
+  // A file that is gone is downloaded whatever its ETag.
+  fs.rmSync(path.join(root, 'runtime', 'cheats', 'console.zip'));
+  assert.equal((await install()).unchanged, undefined);
+  assert.ok(installer.files().console);
+
+  // A server without ETags: every update downloads.
+  internet.noEtag = true;
+  internet.console = zip({ [`${SNES}/Star Courier (USA).cht`]: cht('Another') });
+  await install();
+  assert.equal((await install()).doneBytes, internet.console.length);
 });
 
 test('whatever goes wrong, what was installed stays and nothing is left behind', async (t) => {

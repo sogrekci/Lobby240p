@@ -457,7 +457,7 @@ function applySearch(query, preferredRomPath = null, preferredSystemId = null) {
 
 el.searchInput.addEventListener('input', (e) => applySearch(e.target.value));
 
-// Uses themes/default/systems_data/logo/<systemId>.svg when present;
+// Uses the theme's logo of the system (systemLogoUrl) when present;
 // otherwise (404) the system name shows as plain text.
 function applyThemeAssets(systemId, info, generation) {
   const stillCurrent = () => ownsSystemGeneration(generation, systemId);
@@ -475,7 +475,7 @@ function applyThemeAssets(systemId, info, generation) {
   logo.onerror = () => {
     if (stillCurrent()) el.systemLogoFallback.classList.remove('hidden');
   };
-  logo.src = `${THEME_DATA_BASE}/logo/${systemId}.svg`;
+  logo.src = systemLogoUrl(systemId);
 }
 
 const BIOS_BADGE_TEXT = Object.freeze({

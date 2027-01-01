@@ -9,7 +9,8 @@
 //   arcade.zip    FBNeo's .ini files, from the last commit that had them (on
 //                 2026-12-29 MAME's cheat.7z took their place). Fixed, so
 //                 their SHA-256 is checked
-//   install.json  written last: when, and what
+//   install.json  written last: when, what, and the server's ETags: an update
+//                 downloads only what has another one now
 //
 // The ZIPs stay ZIPs (cheatLibrary.js reads one game's file out of them). Both
 // are downloaded and checked before the first takes its place, so a failure
@@ -111,7 +112,8 @@ function createCheatInstaller({ dataStore, fetchImpl = (...args) => globalThis.f
     };
   }
 
-  async function download(name, current) {
+  // Null when the server says that the installed file is its newest.
+  async function download(name, current, etag) {
     const { url, from, maxBytes } = sources[name];
     const { controller } = current;
     let timer = null;
@@ -123,9 +125,14 @@ function createCheatInstaller({ dataStore, fetchImpl = (...args) => globalThis.f
     alive();
     try {
       const response = await fetchPinned(fetchImpl, url, {
-        headers: { 'User-Agent': 'Lobby240p', 'Accept-Encoding': 'identity' },
+        headers: { 'User-Agent': 'Lobby240p', 'Accept-Encoding': 'identity', ...(etag ? { 'If-None-Match': etag } : {}) },
         signal: controller.signal,
       }, (next) => next.origin === from);
+      if (etag && response.status === 304) {
+        discardBody(response);
+        current.sizes[name] = 0;
+        return null;
+      }
       if (!response.ok) {
         discardBody(response);
         throw new CheatInstallError('download-failed', `${new URL(url).hostname} answered HTTP ${response.status}`);
@@ -139,7 +146,8 @@ function createCheatInstaller({ dataStore, fetchImpl = (...args) => globalThis.f
         current.totalBytes = Math.max(current.doneBytes, Object.values(current.sizes).reduce((sum, bytesOf) => sum + bytesOf, 0));
       });
       current.sizes[name] = data.length;
-      return data;
+      const tag = response.headers?.get?.('etag');
+      return { data, etag: typeof tag === 'string' && tag.length <= 200 ? tag : null };
     } catch (error) {
       if (stalled) throw new CheatInstallError('download-failed', 'the download stood still');
       if (controller.signal.aborted) throw new CheatInstallError('cancelled', 'cancelled');
@@ -170,20 +178,32 @@ function createCheatInstaller({ dataStore, fetchImpl = (...args) => globalThis.f
 
   async function run(current, names) {
     try {
+      const there = files();
+      const etags = { ...readInstall()?.etags };
+      const changed = [];
       for (const name of names) {
-        const data = await download(name, current);
+        const answer = await download(name, current, there[name] && etags[name]);
+        if (!answer) continue;
         current.status = 'checking';
         // Progress is asked for before the event loop is held.
         await new Promise((resolve) => setImmediate(resolve));
-        check(name, dataStore.writeFile('runtime', `${DOWNLOADS_DIR}/${name}.zip`, data));
+        check(name, dataStore.writeFile('runtime', `${DOWNLOADS_DIR}/${name}.zip`, answer.data));
         if (current.controller.signal.aborted) throw new CheatInstallError('cancelled', 'cancelled');
         current.status = 'running';
+        etags[name] = answer.etag;
+        changed.push(name);
       }
-      for (const name of names) dataStore.moveFile('runtime', `${DOWNLOADS_DIR}/${name}.zip`, `${DIR}/${name}.zip`);
+      if (changed.length === 0) {
+        current.unchanged = true;
+        current.status = 'done';
+        return;
+      }
+      for (const name of changed) dataStore.moveFile('runtime', `${DOWNLOADS_DIR}/${name}.zip`, `${DIR}/${name}.zip`);
       dataStore.writeText('runtime', `${DIR}/install.json`, `${JSON.stringify({
         version: INSTALL_VERSION,
         installedAt: Date.now(),
         sources: Object.fromEntries(Object.entries(sources).map(([name, { url, version }]) => [name, version || url])),
+        etags,
       }, null, 2)}\n`);
       current.status = 'done';
     } catch (error) {

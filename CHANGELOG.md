@@ -22,6 +22,11 @@
   play, one after another; Enter goes to the game shown. SETTINGS → INTERFACE →
   Attract mode sets the time or turns it off.
 
+### Fixed
+
+- Systems whose folder has another name than the theme's logo (`segasaturn`,
+  `lynx`, `jaguar`, `coleco`, `ps1` and 12 more) show their logo instead of text.
+
 ## [1.1.0] - 2026-12-20
 
 Your games stay in the folder they are in, what games save by themselves is

@@ -196,8 +196,9 @@ INSTALL CHEATS (1.2; `system/cheatInstaller.js`) downloads two ZIPs in one job
 into `runtime/cheats/`: libretro's console cheats (`console.zip`, 39 MB, rebuilt
 by them every day) and FBNeo's arcade cheats (`arcade.zip`, 5 MB, from the last
 commit that had `.ini` files). Both are downloaded and checked before the first
-takes its place, and `install.json` is written last. UPDATE gets the console
-cheats again; the arcade ones are fixed and stay.
+takes its place, and `install.json` is written last. UPDATE asks for the
+console cheats with the ETag of the installed ones and downloads them only when
+the server has others; the arcade ones are fixed and stay.
 
 The ZIPs are not unpacked: `cheatLibrary.js` lists them once and reads a game's
 file out of them, with the same rules as above. A game that has nothing in the
@@ -232,7 +233,8 @@ define(['megadrive', 'genesis', 'segamd'], 'segaMD', 'segaMd', 'megadrive');
 `systemMap.js` builds `getSystemInfo(id)` on top: the display label (from
 `system/themes/default/systems_data/metadata/<id>.xml`, `<systemName>`),
 the core, the aliases and the BIOS entry loaded from `bios.json`. System
-logos are `systems_data/logo/<id>.svg`; a missing logo falls back to text,
+logos are `systems_data/logo/<id>.svg` (`SYSTEM_LOGO_NAMES` in `appState.js`
+for ids that the theme names otherwise); a missing logo falls back to text,
 shown only once the logo is known to be missing (it never flashes before
 a logo that loads).
 

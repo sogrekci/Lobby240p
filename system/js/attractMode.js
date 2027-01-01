@@ -190,7 +190,7 @@ function attractSystemNode(systemId) {
     node.classList.add('is-logo');
     node.style.backgroundImage = `url("${logo.src}")`;
   };
-  logo.src = `${THEME_DATA_BASE}/logo/${systemId}.svg`;
+  logo.src = systemLogoUrl(systemId);
   return node;
 }
 

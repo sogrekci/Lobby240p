@@ -8,6 +8,17 @@
 const EXISTS_CHUNK = 300;
 const THEME_DATA_BASE = 'themes/default/systems_data';
 
+// Folder ids whose logo the theme has under another name. segacd32x has none.
+const SYSTEM_LOGO_NAMES = Object.freeze({
+  '32x': 'sega32x', a5200: 'atari5200', coleco: 'colecovision', dos: 'pc', jaguar: 'atarijaguar', lynx: 'atarilynx',
+  mame2003: 'mame', neogeopocket: 'ngp', pce: 'pcengine', plus4: 'cplus4', ps1: 'psx', segagg: 'gamegear',
+  segamd: 'megadrive', segams: 'mastersystem', segasaturn: 'saturn', vb: 'virtualboy', ws: 'wonderswan',
+});
+
+function systemLogoUrl(systemId) {
+  return `${THEME_DATA_BASE}/logo/${SYSTEM_LOGO_NAMES[String(systemId).toLowerCase()] || systemId}.svg`;
+}
+
 const state = {
   systems: [],       // [{id, hasGamelist}]
   detectedSystems: [], // /api/systems result, including empty and unsupported systems

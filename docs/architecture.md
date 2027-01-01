@@ -76,6 +76,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── demoLibrary.js           the demo library: install and remove
 │   ├── libraryFolders.js        library folders outside games/ (read only)
 │   ├── folderBrowser.js         the folder browser of LIBRARY FOLDERS (names only)
+│   ├── gameRecognition.js       which game a file is: name, genre, players
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)
@@ -286,7 +287,7 @@ the order in `index.html`.
 |---|---|---|
 | `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections) | no |
 | `saves/` | save states, screenshots and save files per game | no (only through `/api/saves`) |
-| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), what CHECK FOR NEW VERSIONS found (`emulatorjs-releases.json`), the demo library (`demo/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
+| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), what CHECK FOR NEW VERSIONS found (`emulatorjs-releases.json`), the demo library (`demo/`), the CRCs of recognised games (`recognition/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
 
 All writes go through `system/dataStore.js`: paths are relative, contained
 and symlink-free, files are written to a temporary file, fsynced and renamed

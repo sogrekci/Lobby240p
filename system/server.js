@@ -36,6 +36,7 @@ const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
+const { createGameRecognition } = require('./gameRecognition');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -142,6 +143,8 @@ const MAX_SETTINGS_BODY_BYTES = 64 * 1024;
 const MAX_SETTINGS_CHANGES = 100;
 
 const saveStore = createSaveStore({ dataStore });
+// Which game a file is, its genre and players (1.2).
+const gameRecognition = createGameRecognition({ dataDir: path.join(SYSTEM_DIR, 'data', 'games'), dataStore });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
 const HISCORE_DAT_PATH = path.join(SYSTEM_DIR, 'data', 'hiscore.dat');
 // BIOS files: games/bios/, then the library folder's bios/ (libraryFolders
@@ -719,35 +722,36 @@ function libraryLocation(rawPath) {
   return target ? mapGamesTarget(target) : null;
 }
 
-// A checker for library files. The folder of a file is checked once per
-// checker (no symlink on the way, its real path inside games/), then a file
+// A finder of library files: { filePath, stats } of a raw path, or null when
+// it is no library file that is there. The folder of a file is checked once
+// per finder (no symlink on the way, its real path inside games/), then a file
 // costs one lstat: a regular file, not a symlink, so its real path is inside
-// too. /api/exists checks a whole gamelist with one checker: 40,000 ROMs of
+// too. /api/exists checks a whole gamelist with one finder: 40,000 ROMs of
 // one folder took 2.5 s with the full check per file (Phase 7.3e).
-function createLibraryFileCheck() {
+function createLibraryFileFinder() {
   const folders = new Map();
   return (rawPath) => {
     if (typeof rawPath !== 'string' || !rawPath.startsWith('/games/') || rawPath.includes('\0')) {
-      return false;
+      return null;
     }
     const location = libraryLocation(rawPath);
-    if (!location) return false;
+    if (!location) return null;
     const { root, filePath, anchor } = location;
-    if (hasHiddenPathSegment(root, filePath)) return false;
+    if (hasHiddenPathSegment(root, filePath)) return null;
     const folder = path.dirname(filePath);
     if (!folders.has(folder)) folders.set(folder, isPathSymlinkFree(anchor, folder));
-    if (!folders.get(folder)) return false;
+    if (!folders.get(folder)) return null;
     try {
       const stats = fs.lstatSync(filePath);
-      return stats.isFile() && !stats.isSymbolicLink();
+      return stats.isFile() && !stats.isSymbolicLink() ? { filePath, stats } : null;
     } catch (error) {
-      return false;
+      return null;
     }
   };
 }
 
 function libraryFileExists(rawPath) {
-  return createLibraryFileCheck()(rawPath);
+  return createLibraryFileFinder()(rawPath) !== null;
 }
 
 // Whether a path could be a library file's, there or not: read as the file
@@ -857,26 +861,58 @@ function readBinaryBody(req, res, maxBytes, label, onBody) {
   });
 }
 
+// The paths of a { paths: [raw path, …] } body, or null once answered.
+function readPathList(res, payload) {
+  const paths = payload && typeof payload === 'object' ? payload.paths : null;
+  if (!Array.isArray(paths)) sendJson(res, 400, { error: 'paths must be an array' });
+  else if (paths.length > MAX_EXISTS_PATHS) sendJson(res, 413, { error: 'too many paths' });
+  else if (!paths.every((item) => typeof item === 'string')) sendJson(res, 400, { error: 'all paths must be strings' });
+  else return paths;
+  return null;
+}
+
 function checkExists(req, res) {
   readJsonBody(req, res, MAX_EXISTS_BODY_BYTES, '/api/exists', (payload) => {
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.paths)) {
-      return sendJson(res, 400, { error: 'paths must be an array' });
-    }
-
-    const paths = payload.paths;
-    if (paths.length > MAX_EXISTS_PATHS) {
-      return sendJson(res, 413, { error: 'too many paths' });
-    }
-    if (!paths.every((item) => typeof item === 'string')) {
-      return sendJson(res, 400, { error: 'all paths must be strings' });
-    }
-
+    const paths = readPathList(res, payload);
+    if (!paths) return;
     const result = Object.create(null);
-    const exists = createLibraryFileCheck();
+    const findFile = createLibraryFileFinder();
     for (const p of paths) {
-      result[p] = exists(p);
+      result[p] = findFile(p) !== null;
     }
     sendJson(res, 200, result);
+  });
+}
+
+// The system of a raw path under /games/roms/, or null (the demo's games are
+// made up: there is nothing to recognise).
+function systemOfRom(rawPath) {
+  const target = safeJoinRaw(GAMES_DIR, rawPath.slice('/games'.length));
+  const [area, systemId, file] = target ? path.relative(GAMES_DIR, target).split(path.sep) : [];
+  return area === 'roms' && file && SAFE_SYSTEM_ID.test(systemId) ? systemId : null;
+}
+
+// Which games the files are (gameRecognition.js), under the same boundary as
+// /api/exists.
+function recognizeGames(req, res) {
+  readJsonBody(req, res, MAX_EXISTS_BODY_BYTES, '/api/recognize', (payload) => {
+    const paths = readPathList(res, payload);
+    if (!paths) return;
+    const findFile = createLibraryFileFinder();
+    const files = paths.map((rawPath) => {
+      const found = findFile(rawPath);
+      const systemId = found && systemOfRom(rawPath);
+      return systemId ? { rawPath, systemId, ...found } : null;
+    });
+    gameRecognition.recognize(files, { isStopped: () => res.destroyed }).then(({ games, notDownloaded }) => {
+      if (res.destroyed) return;
+      const result = Object.create(null);
+      paths.forEach((rawPath, index) => { result[rawPath] = games[index]; });
+      sendJson(res, 200, { games: result, notDownloaded });
+    }).catch((error) => {
+      console.error('/api/recognize error:', error);
+      if (!res.headersSent && !res.destroyed) sendJson(res, 500, { error: 'server error' });
+    });
   });
 }
 
@@ -1577,6 +1613,12 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/exists') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return checkExists(req, res);
+    }
+
+    // Which game each file is: its name, genre and number of players.
+    if (requestPath === '/api/recognize') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return recognizeGames(req, res);
     }
 
     if (requestPath === '/api/runtime/install') {

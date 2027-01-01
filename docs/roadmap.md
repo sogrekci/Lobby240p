@@ -128,7 +128,11 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
     Racing 709, Strategy 687, Puzzle 654, Adventure 628, Shoot'em Up 453,
     Shooter 442, Board 401, Beat'em Up 336, Fighting 278, Simulation 278;
     the other 14 have under 200 each. Arcade is not in these numbers.
-- [ ] (b) **Recognition** in the server, its cache and API.
+- [x] (b) **Recognition** (2027-01-01): `system/gameRecognition.js` and
+  `POST /api/recognize`; see [library.md](library.md#which-game-a-file-is).
+  Also without the header of FDS games and of SNES copiers. The cache keeps
+  the files' CRCs, not the results.
+  - **(verify)** a OneDrive file that is not downloaded, on Windows.
 - [ ] (c) **Genres:** the table of names, the gamelist keywords, the LIST
   filter.
 - [ ] (d) **(mockup)**, then the cards and their setting.

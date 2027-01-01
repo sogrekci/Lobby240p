@@ -108,6 +108,7 @@ extend the older files where the behaviour belongs.
 | `battery-saves.test.js` | the game's own saves between browser and disk, with the real save store: copying, restoring, which one wins, what must never be lost, failures |
 | `phase7-demo.test.js` | the demo pool, plan and gamelists; `/api/demo`, the demo systems and the `/games/demo/` paths |
 | `game-data.test.js` | the game data tool's reading and joining of `.dat` files; the shape of every `system/data/games/*.json` |
+| `game-recognition.test.js` | name, CRC, header and title; files not opened; the kept CRCs; `/api/recognize` and its boundary |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |
 | `icons.test.js` | the icon files against `tools/icons.js`, their sizes and the maskable safe zone; the manifest; the icon links; `/favicon.ico` and the manifest's type |
 | `review-security.test.js` | the security fixes of the code review (2026-12-11): links at the roots, Host and other-site checks, sandboxed library files, playlists through a link, a damaged library state, ZIP and download limits |

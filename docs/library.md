@@ -6,7 +6,8 @@
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
 `system/js/customCollections.js`, `system/js/libraryHealth.js`,
-`system/data/games/`, `system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
+`system/gameRecognition.js`, `system/data/games/`,
+`system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
 `system/server.js`.
 **Related:** [launcher.md](launcher.md) (the carousel and the sidebar),
 [bios.md](bios.md).
@@ -325,12 +326,44 @@ no gamelist:
   Health, and the folders inside that may not be read: the games beside them
   are listed, and LIBRARY HEALTH names the system under ROM CHECK.
 
-## Game data
+## Which game a file is
 
-`system/data/games/<system>.json` (1.2) names the games Lobby240p can
-recognise, with their genre and number of players. **Nothing in the
-application reads it yet**: the recognition in the server is the next step
-([roadmap.md](roadmap.md#genre-collections)).
+`system/gameRecognition.js` (1.2) finds a file's No-Intro name, genre and
+number of players; `POST /api/recognize` answers with them. **The launcher
+does not ask yet**: the genre filter is the next step
+([roadmap.md](roadmap.md#genre-collections)). The first that fits counts:
+
+1. **`name`:** the file's name without its extension is a known game's,
+   whatever its case. The file is not opened.
+2. **`crc`:** a CRC is a known dump's: the ones a `.zip` stores for its first
+   16 files, or that of a file up to 64 MB. NES and FDS games are also tried
+   without their 16-byte header, SNES games without a copier's 512 bytes.
+   `.7z` files and disc images (`.iso`, `.chd`, `.cue` …) are never opened.
+3. **`title`:** the name without its tags ([1G1R](launcher.md#the-list-sort-filters-az-search))
+   is a known title whose versions all have the same genre: that genre, and
+   no name.
+
+- A system without game data (arcade, PlayStation …) has nothing to
+  recognise.
+- **A file a cloud folder has not downloaded is not opened**, as that would
+  download it: it has a size but takes no place on the disk
+  (`isNotDownloaded`). Its name and title still count. Not tried with OneDrive
+  on Windows yet.
+- The CRCs of opened files are kept in `runtime/recognition/<system>.json`
+  (`{ "version": 1, "files": { "<raw path>": [size, time, CRC …] } }`), at most
+  50,000 a system: a file is opened again only when its size or time changes.
+  The results are not kept, so new game data needs no new reading. Deleting
+  the folder costs one slower look.
+- A name goes before the CRC: a hack or a bad dump named like the original
+  counts as the original.
+- The maintainer's library (2027-01-01; 13,964 console games and 7,521 arcade
+  games): 97.8% of the console games recognised by name or CRC, 96.6% with a
+  genre; 1.9 s the first time, 0.5 s after that. Another request waited 35 ms
+  at most.
+
+### Game data
+
+`system/data/games/<system>.json` names the games Lobby240p can recognise.
 
 ```json
 {

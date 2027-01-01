@@ -316,6 +316,11 @@ and revisions, so a file is used by itself only when the name is the same
 (or the recognition gives it); with the title alone the user chooses the
 version from a list.
 
+With the recognition (2027-01-01; 13,865 console games, by file names only):
+38% have a cheat file of the same name, 3% more by the recognised name (Game
+Boy Advance 15%), 23% by the title alone, 36% none. A title has 2 versions in
+the median on most systems, 8 at most.
+
 **How EmulatorJS takes them** (4.2.3; 4.2.0 and 4.2.2 have the same names)
 
 - Consoles: `EJS_emulator.cheats` is a list of `{ desc, code, checked }`;
@@ -345,22 +350,60 @@ version from a list.
 | NES (fceumm) | works: Super Mario Bros., `07FA:09` stops the last digit of the time |
 | Mega Drive (genesis_plus_gx) | works: Sonic 2, `FFFE20:00C8` gives 200 rings, shown when the next ring is taken |
 | Arcade (fbneo) | works: Cadillacs and Dinosaurs (`dinou`), Infinite Energy; the same scene without it lost half the energy |
-| Game Boy (gambatte) | no effect: Super Mario Land (World), `99D+49C+E62`, `010915DA` with `019961DA`. Whether the codes, the ROM's revision or the core is the reason is not known |
-| Master System (smsplus) | no effect: Sonic the Hedgehog, `00D2-4609`, `004-64A-3BE` with `00D2-AA98`. The core may take no cheats **(verify)**; genesis_plus_gx runs the system too |
-| Game Boy Color, GBA, Game Gear, PlayStation, DS, PSP, Atari | not tried |
 
 A screen that shows a number only when it changes hides a working cheat: put
 the code in before the game starts, or compare with a run without it.
+
+**Every system, by the game's memory** (2027-01-01; 4.2.3, headless Chrome)
+
+A surer way than looking at the screen: the same code is switched on with two
+values, and the save state is searched for a place that follows both. Then the
+cheat is switched off, a state from before it is loaded, and the place must
+keep its old value.
+
+| System (core) | Code that works | Off without a restart | Still on after loading a state |
+|---|---|---|---|
+| SNES (snes9x) | `7E0DBE37` | yes | yes |
+| NES (fceumm) | `07FA:37`; not `07FA37` | yes | yes |
+| Mega Drive (genesis_plus_gx) | `FFFE20:0037` | yes | yes |
+| Game Gear (genesis_plus_gx) | `00D2-4037`, `D240:37` | yes | yes |
+| Game Boy (gambatte) | `013715DA`; Game Genie `371-BBF-F7E` | yes | yes |
+| Game Boy Color (gambatte) | `0137C5C1`; **not** `9037C5C1`, `9137C5C1` | yes | yes |
+| Game Boy Advance (mgba) | `33001C76+0037` | yes | yes |
+| PlayStation (pcsx_rearmed) | `800B8B94+3737` | yes | yes |
+| DS (melonds) | `022C45A4+37373737`, also with a `94…` condition | yes | **no** |
+| PSP (ppsspp) | `_L 0x20227834 0x37373737`, several lines too | yes | **no** |
+| Master System (smsplus) | **none**: `00D2-4637`, `00D24637`, `D246:37` | – | – |
+| Master System (genesis_plus_gx) | `00D2-4637`, `D246:37` | yes | yes |
+
+- "Off" stops the writing; the last value stays until the game changes it.
+- **DS and PSP** lose the cheats when a state is loaded. Calling
+  `updateCheatUI()` again brings them back, so the adapter does that after
+  every loaded state.
+- **Game Genie on Game Boy** needs the hyphens: `371+BBF+F7E`, as some files
+  have it (114 codes), does nothing; the parser writes the hyphens. (The tries
+  of 2026-12-19 saw no effect on Game Boy: one code was of this form, and the
+  other changes a number that is only drawn again when it changes.)
+- **Game Boy Color** codes that begin with `9` do nothing: 1,583 of about
+  9,300. The parser leaves them out.
+- **Atari 2600 and 5200** are left out without a try: their files hold
+  RetroArch's memory cheats, hardly a usable code.
+- Headings are also written as cheats that do nothing (PSP: `____[>>>General
+  Cheats<<<]____` with `_L 0x00000000 0x00000000`).
+- **CHEATS is shown on:** SNES, NES, Mega Drive, Game Gear, Game Boy, Color and
+  Advance, PlayStation, DS, PSP and arcade. Other systems with cheat files
+  (Nintendo 64 1,345, PC Engine 397, Saturn 192 …) have no game here to try and
+  show none until one was tried.
+- **To decide:** Master System. Its cheats need the genesis_plus_gx core in
+  place of smsplus. Whether saves made so far would go on working with it is
+  not tried. Recommended: no cheats there in 1.2.
 
 The scripts of these tries and of the comparison are kept on the
 maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
 
 **Steps**
 
-- [ ] (a) **The other systems first** (research, no production code): Game
-  Boy and Master System again with other games and codes, then the systems
-  not tried, each with a code whose effect can be seen. The result is the
-  list of systems that show CHEATS.
+- [x] (a) **The other systems first** (2027-01-01): the table above.
 - [ ] (b) **Mockup** of the CHEATS list in the pause menu (a long list: some
   files have thousands) and of INSTALL CHEATS / CHEATS FOLDER in SETTINGS.
 - [ ] (c) **Reading:** a parser for `.cht` and one for the names in `.ini`
@@ -381,15 +424,21 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
 - [ ] (h) LIBRARY HEALTH: how many games have cheats. Guide, README,
   CHANGELOG, tries in Chrome, Safari and with a gamepad.
 
-**Still to decide** when the topic starts
+**Decided at the start** (maintainer, 2027-01-01)
 
-- Arcade scores made with a cheat on: kept, or not written to disk
-  (recommended: not written).
-- Battery saves made with a cheat on cannot be told apart afterwards; a
-  line in the guide is recommended, no mark.
-- Whether cheats can also be seen in the GAME MENU before the game starts
-  (some work only from the start); recommended: the pause menu only at
-  first, with RESTART THE GAME where a cheat needs it.
+- Arcade scores made with a cheat on are not written to disk.
+- Battery saves get no mark (they cannot be told apart afterwards); the guide
+  says so.
+- The CHEATS mark: once a cheat was on, every later save state of that session
+  has it, and so has every one made after going on from a marked save.
+- Cheats are in the pause menu only, not in the GAME MENU, with RESTART THE
+  GAME where a cheat needs it.
+- The version the user chose for a title match is kept as a setting of the
+  game. Which cheats were on is not kept.
+- With both a CHEATS FOLDER and installed cheats, the user's folder wins.
+- The installed ZIPs stay ZIPs: one game's file is read out of them, so that
+  28,700 files are not written to disk. **(verify)** what is in them, once the
+  download is approved.
 
 ### Extra media
 

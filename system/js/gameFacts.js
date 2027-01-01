@@ -22,6 +22,11 @@ function gamePlayersText(game) {
   return game?.players || (players ? (players > 1 ? `1-${players}` : '1') : null);
 }
 
+// The most players a game is for, 0 when not known ("1-4" and "4" are 4).
+function gameMostPlayers(game) {
+  return Math.max(0, ...(String(gamePlayersText(game) || '').match(/\d+/g) || []).map(Number));
+}
+
 async function requestGameFacts(paths) {
   const response = await fetch('/api/recognize', {
     method: 'POST',
@@ -50,23 +55,34 @@ async function recognizeSystemEntry(entry) {
   }
 }
 
-// The games' systems that were not asked about yet, one after another; then
-// what shows a genre or players is drawn again.
-async function recognizeListedGames(games = state.activeGames) {
-  const entries = [...new Set(games.map((game) => game?.systemId))]
+// The entries of the games' systems that are not recognised yet.
+function unrecognizedEntries(games) {
+  return [...new Set(games.map((game) => game?.systemId))]
     .map((systemId) => state.cache[systemId])
-    .filter((entry) => Array.isArray(entry?.games) && entry.games.length > 0 && !entry.recognition);
-  if (entries.length === 0) return;
-  for (const entry of entries) entry.recognition = 'asked';
+    .filter((entry) => Array.isArray(entry?.games) && entry.games.length > 0 && entry.recognition !== 'done');
+}
+
+// Recognises the games' systems, one after another; one being asked about
+// already is waited for. entry.recognition is its promise, then 'done', or
+// null after a failure. Never throws.
+async function recognizeSystemsOf(games) {
+  const entries = unrecognizedEntries(games);
   for (const entry of entries) {
-    try {
-      await recognizeSystemEntry(entry);
-    } catch (error) {
+    entry.recognition ||= recognizeSystemEntry(entry).then(() => {
+      entry.recognition = 'done';
+    }, (error) => {
       entry.recognition = null;
       console.warn('Games could not be recognised:', error);
-    }
+    });
+    await entry.recognition;
   }
-  showGameFacts();
+  return entries.length > 0;
+}
+
+// In the background, for the list on screen; then what shows a genre or
+// players is drawn again.
+async function recognizeListedGames(games = state.activeGames) {
+  if (await recognizeSystemsOf(games)) showGameFacts();
 }
 
 // A filtered list may have other games now; anything else only shows more

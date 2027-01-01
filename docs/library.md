@@ -542,6 +542,18 @@ cards from the library state; nothing extra is stored:
 | `auto-neverplayed` | games of the systems with a core that were never launched, by name |
 | `auto-forgotten` | played, not for 90 days, oldest first |
 
+The **genre cards** (1.2, `GENRE_CARDS`) come after these and the custom
+collections: Action, Adventure, Beat'em Up, Fighting, Platform, Puzzle,
+Racing, Role-Playing, Shoot'em Up, Shooter, Sports and Strategy, the genres
+with the most games, and 2+ PLAYERS (`auto-at2players`: a maximum of two or
+more, taking turns included, which the data does not tell apart). Each lists
+the games of the systems with a core whose [genre](#genres) it is, by name.
+The other genres are in the LIST filter only. Opening one loads every system
+and waits until their games are recognised (`recognizeSystemsOf`); without an
+answer it uses the gamelists' genres. `collections.show.genres` shows them
+all and is off by default (13 more cards). Their ids are the theme's logos,
+so a logo may say a little more than the filter (PLATFORMER).
+
 - A card is an entry of `state.systems` marked `collection: true`;
   `librarySystems()` gives the real systems (runtime and frame reports,
   SURPRISE, the library loads).
@@ -576,8 +588,8 @@ cards from the library state; nothing extra is stored:
   and `collections.hideEmpty` leaves out a card known to be empty. That is
   known without loading any game list: FAVORITES and the history cards are
   empty when the library state has no such record of a playable system;
-  ALL GAMES and NEVER PLAYED count as full while a playable system exists
-  (NEVER PLAYED would need every system loaded). `buildCarousel` applies
+  ALL GAMES, NEVER PLAYED and the genre cards count as full while a playable
+  system exists (the last two would need every system loaded). `buildCarousel` applies
   them at start, on every carousel step and when one of them changes.
 
 ### Custom collections

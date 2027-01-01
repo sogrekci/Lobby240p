@@ -19,6 +19,29 @@ const COLLECTION_CARDS = Object.freeze([
   },
 ].map(Object.freeze));
 
+// The genre cards (1.2): the genres with the most games, and the games for two
+// or more players. One setting shows them all (collections.show.genres); the
+// other genres are in the LIST filter only. The ids are the theme's logos.
+const GENRE_CARDS = Object.freeze([
+  { id: 'auto-action', label: 'Action', genre: 'Action' },
+  { id: 'auto-adventure', label: 'Adventure', genre: 'Adventure' },
+  { id: 'auto-beatemup', label: "Beat'em Up", genre: "Beat'em Up" },
+  { id: 'auto-fight', label: 'Fighting', genre: 'Fighting' },
+  { id: 'auto-platform', label: 'Platform', genre: 'Platform' },
+  { id: 'auto-puzzle', label: 'Puzzle', genre: 'Puzzle' },
+  { id: 'auto-racedriving', label: 'Racing', genre: 'Racing' },
+  { id: 'auto-roleplayings', label: 'Role-Playing', genre: 'Role-playing (RPG)' },
+  { id: 'auto-shootemup', label: "Shoot'em Up", genre: "Shoot'em Up" },
+  { id: 'auto-shooter', label: 'Shooter', genre: 'Shooter' },
+  { id: 'auto-sports', label: 'Sports', genre: 'Sports' },
+  { id: 'auto-strategy', label: 'Strategy', genre: 'Strategy' },
+  { id: 'auto-at2players', label: '2+ Players', genre: null, empty: 'NO GAMES FOR TWO OR MORE PLAYERS WERE FOUND.' },
+].map((card) => Object.freeze({ wholeLibrary: true, empty: 'NO GAMES OF THIS GENRE WERE FOUND.', ...card })));
+
+function genreCardFor(cardId) {
+  return GENRE_CARDS.find((card) => card.id === cardId) || null;
+}
+
 // The derivation (libraryDiscovery.js) behind each history card.
 const COLLECTION_HISTORY_MODES = Object.freeze({
   'auto-favorites': 'favorites',
@@ -49,13 +72,13 @@ function collectionCardFor(cardId) {
   if (custom) {
     return { id: cardId, label: custom.name, custom: true, empty: 'NO GAMES YET — ADD ONE IN ITS GAME MENU (G → COLLECTIONS).' };
   }
-  return COLLECTION_CARDS.find((card) => card.id === cardId) || null;
+  return COLLECTION_CARDS.find((card) => card.id === cardId) || genreCardFor(cardId);
 }
 
 // The cards' names are their own; the theme's metadata is not asked for
 // them (it has no file for Most Played and Forgotten).
 function registerCollectionCardLabels() {
-  for (const card of COLLECTION_CARDS) setFallbackSystemLabel(card.id, card.label);
+  for (const card of [...COLLECTION_CARDS, ...GENRE_CARDS]) setFallbackSystemLabel(card.id, card.label);
 }
 
 // A game's source system in a collection row and on the badges.
@@ -99,6 +122,11 @@ async function loadCollectionGames(cardId) {
     games = LobbyLibraryDiscovery.deriveNeverPlayed(candidates, records)
       .map((candidate) => candidate.game)
       .sort(compareGameNames);
+  } else if (genreCardFor(cardId)) {
+    const { genre } = genreCardFor(cardId);
+    const library = await playableLibraryGames();
+    await recognizeSystemsOf(library);
+    games = library.filter((game) => (genre ? gameGenre(game) === genre : gameMostPlayers(game) > 1)).sort(compareGameNames);
   } else if (customCollectionFor(cardId)) {
     const members = customCollectionFor(cardId).games.map(([systemId, romPath]) => ({ systemId, romPath }));
     games = (await resolveRecordedGames(members)).map((entry) => entry.game).sort(compareGameNames);
@@ -127,14 +155,15 @@ function carouselOrder(systems) {
       setFallbackSystemLabel(id, collection.name);
       return { id, collection: true, custom: true, hasGames: true };
     }),
+    ...GENRE_CARDS.map((card) => ({ id: card.id, collection: true, hasGames: true })),
   ];
   return effectiveSetting('collections.position') === 'end' ? [...shelf, ...cards] : [...cards, ...shelf];
 }
 
 // Known without loading any game list: the library state tells whether a
-// history card or Favorites has a game of a playable system; ALL GAMES and
-// NEVER PLAYED count as full while a playable system exists (knowing that
-// NEVER PLAYED is empty would need every system loaded).
+// history card or Favorites has a game of a playable system; ALL GAMES,
+// NEVER PLAYED and the genre cards count as full while a playable system
+// exists (knowing that one of them is empty would need every system loaded).
 function collectionCardKnownEmpty(cardId, systems, records) {
   const playable = new Set(systems.filter((system) => !!getSystemInfo(system.id).core).map((system) => system.id));
   if (playable.size === 0) return true;
@@ -147,8 +176,9 @@ function collectionCardKnownEmpty(cardId, systems, records) {
 
 function collectionCardShown(cardId, systems, records) {
   // collections.show.<name> covers the automatic cards; a custom collection
-  // goes away by deleting it.
-  if (!customCollectionFor(cardId) && effectiveSetting(`collections.show.${cardId.slice('auto-'.length)}`) === false) return false;
+  // goes away by deleting it. The genre cards share one setting.
+  const name = genreCardFor(cardId) ? 'genres' : cardId.slice('auto-'.length);
+  if (!customCollectionFor(cardId) && effectiveSetting(`collections.show.${name}`) === false) return false;
   return effectiveSetting('collections.hideEmpty') === false || !collectionCardKnownEmpty(cardId, systems, records);
 }
 

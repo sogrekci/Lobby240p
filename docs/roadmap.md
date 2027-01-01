@@ -106,8 +106,8 @@ is Sports), and no genre files for PlayStation or arcade.
   the LIST filter only. The list is fixed once the data is seen. One setting
   shows them all, **off by default** (13 more cards in the carousel); the
   filter always works.
-- **Text or logo** on the cards: open until the mockup, which shows both (the
-  theme already has genre logos such as `auto-fight.svg`).
+- **Logos** on the cards, the theme's own, and a GENRES heading below
+  COLLECTIONS in ALL SYSTEMS (chosen from the mockup, 2027-01-01).
 
 Measured on the maintainer's library: the CRCs stored in 13,029 console zips
 are read in 1.7 s; unpacking all 2,742 NES games takes 2.7 s. Its gamelists
@@ -146,6 +146,12 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
   Puzzle 1,193, RPG 1,173, Shooter 1,108, Racing 1,051, Action 1,019,
   Adventure 771, Strategy 722; then Board 496 and Simulation 284.
 - [ ] (d) **(mockup)**, then the cards and their setting.
+  - [x] The cards (2027-01-01); see
+    [library.md](library.md#collection-cards). With the maintainer's 21,490
+    games the numbers of all 13 are there in 1 s.
+  - [ ] **(mockup)** The setting's row in SETTINGS → COLLECTIONS, and a 2+
+    PLAYERS logo (the theme's says only PLAYERS). Until then the setting is
+    in `lobby240p.conf` only (`confOnly`).
 - [ ] (e) LIBRARY HEALTH (how many games are recognised and have a genre),
   guide, README, CHANGELOG, tries in the browser.
 

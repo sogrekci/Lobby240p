@@ -139,6 +139,7 @@ lines only with RESET ALL SETTINGS.
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Chosen in SETTINGS → LIBRARY FOLDERS |
 | `collections.show.<name>` | on/off (on; `neverplayed` and `forgotten` off since Phase 7.5d) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
+| `collections.show.genres` | on/off (off) | global | the 13 genre cards together (1.2); only in the file (`confOnly`) until its row in SETTINGS is decided |
 | `collections.position` | `start`, `end` (end since Phase 7.5d) | global | the cards before or after the systems in the carousel |
 | `collections.hideEmpty` | on/off (on) | global | leave out a card known to be empty (see [library.md](library.md#collection-cards)) |
 

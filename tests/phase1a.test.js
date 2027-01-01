@@ -5725,6 +5725,96 @@ test("without an answer the gamelist's genres stay, and the next list asks again
   assert.equal(calls, 3);
 });
 
+// A and B in ALL SYSTEMS' three groups, with the genre cards on.
+const GENRE_CARDS_ON = 'global.collections.show.genres=true\nglobal.collections.position=end\n';
+const GENRE_CARD_IDS = ['action', 'adventure', 'beatemup', 'fight', 'platform', 'puzzle', 'racedriving', 'roleplayings',
+  'shootemup', 'shooter', 'sports', 'strategy', 'at2players'].map((name) => `auto-${name}`);
+
+test('the genre cards are off by default; one setting adds them after the other cards', async () => {
+  const ids = (harness) => [...harness.api.state.systems.map((system) => system.id)];
+  const off = await collectionHarness({ games: listGames() });
+  assert.ok(!ids(off).some((id) => GENRE_CARD_IDS.includes(id)));
+  const on = await collectionHarness({
+    games: listGames(),
+    settingsText: GENRE_CARDS_ON,
+    collections: { version: 1, collections: [{ id: 'mine', name: 'Mine', games: [['A', '/games/roms/A/Mu.zip']] }] },
+  });
+  assert.deepEqual(ids(on), ['A', 'B', 'auto-allgames', 'auto-neverplayed', 'custom-mine', ...GENRE_CARD_IDS]);
+
+  // ALL SYSTEMS: a heading of their own, and the tiles in the entries' order.
+  pressKey(on, 'b');
+  const { systemPicker } = on.api;
+  assert.deepEqual([...systemPicker.entries.map((entry) => entry.id)], ids(on));
+  const body = on.elements.get('es-screen').children[1];
+  assert.deepEqual([...body.children.filter((child) => child.className === 'es-picker-title').map((child) => child.textContent)], ['COLLECTIONS', 'GENRES']);
+  assert.equal(body.children.at(-1).children.length, GENRE_CARD_IDS.length);
+  assert.equal(body.children.at(-1).children[0], systemPicker.tiles[5]);
+});
+
+test('every genre of a card is one of the known names, and has its logo', () => {
+  const Genres = require('../system/js/genres.js');
+  const source = fs.readFileSync(path.join(__dirname, '../system/js/collectionCards.js'), 'utf8');
+  const cards = [...source.matchAll(/id: '(auto-\w+)', label: .*?, genre: (?:'([^']*)'|"([^"]*)"|null)/g)];
+  assert.deepEqual(cards.map((card) => card[1]), GENRE_CARD_IDS);
+  for (const [, id, single, double] of cards) {
+    const genre = single || double;
+    assert.ok(id === 'auto-at2players' ? !genre : Genres.NAMES.includes(genre), id);
+    assert.ok(fs.existsSync(path.join(__dirname, `../system/themes/default/systems_data/logo/${id}.svg`)), id);
+  }
+});
+
+test("a genre card has every system's games of the genre, by file or by gamelist", async () => {
+  const { asked, recognize } = recognizer({
+    '/games/roms/A/Zeta.zip': { by: 'name', name: 'Zeta', genre: 'Fighting', players: 2 },
+    '/games/roms/B/Beta.zip': { by: 'crc', name: 'Beta', genre: null, players: 1 },
+    '/games/roms/B/Solo.zip': { by: 'crc', name: 'Solo', genre: 'Puzzle', players: 1 },
+  });
+  const harness = await collectionHarness({
+    recognize,
+    settingsText: GENRE_CARDS_ON,
+    games: {
+      A: [
+        game('Zeta', { romPath: '/games/roms/A/Zeta.zip', genre: null, players: null }),
+        game('alpha', { romPath: '/games/roms/A/alpha.zip', genre: 'Platform', players: '1' }),
+      ],
+      B: [
+        game('Solo', { romPath: '/games/roms/B/Solo.zip', genre: null, players: null }),
+        game('Beta', { romPath: '/games/roms/B/Beta.zip', genre: 'Fighting / 2D', players: '1-4' }),
+      ],
+    },
+  });
+  // A was asked about when it opened; the card waits for that and asks for B.
+  await openCard(harness, 'auto-fight');
+  assert.deepEqual(rowTitles(harness), ['Beta · B', 'Zeta · A']);
+  await openCard(harness, 'auto-at2players');
+  assert.deepEqual(rowTitles(harness), ['Beta · B', 'Zeta · A']);
+  await openCard(harness, 'auto-puzzle');
+  assert.deepEqual(rowTitles(harness), ['Solo · B']);
+  await openCard(harness, 'auto-strategy');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /NO GAMES OF THIS GENRE/);
+  assert.equal(asked.length, 4, 'each file once');
+});
+
+test('a genre card waits for games that are being recognised, and works without an answer', async () => {
+  const wait = deferred();
+  const known = recognizer({ '/games/roms/A/Mu.zip': { by: 'name', name: 'Mu', genre: 'Puzzle', players: 1 } });
+  const harness = await collectionHarness({
+    games: listGames(), settingsText: GENRE_CARDS_ON, recognize: async (paths) => { await wait.promise; return known.recognize(paths); },
+  });
+  await openCard(harness, 'auto-puzzle');
+  assert.match(harness.elements.get('es-sidebar-list').innerHTML, /Checking the whole library/);
+  wait.resolve();
+  await flushAsync(20);
+  assert.deepEqual(rowTitles(harness), ['Mu · A']);
+  assert.equal(new Set(known.asked).size, known.asked.length, 'no file twice');
+
+  const down = await collectionHarness({
+    games: listGames(), settingsText: GENRE_CARDS_ON, recognize: async () => { throw new Error('down'); },
+  });
+  await openCard(down, 'auto-platform');
+  assert.ok(rowTitles(down).includes('alpha · A'), "the gamelist's genres");
+});
+
 test('demo games are not asked about', async () => {
   const { asked, recognize } = recognizer({});
   await collectionHarness({ recognize, games: { A: [game('Demo', { romPath: '/games/demo/roms/A/Demo.zip', genre: 'Puzzle' })] } });

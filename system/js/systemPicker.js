@@ -1,6 +1,6 @@
 // The system picker (a screen over the whole window: see screenHost.js):
-// every system and, below them, the collections, a tile each with its logo
-// and number of games. The carousel (◀ ▶, L1/R1) stays the way to the next
+// every system and, below them, the collections and the genres, a tile each
+// with its logo and number of games. The carousel (◀ ▶, L1/R1) stays the way to the next
 // system; this is the way to any of them.
 //
 //   B, the gamepad's B (with no search to clear), a click on the system
@@ -12,6 +12,13 @@
 // The numbers need each system's game list: the picker opens at once and
 // they fill in, one list after another, until it closes.
 
+// The groups of tiles in order, each after its heading.
+const PICKER_GROUPS = Object.freeze([
+  { title: null, holds: (entry) => !isCollectionCard(entry) },
+  { title: 'COLLECTIONS', holds: (entry) => isCollectionCard(entry) && !genreCardFor(entry.id) },
+  { title: 'GENRES', holds: (entry) => isCollectionCard(entry) && !!genreCardFor(entry.id) },
+]);
+
 const systemPicker = { entries: [], tiles: [], index: 0, reading: 0 };
 
 function openSystemPicker() {
@@ -20,9 +27,9 @@ function openSystemPicker() {
     return;
   }
   if (state.systems.length === 0 || state.initializing || isLauncherInputBlocked()) return;
-  // The entries as the carousel would show them now; the systems first.
+  // The entries as the carousel would show them now, group after group.
   const entries = state.collectionCarousel ? buildCarousel() : state.systems;
-  systemPicker.entries = [...entries.filter((entry) => !isCollectionCard(entry)), ...entries.filter(isCollectionCard)];
+  systemPicker.entries = PICKER_GROUPS.flatMap((group) => entries.filter(group.holds));
   const currentId = state.systems[state.currentIndex]?.id;
   openScreen({
     id: 'system-picker',
@@ -59,13 +66,13 @@ function renderSystemPicker() {
   body.setAttribute('role', 'listbox');
   body.setAttribute('aria-label', 'Systems');
   systemPicker.tiles = systemPicker.entries.map((entry, index) => createSystemTile(entry, index));
-  for (const collections of [false, true]) {
-    const tiles = systemPicker.tiles.filter((tile, index) => isCollectionCard(systemPicker.entries[index]) === collections);
+  for (const group of PICKER_GROUPS) {
+    const tiles = systemPicker.tiles.filter((tile, index) => group.holds(systemPicker.entries[index]));
     if (tiles.length === 0) continue;
-    if (collections) {
+    if (group.title) {
       const heading = document.createElement('h3');
       heading.className = 'es-picker-title';
-      heading.textContent = 'COLLECTIONS';
+      heading.textContent = group.title;
       body.appendChild(heading);
     }
     const grid = document.createElement('div');

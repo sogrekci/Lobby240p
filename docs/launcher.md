@@ -85,15 +85,15 @@ less it is below the list, as wide as the window.
 
 ### The system picker
 
-`systemPicker.js` (1.1): every system and, under COLLECTIONS, the cards, a
-tile each with its logo (its name without one) and its number of games, over
+`systemPicker.js` (1.1): every system, under COLLECTIONS the cards and under
+GENRES the genre cards (1.2), a tile each with its logo (its name without one) and its number of games, over
 the whole window. The key B, the gamepad's B when there is no search to
 clear, a click on the system logo and the help bar's ALL SYSTEMS open it on
 the current system. ← → go through the tiles, ↑ ↓ to the nearest tile of the
 next row (`tileInNextRow`); Enter, A or a click opens the system; B or Esc
 closes. It holds what the carousel would show now (`buildCarousel`), so
 hidden and empty cards are left out, whatever `collections.position` says
-the collections come last, and a folder that is not there reads NOT
+the collections and genres come last, and a folder that is not there reads NOT
 CONNECTED. The numbers need every game list: a list read before has its
 number at once, the others are read one after another
 (`readSystemCounts`) until the picker closes, and stay in memory as any

@@ -38,8 +38,8 @@ the emulator is installed for offline play.
 - **Keeps your progress on disk.** Save states with screenshots, CONTINUE
   from the newest one, an autosave on exit. → [Saves](guide/saves.md)
 - **Remembers what you play.** Favorites, Last Played, Most Played, Never
-  Played, Forgotten, your own collections, and statistics of your play
-  time. → [Collections](guide/browsing.md#collections)
+  Played, Forgotten, a card for each genre, your own collections, and
+  statistics of your play time. → [Collections](guide/browsing.md#collections)
 - **Works offline.** Install the emulator once, verified file by file, and
   play without an internet connection. → [EmulatorJS and offline
   play](guide/emulatorjs.md)

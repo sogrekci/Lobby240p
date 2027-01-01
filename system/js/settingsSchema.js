@@ -380,8 +380,6 @@
       default: false,
       levels: ['global'],
       category: 'collections',
-      // Without a row in SETTINGS until its look is decided (1.2).
-      confOnly: true,
       label: 'Genre cards',
       help: 'Show a card for each main genre (Action, Fighting, Platform…) and one for games with 2 or more players, each with the games of every system.',
     },

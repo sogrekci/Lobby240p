@@ -74,6 +74,11 @@ on 2026-12-04 (Phase 7.10c) from the letter outlines of four of the logos
 above, with icons drawn for Lobby240p, and are treated under the same
 license (see [third-party-notices.md](third-party-notices.md)).
 
+`auto-at2players.svg`, one of the 327 files compared above, was changed by
+Lobby240p on 2027-01-01 (1.2): "2+" was drawn before its word PLAYERS and its
+two parts moved apart. The distributed file no longer matches the upstream
+bytes; its license treatment is the same.
+
 ## Logo attribution and license treatment
 
 Art Book Next credits most system logos to work by Dan Patrick, modified and

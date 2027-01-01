@@ -5359,7 +5359,7 @@ test('a collections change in SETTINGS rebuilds the carousel at once', async () 
   await openSettings(harness, 'collections');
   assert.deepEqual(screenRowTexts(harness).map((text) => text.split(' ◀')[0]), [
     'ALL GAMES CARD', 'FAVORITES CARD', 'LAST PLAYED CARD', 'MOST PLAYED CARD', 'NEVER PLAYED CARD', 'FORGOTTEN CARD',
-    'CARD POSITION', 'HIDE EMPTY CARDS',
+    'GENRE CARDS', 'CARD POSITION', 'HIDE EMPTY CARDS',
   ]);
   selectScreenRow(harness, /^CARD POSITION/);
   pressKey(harness, 'ArrowRight');
@@ -5749,6 +5749,21 @@ test('the genre cards are off by default; one setting adds them after the other 
   assert.deepEqual([...body.children.filter((child) => child.className === 'es-picker-title').map((child) => child.textContent)], ['COLLECTIONS', 'GENRES']);
   assert.equal(body.children.at(-1).children.length, GENRE_CARD_IDS.length);
   assert.equal(body.children.at(-1).children[0], systemPicker.tiles[5]);
+});
+
+test('GENRE CARDS in SETTINGS adds and removes the genre cards at once', async () => {
+  const harness = await collectionHarness({ games: listGames(), settingsText: 'global.collections.position=end\n' });
+  const genreCards = () => harness.api.state.systems.filter((system) => GENRE_CARD_IDS.includes(system.id)).length;
+  await openSettings(harness, 'collections');
+  const row = selectScreenRow(harness, /^GENRE CARDS/);
+  assert.match(screenRowTexts(harness)[row], /◀ OFF ▶/);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.equal(genreCards(), 13);
+  assert.match(harness.settingsServer.text, /^global\.collections\.show\.genres=true$/m);
+  pressKey(harness, 'ArrowRight');
+  await harness.api.state.settingsSaveChain;
+  assert.equal(genreCards(), 0);
 });
 
 test('every genre of a card is one of the known names, and has its logo', () => {

@@ -129,10 +129,25 @@ system.
 | MOST PLAYED | games by how often you played them | on |
 | NEVER PLAYED | games you have never started | off |
 | FORGOTTEN | games you played, but not in the last 90 days | off |
+| GENRE CARDS | 13 cards: one for each main genre and 2+ PLAYERS (below) | off |
 
 SETTINGS → COLLECTIONS turns each card on or off. A card with no games yet
 (no Favorites, nothing played) is hidden until it has some; *Hide empty
 cards* changes that.
+
+### Genre cards
+
+SETTINGS → COLLECTIONS → **Genre cards** adds Action, Adventure, Beat'em Up,
+Fighting, Platform, Puzzle, Racing, Role-Playing, Shoot'em Up, Shooter,
+Sports and Strategy, each with the games of every system, and **2+ PLAYERS**,
+the games for two or more players (together or taking turns). They come after
+your other cards and have their own part in ALL SYSTEMS (B). The other genres
+are in the GENRE filter of ALL GAMES.
+
+Lobby240p knows the genre of most console games from their files. Arcade,
+PlayStation and most DS games have one only when your gamelist says it. The
+first genre card you open reads the whole library, so it can take a moment.
+*Hide empty cards* does not hide a genre card without games.
 
 ### Your own collections
 

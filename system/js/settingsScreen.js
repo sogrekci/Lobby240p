@@ -73,7 +73,7 @@ function settingsSectionRows(section, level, context) {
   if (section.report) return [];
   if (section.rows) return section.rows(level, context);
   const rows = LobbySettingsSchema.DEFINITIONS
-    .filter((definition) => definition.category === section.id && !definition.confOnly && definition.levels.includes(level))
+    .filter((definition) => definition.category === section.id && definition.levels.includes(level))
     .map((definition) => ({ type: 'setting', definition }));
   return [...(section.lead?.(level, context) || []), ...rows, ...(section.actions?.(level, context) || [])];
 }

@@ -145,13 +145,12 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
   3,987, Sports 2,626, Shoot'em Up 2,214, Fighting 1,533, Beat'em Up 1,240,
   Puzzle 1,193, RPG 1,173, Shooter 1,108, Racing 1,051, Action 1,019,
   Adventure 771, Strategy 722; then Board 496 and Simulation 284.
-- [ ] (d) **(mockup)**, then the cards and their setting.
+- [x] (d) **(mockup)**, then the cards and their setting.
   - [x] The cards (2027-01-01); see
     [library.md](library.md#collection-cards). With the maintainer's 21,490
     games the numbers of all 13 are there in 1 s.
-  - [ ] **(mockup)** The setting's row in SETTINGS → COLLECTIONS, and a 2+
-    PLAYERS logo (the theme's says only PLAYERS). Until then the setting is
-    in `lobby240p.conf` only (`confOnly`).
+  - [x] **(mockup)** The setting's row in SETTINGS → COLLECTIONS, and a 2+
+    PLAYERS logo (the theme's said only PLAYERS).
 - [ ] (e) LIBRARY HEALTH (how many games are recognised and have a genre),
   guide, README, CHANGELOG, tries in the browser.
 

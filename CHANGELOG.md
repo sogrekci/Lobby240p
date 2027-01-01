@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Genre cards:** a card for each main genre (Action, Fighting, Platform…)
+  and one for games with two or more players, each with the games of every
+  system. Off by default: SETTINGS → COLLECTIONS → Genre cards.
 - **One set of genres:** the GENRE filter (LIST) has the same names on every
   system, however your gamelists write them. Lobby240p recognises console
   games by their file, so many have a genre and a number of players without a

@@ -145,7 +145,10 @@ listed below.
   `auto-lastplayed.svg` and `auto-neverplayed.svg`, re-spaced; their icons
   (ranking bars, an hourglass) were drawn for Lobby240p. As derivatives of
   the logos above they are treated the same way, CC BY-NC-SA 2.0 with the
-  same attribution, and are not relicensed under MIT.
+  same attribution, and are not relicensed under MIT. So is
+  `auto-at2players.svg`, which Lobby240p changed for the 2+ PLAYERS card
+  (2027-01-01): "2+" was drawn before the word and its parts moved apart. It
+  matched the lineage above before that change.
 
 ## Lobby240p splash artwork (project-created)
 

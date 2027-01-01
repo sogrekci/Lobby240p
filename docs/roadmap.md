@@ -249,8 +249,11 @@ cheat files use.
 | Licence | CC BY-SA 4.0 for the whole repository; its README says the codes are "collected from any available source on the web", so their authors are unknown | **none stated**, so nobody but its authors may pass it on |
 | Changes | daily | a few times a year |
 
-- `cheats.zip` was only asked for its size; what is in it is not checked
-  **(verify)**: the folders, and that its names match `cht/`.
+- What is in them, looked at on 2027-01-01: `cheats.zip` has 28,707 `.cht` in 51
+  folders with libretro's names, one level deep. Since 2026-12-29 the arcade
+  repository has MAME's `cheat.7z` in place of the `.ini` files, so the
+  address above no longer gives any: INSTALL CHEATS takes the last commit that
+  had them (`c72c882`, 2026-10-20, 3,418 `.ini`, 5.3 MB).
 - It is rebuilt all the time, so it cannot be checked against a fixed
   SHA-256 as EmulatorJS is. The files are treated as untrusted text: only
   `.cht` and `.ini`, limits on size and number, no path outside the folder,
@@ -459,10 +462,15 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   Mario All-Stars + World the mark came and was passed on by CONTINUE;
   Cadillacs and Dinosaurs wrote nothing after a cheat, its copy on disk
   stayed, and the next play without one wrote again.
-- [ ] (g) **INSTALL CHEATS:** both downloads with progress, cancel and
-  remove, into `runtime/`; the sources and their licence named on the
-  screen and in the guide; the two addresses added to
-  [security.md](security.md) and the guide's privacy page.
+- [x] (g) **INSTALL CHEATS** (2027-01-01): one row for both downloads, with
+  progress, cancel, update and remove (`system/cheatInstaller.js`, `cheatsView.js`;
+  [library.md](library.md#installed-cheats)). The arcade cheats come from a
+  fixed commit (maintainer, 2027-01-01), so no new ones arrive, and their
+  contents are checked with a SHA-256. Tried in headless Chrome with the real
+  files: cancelled, installed in 19 s (19,633 console games and versions, 3,418
+  arcade games), cheats of Super Mario World, Adventure Island and Cadillacs
+  and Dinosaurs read without a CHEATS FOLDER, one switched on in the last,
+  removed.
 - [ ] (h) LIBRARY HEALTH: how many games have cheats. Guide, README,
   CHANGELOG, tries in Chrome, Safari and with a gamepad.
 
@@ -480,8 +488,7 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   game. Which cheats were on is not kept.
 - With both a CHEATS FOLDER and installed cheats, the user's folder wins.
 - The installed ZIPs stay ZIPs: one game's file is read out of them, so that
-  28,700 files are not written to disk. **(verify)** what is in them, once the
-  download is approved.
+  28,700 files are not written to disk.
 
 ### Extra media
 

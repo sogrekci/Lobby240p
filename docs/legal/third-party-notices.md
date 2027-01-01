@@ -26,6 +26,15 @@ listed below.
   of its bundled cores; anyone redistributing a runtime must provide the
   corresponding notices and source from the upstream release.
 
+## Cheat files
+
+- **Bundled here:** no. INSTALL CHEATS downloads them to the user's machine, only
+  when the user chooses it; Lobby240p does not redistribute them.
+- **Console:** <https://github.com/libretro/libretro-database> (folder `cht/`),
+  CC BY-SA 4.0; its README says the codes were collected from the web.
+- **Arcade:** <https://github.com/finalburnneo/FBNeo-cheats>, which states no
+  licence.
+
 ## CRTFilterWebGL
 
 - **Purpose:** WebGL CRT filter used for preview video.

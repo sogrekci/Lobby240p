@@ -190,6 +190,19 @@ The list of names is kept in memory and read again when a folder changes.
 Nothing is read before SETTINGS → CHEATS is open or a game's cheats are asked
 for.
 
+### Installed cheats
+
+INSTALL CHEATS (1.2; `system/cheatInstaller.js`) downloads two ZIPs in one job
+into `runtime/cheats/`: libretro's console cheats (`console.zip`, 39 MB, rebuilt
+by them every day) and FBNeo's arcade cheats (`arcade.zip`, 5 MB, from the last
+commit that had `.ini` files). Both are downloaded and checked before the first
+takes its place, and `install.json` is written last. UPDATE gets the console
+cheats again; the arcade ones are fixed and stay.
+
+The ZIPs are not unpacked: `cheatLibrary.js` lists them once and reads a game's
+file out of them, with the same rules as above. A game that has nothing in the
+CHEATS FOLDER (or whose folder is not there) has the installed cheats.
+
 ## System ids and EmulatorJS cores
 
 A folder id is a Lobby240p identity (it matches EmulationStation / Batocera

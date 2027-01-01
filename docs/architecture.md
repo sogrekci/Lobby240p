@@ -80,7 +80,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── gameFingerprints.js      what the files of the user's own games hold
 │   ├── lostGames.js             own games whose file is gone, and what matches
 │   ├── cheatFiles.js            reads cheat files (.cht, .ini)
-│   ├── cheatLibrary.js          the CHEATS FOLDER: its files, and a game's cheats
+│   ├── cheatInstaller.js        INSTALL CHEATS: the downloads in runtime/cheats/
+│   ├── cheatLibrary.js          the CHEATS FOLDER and installed cheats; a game's
 │   ├── joinGame.js              gives a lost game's saves, history … to its file
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
@@ -102,7 +103,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 ├── settings/                    written by Lobby240p (never served)
 ├── saves/                       written by Lobby240p (never served)
 ├── runtime/                     written by Lobby240p: EmulatorJS versions (served
-│                                read-only at /runtime/emulatorjs/), demo/,
+│                                read-only at /runtime/emulatorjs/), demo/, cheats/,
 │                                lobby240p/<version>/ (updates of Lobby240p)
 ├── tools/                       maintainer tools
 └── tests/                       Node test suite and fixtures
@@ -273,7 +274,7 @@ after another in the global scope, in the order of `index.html`:
    `savesClient.js`, `tabGuard.js` (one active launcher tab).
 2. Launcher scripts: `appState.js`, `uiSounds.js`, `libraryData.js`, `gameFacts.js`, `systemView.js`,
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
-   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `lostGamesView.js`, `aboutView.js`, `settingsScreen.js`,
+   `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `cheatsView.js`, `lostGamesView.js`, `aboutView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `systemPicker.js`, `playerHost.js`, `playerCheats.js`,
    `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
@@ -292,7 +293,7 @@ the order in `index.html`.
 |---|---|---|
 | `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections), `fingerprints.json` (fingerprints of the user's own games) | no |
 | `saves/` | save states, screenshots and save files per game | no (only through `/api/saves`) |
-| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), what CHECK FOR NEW VERSIONS found (`emulatorjs-releases.json`), the demo library (`demo/`), the CRCs of recognised games (`recognition/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
+| `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), what CHECK FOR NEW VERSIONS found (`emulatorjs-releases.json`), the demo library (`demo/`), the installed cheats (`cheats/`), the CRCs of recognised games (`recognition/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
 
 All writes go through `system/dataStore.js`: paths are relative, contained
 and symlink-free, files are written to a temporary file, fsynced and renamed

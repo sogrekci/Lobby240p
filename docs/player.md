@@ -281,7 +281,8 @@ resumes.
 ### Cheats
 
 CHEATS (1.2, `playerCheats.js`) is in the pause menu under SHADER when the
-game has cheats in the [CHEATS FOLDER](library.md#the-cheats-folder) and its
+game has cheats in the [CHEATS FOLDER](library.md#the-cheats-folder) or the
+[installed ones](library.md#installed-cheats) and its
 core takes them, and says how many are on (`CHEATS: 2 ON`). Its list takes the
 menu's place:
 

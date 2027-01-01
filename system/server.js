@@ -37,6 +37,7 @@ const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createGameRecognition } = require('./gameRecognition');
+const { createCheatInstaller, CheatInstallError } = require('./cheatInstaller');
 const { createCheatLibrary, SETTING_KEY: CHEATS_FOLDER_KEY } = require('./cheatLibrary');
 const { createGameFingerprints } = require('./gameFingerprints');
 const { createLostGames } = require('./lostGames');
@@ -149,11 +150,14 @@ const MAX_SETTINGS_CHANGES = 100;
 const saveStore = createSaveStore({ dataStore });
 // Which game a file is, its genre and players (1.2).
 const gameRecognition = createGameRecognition({ dataDir: path.join(SYSTEM_DIR, 'data', 'games'), dataStore });
-// The user's own cheat files (1.2), read only.
+// The installed cheats (1.2) in runtime/cheats/, and the user's own cheat
+// files, read only.
+const cheatInstaller = createCheatInstaller({ dataStore });
 const cheatLibrary = createCheatLibrary({
   readSetting: () => settingsSchema.resolveSettings(loadSettings().entries)[CHEATS_FOLDER_KEY].value,
   isOwnData: libraryFolders.isOwnData,
   recognize: async (file) => (await gameRecognition.recognize([file])).games[0]?.name || null,
+  installedFiles: cheatInstaller.files,
 });
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
 const HISCORE_DAT_PATH = path.join(SYSTEM_DIR, 'data', 'hiscore.dat');
@@ -926,12 +930,42 @@ function recognizeGames(req, res) {
   });
 }
 
-// Without ?rom= what is in the chosen CHEATS FOLDER, with it the cheats of one
+// installed: { installedAt, updated, systems, arcade }, null for none.
+async function cheatsStatus() {
+  const { installed, job, downloadBytes } = cheatInstaller.status();
+  return {
+    folder: await cheatLibrary.report(),
+    installed: installed && { ...installed, ...(await cheatLibrary.reportInstalled()) },
+    job,
+    downloadBytes,
+  };
+}
+
+// Body { action: "install" | "cancel" | "remove" }; answers { job }, whose
+// progress GET gives.
+function postCheatInstall(req, res) {
+  readJsonBody(req, res, 1024, '/api/cheats/install', (payload) => {
+    const actions = { install: cheatInstaller.start, cancel: cheatInstaller.cancel, remove: cheatInstaller.remove };
+    if (typeof payload?.action !== 'string' || !Object.hasOwn(actions, payload.action)) {
+      return sendJson(res, 400, { error: 'action must be install, cancel or remove' });
+    }
+    try {
+      actions[payload.action]();
+    } catch (error) {
+      if (error instanceof CheatInstallError) return sendJson(res, 409, { error: error.message, code: error.code });
+      console.error(`Cheats ${payload.action} error:`, error);
+      return sendJson(res, error.code === 'unsafe-path' ? 409 : 500, { error: 'the installed cheats could not be changed' });
+    }
+    sendJson(res, payload.action === 'install' ? 202 : 200, { job: cheatInstaller.status().job });
+  });
+}
+
+// Without ?rom= what is in the chosen CHEATS FOLDER and installed, with it the cheats of one
 // game (cheatLibrary.js); ?version= names the version the user chose.
 async function getCheats(req, res) {
   const params = new URLSearchParams(req.url.split('?')[1] || '');
   try {
-    if (!params.has('rom')) return sendJson(res, 200, { folder: await cheatLibrary.report() });
+    if (!params.has('rom')) return sendJson(res, 200, await cheatsStatus());
     const rawPath = params.get('rom');
     const file = createLibraryFileFinder()(rawPath);
     if (!file) return sendJson(res, 404, { error: 'game not found' });
@@ -1181,6 +1215,9 @@ function restartWith(req, res) {
     if (typeof payload?.version !== 'string') return sendJson(res, 400, { error: 'invalid request' });
     if (['running', 'finishing'].includes(runtimeInstaller.status()?.status)) {
       return sendJson(res, 409, { ...appUpdater.status(), error: 'EmulatorJS is being installed', code: 'busy' });
+    }
+    if (cheatInstaller.isBusy()) {
+      return sendJson(res, 409, { ...appUpdater.status(), error: 'the cheats are being installed', code: 'busy' });
     }
     try {
       const status = appUpdater.restart(payload.version);
@@ -1800,6 +1837,12 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/cheats') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getCheats(req, res);
+    }
+
+    if (requestPath === '/api/cheats/install') {
+      if (req.method === 'GET') return sendJson(res, 200, { job: cheatInstaller.status().job });
+      if (req.method === 'POST') return postCheatInstall(req, res);
+      return methodNotAllowed(res, ['GET', 'POST']);
     }
 
     if (requestPath === '/api/runtime/install') {

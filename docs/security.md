@@ -99,7 +99,9 @@ authentication: these checks only tell this browser's pages from others.
   chosen folder only folders with libretro's names, or whose name speaks of
   cheats, are entered. A game's file is found in the list of names: nothing
   from a request or from an `.ini`'s `include` becomes a path. The files are
-  text that is parsed, never run.
+  text that is parsed, never run. The same holds for the installed cheats: they
+  stay in their ZIPs, nothing is unpacked, and only members with a known folder
+  and name are read.
 - **`/api/exists`** answers true only for regular files under `/games/`.
 - **Library folders (1.1):** the folders the user names with
   `library.folder` are read too, under `/games/roms/<system>/` only, with the
@@ -159,6 +161,8 @@ goes to `saves/` under a name made from the path, five copies at most.
 |---|---|---|
 | EmulatorJS runtime files | `https://cdn.emulatorjs.org/<version>/data/…` (versioned path, never `stable`) | size + SHA-256 from `system/data/emulatorjs/<version>.json`; installed files are re-verified and remembered |
 | A new version of Lobby240p | `https://github.com/sogrekci/Lobby240p/releases/download/vX.Y.Z/…`, an address made in the code | the maintainer's signature ([below](#signed-releases)) |
+| Console cheats (1.2) | `https://buildbot.libretro.com/assets/frontend/cheats.zip` | nothing fixed (rebuilt every day): HTTPS, at most 120 MB, a whole ZIP with folders Lobby240p knows; each file's CRC when it is read |
+| Arcade cheats (1.2) | `https://github.com/finalburnneo/FBNeo-cheats/archive/c72c882746580b38d8e93da27bbc41999024c08f.zip`, a fixed commit | SHA-256 over the `.ini` files' names and contents (GitHub may pack them differently) |
 
 Downloads start only on the user's request, go to a temporary folder or
 temporary files, and are moved into place only after verification. A
@@ -168,7 +172,8 @@ GitHub release check reads at most 8 MB. Size limits count the decoded
 bytes (a gzip answer's `Content-Length` counts the compressed ones). A
 redirect is followed only within the same HTTPS origin (at most 3), never
 to another address; only a release of Lobby240p may also come from
-`https://*.githubusercontent.com`, where GitHub keeps release files. Such a
+`https://*.githubusercontent.com`, where GitHub keeps release files, and the
+arcade cheats from `https://codeload.github.com`, where it packs a commit. A release
 package is at most 128 MB, and no larger than GitHub's answer said. An answer refused for its size or status is closed
 before the next attempt. In AUTO, the player falls back to
 the installed files only when the launcher knows them to be complete and

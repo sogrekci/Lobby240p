@@ -161,6 +161,7 @@ function backToLibraryFolderList(target = null) {
 // The list's row of a folder (the library folder's when it has none; THIS
 // SYSTEM has one row).
 function libraryFolderListRow(target) {
+  if (target === 'installed') return 1; // below the CHEATS FOLDER
   if (target === 'cheats' || libraryFoldersView().level === 'system') return 0;
   const rows = libraryFolderListRows(libraryFoldersView());
   const label = target && target !== 'library' ? `${target.toUpperCase()} FOLDER` : 'LIBRARY FOLDER';
@@ -194,7 +195,9 @@ async function saveLibraryFolder(target, dir) {
 
 // The state of the chosen CHEATS FOLDER (cheatLibrary.js), null for none.
 async function readCheatsFolder() {
-  const { folder } = await readJsonResponse(await fetch('/api/cheats'), 'Cheats folder');
+  const answer = await readJsonResponse(await fetch('/api/cheats'), 'Cheats folder');
+  applyCheatInstall(answer);
+  const { folder } = answer;
   if (folder === null) return null;
   if (!validChosenFolder(folder) || !Array.isArray(folder.systems)) throw new Error('Cheats folder: unexpected answer');
   return folder;
@@ -543,7 +546,7 @@ function cheatsFolderRow(view) {
   if (!view.info) return unreadLibraryFoldersRow(view, 'CHEATS FOLDER');
   const folder = view.cheats;
   const shown = folderState(folder);
-  let help = 'A folder of .cht and .ini files you already have, such as RetroArch\'s cheats folder. It is only read. ENTER chooses it.';
+  let help = 'A folder of .cht and .ini files you already have, such as RetroArch\'s cheats folder. It is only read, and it goes before installed cheats. ENTER chooses it.';
   if (folder?.available) help = `${folder.configured}: ${cheatsInFolderText(folder) || 'no cheat files that Lobby240p knows'}. ENTER changes or removes it.`;
   else if (folder?.error === 'refused') help = refusedCheatsFolderText(folder.configured);
   else if (folder?.error === 'unreadable') help = unreadableFolderText(folder.configured);
@@ -566,15 +569,16 @@ function cheatsRows(level) {
   const view = libraryFoldersView('cheatFolders');
   readFoldersWhenShown(view, 'cheats');
   if (view.mode === 'browse') return libraryFolderBrowseRows(view);
-  if (view.mode === 'edit') return cheatsFolderEditRows(view);
-  return [cheatsFolderRow(view)];
+  if (view.mode === 'edit') return view.target === 'installed' ? cheatInstallEditRows() : cheatsFolderEditRows(view);
+  return view.info ? [cheatsFolderRow(view), cheatInstallRow()] : [cheatsFolderRow(view)];
 }
 
 function cheatsBanner() {
   const view = state.settingsScreen?.cheatFolders;
   if (view?.mode === 'browse') return folderBrowserBanner(view);
+  if (view?.mode === 'edit' && view.target === 'installed') return { title: 'INSTALLED CHEATS', text: 'For the console and the arcade games.' };
   if (view?.mode === 'edit') return { title: 'CHEATS FOLDER', text: view.cheats?.configured || '' };
-  return { title: 'CHEATS IN THE PAUSE MENU', text: 'Cheats come from files you have. They are off at every start.' };
+  return { title: 'CHEATS IN THE PAUSE MENU', text: 'Cheats come from files. Use a folder you have, or install them. They are off at every start.' };
 }
 
 // ---------- SETTINGS → LIBRARY FOLDERS ----------

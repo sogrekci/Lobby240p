@@ -113,6 +113,7 @@ extend the older files where the behaviour belongs.
 | `game-fingerprints.test.js` | fingerprints of zips, files and disc images; which games have one, when it is kept and dropped; the games with saves |
 | `lost-games.test.js` | games whose file is gone: matches by content, name and title, arcade, what each has, folders that are not there; `/api/lost-games` |
 | `cheat-library.test.js` | the CHEATS FOLDER: where files are found, match by name, recognised name and title, the chosen version, several files of a game, arcade includes, links, refusals, `/api/cheats` and the folder browser's count |
+| `cheat-installer.test.js` | INSTALL CHEATS against a pretended internet: both ZIPs checked and read without unpacking, the user's folder first, update, every failure keeps what was there, cancel, busy; the row in `phase1a.test.js` |
 | `cheat-files.test.js` | cheat files: names and headings, the code forms of each core, what is left out and counted, limits, FBNeo's choices and includes; files written for the tests |
 | `join-game.test.js` | joining: every save, the two autosaves, a disk failing at each step, collections, settings, added-up histories; `/api/lost-games/join` and what it refuses |
 | `phase1a.test.js` (CHEATS in the pause menu) | the list by keyboard and gamepad, the search, WHICH VERSION? and its setting, arcade options, all off at the next start; the adapter's part in `phase5b-player-saves.test.js` |

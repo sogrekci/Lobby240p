@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -579,7 +579,14 @@ function createHarness(options = {}) {
       const configured = settingsServer.payload().entries.find((item) => item.key === 'cheats.folder')?.value;
       const available = Object.hasOwn(this.disk, configured || '');
       const folder = configured ? { configured, available, error: available ? null : 'missing', ...(available ? this.found(configured) : { systems: [], arcade: 0 }) } : null;
-      return { ok: true, status: 200, json: async () => ({ folder }) };
+      return { ok: true, status: 200, json: async () => ({ folder, ...this.cheatInstall }) };
+    },
+    cheatInstall: { installed: null, job: null, downloadBytes: 44751481 },
+    // What the server does with a POST /api/cheats/install, set by a test.
+    onCheatInstall: () => {},
+    async cheatsInstall(request) {
+      if (request?.method === 'POST') this.onCheatInstall(JSON.parse(request.body).action);
+      return { ok: true, status: 200, json: async () => ({ job: this.cheatInstall.job }) };
     },
     async handle(url) {
       this.requests.push(url);
@@ -629,6 +636,7 @@ function createHarness(options = {}) {
     if (url.startsWith('/api/lost-games')) return lostGamesServer.handle(url, request);
     if (url.startsWith('/api/folders')) return foldersServer.handle(url);
     if (url === '/api/cheats') return foldersServer.cheats();
+    if (url === '/api/cheats/install') return foldersServer.cheatsInstall(request);
     if (url === '/api/settings/reset') {
       const body = JSON.parse(request.body);
       settingsServer.resets.push(body);
@@ -758,7 +766,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    playerSession, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -7680,6 +7688,58 @@ test('LIBRARY FOLDERS chooses the library folder with a folder browser, and Esca
   assert.equal(harness.api.isScreenOpen('settings'), false);
 });
 
+test('INSTALL CHEATS downloads with its progress, can be cancelled, and then updates or removes both', async (t) => {
+  const { harness } = await libraryFoldersHarness({ folders: {} });
+  const server = harness.foldersServer;
+  const actions = [];
+  t.after(() => { server.cheatInstall.job = null; }); // or a failure here polls for ever
+  server.onCheatInstall = (action) => {
+    actions.push(action);
+    if (action === 'install') server.cheatInstall.job = { status: 'running', doneBytes: 0, totalBytes: 44751481, error: null };
+    if (action === 'cancel') server.cheatInstall.job = { ...server.cheatInstall.job, status: 'cancelled' };
+    if (action === 'remove') server.cheatInstall = { installed: null, job: null, downloadBytes: 44751481 };
+  };
+  harness.api.selectSettingsSection('cheats');
+  await flushAsync();
+  selectScreenRow(harness, /^INSTALL CHEATS/);
+  assert.match(screenDetailText(harness), /libretro-database \(CC BY-SA 4\.0\) and FBNeo-cheats \(states no licence\)/);
+  assert.deepEqual(actions, [], 'nothing by itself');
+
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[1], /^INSTALLING CHEATS\s*0% · CANCEL$/);
+  server.cheatInstall.job = { ...server.cheatInstall.job, doneBytes: 22375740 };
+  await harness.api.pollCheatInstall();
+  assert.match(screenRowTexts(harness)[1], /49% · CANCEL$/);
+  assert.match(screenDetailText(harness), /21\.3 MB of 42\.7 MB/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[1], /^INSTALL CHEATS/);
+
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  server.cheatInstall = { installed: null, job: { status: 'failed', error: 'the download broke off' }, downloadBytes: 44751481 };
+  await harness.api.pollCheatInstall();
+  assert.match(harness.elements.get('es-status-text').textContent, /COULD NOT BE INSTALLED — THE DOWNLOAD BROKE OFF/);
+
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  server.cheatInstall = { installed: { installedAt: new Date(2027, 0, 1, 12).getTime(), systems: [{ id: 'nes', files: 2000 }], arcade: 3418 }, job: { status: 'done' }, downloadBytes: 39434814 };
+  await harness.api.pollCheatInstall();
+  assert.match(screenRowTexts(harness)[1], /^INSTALLED CHEATS\s*2027-01-01$/);
+  assert.match(screenDetailText(harness), /Cheats for 2,000 console games and versions .* and 3,418 arcade games\. ENTER updates or removes them/);
+  pressKey(harness, 'Enter');
+  assert.deepEqual(screenRowTexts(harness).map((text) => text.replace(/\s*(ENTER|BACK)$/, '')), ['UPDATE ABOUT 38 MB', 'REMOVE', 'CANCEL']);
+  pressKey(harness, 'Escape');
+  assert.match(screenRowTexts(harness)[1], /^INSTALLED CHEATS/);
+  pressKey(harness, 'Enter');
+  selectScreenRow(harness, /^REMOVE/);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[1], /^INSTALL CHEATS/);
+  assert.deepEqual(actions, ['install', 'cancel', 'install', 'install', 'remove']);
+});
+
 test('CHEATS chooses, changes and removes the CHEATS FOLDER with the same browser, apart from LIBRARY FOLDERS', async () => {
   const { harness, systemsRequests } = await libraryFoldersHarness({
     folders: { '/home/you': ['Cheats', 'Games'], '/home/you/Cheats': [], '/home/you/Games': ['snes'] },
@@ -7689,8 +7749,8 @@ test('CHEATS chooses, changes and removes the CHEATS FOLDER with the same browse
   harness.api.selectSettingsSection('cheats');
   await flushAsync();
   assert.match(screenBannerText(harness), /CHEATS IN THE PAUSE MENU/);
-  assert.deepEqual(screenRowTexts(harness).length, 1);
   assert.match(screenRowTexts(harness)[0], /^CHEATS FOLDER\s*NONE$/);
+  assert.match(screenRowTexts(harness)[1], /^INSTALL CHEATS\s*ABOUT 43 MB$/);
 
   pressKey(harness, 'Enter');
   assert.match(screenBannerText(harness), /CHOOSING THE CHEATS FOLDER/);

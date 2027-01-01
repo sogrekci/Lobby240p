@@ -76,10 +76,11 @@ const names = (answer) => answer.items.map((item) => (item.heading ? `# ${item.h
 
 test('without a folder there are no cheats; with one SETTINGS hears what is in it', async () => {
   choose(null);
-  assert.deepEqual(await get('/api/cheats'), { folder: null });
+  assert.deepEqual(await get('/api/cheats'), { folder: null, installed: null, job: null, downloadBytes: 44751481 });
   assert.equal((await cheats('snes/Star Courier (USA).sfc')).match, null);
   choose(CHEATS);
   assert.deepEqual(await get('/api/cheats'), {
+    installed: null, job: null, downloadBytes: 44751481,
     folder: { configured: CHEATS, available: true, error: null, arcade: 2, systems: [{ id: 'snes', files: 7 }, { id: 'gbc', files: 1 }, { id: 'psx', files: 1 }] },
   });
 });
@@ -162,4 +163,14 @@ test('a recognised name finds the file; folders with other names are not entered
   } finally {
     fs.promises.readdir = readdir;
   }
+});
+
+test('/api/cheats/install takes its three actions only, and by POST', async () => {
+  const url = `${baseUrl}/api/cheats/install`;
+  const post = (body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.deepEqual(await (await fetch(url)).json(), { job: null });
+  for (const body of [{ action: 'toString' }, { action: 1 }, {}]) assert.equal((await post(body)).status, 400);
+  assert.equal((await post({ action: 'cancel' })).status, 200, 'nothing to cancel');
+  assert.equal((await post({ action: 'remove' })).status, 200, 'nothing to remove');
+  assert.equal((await fetch(url, { method: 'DELETE' })).status, 405);
 });

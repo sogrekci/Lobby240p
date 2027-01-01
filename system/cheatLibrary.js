@@ -1,6 +1,10 @@
 'use strict';
 
-// The user's own cheat files (1.2): the setting cheats.folder names a folder
+// A game's cheats (1.2), from the user's own files or the installed ones
+// (cheatInstaller.js), which stay in their ZIPs and are read out one by one.
+// A game without cheats in the user's folder has the installed ones.
+//
+// The user's own: the setting cheats.folder names a folder
 // of RetroArch's .cht files (a folder per system, as libretro names them) and
 // FBNeo's .ini files (one per arcade game). This module finds them, and the
 // file that belongs to a game. Read only: nothing here writes.
@@ -17,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseCht, parseIni, takesCheats } = require('./cheatFiles');
+const { listZip, readZipMember } = require('./zipReader');
 const { looseTitle, LIST_NUMBER, isNotDownloaded } = require('./gameRecognition');
 const { getSystemDefinition } = require('./js/systemDefinitions');
 const { parseRomName } = require('./js/romNames');
@@ -25,6 +30,7 @@ const SETTING_KEY = 'cheats.folder';
 const MAX_FILE_BYTES = 8 * 1024 * 1024; // the largest known file has 3 MB
 const MAX_VERSIONS = 60;
 const MAX_INCLUDED_FILES = 8;
+const MAX_LIST_BYTES = 32 * 1024 * 1024; // a ZIP's list of files: 28,800 take 4 MB
 const MAX_DEPTH = 2;
 const MAX_ENTERED_FOLDERS = 50; // in one folder
 const ENTERED_FOLDERS = /cheat|fbneo|libretro|^cht$/i;
@@ -66,6 +72,37 @@ function systemKey(systemId) {
 
 const isArcade = (systemId) => getSystemDefinition(systemId)?.core === 'arcade';
 
+const INI_NAME = /^[a-z0-9_]{1,40}\.ini$/i;
+
+// What the downloaded ZIPs hold, as findSources() says it of a folder; a file
+// is { zip, member } instead of a path. libretro's has the system folders at
+// its top, FBNeo's a folder cheats/ in one of its own. Throws ZipError.
+function zipSources({ console: consoleZip = null, arcade: arcadeZip = null }) {
+  const systems = new Map();
+  let arcade = null;
+  for (const member of consoleZip ? listZip(consoleZip, { maxDirectoryBytes: MAX_LIST_BYTES }) : []) {
+    const [folder, name, ...deeper] = member.name.split('/');
+    if (deeper.length || !name || !KNOWN_FOLDERS.has(folder)) continue;
+    if (!systems.has(folder)) systems.set(folder, { files: new Map(), groups: null });
+    systems.get(folder).files.set(name, { zip: consoleZip, member });
+  }
+  for (const member of arcadeZip ? listZip(arcadeZip, { maxDirectoryBytes: MAX_LIST_BYTES }) : []) {
+    if (!INI_NAME.test(member.baseName) || !/^[^/]+\/cheats\/[^/]+$/.test(member.name)) continue;
+    arcade ||= { files: new Map() };
+    arcade.files.set(member.baseName.slice(0, -4).toLowerCase(), { zip: arcadeZip, member });
+  }
+  return { systems, arcade };
+}
+
+// A file of a ZIP; null when it is too large or damaged.
+function readZipText({ zip, member }) {
+  try {
+    return readZipMember(zip, member, { maxBytes: MAX_FILE_BYTES }).toString('utf8');
+  } catch (error) {
+    return null;
+  }
+}
+
 class CheatFolderError extends Error {
   constructor(code) {
     super(code);
@@ -75,7 +112,9 @@ class CheatFolderError extends Error {
 
 // readSetting(): the chosen folder or ''. isOwnData(realPath): from
 // libraryFolders.js. recognize(file): the game's known name, or null.
-function createCheatLibrary({ readSetting, isOwnData, recognize = async () => null }) {
+// installedFiles(): the paths of the installed ZIPs, { console, arcade }.
+function createCheatLibrary({ readSetting, isOwnData, recognize = async () => null, installedFiles = () => ({}) }) {
+  let installed = null; // { key, sources }: of the ZIPs looked at last
   let found = null; // { configured, sources }: of the folder looked at last
   const indexes = new Map(); // folder → { time, groups }
 
@@ -95,7 +134,7 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
   }
 
   // Where the cheat files are: { systems: Map libretro's folder name → path,
-  // arcade: { dir, files: Map name → file name } or null }.
+  // arcade: { files: Map name → path } or null }.
   async function findSources(root) {
     const systems = new Map();
     let arcade = null;
@@ -113,9 +152,9 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
         return;
       }
       // Dirent says "link" for a link, so none is followed.
-      const ini = entries.filter((entry) => entry.isFile() && /^[a-z0-9_]{1,40}\.ini$/i.test(entry.name));
+      const ini = entries.filter((entry) => entry.isFile() && INI_NAME.test(entry.name));
       if (ini.length > (arcade?.files.size || 0)) {
-        arcade = { dir, files: new Map(ini.map((entry) => [entry.name.slice(0, -4).toLowerCase(), entry.name])) };
+        arcade = { files: new Map(ini.map((entry) => [entry.name.slice(0, -4).toLowerCase(), path.join(dir, entry.name)])) };
       }
       const folders = entries.filter((entry) => entry.isDirectory());
       for (const { name: known } of folders.filter((entry) => KNOWN_FOLDERS.has(entry.name))) {
@@ -141,16 +180,39 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
     return found.sources;
   }
 
+  // The installed ZIPs, listed again when one was replaced; null for none.
+  function installedSources() {
+    const files = installedFiles();
+    const key = JSON.stringify(Object.entries(files).filter(([, file]) => file).map(([name, file]) => {
+      const { size, mtimeMs } = fs.statSync(file);
+      return [name, size, mtimeMs];
+    }));
+    if (key === '[]') return null;
+    if (installed?.key !== key) installed = { key, sources: zipSources(files) };
+    return installed.sources;
+  }
+
   // The .cht files of a folder by game: Map name key → { name, files:
-  // [{ file, device }] }. Read again when the folder changed.
+  // [{ file, device }] }. Read again when the folder changed. dir: its path,
+  // or one of zipSources().
   async function indexFolder(dir) {
+    if (typeof dir !== 'string') {
+      dir.groups ||= groupFiles([...dir.files.keys()].filter((name) => /^[^.].*\.cht$/i.test(name)).sort(), (name) => dir.files.get(name));
+      return dir.groups;
+    }
     const time = (await fs.promises.stat(dir)).mtimeMs;
     const kept = indexes.get(dir);
     if (kept?.time === time) return kept.groups;
-    const groups = new Map();
     const names = (await fs.promises.readdir(dir, { withFileTypes: true }))
       .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && /\.cht$/i.test(entry.name))
       .map((entry) => entry.name).sort();
+    const groups = groupFiles(names, (name) => path.join(dir, name));
+    indexes.set(dir, { time, groups });
+    return groups;
+  }
+
+  function groupFiles(names, fileOf) {
+    const groups = new Map();
     for (const file of names) {
       const full = file.slice(0, -4);
       const device = DEVICE.exec(full);
@@ -160,9 +222,8 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
         const { title, key: titleKey } = parseRomName(name);
         groups.set(key, { name, title: titleKey, loose: looseTitle(title), files: [] });
       }
-      groups.get(key).files.push({ file: path.join(dir, file), device: device ? device[1] : null });
+      groups.get(key).files.push({ file: fileOf(file), device: device ? device[1] : null });
     }
-    indexes.set(dir, { time, groups });
     return groups;
   }
 
@@ -179,6 +240,7 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
   // A file's text; null when it is too large, a link or cannot be read, or
   // when opening it would download it from a cloud folder (`away` counts it).
   async function readText(file, away) {
+    if (typeof file !== 'string') return readZipText(file);
     try {
       const stats = await fs.promises.lstat(file);
       if (!stats.isFile() || stats.size > MAX_FILE_BYTES) return null;
@@ -270,7 +332,7 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
     const wanted = [rom];
     for (let i = 0; i < wanted.length && i < MAX_INCLUDED_FILES; i++) {
       if (!known.files.has(wanted[i])) continue;
-      const text = await readText(path.join(known.dir, known.files.get(wanted[i])), away);
+      const text = await readText(known.files.get(wanted[i]), away);
       if (text === null) continue;
       const parsed = parseIni(text);
       files.push({ name: `${wanted[i]}.ini`, text });
@@ -287,10 +349,23 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
   // recognized, chosen or null (none by itself; versions may offer some).
   async function cheatsFor(file, { version = null } = {}) {
     if (!takesCheats(file.systemId)) return nothing();
-    try {
-      const sources = await currentSources();
+    const from = async (sources) => {
       if (!sources) return nothing();
-      return isArcade(file.systemId) ? await arcadeCheats(sources, file) : await consoleCheats(sources, file, version);
+      return isArcade(file.systemId) ? arcadeCheats(sources, file) : consoleCheats(sources, file, version);
+    };
+    const own = await ownCheats(from);
+    if (own.items.length || own.versions.length) return own;
+    try {
+      return { ...await from(installedSources()), notDownloaded: own.notDownloaded };
+    } catch (error) {
+      console.error('The installed cheats could not be read:', error);
+      return own;
+    }
+  }
+
+  async function ownCheats(from) {
+    try {
+      return await from(await currentSources());
     } catch (error) {
       found = null; // a drive taken out: looked for again at the next game
       if (error instanceof CheatFolderError || error.code === 'ENOENT' || error.code === 'EACCES' || error.code === 'EPERM') return nothing();
@@ -337,7 +412,18 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
     }
   }
 
-  return Object.freeze({ cheatsFor, look, report });
+  // What is in the installed ZIPs: { systems, arcade }, or null.
+  async function reportInstalled() {
+    try {
+      const sources = installedSources();
+      return sources && await describe(sources);
+    } catch (error) {
+      console.error('The installed cheats could not be read:', error);
+      return { systems: [], arcade: 0 };
+    }
+  }
+
+  return Object.freeze({ cheatsFor, look, report, reportInstalled });
 }
 
-module.exports = { createCheatLibrary, SETTING_KEY };
+module.exports = { createCheatLibrary, zipSources, SETTING_KEY };

@@ -260,6 +260,9 @@ picked up.
   sections keeps its own state). The detail says for how many games the folder
   has cheats. ENTER on a chosen folder offers CHOOSE ANOTHER FOLDER and REMOVE,
   and LOOK AGAIN first while it is not there. The library is not read again.
+  Below it is INSTALL CHEATS (`cheatsView.js`): one row for the console and
+  the arcade cheats, with a progress bar while it downloads (ENTER cancels);
+  once installed it is INSTALLED CHEATS, and ENTER offers UPDATE and REMOVE.
 - **GAMES NOT FOUND** (1.2, `lostGamesView.js`, after LIBRARY HEALTH, global
   level) is there only while a game of the user's is lost (a section's
   `visible`); `/api/lost-games` is asked once per opening of SETTINGS. The

@@ -68,7 +68,8 @@ function baseName(name) {
 
 // Lists the archive: [{ name, baseName, path, method, compressedSize, size,
 // crc32, localOffset, encrypted, directory }].
-function listZip(filePath) {
+// maxDirectoryBytes: for an archive known to list more than a BIOS one.
+function listZip(filePath, { maxDirectoryBytes = MAX_CENTRAL_DIRECTORY_BYTES } = {}) {
   const fd = fs.openSync(filePath, 'r');
   try {
     const { size: fileSize } = fs.fstatSync(fd);
@@ -79,7 +80,7 @@ function listZip(filePath) {
       throw new ZipError('unsupported', 'ZIP64 archive');
     }
     if (eocd.offset + eocd.size > fileSize) throw new ZipError('corrupt', 'Central directory outside the file');
-    if (eocd.size > MAX_CENTRAL_DIRECTORY_BYTES) throw new ZipError('too-large', 'Central directory too large');
+    if (eocd.size > maxDirectoryBytes) throw new ZipError('too-large', 'Central directory too large');
     const directory = readAt(fd, eocd.offset, eocd.size);
     const members = [];
     let pos = 0;

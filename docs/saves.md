@@ -41,7 +41,8 @@ saves/<system id>/<ROM file name>--<8 hex>/
   part is the ROM file name made safe for every file system (unsafe
   characters replaced, at most 60 characters, no leading or trailing dots
   or spaces).
-- A renamed or moved ROM starts a new folder; the old one is left alone.
+- A renamed or moved ROM starts a new folder; the old one is left alone until
+  the user joins the two ([below](#a-renamed-game)).
 - Ids: `autosave`, or `<13-digit milliseconds>-<4 hex>`; times come from the
   server clock and strictly increase within a server process. A battery
   copy's time is also later than every copy's before it, so a clock set back

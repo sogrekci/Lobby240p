@@ -253,6 +253,17 @@ picked up.
   CONNECTED, NOT READABLE or NOT USED. Once a folder is chosen the list starts with LOOK
   AGAIN, which looks for the folders again and reads the library again
   ([library.md](library.md#a-folder-that-is-not-there)).
+- **GAMES NOT FOUND** (1.2, `lostGamesView.js`, after LIBRARY HEALTH, global
+  level) is there only while a game of the user's is lost (a section's
+  `visible`); `/api/lost-games` is asked once per opening of SETTINGS. The
+  games with a match come first, a line divides them from the rest; the
+  number beside the section counts the games (`count`). FOUND (green) is the
+  same content, SAME NAME and SIMILAR NAME (yellow) say that the user must
+  check, N FILES that there are several. Enter / A on a game shows its files,
+  Enter / A on a file joins them, Esc / B goes back to the list: two presses
+  for a step that cannot be undone. The line above the rows says what was
+  joined, or why not. The help bar names what Enter does here (`helpBar`).
+  See [library.md](library.md#games-not-found).
 - **ABOUT** (1.1, `aboutView.js`, the last section, global level) names
   the running version and its date in the line above the rows (`/api/about`,
   read once per page). WHAT'S NEW lists the entries of the version's own

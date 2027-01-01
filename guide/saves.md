@@ -72,5 +72,6 @@ newest five), and **Import Save File** loads the newest of those back.
 
 Each game has a folder in `saves/<system>/`, named after its file. If you
 rename or move a game's file, its saves stay in the old folder and the game
-starts a new one. Back up `saves/` if your saves matter to you; `saves/README.md`
+starts a new one, until you join the two in SETTINGS → GAMES NOT FOUND
+([Renamed and moved games](library.md#renamed-and-moved-games)). Back up `saves/` if your saves matter to you; `saves/README.md`
 describes the folder in detail.

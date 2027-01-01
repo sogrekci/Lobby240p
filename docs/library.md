@@ -507,12 +507,14 @@ first, so a game that is back or a file that is gone is refused.
 
 If one of the three files in `settings/` is damaged, nothing is moved. After a
 failure half-way the game is still listed with what is left, and joining it
-again goes on; each part is written at once, so nothing counts twice. An open
-launcher still holds the old library state; it must read it again (its save is
-refused, as with two tabs).
+again goes on; each part is written at once, so nothing counts twice.
 
-The launcher does not show lost games yet
-([roadmap.md](roadmap.md#games-that-were-renamed)).
+The launcher does this in SETTINGS → GAMES NOT FOUND (`lostGamesView.js`,
+[settings.md](settings.md#the-settings-screen)). It holds the same files as the
+server, so it first saves what waits to be saved (if that fails, nothing is
+joined), and afterwards, also after a failure, reads the library state, the
+collections and the settings again; then the cards. Another open tab or browser
+with the old state has its next save refused.
 
 ## Library state: selection, Favorites, play history
 
@@ -752,6 +754,8 @@ information and the settings issues:
 - systems: playable, empty, unavailable, unsupported core;
 - ROMs: games found, missing gamelist entries, ignored and unsupported
   files;
+- the user's games whose file is gone (1.2), how many have a match, and how
+  many could not be checked ([above](#games-not-found));
 - media: missing or broken artwork and video references;
 - BIOS: a report for the library and one for all systems (see
   [bios.md](bios.md));
@@ -767,5 +771,6 @@ information and the settings issues:
   `roms/` named after no system Lobby240p knows is named, with the system
   its name suggests (`roms/gameboy`: rename it `gb`).
 
-It reads metadata and file existence only; it never reads ROM contents,
-builds an index or changes anything, and it loads only when opened.
+It reads metadata and file existence only, except that files which may be a
+lost game are compared by content; it changes nothing, and it loads only when
+opened.

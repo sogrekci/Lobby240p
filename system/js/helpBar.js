@@ -77,6 +77,14 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['↑↓', 'SELECT'], ['←→ A', 'CHANGE', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }],
       ['SELECT', 'LEVEL', { action: 'level' }], ['B', 'BACK', { action: 'back' }]],
   },
+  'lost-games': {
+    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'CHOOSE THE FILE', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['↑↓', 'SELECT'], ['A', 'CHOOSE THE FILE', { action: 'primary' }], ['L1/R1', 'SECTION', { action: 'section' }], ['B', 'BACK', { action: 'back' }]],
+  },
+  'lost-files': {
+    keyboard: [['↑↓', 'SELECT'], ['ENTER', 'JOIN', { action: 'primary' }], ['ESC', 'BACK', { action: 'back' }]],
+    gamepad: [['↑↓', 'SELECT'], ['A', 'JOIN', { action: 'primary' }], ['B', 'BACK', { action: 'back' }]],
+  },
   'system-picker': {
     keyboard: [['↑↓←→', 'CHOOSE'], ['ENTER', 'OPEN', { action: 'primary' }], ['B', 'CLOSE', { action: 'back' }], ['ESC', 'BACK', { action: 'back' }]],
     gamepad: [['D-PAD', 'CHOOSE'], ['A', 'OPEN', { action: 'primary' }], ['B', 'BACK', { action: 'back' }]],
@@ -276,7 +284,7 @@ function helpBarContext() {
   if (isScreenOpen('settings')) {
     const section = currentSettingsSection();
     if (section?.id === 'statistics') return 'statistics';
-    return section?.report ? 'health' : 'settings';
+    return section?.helpBar?.() || (section?.report ? 'health' : 'settings');
   }
   if (isScreenOpen('game-menu')) return 'game-menu';
   if (isScreenOpen('save-picker')) return 'save-picker';

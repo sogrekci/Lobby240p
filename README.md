@@ -45,7 +45,9 @@ the emulator is installed for offline play.
   play](guide/emulatorjs.md)
 - **Tells you what is wrong.** Library Health checks your BIOS files,
   missing games and media, and settings. → [Library
-  Health](guide/library-health.md)
+  Health](guide/library-health.md) A game whose file you renamed or moved gets
+  its saves and history back. → [Renamed and moved
+  games](guide/library.md#renamed-and-moved-games)
 
 <table>
   <tr>

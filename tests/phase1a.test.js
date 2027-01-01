@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -511,6 +511,30 @@ function createHarness(options = {}) {
       return { ok: true, status: 200, json: async () => payload };
     },
   };
+  // In-memory /api/lost-games: options.lostGames are its games. A joining
+  // answers joinAnswer, or removes the game and calls options.onJoin.
+  const lostGamesServer = {
+    games: options.lostGames || [],
+    extra: { notConnected: 0, notDownloaded: 0, complete: true },
+    reads: 0,
+    joins: [],
+    joinAnswer: null,
+    fail: false,
+    handle(url, request) {
+      if (url === '/api/lost-games/join') {
+        const body = JSON.parse(request.body);
+        this.joins.push(body);
+        if (this.joinAnswer) return { ok: false, status: this.joinAnswer.status, json: async () => this.joinAnswer.body };
+        this.games = this.games.filter((entry) => entry.romPath !== body.from.romPath);
+        options.onJoin?.(body, { libraryStateServer, collectionsServer });
+        return { ok: true, status: 200, json: async () => ({ saves: 0 }) };
+      }
+      this.reads++;
+      if (this.fail) return { ok: false, status: 500, json: async () => ({ error: 'server error' }) };
+      const payload = { games: this.games, ...this.extra };
+      return { ok: true, status: 200, json: async () => payload };
+    },
+  };
   // In-memory /api/saves: states per "system|rom" key.
   const savesServer = {
     states: options.saveStates || {},
@@ -592,6 +616,7 @@ function createHarness(options = {}) {
   };
   const fetchImpl = async (url, request = {}) => {
     if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
+    if (url.startsWith('/api/lost-games')) return lostGamesServer.handle(url, request);
     if (url.startsWith('/api/folders')) return foldersServer.handle(url);
     if (url === '/api/settings/reset') {
       const body = JSON.parse(request.body);
@@ -729,6 +754,7 @@ function createHarness(options = {}) {
     api: context.__phase1a,
     settingsServer,
     foldersServer,
+    lostGamesServer,
     savesServer,
     libraryStateServer,
     collectionsServer,
@@ -8254,4 +8280,182 @@ test('LIBRARY HEALTH lists the chosen folders and counts a system that is not co
   const collected = await harness.api.collectLibraryHealth();
   assert.equal(collected.notConnected, 1);
   assert.equal(collected.folders.systems.snes.available, false);
+});
+
+// ---------- SETTINGS → GAMES NOT FOUND (1.2) ----------
+
+function lostGame(name, match, files = [], has = {}) {
+  return {
+    systemId: 'nes', romPath: `/games/roms/nes/${name}.nes`, known: true, match,
+    has: { favorite: false, playCount: 0, playTime: 0, collections: 0, settings: 0, saves: 0, ...has },
+    files: files.map((file) => ({ systemId: 'nes', has: null, ...(typeof file === 'string' ? { romPath: `/games/roms/nes/${file}` } : file) })),
+  };
+}
+
+const LOST_GAMES = () => [
+  lostGame('Nowhere', null, [], { playCount: 1 }),
+  lostGame('Moon', 'content', ['Moon (Europe).nes'], { favorite: true, playCount: 7, playTime: 3900, saves: 2 }),
+  lostGame('Twin', 'content', ['Twin A.nes', { romPath: '/games/roms/nes/Twin B.nes', has: { favorite: false, playCount: 2, playTime: 0, collections: 0, settings: 0, saves: 0 } }], { saves: 1 }),
+  lostGame('Same', 'name', ['sub/Same.nes'], { playCount: 1 }),
+  lostGame('Alike', 'title', ['Alike (Japan).nes'], { playCount: 1 }),
+];
+
+const lostFetch = async (url) => {
+  if (url === '/api/systems') return { ok: true, status: 200, json: async () => [{ id: 'nes', hasGamelist: true, hasGames: true }] };
+  if (url === '/api/exists') return { ok: true, status: 200, json: async () => ({}) };
+  return { ok: true, status: 200, text: async () => String(url), json: async () => ({ games: [] }) };
+};
+
+async function lostGamesHarness(options = {}) {
+  const { harness } = await settingsHarness({ lostGames: LOST_GAMES(), fetch: lostFetch, ...options });
+  await openSettings(harness);
+  await flushAsync(10);
+  if (harness.lostGamesServer.games.length) {
+    harness.api.selectSettingsSection('games-not-found');
+    await flushAsync();
+  }
+  return harness;
+}
+
+test('GAMES NOT FOUND is a section only while a game is lost, at the global level', async () => {
+  const none = await lostGamesHarness({ lostGames: [] });
+  assert.equal(screenSectionIds(none).includes('games-not-found'), false);
+
+  const harness = await lostGamesHarness();
+  const sections = screenSectionIds(harness);
+  assert.equal(sections[sections.indexOf('library-health') + 1], 'games-not-found');
+  assert.equal(harness.lostGamesServer.reads, 1, 'asked once for an opening of SETTINGS');
+  harness.api.selectSettingsLevel('system');
+  assert.equal(screenSectionIds(harness).includes('games-not-found'), false);
+});
+
+test('GAMES NOT FOUND lists the matched games first and says how sure a match is', async () => {
+  const harness = await lostGamesHarness();
+  const rows = screenRowTexts(harness);
+  assert.deepEqual(rows.map((text) => text.split(' ')[0]), ['Moon', 'Twin', 'Same', 'Alike', 'Nowhere']);
+  for (const [index, value] of ['FOUND', '2 FILES', 'SAME NAME', 'SIMILAR NAME', 'NO MATCH'].entries()) assert.ok(rows[index].includes(value), rows[index]);
+  assert.match(screenBannerText(harness), /RENAMED OR MOVED\?/);
+  assert.match(screenText(harness), /You have ★ Favorite · 7 plays · 1 h 5 min · 2 saves/);
+  assert.match(screenText(harness), /nes\/Moon \(Europe\)\.nes/);
+  assert.equal(harness.api.helpBarContext(), 'lost-games');
+  selectScreenRow(harness, /^Alike/);
+  assert.match(screenText(harness), /may be another version/);
+  selectScreenRow(harness, /^Nowhere/);
+  assert.match(screenText(harness), /No file in your library matches/);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.api.helpBarContext(), 'lost-games', 'a game without a file does not open');
+});
+
+test('a lost game opens its files; nothing is joined before a file is chosen, and Escape goes back to the game', async () => {
+  const harness = await lostGamesHarness();
+  selectScreenRow(harness, /^Twin/);
+  pressKey(harness, 'Enter');
+  assert.deepEqual(screenRowTexts(harness).map((text) => text.replace(/\s+/g, ' ')), ['nes/Twin A.nes JOIN', 'nes/Twin B.nes JOIN', 'CANCEL BACK']);
+  assert.equal(harness.api.helpBarContext(), 'lost-files');
+  const section = findNodes(harness.elements.get('es-screen'), (node) => node.dataset?.section === 'games-not-found')[0];
+  assert.match(collectElementText(section), /GAMES NOT FOUND 5/, 'the games are counted, not the files');
+  selectScreenRow(harness, /Twin B/);
+  assert.match(screenText(harness), /The file has 2 plays: both are kept/);
+  assert.match(screenText(harness), /cannot be undone/);
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  assert.equal(harness.api.state.settingsScreen.row, 1);
+  pressKey(harness, 'Enter');
+  selectScreenRow(harness, /^CANCEL/);
+  pressKey(harness, 'Enter');
+  assert.equal(harness.api.helpBarContext(), 'lost-games');
+  assert.deepEqual(harness.lostGamesServer.joins, []);
+});
+
+const moonRecord = (romPath, extras = {}) => ({
+  [JSON.stringify(['nes', romPath])]: { systemId: 'nes', romPath, favorite: true, playCount: 7, lastPlayed: 1000, ...extras },
+});
+
+test('JOIN saves what waits, sends both games and reads the changed files again', async () => {
+  const from = '/games/roms/nes/Moon.nes';
+  const to = '/games/roms/nes/Moon (Europe).nes';
+  const harness = await lostGamesHarness({
+    realLibraryState: true,
+    serverLibraryState: { version: 3, selection: null, games: moonRecord(from) },
+    collections: { version: 1, collections: [] },
+    onJoin(body, { libraryStateServer, collectionsServer }) {
+      const games = { ...libraryStateServer.state.games };
+      delete games[JSON.stringify(['nes', from])];
+      libraryStateServer.writeElsewhere({ ...libraryStateServer.state, games: { ...games, ...moonRecord(to) } });
+      collectionsServer.writeElsewhere(collectionsServer.doc);
+    },
+  });
+  await harness.api.loadLibraryState();
+  const { LobbyLibraryState } = harness.api;
+  LobbyLibraryState.toggleFavorite('nes', '/games/roms/nes/Other.nes'); // its save still waits
+  selectScreenRow(harness, /^Moon/);
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter'); // a second press while joining
+  await flushAsync(60);
+
+  assert.deepEqual(harness.lostGamesServer.joins, [{ from: { systemId: 'nes', romPath: from }, to: { systemId: 'nes', romPath: to } }]);
+  const records = Object.values(LobbyLibraryState.load().games).map((record) => record.romPath).sort();
+  assert.deepEqual(records, [to, '/games/roms/nes/Other.nes'], 'the waiting change is kept and the old name does not return');
+  assert.match(screenBannerText(harness), /JOINED Moon is now nes\/Moon \(Europe\)\.nes: ★ Favorite · 7 plays · 1 h 5 min · 2 saves\./);
+  assert.doesNotMatch(screenRowTexts(harness).join('|'), /Moon/);
+
+  LobbyLibraryState.toggleFavorite('nes', '/games/roms/nes/Third.nes');
+  assert.equal(await harness.api.flushLibraryState(), true);
+  assert.equal(await harness.api.saveCustomCollections({ version: 1, collections: [] }), true);
+  assert.equal(harness.libraryStateServer.conflicts + harness.collectionsServer.conflicts, 0);
+  assert.equal(harness.api.tabGuard.isActive(), true);
+});
+
+test('joining the last lost game says so; the section goes when SETTINGS is opened again', async () => {
+  const harness = await lostGamesHarness({
+    realLibraryState: true, serverLibraryState: { version: 3, selection: null, games: {} }, lostGames: [LOST_GAMES()[1]],
+  });
+  await harness.api.loadLibraryState();
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  await flushAsync(60);
+  assert.match(screenBannerText(harness), /JOINED/);
+  assert.match(screenRowTexts(harness)[0], /NO GAME IS LOST/);
+  harness.api.closeScreen();
+  await openSettings(harness);
+  await flushAsync(10);
+  assert.equal(screenSectionIds(harness).includes('games-not-found'), false);
+});
+
+test('a refused joining is told and the game stays; without a saved play history nothing is joined', async () => {
+  const options = { realLibraryState: true, serverLibraryState: { version: 3, selection: null, games: {} }, console: QUIET_CONSOLE };
+  const harness = await lostGamesHarness(options);
+  await harness.api.loadLibraryState();
+  harness.lostGamesServer.joinAnswer = { status: 409, body: { error: 'no', code: 'not-a-match' } };
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Enter');
+  await flushAsync(60);
+  assert.match(screenBannerText(harness), /NOT JOINED The library has changed since/);
+  assert.match(screenRowTexts(harness)[0], /Moon/);
+
+  const unsaved = await lostGamesHarness({ ...options, libraryStatePutFails: true });
+  await unsaved.api.loadLibraryState();
+  unsaved.api.LobbyLibraryState.toggleFavorite('nes', '/games/roms/nes/Other.nes');
+  pressKey(unsaved, 'Enter');
+  pressKey(unsaved, 'Enter');
+  await flushAsync(60);
+  assert.deepEqual(unsaved.lostGamesServer.joins, []);
+  assert.match(screenBannerText(unsaved), /NOT JOINED The play history could not be saved first/);
+});
+
+test('LIBRARY HEALTH counts the lost games and what could not be checked', async () => {
+  const { harness } = await settingsHarness({ lostGames: LOST_GAMES(), console: QUIET_CONSOLE });
+  const text = async () => collectElementText(harness.api.renderLibraryHealth(await harness.api.collectLibraryHealth()));
+  Object.assign(harness.lostGamesServer.extra, { notConnected: 3, notDownloaded: 1, complete: false });
+  const some = await text();
+  assert.match(some, /5 GAMES YOU PLAYED OR SAVED ARE NOT WHERE THEY WERE/);
+  assert.match(some, /4 MAY BE ANOTHER FILE NOW: SEE GAMES NOT FOUND/);
+  assert.match(some, /3 GAMES IN A FOLDER THAT IS NOT CONNECTED/);
+  assert.match(some, /1 FILE NOT DOWNLOADED FROM THE CLOUD: COMPARED BY NAME ONLY/);
+  assert.match(some, /GAMES MAY BE MISSING HERE/);
+  harness.lostGamesServer.games = [];
+  assert.match(await text(), /EVERY GAME YOU PLAYED OR SAVED HAS ITS FILE/);
+  harness.lostGamesServer.fail = true;
+  assert.match(await text(), /YOUR GAMES COULD NOT BE CHECKED/);
 });

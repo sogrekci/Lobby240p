@@ -279,6 +279,7 @@ async function collectLibraryHealth(onProgress = null) {
   }));
   const biosReport = await analyzeDiagnosticBios();
   const genres = await analyzeDiagnosticGenres();
+  const lostGames = await loadLostGames();
   // The "all systems" BIOS list names systems that are not in the library;
   // their display names are loaded like the library's own.
   const biosSystemIds = Object.keys(biosReport?.systems || {})
@@ -291,6 +292,7 @@ async function collectLibraryHealth(onProgress = null) {
   return {
     ...report,
     genres,
+    lostGames,
     about: await loadAbout(),
     reservedFolders: state.reservedFolders.slice(),
     folders,
@@ -323,6 +325,7 @@ function renderLibraryHealth(report) {
       ? toned('NO BROKEN GAMELIST ROM REFERENCES', 'ok')
       : toned(countOf(report.missingRoms.total, 'MISSING GAMELIST ENTRY', 'MISSING GAMELIST ENTRIES'), 'warn'),
   ], report.missingRoms.systems.map((system) => toned(`${system.label}: ${system.count} MISSING`, 'warn')));
+  if ('lostGames' in report) appendLostGamesDiagnostics(root, report.lostGames);
   const brokenMediaRefs = Object.values(report.media.missingReferences).reduce((sum, value) => sum + value, 0);
   appendDiagnosticSection(root, 'MEDIA', [
     `${countOf(report.media.gamesWithoutArtwork, 'GAME')} WITHOUT PREVIEW ART`,

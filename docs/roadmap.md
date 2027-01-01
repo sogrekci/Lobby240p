@@ -206,8 +206,14 @@ same. All are read in under 1 s. Of the maintainer's 104 games with a history
   7 games with a match were joined: plays, times, Favorites and every save file
   stayed the same. **(verify)** in a browser: a game that saves by itself,
   played, its unzipped ROM renamed, joined and played again.
-- [ ] (d) **(mockup)** GAMES NOT FOUND in LIBRARY HEALTH.
-- [ ] (e) Guide, CHANGELOG, tries with the large library.
+- [x] (d) **The screen** (2027-01-01): `system/js/lostGamesView.js`, a section
+  of its own in SETTINGS after LIBRARY HEALTH, there only while a game is lost
+  (mockup approved: `system/mockups/games-not-found.html`); LIBRARY HEALTH
+  counts them and names it. See [settings.md](settings.md#the-settings-screen).
+- [x] (e) **Guide, CHANGELOG, tries** (2027-01-01): in a copy of the
+  maintainer's data with the large library, in the built-in browser by
+  keyboard: the list (22 games), a game with three files, one joined (18
+  plays), the next save accepted. **(verify)** with a gamepad and in Safari.
 
 ### Cheats
 

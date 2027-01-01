@@ -457,6 +457,14 @@ button.help-bar-item:hover{ color: #fff; background: rgba(232, 121, 249, 0.22); 
 .es-screen-help{ font-size: 14px; color: var(--card-ink-muted); overflow-wrap: anywhere; }
 .es-screen-source{ font-size: 14px; color: var(--screen-gold); }
 .es-screen-path{ margin: 0; font-family: var(--body-font); font-size: 14px; line-height: 1.55; color: #fff; overflow-wrap: anywhere; text-transform: none; }
+/* GAMES NOT FOUND: what is known of a game, and its files. */
+.es-screen-facts{ margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-family: var(--body-font); font-size: 14px; line-height: 1.5; text-transform: none; }
+.es-screen-facts dt{ color: var(--screen-muted); }
+.es-screen-facts dd{ margin: 0; color: #fff; overflow-wrap: anywhere; }
+.es-screen-row.is-lost-rest{ margin-top: 12px; box-shadow: 0 -7px 0 -6px var(--screen-line-strong); }
+.es-screen-row.is-lost-rest .es-screen-run{ flex: none; color: var(--screen-muted); }
+.es-screen-row.is-lost-file .es-screen-run{ flex: none; color: var(--status-ok); }
+.es-screen-row.is-lost-file .es-screen-row-label{ text-transform: none; overflow-wrap: anywhere; }
 .es-screen-note{ font-size: 13px; color: var(--screen-muted); overflow-wrap: anywhere; }
 .es-screen-warning{ font-size: 13px; color: var(--status-error); }
 .es-screen-note.is-ok, .es-diagnostic-line.is-ok, .es-diagnostic-detail.is-ok{ color: var(--status-ok); }

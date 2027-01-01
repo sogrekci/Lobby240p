@@ -75,6 +75,28 @@ then LOOK AGAIN. In `settings/lobby240p.conf` the same settings are
 `global.library.folder=/Volumes/USB STICK` and, for one system,
 `snes.library.folder=/path/to/the/folder`.
 
+## Renamed and moved games
+
+Lobby240p knows a game by its file's name and folder. When you rename or move
+the file, its saves, play history, Favorite, collections and settings stay with
+the old name. **SETTINGS → GAMES NOT FOUND** joins them again; it is there only
+when a game you played, saved or marked is missing.
+
+1. Choose the game. **FOUND** means a file with the same content; **SAME
+   NAME** and **SIMILAR NAME** mean that only the name fits, so check that it
+   is this game. With several files, such as **3 FILES**, you choose one.
+2. Choose the file and **JOIN**. What you have of the game moves to it. If you
+   played the file already, plays and times are added up and all saves are kept.
+
+Joining cannot be undone; the game files themselves are never changed. Games
+with **NO MATCH** stay in the list and nothing of them is deleted: when the file
+is back in its place, the game has everything again. Games on a drive that is not
+plugged in are not listed.
+
+A file is found by its content only if Lobby240p has seen it under its old name
+since version 1.2; before that, by its name. An arcade game needs the name of
+its zip, so it is found only in another folder, not under another name.
+
 ## System folder names
 
 The folder's name tells Lobby240p which system it is. Use one of these

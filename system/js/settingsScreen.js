@@ -16,7 +16,8 @@
 // separate targets that change the value; an action row runs from its value
 // (or a second click). Rows come from settingsSchema.js (each setting's
 // category is its section) plus the action rows of the section; a section
-// with `rows` (LIBRARY FOLDERS) makes all its rows itself.
+// with `rows` (LIBRARY FOLDERS) makes all its rows itself, and one with
+// `visible` (GAMES NOT FOUND) is there only when that says so.
 
 const SETTINGS_LEVEL_NAMES = Object.freeze({ global: 'GLOBAL', system: 'SYSTEM', game: 'GAME' });
 
@@ -65,6 +66,11 @@ const SETTINGS_SECTIONS = Object.freeze([
   },
   { id: 'statistics', label: 'STATISTICS', report: true },
   { id: 'library-health', label: 'LIBRARY HEALTH', report: true },
+  {
+    id: 'games-not-found', label: 'GAMES NOT FOUND', visible: lostGamesVisible,
+    rows: lostGamesRows, banner: lostGamesBanner, back: lostGamesBack, helpBar: lostGamesHelpBar,
+    count: lostGamesCount,
+  },
   { id: 'reset', label: 'RESET', actions: (level) => [settingsResetRow(level)] },
   { id: 'about', label: 'ABOUT', rows: aboutRows, banner: aboutBanner, back: aboutBack },
 ].map(Object.freeze));
@@ -79,7 +85,7 @@ function settingsSectionRows(section, level, context) {
 }
 
 function visibleSettingsSections(level, context) {
-  return SETTINGS_SECTIONS.filter((section) => (
+  return SETTINGS_SECTIONS.filter((section) => (!section.visible || section.visible(level)) && (
     section.report ? level === 'global' : settingsSectionRows(section, level, context).length > 0
   ));
 }
@@ -143,6 +149,7 @@ async function openSettingsScreen({ section = null } = {}) {
   });
   renderSettingsScreen();
 
+  loadLostGames(screen); // GAMES NOT FOUND appears when it has any
   // Pick up hand edits and runtime changes made since startup.
   await Promise.all([loadSettings(), loadRuntimeInfo()]);
   refreshSettingsScreen();
@@ -382,7 +389,7 @@ function renderSettingsSections(screen, current) {
     item.classList.toggle('active', section === current);
     item.appendChild(screenNode('span', '', section.label));
     if (!section.report) {
-      item.appendChild(screenNode('span', 'es-screen-count', String(settingsSectionRows(section, screen.level, screen.context).length)));
+      item.appendChild(screenNode('span', 'es-screen-count', String(section.count ? section.count() : settingsSectionRows(section, screen.level, screen.context).length)));
     }
     item.addEventListener('click', () => selectSettingsSection(section.id));
     list.appendChild(item);
@@ -510,11 +517,21 @@ function renderSettingsDetail(row, screen, { levels = true } = {}) {
     return detail;
   }
   if (row.type === 'action' || row.type === 'choice') {
-    detail.appendChild(screenNode('h3', 'es-screen-detail-title', row.label));
+    detail.appendChild(screenNode('h3', 'es-screen-detail-title', row.title || row.label));
     // An action row may show a path above its help, colour the help
     // (is-ok, is-warn, is-hint) and add a problem below it.
     if (row.path) detail.appendChild(screenNode('p', 'es-screen-path', row.path));
-    detail.appendChild(screenNode('p', row.tone ? `es-screen-note is-${row.tone}` : 'es-screen-help', row.help));
+    // `facts` ([name, text] pairs) and a coloured `note` go before the help.
+    if (row.facts) {
+      const facts = screenNode('dl', 'es-screen-facts');
+      for (const [name, text] of row.facts) {
+        facts.appendChild(screenNode('dt', '', name));
+        facts.appendChild(screenNode('dd', '', text));
+      }
+      detail.appendChild(facts);
+    }
+    if (row.note) detail.appendChild(screenNode('p', `es-screen-note is-${row.note.tone}`, row.note.text));
+    if (row.help) detail.appendChild(screenNode('p', row.tone ? `es-screen-note is-${row.tone}` : 'es-screen-help', row.help));
     if (row.error) detail.appendChild(screenNode('p', 'es-screen-warning is-warn', `⚠ ${row.error}`));
   } else {
     const { definition } = row;

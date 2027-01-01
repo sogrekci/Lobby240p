@@ -18,6 +18,9 @@ It reports:
 - **Games:** how many can be played; files left out because they are not
   games (documents, patches, disc tracks); gamelist entries whose file is
   missing.
+- **Games not found:** how many games you played, saved or marked as a
+  Favorite have no file any more, and how many of them may be another file
+  now. See [Renamed and moved games](library.md#renamed-and-moved-games).
 - **Media:** pictures and videos the gamelist names but that are missing,
   and games without any.
 - **Genres:** how many games have a genre, and how many console games

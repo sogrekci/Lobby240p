@@ -11,6 +11,9 @@
   system, however your gamelists write them. Lobby240p recognises console
   games by their file, so many have a genre and a number of players without a
   gamelist too. LIBRARY HEALTH says how many.
+- **Renamed and moved games:** when a game's file has another name or folder
+  now, SETTINGS → GAMES NOT FOUND finds it, also by its content, and JOIN
+  gives it back its saves, play history, Favorite, collections and settings.
 
 ## [1.1.0] - 2026-12-20
 

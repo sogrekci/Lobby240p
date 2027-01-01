@@ -77,7 +77,9 @@ list, `/` or R2 searches.
 - Save states made with a cheat are marked, and arcade scores are not kept:
   see [Saves](saves.md#saves-and-cheats).
 
-Some systems have no cheats: see [Known limitations](limitations.md#playing).
+There are cheats for NES, SNES, Game Boy, Game Boy Color and Advance, Nintendo
+64 and DS, Mega Drive, Game Gear, Saturn, PlayStation, PSP and arcade games
+(FinalBurn Neo). Why not for others: [Known limitations](limitations.md#playing).
 
 ## Fullscreen
 

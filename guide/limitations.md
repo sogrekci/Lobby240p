@@ -35,6 +35,8 @@ What Lobby240p does not do, or has not been tested to do.
   pictures or videos, and does not change your gamelists.
 - **Renaming or moving a game's file** makes it a new game until you join the
   two in [GAMES NOT FOUND](library.md#renamed-and-moved-games).
+- **Genres without a gamelist** are known for most console games only. Arcade,
+  PlayStation and most DS games need a gamelist that names them.
 - **7z, RAR and encrypted ZIP BIOS files** cannot be read; use a plain ZIP
   or loose files.
 
@@ -48,7 +50,7 @@ What Lobby240p does not do, or has not been tested to do.
   a gamepad. A game started with a gamepad fills the window instead.
 - **The POPUP WINDOW player** may ask for one key or mouse press on PLAY
   when started with a gamepad (a browser rule for popups). Its pause menu
-  has no SHADER; choose the shader in SETTINGS.
+  has no SHADER and no CHEATS; choose the shader in SETTINGS.
 - **PSP games** can run below full speed (40–60 frames a second in busy
   scenes); the PSP emulator is heavy in a browser.
 - **A PSP game that shows a grey screen with two white lines** is asking
@@ -67,8 +69,7 @@ What Lobby240p does not do, or has not been tested to do.
   are kept in the browser, per game, not in the Lobby240p folder. Clearing
   the browser's data deletes them.
 - **No cheats** on Master System, PC Engine, Atari and the other systems whose
-  emulator core takes none, or for which there are no files. The popup
-  window's pause menu has no CHEATS.
+  emulator core takes none, or for which there are no files.
 - **Battery saves get no CHEATS mark,** only save states do
   ([Saves](saves.md#saves-and-cheats)).
 - **Arcade high scores** are kept for the games MAME's `hiscore.dat` knows,

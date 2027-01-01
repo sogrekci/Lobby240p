@@ -140,10 +140,10 @@ unpacked first.
 
 ### From 1.0, or by hand
 
-Version 1.0 has no CHECK FOR UPDATES yet, so the step to 1.1 is made by hand
+Version 1.0 has no CHECK FOR UPDATES yet, so the step to a newer one is made by hand
 once. Everything of yours is in four folders: `games/` (games and BIOS
 files), `settings/` (settings, Favorites, play history, collections),
-`saves/` and `runtime/` (installed EmulatorJS versions and the demo). A new
+`saves/` and `runtime/` (installed EmulatorJS versions, cheats and the demo). A new
 version is a new folder, and these four move into it:
 
 1. Stop Lobby240p (close its Terminal or Command Prompt window) and its

@@ -45,6 +45,12 @@ names most problems with your library and says what to do.
 - **A system shows a gamelist error:** its `gamelist.xml` is damaged. Use
   **SCAN FOLDER** to see its files for now, and repair or rescrape the
   gamelist.
+- **A game lost its saves, Favorite or play history:** its file was probably
+  renamed or moved. SETTINGS → GAMES NOT FOUND joins the two
+  ([Renamed and moved games](library.md#renamed-and-moved-games)).
+- **A game has no genre, or a genre card misses it:** arcade, PlayStation and
+  most DS games need a gamelist that names it
+  ([Genre cards](browsing.md#genre-cards)).
 - **"Settings lines were ignored":** Library Health → SETTINGS names the
   lines; fix or delete them in `settings/lobby240p.conf`.
 - **"Library state file is damaged" / "Collections file is damaged":** fix
@@ -75,6 +81,11 @@ names most problems with your library and says what to do.
 - **A save does not load (⚠):** it was made by another EmulatorJS version
   or core. Choose that version or core for the game in its GAME MENU →
   GAME SETTINGS.
+- **The pause menu has no CHEATS:** install cheats or choose a folder (SETTINGS
+  → CHEATS). If it has none still, there are no cheats for this game or its
+  system, or it plays in a popup window ([Cheats](playing.md#cheats)).
+- **A cheat does nothing, or the game stops:** switch it off, or choose
+  another file with OTHER VERSION…; codes differ between versions of a game.
 - **A setting has no effect on one game:** the game's choice in the
   EmulatorJS menu wins over SETTINGS (see
   [Playing](playing.md#the-emulatorjs-menu)); reset it there.

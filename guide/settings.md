@@ -68,7 +68,9 @@ The EMULATORJS section also has the install rows for [offline
 play](emulatorjs.md#playing-offline) and CHECK FOR NEW VERSIONS; LIBRARY
 DATA has the export, import and demo rows (below). **STATISTICS** and
 **LIBRARY HEALTH** are reports: see [Browsing](browsing.md#statistics) and
-[Library Health](library-health.md). **ABOUT**, the last section, shows
+[Library Health](library-health.md). **GAMES NOT FOUND** is there only when a
+game you played, saved or marked has no file any more: see [Renamed and moved
+games](library.md#renamed-and-moved-games). **ABOUT**, the last section, shows
 the version of Lobby240p you have; its WHAT'S NEW lists what changed in it.
 CHECK FOR UPDATES there asks GitHub for a newer version, and UPDATE TO
 downloads it; RESTART WITH then starts it, and GO BACK TO starts the

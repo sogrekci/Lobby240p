@@ -15,7 +15,8 @@ saves/<system>/<ROM file name>--<8 hex>/
 
 The 8 hex characters identify the game by system and ROM path, so two games
 with the same file name never share a folder. If you rename or move a ROM,
-its saves stay in the old folder and the game starts a new one.
+its saves stay in the old folder and the game starts a new one, until you join
+the two in SETTINGS → GAMES NOT FOUND.
 
 `battery/` holds what the games save by themselves, copied automatically: one
 copy per time a game was played, the newest five. `index.json` gives each

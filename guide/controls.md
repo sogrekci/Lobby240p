@@ -67,10 +67,23 @@ With the mouse, click a row, ◀ or ▶, or a section's name.
 | Pause menu | hold Escape for a moment (in fullscreen: press it once) | Select + Start together | move the mouse, click ✕ |
 | Fullscreen | the pause menu's FULLSCREEN | the pause menu's FULLSCREEN | move the mouse, click ⛶ |
 | Try shaders | the pause menu's SHADER, then Left / Right; Enter keeps, Escape undoes | the same with the D-pad; A keeps, B undoes | the pause menu's SHADER, then ◀ ▶ and OK or UNDO |
+| [Cheats](playing.md#cheats) | the pause menu's CHEATS, then Up / Down; Enter switches one, Left / Right change its choice, Escape goes back | the same with the D-pad; A switches, B goes back | the pause menu's CHEATS, then click one; ✕ goes back |
+| Next heading in the cheats, or ten rows | PageUp / PageDown | L1 / R1 | scroll |
+| Search a long list of cheats | / | R2 (on-screen keyboard) | the search field |
 
 The game's own buttons are EmulatorJS's: its controls menu (in the bar at
 the bottom of the game, shown when you move the mouse) shows and changes
 them for each player. On the keyboard, Start is Enter and Select is V.
+
+## The attract mode
+
+While [videos of random games](browsing.md#attract-mode) play by themselves:
+
+| Action | Keyboard | Gamepad | Mouse |
+|---|---|---|---|
+| Go to the game shown | Enter | A | click |
+| Another game | Left / Right | D-pad left/right | wheel |
+| Back to where you were | any other key | any other button | move the mouse |
 
 ## Gamepads
 

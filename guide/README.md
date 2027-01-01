@@ -6,12 +6,12 @@ it. This guide explains every feature, one page per topic.
 | Page | What it covers |
 |---|---|
 | [Getting started](getting-started.md) | What you need, starting and stopping Lobby240p on macOS, Linux and Windows, the start screen, the first run, updating to a new version. |
-| [Your library](library.md) | Where games go, games in another folder (a USB stick, another drive), system folders, gamelists, pictures and preview videos, how Lobby240p finds games without a gamelist. |
+| [Your library](library.md) | Where games go, games in another folder (a USB stick, another drive), system folders, gamelists, pictures and preview videos, how Lobby240p finds games without a gamelist, games whose file was renamed or moved. |
 | [BIOS files](bios.md) | Which systems need a BIOS, the file names, what the BIOS checks report. |
-| [Browsing your games](browsing.md) | The main screen: systems, lists and grids, search, sorting and filters, the GAME MENU, Favorites, collections, statistics. |
+| [Browsing your games](browsing.md) | The main screen: systems, lists and grids, search, sorting and filters, the GAME MENU, Favorites, collections and genre cards, the attract mode, statistics. |
 | [Controls](controls.md) | Every key, mouse action and gamepad button, and the help bar. |
-| [Playing](playing.md) | Starting a game, the pause menu, fullscreen, shaders, two to four players. |
-| [Saves](saves.md) | Save states, CONTINUE, the save list, battery saves. |
+| [Playing](playing.md) | Starting a game, the pause menu, cheats, fullscreen, shaders, two to four players. |
+| [Saves](saves.md) | Save states, CONTINUE, the save list, battery saves, saves made with cheats. |
 | [Settings](settings.md) | The SETTINGS screen, every setting, the settings file, resetting, exporting and importing your library data. |
 | [Library Health](library-health.md) | The report that tells you what is missing or wrong in your library. |
 | [EmulatorJS and offline play](emulatorjs.md) | Where the emulator comes from, installing it for offline play, versions and cores. |

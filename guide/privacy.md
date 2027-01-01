@@ -11,7 +11,7 @@ media are only read. It writes only to three folders beside it:
 |---|---|
 | `settings/` | settings (`lobby240p.conf`), library data (Favorites, play history, the last selection), your collections, checksums of the games you played, saved or marked |
 | `saves/` | save states and the games' own saves (see [Saves](saves.md)) |
-| `runtime/` | installed EmulatorJS versions, newer versions of Lobby240p, the [demo library](demo.md) and installed cheats |
+| `runtime/` | installed EmulatorJS versions, newer versions of Lobby240p, the [demo library](demo.md), installed cheats, checksums of game files (to recognise them) |
 
 Every write is atomic: an interrupted write keeps the previous file. Back
 up `settings/` and `saves/` if they matter to you; they move with the
@@ -34,7 +34,10 @@ systems (see [Saves](saves.md#battery-saves)).
 - INSTALL CHEATS, and UPDATE after it, download cheat files only when you
   choose them: for consoles from libretro (`buildbot.libretro.com`), for
   arcade games from GitHub (`github.com/finalburnneo/FBNeo-cheats`).
-- In the **OFFLINE** mode nothing goes to the network: the player page is
-  not even allowed to reach anything but your computer.
+- Recognising games (their genres, renamed files) happens on your computer;
+  no file name or checksum is sent anywhere.
+- In the **OFFLINE** mode nothing goes to the network unless you choose one of
+  the downloads or checks above: the player page is not even allowed to reach
+  anything but your computer.
 
 The full security model is in [docs/security.md](https://github.com/sogrekci/Lobby240p/blob/main/docs/security.md).

@@ -30,7 +30,8 @@ the emulator is installed for offline play.
   The games can stay where they are, on a USB stick or another drive.
   → [Your library](guide/library.md)
 - **Shows it well.** Preview videos with a CRT effect, grids of box art,
-  search, sorting and filters, one row per game across regions (1G1R).
+  search, sorting and filters, one row per game across regions (1G1R), and an
+  attract mode when you leave it alone.
   → [Browsing your games](guide/browsing.md)
 - **Plays it.** Games run inside the launcher with
   [EmulatorJS](https://emulatorjs.org/), with CRT shaders, fullscreen, and

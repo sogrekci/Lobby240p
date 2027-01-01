@@ -165,7 +165,7 @@ in `settings/collections.json`, and EXPORT LIBRARY DATA includes them.
 ## Surprise
 
 **R** (gamepad: **X**) selects a random game you can play. It only selects
-it: PLAY starts it.
+it: PLAY starts it. A filter of that system that leaves the game out is cleared.
 
 ## Attract mode
 
@@ -174,14 +174,15 @@ your whole library, as an arcade does, with each game's picture, system and
 year.
 
 - **Enter**, A or a click goes to the game shown. It does not start it: press
-  PLAY for that.
+  PLAY for that. As with SURPRISE, a filter that leaves the game out is cleared.
 - **← →** or the mouse wheel show another game.
 - Any other key or button, or moving the mouse, goes back to where you were.
 
 It ends by itself after half an hour. It never starts while you play, in a menu,
 or while another window is in front. SETTINGS → INTERFACE → **Attract mode** sets
 the time or turns it off. Its sound follows **Preview video sound** (SETTINGS →
-PREVIEWS). Videos that a cloud folder has not downloaded are left out.
+PREVIEWS). Videos that a cloud folder has not downloaded are left out. The
+display still goes to sleep at the time set in your system.
 
 ## Statistics
 

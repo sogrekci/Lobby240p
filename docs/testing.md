@@ -415,7 +415,7 @@ a note) or n/a. Items 2 to 5 change saves and settings: use a copy of them.
 ✅ 2027-01-01 (maintainer, macOS), all six. Found and fixed: UPDATE downloaded the
 same cheats again every time (2), and a `segasaturn` folder, like 16 other ids,
 had no logo. Whether the display sleeps while the videos play (6) was not
-noted. Parts B and C are not done yet.
+noted.
 
 1. **Genres:** SETTINGS → COLLECTIONS → Genre cards on. ALL SYSTEMS (B) has a
    GENRES heading with logos; a card opens and lists games of several systems.
@@ -445,6 +445,8 @@ noted. Parts B and C are not done yet.
 
 ### B. Gamepad alone
 
+✅ 2027-01-01 (maintainer, macOS), all five.
+
 1. **Cheats list:** SELECT+START → CHEATS. A held direction goes on through the
    list, L1/R1 change the heading, A switches, R2 opens the search with the
    on-screen keyboard, B goes back step by step to the game.
@@ -456,6 +458,8 @@ noted. Parts B and C are not done yet.
    drifts must not keep it from starting.
 
 ### C. Windows
+
+Not done yet.
 
 1. The [first start](#fresh-install) with Smart App Control on.
 2. A OneDrive file that is not downloaded: it stays so after its system's list

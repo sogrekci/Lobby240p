@@ -160,7 +160,7 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
     many console games are recognised (by name or CRC, not by title), and
     only the systems where most games have no genre (chosen from the mockup).
   - [x] Guide, README, CHANGELOG.
-  - [ ] **(verify)** A gamepad. Safari: done (2027-01-01).
+  - [x] Safari and a gamepad (maintainer, 2027-01-01).
 
 About the size of 1.0's library work (Phase 7.2). The maintainer's library
 (11 gamelists, about 21,500 games) is a local test bed only: nothing from it
@@ -217,8 +217,8 @@ same. All are read in under 1 s. Of the maintainer's 104 games with a history
 - [x] (e) **Guide, CHANGELOG, tries** (2027-01-01): in a copy of the
   maintainer's data with the large library, in the built-in browser by
   keyboard: the list (22 games), a game with three files, one joined (18
-  plays), the next save accepted. Safari: done (maintainer).
-  **(verify)** with a gamepad.
+  plays), the next save accepted. Safari and a gamepad:
+  done (maintainer).
 
 ### Cheats
 
@@ -460,7 +460,7 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
     Rush, Maverick Hunter X and Cadillacs and Dinosaurs. All were off at the
     next start; on SNES, DS and PSP a code was in the game's memory, also
     after a state was loaded.
-  - Safari: done (maintainer, 2027-01-01). **(verify)** a real gamepad: the held direction, L1/R1, R2.
+  - Safari and a real gamepad: done (maintainer, 2027-01-01): the held direction, L1/R1, R2.
 - [x] (f) **Saves** (2027-01-01): the CHEATS mark on save states, and no
   arcade scores from a play with a cheat
   ([saves.md](saves.md#cheats-and-saves)). Tried in headless Chrome: on Super
@@ -481,7 +481,7 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   files' names ([library.md](library.md#installed-cheats)). Guide, README and
   CHANGELOG. Tried in headless Chrome on the maintainer's library.
   - Safari: done (maintainer, 2027-01-01); since then UPDATE downloads only
-    newer files. **(verify)** a real gamepad: INSTALL CHEATS and UPDATE.
+    newer files. A real gamepad: done.
 
 **Decided at the start** (maintainer, 2027-01-01)
 
@@ -527,8 +527,8 @@ Moved here from the unscheduled ideas (maintainer, 2026-12-20).
 - Tried in headless Chrome on the maintainer's library with real keys, the
   mouse and a pretended gamepad: it starts in 0.2 to 1.5 s.
 
-**(verify)** whether a playing video keeps the display awake; a real gamepad.
-Safari: done (maintainer, 2027-01-01).
+**(verify)** whether a playing video keeps the display awake.
+Safari and a real gamepad: done (maintainer, 2027-01-01).
 
 ## 1.3 — Playing together
 

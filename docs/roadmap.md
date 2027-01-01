@@ -498,13 +498,24 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
 Moved here from the unscheduled ideas (maintainer, 2026-12-20).
 
 - [ ] After some time without input the launcher shows preview videos of
-  random games, large, one after another, as an arcade does. The videos are
-  the ones the gamelists already name.
-  - Proposed: Enter or A plays the game shown; any other key, button or the
-    mouse only goes back to the launcher, so no game starts by accident.
-  - Open: after how long, and whether it is on by default; which games
-    (the system shown, all, Favorites); sound; what a library without videos
-    shows; never while a game, a screen or a download is open.
+  random games, large, one after another, as an arcade does: a way to come
+  across games one never scrolls to, with the videos the library already has.
+
+**Decided** (maintainer, 2027-01-01)
+
+- Enter, A or a click on the game goes to it in its system's list and does
+  not start it: PLAY is one press more, so no game starts by accident. ← →
+  show another game. Any other key, button or the mouse goes back to where
+  the user was.
+- It starts after 5 minutes without input. Setting: OFF, 2, 5 or 10 MIN.
+- It ends by itself after 30 minutes, for the battery and the display's sleep.
+- Games: the whole library, those with a video. A video that a cloud folder has
+  not downloaded is left out: opening it would download it.
+- Sound follows *Preview video sound*.
+- Never while a game, a menu or a screen is open, during a download, in a hidden
+  tab, or without videos.
+
+**(verify)** whether a playing video keeps the display awake, and in Safari.
 
 ## 1.3 — Playing together
 

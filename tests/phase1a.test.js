@@ -8953,6 +8953,31 @@ test('the attract mode shows games with a video that is on this computer; â†’ â†
   assert.equal(two.shown(), second, 'a video that ends goes on to the next');
 });
 
+test('the attract mode and SURPRISE reach a game that a LIST filter leaves out; a filter that has it stays', async () => {
+  for (const way of ['attract', 'surprise']) {
+    for (const [filters, kept] of [[{ players: '2' }, false], [{ players: '4' }, true]]) {
+      const { api, start, shown, harness } = await attractHarness({ videos: { 'Alpha.mp4': 'missing', 'Gamma.mp4': 'missing' } });
+      const { games } = await api.loadSystemGames('A');
+      games.find(({ name }) => name === 'Alpha').players = '2';
+      games.find(({ name }) => name === 'Beta').players = '4';
+      api.state.listFilters.A = filters;
+      if (way === 'attract') {
+        await start();
+        assert.equal(shown(), 'Beta');
+        pressKey(harness, 'Enter');
+      } else {
+        api.state.systems = api.state.systems.filter(({ id }) => id !== 'B');
+        api.state.activeGame = games.find(({ name }) => name === 'Alpha'); // not picked again
+        api.state.activeGame.systemId = 'A';
+        await api.surpriseMe(() => 0.99);
+      }
+      await flushAsync(20);
+      assert.equal(api.state.activeGame.name, 'Beta', way);
+      assert.deepEqual(api.state.listFilters.A, kept ? filters : undefined, way);
+    }
+  }
+});
+
 test('the minutes of the attract mode begin again when a game or another window is left', async () => {
   for (const leaveFor of ['popup', 'page', 'other window']) {
     const { api, harness } = await attractHarness();

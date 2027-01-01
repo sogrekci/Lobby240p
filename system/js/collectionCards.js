@@ -331,7 +331,7 @@ async function surpriseMe(random = Math.random) {
   }
 
   hideStatus('surprise');
-  renderSystem(target.systemIndex, { restoreRomPath: target.game.romPath });
+  renderSystem(target.systemIndex, { restoreRomPath: target.game.romPath, reveal: true });
   playUiSound('card');
   return target;
 }

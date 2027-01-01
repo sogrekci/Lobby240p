@@ -232,6 +232,14 @@ function listedGames() {
   return sortedGames(effectiveSetting('library.group') === true ? groupedGames(games) : games);
 }
 
+// For going to a game of the card: filters that leave it out are cleared.
+function clearFiltersHiding(romPath) {
+  const filters = listFilters();
+  const game = state.activeGames.find((entry) => entry.romPath === romPath);
+  if (!game || !activeFilterCount(filters)) return;
+  if (!gameMatchesFilters(game, filters, filters.favorites ? favoriteKeys() : null)) delete state.listFilters[currentCardId()];
+}
+
 // A remembered or chosen version that another version stands for: it
 // becomes its group's version, so a restore finds it.
 function preferVersion(romPath, systemId = null) {

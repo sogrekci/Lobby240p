@@ -267,6 +267,7 @@ function renderSystem(index, options = {}) {
   const restore = options.restoreRomPath ? {
     romPath: options.restoreRomPath,
     systemId: options.restoreGameSystemId || null,
+    reveal: options.reveal === true, // also when a LIST filter leaves it out
     mediaGeneration: state.mediaGeneration,
   } : null;
 
@@ -332,6 +333,7 @@ function displaySystemEntry(sys, entry, generation, restore = null) {
   const query = state.pendingQuery?.generation === generation ? state.pendingQuery.query : '';
   state.pendingQuery = null;
   el.searchInput.value = query;
+  if (restored?.reveal) clearFiltersHiding(restored.romPath);
   applySearch(query, restored?.romPath || null, restored?.systemId || null);
   recognizeListedGames();
 }

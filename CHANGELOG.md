@@ -24,6 +24,8 @@
 
 ### Fixed
 
+- SURPRISE reaches its game also when a filter (LIST) of that system leaves it
+  out: the filter is cleared.
 - Systems whose folder has another name than the theme's logo (`segasaturn`,
   `lynx`, `jaguar`, `coleco`, `ps1` and 12 more) show their logo instead of text.
 

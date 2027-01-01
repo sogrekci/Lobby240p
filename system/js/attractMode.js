@@ -276,7 +276,7 @@ function goToAttractGame() {
     restartGamePreview();
     return;
   }
-  renderSystem(index, { restoreRomPath: game.romPath });
+  renderSystem(index, { restoreRomPath: game.romPath, reveal: true });
   playUiSound('card');
   focusLauncherList();
 }

@@ -628,7 +628,7 @@ launcher shows preview videos of random games over the whole page, with the
 game's picture, system and facts beside them.
 
 - **Input:** Enter / A or a click goes to the game in its system's list and does
-  not start it; ← → or the mouse wheel show another game; any other key or
+  not start it (LIST filters that leave it out are cleared, as with SURPRISE); ← → or the mouse wheel show another game; any other key or
   button, or moving the mouse 40 px, goes back to where the user was. The
   key that ends it does nothing else (a capturing handler takes it). It is the
   active screen of `screenHost.js` for the gamepad and the help bar only: the

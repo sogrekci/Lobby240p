@@ -14,6 +14,10 @@
 - **Renamed and moved games:** when a game's file has another name or folder
   now, SETTINGS → GAMES NOT FOUND finds it, also by its content, and JOIN
   gives it back its saves, play history, Favorite, collections and settings.
+- **Cheats:** CHEATS in the pause menu switches a game's cheats on and off, for
+  consoles and arcade games. They come from files: choose a folder you have,
+  or INSTALL CHEATS in SETTINGS → CHEATS. All are off at every start. Save
+  states made with one are marked CHEATS, and arcade scores are not kept.
 
 ## [1.1.0] - 2026-12-20
 

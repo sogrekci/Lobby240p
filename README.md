@@ -35,6 +35,8 @@ the emulator is installed for offline play.
 - **Plays it.** Games run inside the launcher with
   [EmulatorJS](https://emulatorjs.org/), with CRT shaders, fullscreen, and
   two to four players on gamepads. → [Playing](guide/playing.md)
+- **Has cheats, if you want them.** Use your own cheat files or install them,
+  and switch them on in the pause menu. → [Cheats](guide/playing.md#cheats)
 - **Keeps your progress on disk.** Save states with screenshots, CONTINUE
   from the newest one, an autosave on exit. → [Saves](guide/saves.md)
 - **Remembers what you play.** Favorites, Last Played, Most Played, Never

@@ -373,6 +373,70 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
     }
   }
 
+  // How many of the games have cheats, for LIBRARY HEALTH: by the names of the
+  // cheat files alone, so one without a usable code counts too (reading them
+  // all takes many seconds). files: as for cheatsFor, with `known`, the name
+  // the game is recognised by, or null. Resolves to { available, folderMissing,
+  // games, withCheats, withVersions }: games are those of systems that take
+  // cheats, withVersions those where the user has to choose a version.
+  async function count(files) {
+    const result = { available: false, folderMissing: false, games: 0, withCheats: 0, withVersions: 0 };
+    const all = [];
+    try {
+      all.push(await currentSources());
+    } catch (error) {
+      found = null;
+      result.folderMissing = true;
+    }
+    try {
+      all.push(installedSources());
+    } catch (error) {
+      console.error('The installed cheats could not be read:', error);
+    }
+    const lookups = all.filter(Boolean).map((sources) => ({ sources, bySystem: new Map() }));
+    result.available = lookups.length > 0;
+    for (const file of files) {
+      if (!takesCheats(file.systemId)) continue;
+      result.games++;
+      for (const lookup of lookups) {
+        const kind = await cheatsByName(lookup, file);
+        if (!kind) continue;
+        result[kind]++;
+        break; // the user's folder goes first, as in cheatsFor()
+      }
+    }
+    return result;
+  }
+
+  // withCheats, withVersions or null: what consoleCheats() and arcadeCheats()
+  // would find, without opening a file.
+  async function cheatsByName({ sources, bySystem }, file) {
+    const name = path.parse(file.filePath).name;
+    if (isArcade(file.systemId)) return sources.arcade?.files.has(name.toLowerCase()) ? 'withCheats' : null;
+    if (!bySystem.has(file.systemId)) {
+      let groups = new Map();
+      try {
+        groups = await groupsOf(sources, file.systemId);
+      } catch (error) {
+        // This system's folder may not be read; the others are counted.
+      }
+      const list = [...groups.values()];
+      bySystem.set(file.systemId, {
+        groups,
+        titles: new Set(list.map((group) => group.title).filter(Boolean)),
+        loose: new Set(list.map((group) => group.loose).filter(Boolean)),
+      });
+    }
+    const { groups, titles, loose } = bySystem.get(file.systemId);
+    if (!groups.size) return null;
+    const texts = file.known ? [name, file.known] : [name];
+    if (texts.some((text) => groups.has(nameKey(text)) || groups.has(nameKey(text.replace(DISC, ''))))) return 'withCheats';
+    return texts.some((text) => {
+      const { title, key } = parseRomName(text.replace(/_/g, ' '));
+      return titles.has(key) || loose.has(looseTitle(title)) || loose.has(looseTitle(title.replace(LIST_NUMBER, '')));
+    }) ? 'withVersions' : null;
+  }
+
   // What a folder holds: { systems: [{ id, files }], arcade }; files and
   // arcade count games, a game with several files once.
   async function describe(sources) {
@@ -423,7 +487,7 @@ function createCheatLibrary({ readSetting, isOwnData, recognize = async () => nu
     }
   }
 
-  return Object.freeze({ cheatsFor, look, report, reportInstalled });
+  return Object.freeze({ cheatsFor, count, look, report, reportInstalled });
 }
 
 module.exports = { createCheatLibrary, zipSources, SETTING_KEY };

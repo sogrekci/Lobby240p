@@ -94,7 +94,7 @@ test('both downloads are checked, stay ZIPs, and a game\'s cheats are read out o
 });
 
 test('the user\'s folder goes first; a game it has nothing for has the installed cheats', async () => {
-  const { root, internet, names, install } = setup();
+  const { root, library, internet, names, install } = setup();
   await install();
   const own = path.join(root, 'mine', SNES);
   fs.mkdirSync(own, { recursive: true });
@@ -102,7 +102,14 @@ test('the user\'s folder goes first; a game it has nothing for has the installed
   internet.folder = path.join(root, 'mine');
   assert.deepEqual(await names('snes', 'Star Courier (USA).sfc'), ['name', 'Star Courier (USA)', ['Mine']]);
   assert.deepEqual(await names('arcade', 'kettle.zip'), ['name', 'kettle', ['Credits']]);
+  const files = ['Star Courier (USA).sfc', 'Star Courier (Japan).sfc', 'Odd (USA).sfc'].map((name) => ({ systemId: 'snes', filePath: `/roms/${name}`, known: null }));
+  const arcade = [{ systemId: 'arcade', filePath: '/roms/kettle.zip', known: null }];
+  const counted = { available: true, folderMissing: false, games: 4, withCheats: 2, withVersions: 1 };
+  assert.deepEqual(await library.count([...files, ...arcade]), counted, 'of both');
+  files[2].known = 'Star Courier (Europe)';
+  assert.deepEqual(await library.count(files), { ...counted, games: 3, withCheats: 1, withVersions: 2 }, 'the user\'s folder offers versions, so it decides');
   internet.folder = path.join(root, 'gone');
+  assert.equal((await library.count(arcade)).folderMissing, true);
   assert.deepEqual((await names('snes', 'Star Courier (USA).sfc'))[2], ['Lives', 'Time'], 'its drive is out');
 });
 

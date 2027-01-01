@@ -68,6 +68,17 @@ an older copy brings back all of them as they were.
 In the EmulatorJS menu, **Export Save File** keeps an extra copy by hand (the
 newest five), and **Import Save File** loads the newest of those back.
 
+## Saves and cheats
+
+Once a [cheat](playing.md#cheats) was on, that play counts as one with cheats
+until you leave the game:
+
+- its save states are marked **CHEATS**, and so is every one you make after
+  going on from such a save;
+- its arcade high scores are not kept; the ones from before stay;
+- the game's own saves (battery saves) are copied as always and get **no**
+  mark: nothing in them tells it afterwards.
+
 ## The saves folder
 
 Each game has a folder in `saves/<system>/`, named after its file. If you

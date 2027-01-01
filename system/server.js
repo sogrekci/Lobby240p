@@ -930,7 +930,29 @@ function recognizeGames(req, res) {
   });
 }
 
-// installed: { installedAt, updated, systems, arcade }, null for none.
+// How many of the games have cheats (cheatLibrary.js count), under the same
+// boundary as /api/recognize.
+function countCheats(req, res) {
+  readJsonBody(req, res, MAX_EXISTS_BODY_BYTES, '/api/cheats/count', (payload) => {
+    const paths = readPathList(res, payload);
+    if (!paths) return;
+    const findFile = createLibraryFileFinder();
+    const files = paths.flatMap((rawPath) => {
+      const found = findFile(rawPath);
+      const systemId = found && systemOfRom(rawPath);
+      return systemId ? [{ rawPath, systemId, ...found }] : [];
+    });
+    gameRecognition.recognize(files, { isStopped: () => res.destroyed })
+      .then(({ games }) => cheatLibrary.count(files.map((file, index) => ({ ...file, known: games[index]?.name || null }))))
+      .then((counts) => { if (!res.destroyed) sendJson(res, 200, counts); })
+      .catch((error) => {
+        console.error('/api/cheats/count error:', error);
+        if (!res.headersSent && !res.destroyed) sendJson(res, 500, { error: 'server error' });
+      });
+  });
+}
+
+// installed: { installedAt, systems, arcade }, null for none.
 async function cheatsStatus() {
   const { installed, job, downloadBytes } = cheatInstaller.status();
   return {
@@ -1837,6 +1859,11 @@ const server = http.createServer((req, res) => {
     if (requestPath === '/api/cheats') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       return getCheats(req, res);
+    }
+
+    if (requestPath === '/api/cheats/count') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return countCheats(req, res);
     }
 
     if (requestPath === '/api/cheats/install') {

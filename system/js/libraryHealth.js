@@ -134,6 +134,46 @@ function appendGenreDiagnostics(root, genres) {
   ]);
 }
 
+// How many games have cheats, from the CHEATS FOLDER and the installed ones
+// (POST /api/cheats/count); null when the server cannot say.
+async function analyzeDiagnosticCheats() {
+  const total = { available: false, folderMissing: false, games: 0, withCheats: 0, withVersions: 0 };
+  try {
+    const paths = (await playableLibraryGames()).map((game) => game.romPath).filter((path) => path && !isDemoRomPath(path));
+    for (let i = 0; i < paths.length; i += RECOGNIZE_CHUNK) {
+      const response = await fetch('/api/cheats/count', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths: paths.slice(i, i + RECOGNIZE_CHUNK) }),
+      });
+      const part = await readJsonResponse(response, 'Cheats count');
+      for (const key of ['available', 'folderMissing']) total[key] ||= part[key] === true;
+      for (const key of ['games', 'withCheats', 'withVersions']) total[key] += part[key];
+    }
+    return total;
+  } catch (error) {
+    console.error('The games with cheats could not be counted:', error);
+    return null;
+  }
+}
+
+function appendCheatDiagnostics(root, cheats) {
+  if (!cheats) {
+    appendDiagnosticSection(root, 'CHEATS', [toned('THE CHEATS COULD NOT BE CHECKED — CHECK THE SERVER.', 'error')]);
+    return;
+  }
+  if (cheats.games === 0) return; // no system that takes cheats
+  const missing = cheats.folderMissing ? [toned('THE CHEATS FOLDER CANNOT BE READ: SEE SETTINGS → CHEATS', 'warn')] : [];
+  if (!cheats.available) {
+    appendDiagnosticSection(root, 'CHEATS', ['NO CHEATS YET'], missing.length ? missing : [toned('SETTINGS → CHEATS INSTALLS THEM OR USES A FOLDER YOU HAVE', 'hint')]);
+    return;
+  }
+  appendDiagnosticSection(root, 'CHEATS', [
+    `${cheats.withCheats} OF ${countOf(cheats.games, 'GAME')} ${cheats.games === 1 ? 'HAS' : 'HAVE'} CHEATS`,
+    ...(cheats.withVersions ? [`${cheats.withVersions} MORE WHEN YOU CHOOSE A VERSION IN THE PAUSE MENU`] : []),
+  ], missing);
+}
+
 // The server's BIOS report (/api/bios); null when it cannot be read.
 async function analyzeDiagnosticBios() {
   try {
@@ -279,6 +319,7 @@ async function collectLibraryHealth(onProgress = null) {
   }));
   const biosReport = await analyzeDiagnosticBios();
   const genres = await analyzeDiagnosticGenres();
+  const cheats = await analyzeDiagnosticCheats();
   const lostGames = await loadLostGames();
   // The "all systems" BIOS list names systems that are not in the library;
   // their display names are loaded like the library's own.
@@ -292,6 +333,7 @@ async function collectLibraryHealth(onProgress = null) {
   return {
     ...report,
     genres,
+    cheats,
     lostGames,
     about: await loadAbout(),
     reservedFolders: state.reservedFolders.slice(),
@@ -335,6 +377,7 @@ function renderLibraryHealth(report) {
     toned(`MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`, 'warn'),
   ]);
   if (report.genres) appendGenreDiagnostics(root, report.genres);
+  if ('cheats' in report) appendCheatDiagnostics(root, report.cheats);
   appendDemoDiagnostics(root);
   appendBiosDiagnostics(root, report.bios);
   appendDiagnosticSection(root, 'UNSUPPORTED', [

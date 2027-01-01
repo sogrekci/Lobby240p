@@ -33,8 +33,8 @@ What Lobby240p does not do, or has not been tested to do.
 - **No scraping or editing.** Lobby240p reads gamelists and media made by a
   scraper (Skraper, ES-DE, Batocera …); it does not download metadata,
   pictures or videos, and does not change your gamelists.
-- **Renaming or moving a game's file** makes it a new game: its play
-  history, Favorite, collection entries and saves stay with the old name.
+- **Renaming or moving a game's file** makes it a new game until you join the
+  two in [GAMES NOT FOUND](library.md#renamed-and-moved-games).
 - **7z, RAR and encrypted ZIP BIOS files** cannot be read; use a plain ZIP
   or loose files.
 
@@ -66,6 +66,11 @@ What Lobby240p does not do, or has not been tested to do.
 - **Choices made in the EmulatorJS menu** (shader, controls, core options)
   are kept in the browser, per game, not in the Lobby240p folder. Clearing
   the browser's data deletes them.
+- **No cheats** on Master System, PC Engine, Atari and the other systems whose
+  emulator core takes none, or for which there are no files. The popup
+  window's pause menu has no CHEATS.
+- **Battery saves get no CHEATS mark,** only save states do
+  ([Saves](saves.md#saves-and-cheats)).
 - **Arcade high scores** are kept for the games MAME's `hiscore.dat` knows,
   and only with the default arcade core.
 - **A save state made by one EmulatorJS version or core** may not load in

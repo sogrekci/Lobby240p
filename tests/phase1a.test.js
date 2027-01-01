@@ -636,6 +636,10 @@ function createHarness(options = {}) {
     if (url.startsWith('/api/lost-games')) return lostGamesServer.handle(url, request);
     if (url.startsWith('/api/folders')) return foldersServer.handle(url);
     if (url === '/api/cheats') return foldersServer.cheats();
+    if (url === '/api/cheats/count') {
+      const counts = options.countCheats?.(JSON.parse(request.body).paths) ?? { available: false, folderMissing: false, games: 0, withCheats: 0, withVersions: 0 };
+      return { ok: true, status: 200, json: async () => counts };
+    }
     if (url === '/api/cheats/install') return foldersServer.cheatsInstall(request);
     if (url === '/api/settings/reset') {
       const body = JSON.parse(request.body);
@@ -6153,6 +6157,30 @@ test('LIBRARY HEALTH counts the genres and the recognised games, and names the s
   assert.match(down, /SOME GAMES COULD NOT BE CHECKED/);
   assert.doesNotMatch(down, /CONSOLE GAME/);
   assert.doesNotMatch(await text({ games: { A: [], B: [] } }), /GENRE/);
+});
+
+test('LIBRARY HEALTH says how many games have cheats', async () => {
+  const bare = (system, name) => game(name, { romPath: `/games/roms/${system}/${name}.zip` });
+  const asked = [];
+  const text = async (counts) => {
+    const harness = await collectionHarness({
+      games: { A: [bare('A', 'Zeta'), game('Demo', { romPath: '/games/demo/roms/A/Demo.zip' })], B: [bare('B', 'Beta')] },
+      countCheats: (paths) => {
+        asked.push([...paths]);
+        return { available: true, folderMissing: false, games: 2, withCheats: 1, withVersions: 0, ...counts };
+      },
+    });
+    return collectElementText(harness.api.renderLibraryHealth(await harness.api.collectLibraryHealth()));
+  };
+  const some = await text({});
+  assert.deepEqual(asked.flat().sort(), ['/games/roms/A/Zeta.zip', '/games/roms/B/Beta.zip'], 'not the demo');
+  assert.match(some, /1 OF 2 GAMES HAVE CHEATS/);
+  assert.doesNotMatch(some, /CHOOSE A VERSION|CHEATS FOLDER/);
+  assert.match(await text({ withVersions: 1 }), /1 MORE WHEN YOU CHOOSE A VERSION IN THE PAUSE MENU/);
+  assert.match(await text({ folderMissing: true }), /HAVE CHEATS[^]*THE CHEATS FOLDER CANNOT BE READ/);
+  assert.match(await text({ available: false }), /NO CHEATS YET[^]*INSTALLS THEM OR USES A FOLDER YOU HAVE/);
+  assert.match(await text({ available: false, folderMissing: true }), /NO CHEATS YET[^]*CANNOT BE READ/);
+  assert.doesNotMatch(await text({ games: 0 }), /CHEATS/, 'no system takes cheats');
 });
 
 test('demo games are not asked about', async () => {

@@ -471,8 +471,11 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   arcade games), cheats of Super Mario World, Adventure Island and Cadillacs
   and Dinosaurs read without a CHEATS FOLDER, one switched on in the last,
   removed.
-- [ ] (h) LIBRARY HEALTH: how many games have cheats. Guide, README,
-  CHANGELOG, tries in Chrome, Safari and with a gamepad.
+- [x] (h) **LIBRARY HEALTH** (2027-01-01): how many games have cheats, in two
+  lines (mockup approved: `system/mockups/cheats-health.html`), counted by the
+  files' names ([library.md](library.md#installed-cheats)). Guide, README and
+  CHANGELOG. Tried in headless Chrome on the maintainer's library.
+  - **(verify)** Safari and a real gamepad: INSTALL CHEATS and UPDATE.
 
 **Decided at the start** (maintainer, 2027-01-01)
 

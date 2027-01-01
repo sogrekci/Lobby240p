@@ -203,6 +203,12 @@ The ZIPs are not unpacked: `cheatLibrary.js` lists them once and reads a game's
 file out of them, with the same rules as above. A game that has nothing in the
 CHEATS FOLDER (or whose folder is not there) has the installed cheats.
 
+LIBRARY HEALTH, CHEATS (`analyzeDiagnosticCheats`, `POST /api/cheats/count`) says
+how many games of the systems that take cheats have some, and how many more when
+the user chooses a version. It goes by the files' names and opens none, so a
+file without a usable code counts too: on the maintainer's library 8,230 of
+20,248 games in 1 s, where reading every file gives 8,114 and takes 12 s.
+
 ## System ids and EmulatorJS cores
 
 A folder id is a Lobby240p identity (it matches EmulationStation / Batocera
@@ -799,6 +805,7 @@ information and the settings issues:
 - the user's games whose file is gone (1.2), how many have a match, and how
   many could not be checked ([above](#games-not-found));
 - media: missing or broken artwork and video references;
+- cheats (1.2): how many games have cheats ([above](#installed-cheats));
 - BIOS: a report for the library and one for all systems (see
   [bios.md](bios.md));
 - EmulatorJS: source, version, installed runtimes, offline readiness per

@@ -174,3 +174,27 @@ test('/api/cheats/install takes its three actions only, and by POST', async () =
   assert.equal((await post({ action: 'remove' })).status, 200, 'nothing to remove');
   assert.equal((await fetch(url, { method: 'DELETE' })).status, 405);
 });
+
+test('/api/cheats/count says how many games have cheats, by the names of the files', async () => {
+  const count = async (...paths) => {
+    const response = await fetch(`${baseUrl}/api/cheats/count`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: paths.map((name) => `/games/roms/${name}`) }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const all = ['snes/Star Courier (USA).sfc', 'snes/Tom & Ann (USA).sfc', 'snes/Lonely (USA).sfc', 'snes/012 - Moon Harbor (U) [!].sfc',
+    'gb/Pocket Tower (USA).gb', 'psx/Long Road (USA) (Disc 2).chd', 'arcade/kettle.zip', 'arcade/other.zip', 'mastersystem/Star Courier (USA).sms', 'snes/Not there.sfc'];
+  choose(CHEATS);
+  const counts = await count(...all);
+  assert.deepEqual(counts, { available: true, folderMissing: false, games: 8, withCheats: 6, withVersions: 1 }); // Lonely's came above
+  // The same as each game's own answer.
+  for (const name of all.slice(0, 8)) {
+    const [answer, one] = [await cheats(name), await count(name)];
+    assert.deepEqual([one.withCheats, one.withVersions], [answer.match ? 1 : 0, !answer.match && answer.versions.length ? 1 : 0], name);
+  }
+  choose(path.join(TEMP_ROOT, 'gone'));
+  assert.deepEqual(await count(...all), { available: false, folderMissing: true, games: 8, withCheats: 0, withVersions: 0 });
+  choose(null);
+  assert.deepEqual(await count(...all), { available: false, folderMissing: false, games: 8, withCheats: 0, withVersions: 0 });
+});

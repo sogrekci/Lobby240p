@@ -27,6 +27,9 @@ It reports:
   Lobby240p recognised by their file. A system is named when most of its
   games have no genre: a gamelist with genres helps there. Files that a cloud
   folder has not downloaded are not opened, only their names are used.
+- **Cheats:** how many of your games have [cheats](playing.md#cheats), and how
+  many more once you choose a version in the pause menu. Some of the files may
+  hold no cheat that works here.
 - **BIOS:** for the systems you have games for, problems first; then one
   line for all systems (Enter, A or a click shows every BIOS file and its
   contents), with hints for common mistakes. See [BIOS files](bios.md).

@@ -35,7 +35,9 @@ The pause menu appears over the paused game:
 - **FULLSCREEN** switches fullscreen on or off;
 - **SHADER** names the shader in use and lets you try the others on your
   game: Left/Right change it, Enter, A or OK keeps it for this game, Escape,
-  B or UNDO puts the old one back.
+  B or UNDO puts the old one back;
+- **CHEATS** lists the game's cheats, when there are some: see
+  [Cheats](#cheats).
 
 ![Choosing a shader on the paused game](img/shader-strip.webp)
 
@@ -43,6 +45,38 @@ Up/Down or the D-pad choose, Enter or A confirms; a line under the menu
 explains each item. With **Autosave on exit** (SETTINGS → SAVES) EXIT
 always saves the game to its autosave slot, so the menu has no separate
 SAVE & EXIT.
+
+## Cheats
+
+Cheats come from files, and Lobby240p has none of its own. In SETTINGS →
+CHEATS choose one of these, or both:
+
+- **INSTALL CHEATS** downloads about 43 MB, for consoles and arcade games
+  together. The console cheats are from
+  [libretro-database](https://github.com/libretro/libretro-database), the
+  collection RetroArch uses (licence CC BY-SA 4.0), the arcade cheats from
+  [FBNeo-cheats](https://github.com/finalburnneo/FBNeo-cheats), which states
+  no licence. Lobby240p does not make or check them. Once installed, the same
+  row updates or removes them.
+- **CHEATS FOLDER** uses files you have, such as RetroArch's `cheats` folder.
+  It is only read, and it goes before the installed cheats.
+
+A game that has cheats then has **CHEATS** in its pause menu. Up/Down choose a
+cheat, Enter, A or a click switches it on or off, and ALL OFF is at the top.
+Some arcade cheats have several choices: Left/Right change them. In a long
+list, `/` or R2 searches.
+
+- **All cheats are off at every start**, also when you CONTINUE.
+- **WHICH VERSION?** asks when no file has your game's exact name: codes
+  differ between regions and revisions. Your choice is remembered; OTHER
+  VERSION… at the end of the list changes it.
+- **A cheat may do nothing or stop the game.** Save first. A code for the
+  start of a game ("Start with 9 lives") shows with the next new game, and
+  what a cheat changed can stay after it is off.
+- Save states made with a cheat are marked, and arcade scores are not kept:
+  see [Saves](saves.md#saves-and-cheats).
+
+Some systems have no cheats: see [Known limitations](limitations.md#playing).
 
 ## Fullscreen
 
@@ -108,6 +142,6 @@ SETTINGS → PLAYER → **Player window** → POPUP WINDOW plays in a separate
 window instead, for example on a second monitor. The browser must allow
 popups for `127.0.0.1`. It has the same pause menu (hold Escape, Select +
 Start, or move the mouse and click ✕), with RESUME, SAVE & EXIT, EXIT
-(which closes the window) and FULLSCREEN, but not SHADER. A popup window is a new window,
+(which closes the window) and FULLSCREEN, but not SHADER or CHEATS. A popup window is a new window,
 so a browser may only go fullscreen there after your first click or key
 press in it.

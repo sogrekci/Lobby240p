@@ -41,6 +41,7 @@ then global. A game's settings are also in its [GAME MENU](browsing.md#the-game-
 | SHADERS | Game shader (see [Playing](playing.md#how-a-game-looks-and-sounds)) | CRT ZFAST; CRT GEOM for 8-bit consoles and older; none for the PSP | global, system, game |
 | SAVES | Autosave on exit | off | global, system, game |
 | | Save states kept, 1–50 | 10 | global, game |
+| CHEATS | Cheats folder, and INSTALL CHEATS (see [Playing](playing.md#cheats)) | none | global |
 | EMULATORJS | EmulatorJS source: AUTO, ONLINE or OFFLINE (see [EmulatorJS](emulatorjs.md)) | AUTO | global |
 | | EmulatorJS version | 4.2.3 | global, system, game |
 | | EmulatorJS core | DEFAULT | system, game |

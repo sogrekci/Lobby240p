@@ -42,6 +42,7 @@ const { createCheatLibrary, SETTING_KEY: CHEATS_FOLDER_KEY } = require('./cheatL
 const { createGameFingerprints } = require('./gameFingerprints');
 const { createLostGames } = require('./lostGames');
 const { createGameJoiner, JoinError } = require('./joinGame');
+const accessPolicy = require('./accessPolicy');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -429,7 +430,7 @@ function listSystems(req, res) {
       }
       systems.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(systems));
+      res.end(JSON.stringify(isOwner(req) ? systems : accessPolicy.systemsForDevice(systems)));
     } catch (error) {
       console.error('/api/systems error:', error);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -1043,8 +1044,17 @@ function settingsPayload(loaded) {
   };
 }
 
+const FOLDER_SETTINGS = new Set(settingsSchema.DEFINITIONS.filter((definition) => definition.type === 'folder').map((definition) => definition.key));
+
 function getSettings(req, res) {
-  sendJson(res, 200, settingsPayload(loadSettings()));
+  const payload = settingsPayload(loadSettings());
+  sendJson(res, 200, isOwner(req) ? payload : accessPolicy.settingsForDevice(payload, (key) => FOLDER_SETTINGS.has(key)));
+}
+
+// saves.keepStates as it is set for a game.
+function keepStatesFor(systemId, romPath) {
+  const gamePath = settingsSchema.gamePathFor(systemId, romPath);
+  return settingsSchema.resolveSettings(loadSettings().entries, { systemId, gamePath })['saves.keepStates'].value;
 }
 
 // Body: { changes: [{ level, systemId?, gamePath?, key, value }] } where
@@ -1364,7 +1374,7 @@ function postLibraryStateChanges(req, res) {
       let text = current;
       const again = appliedChanges.has(id);
       if (!again) {
-        state = libraryState.applyChanges(state, changes);
+        state = libraryState.applyChanges(state, isOwner(req) ? changes : accessPolicy.changesFromDevice(changes));
         text = `${JSON.stringify(state, null, 2)}\n`;
         dataStore.writeText('settings', LIBRARY_STATE_FILE, text);
         appliedChanges.add(id);
@@ -1715,7 +1725,8 @@ function handleSaves(req, res, requestPath) {
       const result = await saveStore.saveState(systemId, romPath, {
         kind: params.get('kind') || 'manual',
         name: params.get('name') || '',
-        keep: params.get('keep'),
+        // (How many older states stay is not for a device to say.)
+        keep: isOwner(req) ? params.get('keep') : keepStatesFor(systemId, romPath),
         ejsVersion: params.get('ejs') || null,
         core: params.get('core') || null,
         cheats: params.get('cheats') === '1',
@@ -1844,7 +1855,17 @@ function fromOtherSite(req) {
   return origin !== undefined && origin.toLowerCase() !== `http://${String(req.headers.host).toLowerCase()}`;
 }
 
-const server = http.createServer((req, res) => {
+// Whose request it is (accessPolicy.js). One without a role is a device's.
+const requestRoles = new WeakMap();
+function isOwner(req) {
+  return requestRoles.get(req) === accessPolicy.OWNER;
+}
+
+// Everything that reaches the listener on 127.0.0.1 is the owner's.
+const server = http.createServer((req, res) => handleRequest(req, res, accessPolicy.OWNER));
+
+function handleRequest(req, res, role) {
+  requestRoles.set(req, role);
   try {
     const requestPath = (req.url || '').split('?')[0];
 
@@ -1859,6 +1880,10 @@ const server = http.createServer((req, res) => {
       req.resume();
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('403 Forbidden: requests from other sites are refused');
+    }
+    if (!accessPolicy.mayRequest(role, req.method, req.url)) {
+      req.resume();
+      return sendJson(res, 403, { error: 'only the computer that runs Lobby240p may do this', code: 'owner-only' });
     }
 
     if (requestPath === '/' || requestPath === '') {
@@ -2031,7 +2056,10 @@ const server = http.createServer((req, res) => {
       if (!params.has('path')) {
         // Asking looks again: a stick may have been plugged in.
         libraryFolders.reload();
-        if (params.has('chosen')) return sendJson(res, 200, { chosen: libraryFolders.report() });
+        if (params.has('chosen')) {
+          const chosen = libraryFolders.report();
+          return sendJson(res, 200, { chosen: isOwner(req) ? chosen : accessPolicy.chosenFoldersForDevice(chosen) });
+        }
         return folderBrowser.places().then((places) => {
           sendJson(res, 200, { places, chosen: libraryFolders.report(), systems: folderBrowser.systemChoices() });
         }).catch((error) => {
@@ -2083,7 +2111,7 @@ const server = http.createServer((req, res) => {
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
     res.end('500 Internal Server Error');
   }
-});
+}
 
 function openBrowser(url) {
   let command;
@@ -2162,6 +2190,7 @@ if (require.main === module) {
 
 module.exports = {
   server,
+  handleRequest,
   HOST,
   ARCHIVE_ROOT,
   DATA_ARCHIVE_ROOT,

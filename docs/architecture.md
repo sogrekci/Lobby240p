@@ -66,6 +66,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── releasePackage.js, releaseSignature.js   what a release's ZIP must hold; its signature
 │   ├── server.js                HTTP server and API routes
 │   ├── dataStore.js             the only code that writes to disk
+│   ├── accessPolicy.js          what a device on the home network may ask for
 │   ├── pathSafety.js            path containment and symlink checks
 │   ├── romPolicy.js             fallback scan: which files are games
 │   ├── saveStore.js             save states and save files

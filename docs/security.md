@@ -60,6 +60,32 @@ rotated save states away):
 The opt-in LAN work in [roadmap.md](roadmap.md) still needs real
 authentication: these checks only tell this browser's pages from others.
 
+## Who may ask for what
+
+(1.3, `system/accessPolicy.js`; the ground for LAN access. Nothing listens on
+the network yet: every request is the owner's.)
+
+- **The owner** is the browser on the server's own computer: everything, as
+  before. **A device** is a paired one on the home network. Whatever is not
+  the owner counts as a device (`handleRequest` in `server.js` is told whose
+  listener a request came to).
+- **A list of what is allowed, not of what is forbidden:** a device gets the
+  API routes and methods in `DEVICE_API`, else 403 with `code` `owner-only`. A
+  new route is closed to devices, and a test fails until it is decided.
+- **A device may** browse the library, load its files (games and BIOS
+  included: they run in its browser), see a game's cheats, make save states
+  and saves, go back to an older in-game save, record plays and change
+  Favorites.
+- **Only the owner** changes settings and collections, deletes save states,
+  installs and updates, uses the folder browser, GAMES NOT FOUND and the demo,
+  imports, and sees the reports of LIBRARY HEALTH.
+- **Nothing tells a device where things are on the computer:** the settings that
+  hold a folder, ignored lines of the settings file, the path of a folder that
+  may not be read and the names of folders without games are left out.
+- **Saves of a device** push out older states only as `saves.keepStates` says; the
+  number in its request is not used. A request to remove a game's history is
+  left out of its library state changes.
+
 ## Reading: containment and the no-symlink rule
 
 - **Static roots:** only `/system/`, `/games/` and `/runtime/emulatorjs/`

@@ -76,7 +76,9 @@ default browser once the server listens.
   `/games/roms/snes/Game 100%.zip`: not URL-encoded (see
   [library.md](library.md)).
 - There is no authentication: the server is reachable only from the same
-  machine. Unknown `/api/…` paths answer 404.
+  machine. What a device on the home network will get is decided already
+  ([security.md](security.md#who-may-ask-for-what)): 403 with `code`
+  `owner-only` for the rest. Unknown `/api/…` paths answer 404.
 
 ## Endpoints
 
@@ -168,6 +170,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 
 | Module | Responsibility |
 |---|---|
+| `accessPolicy.js` | Which routes a device on the home network may use, and its answers without the computer's folder paths (see [security.md](security.md#who-may-ask-for-what)). |
 | `pathSafety.js` | `safeJoin` (decodes an HTTP path and keeps it inside a root), `safeJoinRaw` (the same for raw paths, no decoding), `isPathContained`, `isPathSymlinkFree`, `hasHiddenPathSegment`. |
 | `dataStore.js` | The data areas: `areaRoot`, `readFile/readText`, `writeFile/writeText` (atomic), `moveFile`, `removeFile`, `removeDirectory`; per-area size limits. The only code that writes to disk. |
 | `romPolicy.js` | Which files are games in the fallback scan (see [library.md](library.md)). |
@@ -196,5 +199,8 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
    only through `dataStore`.
 4. Answer `{ error }` with a meaningful status; never let an exception
    escape the handler.
-5. Test it over HTTP (see the server tests in [testing.md](testing.md)) and
+5. Decide whether a device may use it: `DEVICE_API` in `accessPolicy.js` if
+   so, and in either case the list in `tests/access-policy.test.js`, which
+   fails until then. Such an answer names no folder of the computer.
+6. Test it over HTTP (see the server tests in [testing.md](testing.md)) and
    document it here.

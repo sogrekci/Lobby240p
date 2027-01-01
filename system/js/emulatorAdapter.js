@@ -27,6 +27,10 @@
 //   running    preGetSetting(), config, webgl2Enabled      what the performance readout shows (7.8a)
 //   shader     changeSettingOption(), settings,            the shader changed while the game
 //              saveSettings(), config.shaders              stands still (1.1)
+//   cheats     updateCheatUI(), cheats, resetCheat(),      cheats of the pause menu, never in
+//              setCheat(), loadState()                     EmulatorJS's own list (1.2)
+//   arcadeCheats getCoreOptions(), setVariable(),          FBNeo's cheats, which are core options (1.2)
+//              changeSettingOption(), settings
 //   redraw     paused, gameManager.toggleMainLoop()        one frame, so a paused game is drawn (1.1)
 (function exposeEmulatorAdapter(root, factory) {
   'use strict';
@@ -60,7 +64,7 @@
   const sharedStates = new WeakMap();
   function sharedState(ejs) {
     if (!sharedStates.has(ejs)) {
-      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, missed: false, shader: undefined, watched: false });
+      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, missed: false, shader: undefined, watched: false, cheats: [], cheatsWatched: false, arcadeCheats: new Map() });
     }
     return sharedStates.get(ejs);
   }
@@ -95,6 +99,9 @@
         core: isFunction(ejs?.getCore),
         shader: isFunction(ejs?.changeSettingOption) && isFunction(ejs?.enableShader) && isFunction(ejs?.saveSettings) &&
           isObject(ejs?.settings) && isObject(ejs?.config?.shaders) && ejs?.started === true,
+        cheats: isFunction(ejs?.updateCheatUI) && Array.isArray(ejs?.cheats) && isFunction(gm?.resetCheat) &&
+          isFunction(gm?.setCheat) && isFunction(gm?.loadState) && ejs?.started === true,
+        arcadeCheats: isFunction(gm?.getCoreOptions) && isFunction(gm?.setVariable) && ejs?.started === true,
         gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection) &&
           !!ejs.gamepad.listeners && typeof ejs.gamepad.listeners === 'object',
       };
@@ -622,6 +629,77 @@
       return true;
     }
 
+    // ---------- cheats (1.2) ----------
+
+    // The codes that are on, in place of those before. They are given to the
+    // core beside EmulatorJS's own list (the codes typed into its menu), not
+    // through it: it keeps its list in the browser and would switch ours on
+    // again at the next start.
+    function setCheats(codes) {
+      needs('cheats');
+      const ejs = emulator();
+      sharedState(ejs).cheats = [...codes];
+      watchCheats(ejs);
+      ejs.updateCheatUI();
+    }
+
+    // EmulatorJS clears every cheat when it draws its list again, and some
+    // cores (DS, PSP) lose them with a loaded state: ours come back after both.
+    const CHEATS_AFTER_LOAD_MS = [400, 1500];
+    function watchCheats(ejs) {
+      const shared = sharedState(ejs);
+      if (shared.cheatsWatched) return;
+      shared.cheatsWatched = true;
+      const gm = ejs.gameManager;
+      const { updateCheatUI } = ejs;
+      ejs.updateCheatUI = function updateAllCheats(...args) {
+        const result = updateCheatUI.apply(this, args);
+        shared.cheats.forEach((code, index) => gm.setCheat(ejs.cheats.length + index, true, code));
+        return result;
+      };
+      const { loadState: load } = gm;
+      gm.loadState = function loadStateAndCheats(...args) {
+        const result = load.apply(this, args);
+        if (shared.cheats.length) for (const ms of CHEATS_AFTER_LOAD_MS) setTimeout(() => ejs.updateCheatUI(), ms);
+        return result;
+      };
+    }
+
+    // FBNeo's cheats: [{ key, name, values, value }], values such as
+    // "1 - Enabled"; value is the one chosen, null for none. Their names have
+    // _ for spaces.
+    function arcadeCheats() {
+      if (!capabilities().arcadeCheats) return [];
+      const ejs = emulator();
+      const cheats = [];
+      for (const line of String(manager().getCoreOptions()).split('\n')) {
+        const match = /^(fbneo-cheat-\d+-[^-|]+-([^|]+))(?:\|[^;]*)?; (.*)$/.exec(line);
+        if (!match) continue;
+        const [, key, name, values] = match;
+        cheats.push({ key, name, values: values.split('|'), value: ejs.settings?.[key] ?? sharedState(ejs).arcadeCheats.get(key) ?? null });
+      }
+      return cheats;
+    }
+
+    // Shown in EmulatorJS's own menu too, but not kept for the next start.
+    function setArcadeCheat(key, value) {
+      needs('arcadeCheats');
+      const ejs = emulator();
+      if (isFunction(ejs.changeSettingOption)) ejs.changeSettingOption(key, value, true);
+      manager().setVariable(key, value);
+      sharedState(ejs).arcadeCheats.set(key, value);
+      if (ejs.settings && key in ejs.settings) {
+        delete ejs.settings[key];
+        if (isFunction(ejs.saveSettings)) ejs.saveSettings();
+      }
+    }
+
+    // Cheats are off at every start: one chosen in EmulatorJS's own menu last
+    // time was kept by it.
+    function clearArcadeCheats() {
+      for (const { key, values, value } of arcadeCheats()) if (value !== null) setArcadeCheat(key, values[0]);
+    }
+
     // The game's own save files by their path under /data/saves. A file:
     // { bytes, savedAt } or null when there is none.
     function readSaveFile(name) {
@@ -659,6 +737,16 @@
     function writeHiscoreDat(bytes) {
       makeFolders('/fbneo/hiscore.dat');
       manager().FS.writeFile('/fbneo/hiscore.dat', bytes);
+    }
+
+    // The arcade games' cheats: the core reads <game>.ini when it starts and
+    // makes a core option of each. files: [{ name, text }].
+    function writeCheatFiles(files) {
+      for (const { name, text } of files) {
+        const filePath = `/fbneo/cheats/${name}`;
+        makeFolders(filePath);
+        manager().FS.writeFile(filePath, text);
+      }
     }
 
     // The core writes those files only when its game is unloaded, for which
@@ -819,7 +907,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat, writeCheatFiles, setCheats, arcadeCheats, setArcadeCheat, clearArcadeCheats });
   }
 
   return Object.freeze({ create });

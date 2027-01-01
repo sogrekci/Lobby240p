@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, shader: false, gamepads: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, shader: false, cheats: false, arcadeCheats: false, gamepads: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, shader: false, gamepads: false });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, shader: false, cheats: false, arcadeCheats: false, gamepads: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -113,6 +113,64 @@ test('the adapter detects each capability separately and never throws on a missi
   assert.equal(files.get('/data'), 'dir');
   assert.ok(calls.includes('loadSaveFiles'));
   assert.deepEqual(calls.filter((call) => typeof call === 'string'), ['pause', 'play', 'loadSaveFiles']);
+});
+
+test('cheats go to the core beside EmulatorJS\'s own list, and come back after that list is drawn or a state loaded (1.2)', async () => {
+  const sets = [];
+  const emulator = {
+    started: true,
+    cheats: [{ desc: 'typed', code: 'AAAA', checked: true }],
+    updateCheatUI() {
+      this.gameManager.resetCheat();
+      this.cheats.forEach((cheat, index) => this.gameManager.setCheat(index, cheat.checked, cheat.code));
+    },
+    gameManager: { resetCheat() { sets.length = 0; }, setCheat(...args) { sets.push(args); }, loadState() { sets.length = 0; }, getState() {} },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.capabilities().cheats, true);
+  adapter.setCheats(['7E000101', '7E000202']);
+  const both = [[0, true, 'AAAA'], [1, true, '7E000101'], [2, true, '7E000202']];
+  assert.deepEqual(sets, both);
+  assert.equal(emulator.cheats.length, 1, 'never in the list EmulatorJS keeps for the next start');
+  emulator.updateCheatUI();
+  assert.deepEqual(sets, both, 'after a code typed into EmulatorJS\'s menu');
+  adapter.loadState(new Uint8Array([1]));
+  assert.deepEqual(sets, []);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.deepEqual(sets, both, 'after a state');
+  EmulatorAdapter.create(() => emulator).setCheats([]);
+  assert.deepEqual(sets, [[0, true, 'AAAA']], 'the page\'s other adapter, all off');
+  emulator.started = false;
+  assert.throws(() => adapter.setCheats([]), /does not provide "cheats"/);
+});
+
+test('arcade cheats are the core\'s options; none is kept for the next start (1.2)', () => {
+  const calls = [];
+  const files = new Map();
+  const emulator = {
+    started: true,
+    settings: { 'fbneo-cheat-2-dinou-Select_Stage': '2 - Two', shader: 'x' },
+    saveSettings() { calls.push('saved'); },
+    changeSettingOption(key, value, startOnly) { calls.push(['menu', key, value, startOnly]); },
+    gameManager: {
+      getCoreOptions: () => 'fbneo-dipswitch-dinou-Lives|3; 3|5\nfbneo-cheat-0-dinou-Infinite_Time|0 - Disabled; 0 - Disabled|1 - Enabled\nfbneo-cheat-2-dinou-Select_Stage|0 - Disabled; 0 - Disabled|1 - One|2 - Two',
+      setVariable: (key, value) => calls.push([key, value]),
+      FS: { analyzePath: (file) => ({ exists: files.has(file) }), mkdir: (file) => files.set(file, 'dir'), writeFile: (file, text) => files.set(file, text) },
+    },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  const time = { key: 'fbneo-cheat-0-dinou-Infinite_Time', name: 'Infinite_Time', values: ['0 - Disabled', '1 - Enabled'], value: null };
+  const stage = { key: 'fbneo-cheat-2-dinou-Select_Stage', name: 'Select_Stage', values: ['0 - Disabled', '1 - One', '2 - Two'], value: '2 - Two' };
+  assert.deepEqual(adapter.arcadeCheats(), [time, stage]);
+  adapter.clearArcadeCheats();
+  assert.deepEqual(calls, [['menu', stage.key, '0 - Disabled', true], [stage.key, '0 - Disabled'], 'saved'], 'one of EmulatorJS\'s menu, from last time');
+  assert.deepEqual(emulator.settings, { shader: 'x' });
+  adapter.setArcadeCheat(time.key, '1 - Enabled');
+  assert.equal(adapter.arcadeCheats()[0].value, '1 - Enabled');
+  assert.equal(calls.filter((call) => call === 'saved').length, 1);
+  adapter.writeCheatFiles([{ name: 'dinou.ini', text: 'cheat "A"' }]);
+  assert.equal(files.get('/fbneo/cheats/dinou.ini'), 'cheat "A"');
+  assert.deepEqual(EmulatorAdapter.create(() => ({})).arcadeCheats(), []);
 });
 
 test('the game\'s own saves go to their file, then to the browser\'s storage (1.0.1)', async () => {

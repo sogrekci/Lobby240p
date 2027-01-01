@@ -19,11 +19,11 @@
       "about": "members of the EmulatorJS instance, its game manager and gamepad handler that emulatorAdapter.js and playerSaves.js use",
       "kind": "name",
       "names": [
-        "allSettings", "analyzePath", "callMain", "capture", "changeSettingOption", "checkGamepadInputs", "config", "controls",
+        "allSettings", "analyzePath", "callMain", "capture", "changeSettingOption", "cheats", "checkGamepadInputs", "config", "controls",
         "defaultControllers", "defaultOptions", "disconnected", "enableShader", "fileName", "FS", "gameManager", "gamepad", "gamepads",
-        "gamepadIndex", "gamepadSelection", "getCore", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
-        "listeners", "loadSaveFiles", "loadState", "mkdir", "Module", "on", "pause", "paused", "photo", "play", "preGetSetting", "readFile",
-        "saveSaveFiles", "saveSettings", "settings", "shader", "shaders", "startGame", "started", "stat", "supportsWebgl2", "syncfs", "takeScreenshot", "threads", "toggleMainLoop", "unlink", "unmount", "updateGamepadLabels",
+        "gamepadIndex", "gamepadSelection", "getCore", "getCoreOptions", "getCurrentDisk", "getFrameNum", "getGamepads", "getSaveFilePath", "getState", "handleSpecialOptions",
+        "listeners", "loadSaveFiles", "loadState", "mkdir", "Module", "on", "pause", "paused", "photo", "play", "preGetSetting", "readFile", "resetCheat",
+        "saveSaveFiles", "saveSettings", "setCheat", "settings", "setVariable", "shader", "shaders", "startGame", "started", "stat", "supportsWebgl2", "syncfs", "takeScreenshot", "threads", "toggleMainLoop", "unlink", "unmount", "updateCheatUI", "updateGamepadLabels",
         "value2", "webgl2Enabled", "writeFile"
       ]
     },

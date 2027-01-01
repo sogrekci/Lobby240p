@@ -168,6 +168,8 @@ const el = {
   playerShaderNext: document.getElementById('es-player-shader-next'),
   playerShaderUndo: document.getElementById('es-player-shader-undo'),
   playerShaderKeep: document.getElementById('es-player-shader-keep'),
+  playerDialogCheats: document.getElementById('es-player-dialog-cheats'),
+  playerCheats: document.getElementById('es-player-cheats'),
   playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };
 

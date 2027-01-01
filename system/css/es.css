@@ -851,6 +851,40 @@ span.es-screen-level{ cursor: default; }
   text-transform: none; color: var(--card-ink-muted);
 }
 
+/* CHEATS: the list takes the menu's place, over the dimmed game. */
+.es-player-cheats{ display: none; }
+.es-player-dialog.choosing-cheats .es-player-dialog-card{ display: none; }
+.es-player-dialog.choosing-cheats .es-player-cheats{
+  display: flex; flex-direction: column; box-sizing: border-box; width: min(640px, 94%); max-height: calc(100% - 32px); padding: 16px 18px; border-radius: 8px;
+  border: 1px solid rgba(232, 121, 249, 0.55); background: rgba(10, 5, 20, 0.94); font-family: 'Press Start 2P', var(--body-font); color: #fff;
+}
+.es-player-cheats-head{ display: flex; align-items: center; gap: 12px; }
+.es-player-cheats-head h2{ margin: 0; font-size: 13px; letter-spacing: 2px; color: #ffd166; }
+.es-player-cheats-count{ margin-left: auto; font-size: 9px; color: var(--card-ink-muted); white-space: nowrap; }
+.es-player-cheats-count.on{ color: #ffd166; }
+.es-player-cheats-close{ flex: none; width: 26px; height: 26px; border: 1px solid rgba(232, 121, 249, 0.3); border-radius: 5px; cursor: pointer; background: none; color: inherit; font-size: 12px; line-height: 1; }
+.es-player-cheats-close:hover{ background: rgba(232, 121, 249, 0.28); }
+.es-player-cheats-game{ margin: 8px 0 12px; font-size: 8px; line-height: 1.6; color: var(--card-ink-muted); }
+.es-player-cheats-search{ flex: none; margin: 0 0 8px; padding: 9px 10px; border: 1px solid rgba(232, 121, 249, 0.3); border-radius: 6px; cursor: pointer; background: none; font: inherit; font-size: 9px; text-align: left; color: var(--card-ink-muted); }
+.es-player-cheats-search.typing{ color: #fff; border-color: var(--accent-glow); }
+.es-player-cheats-keys{ flex: none; gap: 4px; margin: 0 0 8px; }
+.es-player-cheats-keys .es-search-keyboard-row{ gap: 4px; }
+.es-player-cheats-keys .es-search-keyboard-row.is-actions{ grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.es-player-cheats-keys .es-search-key{ min-height: 0; padding: 8px 0; font-size: 9px; }
+.es-player-cheats-list{ flex: 0 1 auto; min-height: 120px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.es-player-cheat{
+  display: flex; align-items: center; gap: 14px; padding: 10px; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+  font-size: 9px; line-height: 1.6; content-visibility: auto; contain-intrinsic-size: auto 36px;
+}
+.es-player-cheat:hover{ background: rgba(232, 121, 249, 0.12); }
+.es-player-cheat.selected{ border-color: #fff; background: rgba(232, 121, 249, 0.28); }
+.es-player-cheat-name{ min-width: 0; overflow-wrap: anywhere; }
+.es-player-cheat-value{ margin-left: auto; flex: none; color: var(--card-ink-muted); }
+.es-player-cheat-value.on{ color: var(--status-ok); }
+.es-player-cheat.is-command{ color: #ffd166; }
+.es-player-cheat-heading{ padding: 14px 10px 6px; font-size: 8px; line-height: 1.6; color: #e879f9; }
+.es-player-cheats-help{ flex: none; min-height: 3em; margin: 10px 0 0; font-family: var(--body-font); font-size: 13px; line-height: 1.5; text-transform: none; color: var(--card-ink-muted); }
+
 /* SHADER: the strip takes the menu's place, and the game is not dimmed. */
 .es-player-shader{
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: none; align-items: center; gap: 6px;

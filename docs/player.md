@@ -278,6 +278,46 @@ On close the iframe is removed, the play time is recorded (from `started`,
 sessions under 3 s ignored; see [library.md](library.md)) and the launcher
 resumes.
 
+### Cheats
+
+CHEATS (1.2, `playerCheats.js`) is in the pause menu under SHADER when the
+game has cheats in the [CHEATS FOLDER](library.md#the-cheats-folder) and its
+core takes them, and says how many are on (`CHEATS: 2 ON`). Its list takes the
+menu's place:
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| a row | ↑ ↓, Tab | D-pad, stick (held: goes on) |
+| on or off | Enter, Space, ← → | A, ← → |
+| a cheat with more than two choices (arcade) | ← → | ← → |
+| the next heading, or ten rows where there is none | PgUp PgDn | L1 R1 |
+| search, in a list of more than 30 | `/`, then type | R2: an on-screen keyboard (X deletes, Y is a space) |
+| a step back | Esc | B |
+
+With the mouse a click on a row switches it, ✕ goes back and a click on the
+search field shows the on-screen keyboard. The Escape that leaves fullscreen
+is a step back too. ALL OFF is the first row.
+
+- **All are off at every start.** What is on is kept in the launcher's page,
+  with the player, and never written. EmulatorJS keeps its own list (codes
+  typed into its menu) in the browser, so ours never goes into it: the
+  adapter gives them to the core after that list (`setCheats`).
+- **WHICH VERSION?** comes first when no file has the game's own name; the
+  choice is the game's setting `cheats.version`. OTHER VERSION…, the last
+  row, changes it. Choosing another file switches off what was on, and the
+  file with the game's own name removes the setting.
+- **After a loaded state** DS and PSP lose their cheats: the adapter gives
+  them again 0.4 and 1.5 seconds later, on every system.
+- **Arcade:** the core reads `<game>.ini` as it starts, so the player page
+  asks the launcher for the file (`LobbyPlayerHost.cheatFiles`) and writes it
+  to `/fbneo/cheats/` before the game does. Each cheat becomes a core option,
+  found by its name in the file's order; one the core did not take is not
+  shown. One left on in EmulatorJS's own menu is off at the next start too.
+- Known limits: a code that changes a number only at the start of a game
+  ("Start with 9 lives") shows with the next new game. Switched off, a cheat
+  leaves the last value until the game changes it. The popup's own menu has
+  no CHEATS.
+
 ### The shader strip
 
 SHADER (1.1) takes the menu and its dimming away and shows a strip at the

@@ -339,12 +339,24 @@
     }
   }
 
+  // The arcade game's cheat file, which the launcher has asked the server for
+  // (playerCheats.js). Without it the game only has no cheats.
+  async function prepareCheats() {
+    if (!adapter.isArcade()) return;
+    try {
+      adapter.writeCheatFiles(await root.parent?.LobbyPlayerHost?.cheatFiles?.() || []);
+    } catch (error) {
+      console.error('The cheats could not be read:', error);
+    }
+  }
+
   // EJS_ready: the game has not been loaded yet.
   function emulatorReady() {
-    if (battery) adapter.beforeStart(() => Promise.all([battery.beforeStart(), prepareScores()]));
+    if (battery) adapter.beforeStart(() => Promise.all([battery.beforeStart(), prepareScores(), prepareCheats()]));
   }
 
   function gameStarted() {
+    if (adapter.isArcade()) adapter.clearArcadeCheats();
     battery?.gameStarted();
   }
 

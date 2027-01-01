@@ -114,9 +114,12 @@
               <button class="es-player-dialog-button" id="es-player-dialog-exit" type="button" tabindex="-1">EXIT</button>
               <button class="es-player-dialog-button" id="es-player-dialog-fullscreen" type="button" tabindex="-1">FULLSCREEN</button>
               <button class="es-player-dialog-button" id="es-player-dialog-shader" type="button" tabindex="-1" hidden>SHADER</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-cheats" type="button" tabindex="-1" hidden>CHEATS</button>
             </div>
             <p class="es-player-dialog-help" id="es-player-dialog-help"></p>
           </div>
+          <!-- CHEATS: instead of the menu (js/playerCheats.js). -->
+          <div class="es-player-cheats" id="es-player-cheats" role="group" aria-label="Cheats"></div>
           <!-- SHADER: instead of the menu, on the undimmed game. -->
           <div class="es-player-shader" role="group" aria-label="Game shader">
             <button class="es-player-shader-step" id="es-player-shader-previous" type="button" tabindex="-1" aria-label="Previous shader">◀</button>
@@ -178,6 +181,7 @@
   <script src="js/searchKeyboard.js"></script>
   <script src="js/systemPicker.js"></script>
   <script src="js/playerHost.js"></script>
+  <script src="js/playerCheats.js"></script>
   <script src="js/helpBar.js"></script>
   <script src="js/launcher.js"></script>
   <script src="js/input.js"></script>

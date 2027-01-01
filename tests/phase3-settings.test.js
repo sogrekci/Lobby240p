@@ -178,8 +178,9 @@ test('every definition is well formed and its default is a valid value', () => {
     keys.add(definition.key);
     assert.ok(schema.CATEGORIES.includes(definition.category), definition.key);
     assert.ok(definition.levels.length > 0 && definition.levels.every((level) => schema.LEVELS.includes(level)));
-    // emulatorjs.core is per system by nature (the cores differ by system).
-    if (definition.key !== 'emulatorjs.core') assert.ok(definition.levels.includes('global'), `${definition.key} must allow a global value`);
+    // emulatorjs.core is per system by nature (the cores differ by system),
+    // cheats.version per game.
+    if (!['emulatorjs.core', 'cheats.version'].includes(definition.key)) assert.ok(definition.levels.includes('global'), `${definition.key} must allow a global value`);
     assert.notEqual(schema.formatValue(definition, definition.default), null, definition.key);
     assert.ok(definition.label && definition.help);
   }
@@ -280,7 +281,7 @@ test('the default file documents every global setting and sets only the system d
   assert.equal(entries.some((entry) => entry.scope.systemId === 'gba'), false);
   assert.deepEqual(issues, []);
   for (const definition of schema.DEFINITIONS) {
-    const scope = definition.levels.includes('global') ? 'global' : '<system>';
+    const scope = definition.levels.includes('global') ? 'global' : definition.levels.includes('system') ? '<system>' : '<system>["<game file>"]';
     assert.ok(text.includes(`# ${scope}.${definition.key}=`), definition.key);
   }
 });

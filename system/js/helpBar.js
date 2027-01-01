@@ -22,9 +22,18 @@ const HELP_BAR_FADE_MS = 250;
 // With ui.helpBar=false: how long it stays after the mouse last moved, and
 // where it does not come, having buttons for the mouse there already.
 const HELP_BAR_PEEK_MS = 3000;
-const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause', 'pause-saving', 'pause-closed', 'pause-shader']);
+const HELP_BAR_NO_PEEK = new Set(['prompt', 'splash', 'player', 'pause', 'pause-saving', 'pause-closed', 'pause-shader', 'pause-cheats', 'pause-cheats-groups', 'pause-cheats-pages', 'pause-cheats-version', 'pause-cheats-search', 'pause-cheats-typing']);
 // A thin line between the main screen's fixed items and the game's.
 const HELP_BAR_DIVIDER = '|';
+
+function cheatsHelpBar(act, jump = null) {
+  const items = (confirm, back, page, search) => [
+    ['↑↓', 'SELECT'], [confirm, act, { action: 'confirm' }],
+    ...(jump ? [[page, jump, { action: 'jumpCheats' }], [search, 'SEARCH', { action: 'searchCheats' }]] : []),
+    [back, 'BACK', { action: 'cancel' }],
+  ];
+  return { keyboard: items('ENTER', 'ESC', 'PGUP/PGDN', '/'), gamepad: items('A', 'B', 'L1/R1', 'R2') };
+}
 
 // An item: [keys, label, options]; options.action names HELP_BAR_ACTIONS,
 // options.saves shows it only for a game with saves.
@@ -112,6 +121,21 @@ const HELP_BAR_TEXT = Object.freeze({
   'pause-shader': {
     keyboard: [['←→', 'SHADER', { action: 'nextShader' }], ['ENTER', 'KEEP', { action: 'confirm' }], ['ESC', 'UNDO', { action: 'cancel' }]],
     gamepad: [['←→', 'SHADER', { action: 'nextShader' }], ['A', 'KEEP', { action: 'confirm' }], ['B', 'UNDO', { action: 'cancel' }]],
+  },
+  // CHEATS in the pause menu (playerCheats.js): a short list, one with a
+  // search (its headings or pages), WHICH VERSION?, the search's results and
+  // its on-screen keyboard.
+  'pause-cheats': cheatsHelpBar('ON / OFF'),
+  'pause-cheats-groups': cheatsHelpBar('ON / OFF', 'GROUP'),
+  'pause-cheats-pages': cheatsHelpBar('ON / OFF', 'PAGE'),
+  'pause-cheats-version': cheatsHelpBar('USE'),
+  'pause-cheats-search': {
+    keyboard: [['A-Z', 'TYPE'], ['↑↓', 'SELECT'], ['ENTER', 'ON / OFF', { action: 'confirm' }], ['ESC', 'END SEARCH', { action: 'cancel' }]],
+    gamepad: [['↑↓', 'SELECT'], ['A', 'ON / OFF', { action: 'confirm' }], ['R2', 'TYPE', { action: 'searchCheats' }], ['B', 'END SEARCH', { action: 'cancel' }]],
+  },
+  'pause-cheats-typing': {
+    keyboard: [['A-Z', 'TYPE'], ['↑↓', 'SELECT'], ['ENTER', 'ON / OFF', { action: 'confirm' }], ['ESC', 'END SEARCH', { action: 'cancel' }]],
+    gamepad: [['D-PAD', 'CHOOSE'], ['A', 'TYPE', { action: 'confirm' }], ['X', 'DELETE'], ['Y', 'SPACE'], ['B R2', 'DONE', { action: 'cancel' }]],
   },
 });
 
@@ -218,6 +242,8 @@ const HELP_BAR_ACTIONS = Object.freeze({
   confirm: () => activatePlayerDialogSelection(),
   cancel: () => closePlayerDialog(),
   nextShader: () => stepShader(1),
+  jumpCheats: () => jumpCheats(1),
+  searchCheats: () => searchCheats(),
 });
 
 // The start screen's strip also names the program: LOBBY240P at its left end,
@@ -276,6 +302,7 @@ function helpBarContext() {
   if (document.getElementById('splash-screen')) return 'splash';
   if (isInlinePlayerActive()) {
     if (playerSession.dialogMode === 'shader') return 'pause-shader';
+    if (playerSession.dialogMode === 'cheats') return cheatsHelpBarContext();
     if (playerSession.dialogMode === 'saving') return 'pause-saving';
     if (playerSession.dialogOpen) return isPlayerGameClosed() ? 'pause-closed' : 'pause';
     // In fullscreen (or the window-filling fallback) the game gets every pixel.

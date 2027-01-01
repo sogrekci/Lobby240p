@@ -42,6 +42,7 @@ const playerSession = {
   escapeGuardUntil: 0,
   shaderUnsaved: false, // the shader kept last is not in the settings
   shaderSave: null, // the last shader on its way to the settings
+  cheats: null, // the game's cheats (playerCheats.js)
 };
 
 // Events from player.js inside the iframe (same origin, direct call).
@@ -55,6 +56,8 @@ window.LobbyPlayerHost = Object.freeze({
   },
   // The LOAD STATE list (playerSaves.js) stands still under the menu.
   isMenuOpen: () => playerSession.active && playerSession.dialogOpen,
+  // The arcade game's cheat files, for the core to read as it starts.
+  cheatFiles: () => playerCheatFiles(),
 });
 
 function isInlinePlayerActive() {
@@ -161,6 +164,7 @@ function openInlinePlayer(url, { systemId, romPath, fullscreen = 'off' }) {
     escapeGuardUntil: 0,
     shaderUnsaved: false,
     shaderSave: null,
+    cheats: startPlayerCheats(systemId, romPath),
   });
 
   // The Fullscreen API works when PLAY was a click or key press; after a
@@ -282,6 +286,10 @@ function pollPlayerPad(now) {
   if (playerSession.dialogOpen) {
     // A combo still held when the dialog closes must not reopen it.
     playerSession.padHoldSince = pressed[GAMEPAD_SELECT] && pressed[GAMEPAD_START] ? Infinity : null;
+    if (playerSession.dialogMode === 'cheats') {
+      pollCheatsPad(now, pressed, previous, directions);
+      return;
+    }
     if (turned('up')) movePlayerDialogSelection(-1);
     if (turned('down')) movePlayerDialogSelection(1);
     if (turned('left')) stepShader(-1);
@@ -306,7 +314,7 @@ function pollPlayerPad(now) {
 
 // Opened by holding Esc, pressing Select+Start, or with ✕. The game is paused
 // beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT · FULLSCREEN ·
-// SHADER), 'shader' (the strip, below), 'saving' (no items), 'failed' (EXIT
+// SHADER · CHEATS), 'shader' (the strip, below), 'cheats' (playerCheats.js), 'saving' (no items), 'failed' (EXIT
 // without saving · RESUME) and 'unstored' (the game's own save is not stored:
 // EXIT tries again and then leaves · RESUME). ↑↓ walk the items; a line under the menu explains the selected one.
 
@@ -333,7 +341,7 @@ function pauseMenuRows() {
   const visible = (button) => !button.hidden;
   const rows = ['failed', 'unstored'].includes(playerSession.dialogMode)
     ? [[el.playerDialogExit], [el.playerDialogResume]]
-    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen], [el.playerDialogShader]];
+    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen], [el.playerDialogShader], [el.playerDialogCheats]];
   return rows.map((row) => row.filter(visible)).filter((row) => row.length > 0);
 }
 
@@ -356,6 +364,7 @@ function pauseMenuHelp(button) {
     case el.playerDialogShader: return playerSession.shaderUnsaved
       ? 'This shader could not be saved (check the settings/ folder). Open it and press OK to try again.'
       : 'See each shader on the game and keep one for it.';
+    case el.playerDialogCheats: return 'Cheats for this game, switched on and off by name. All are off at the next start.';
     default: return '';
   }
 }
@@ -375,6 +384,7 @@ function showPlayerDialog(mode) {
   el.playerDialogFullscreen.hidden = mode !== 'menu';
   el.playerDialogFullscreen.textContent = isPlayerFullscreen() ? 'LEAVE FULLSCREEN' : 'FULLSCREEN';
   renderShaderButton(mode);
+  renderCheatsButton(mode);
   if (!playerSession.dialogOpen) {
     playerSession.dialogOpen = true;
     // The game stands still beneath the menu (when EmulatorJS allows it).
@@ -469,7 +479,7 @@ function updatePlayerDialogSelection() {
   const rows = pauseMenuRows();
   playerSession.dialogRow = Math.max(0, Math.min(playerSession.dialogRow, rows.length - 1));
   const selected = rows[playerSession.dialogRow]?.[0] || null;
-  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen, el.playerDialogShader]) {
+  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen, el.playerDialogShader, el.playerDialogCheats]) {
     button.classList.toggle('selected', button === selected);
   }
   el.playerDialogHelp.textContent = selected ? pauseMenuHelp(selected) : '';
@@ -477,7 +487,7 @@ function updatePlayerDialogSelection() {
 
 // ↑↓ walk the items and wrap around; the menu is one column (Phase 7.9a).
 function movePlayerDialogSelection(delta) {
-  if (playerSession.dialogMode === 'shader') return;
+  if (['shader', 'cheats'].includes(playerSession.dialogMode)) return;
   const rows = pauseMenuRows();
   if (rows.length === 0) return;
   playerSession.dialogRow = (playerSession.dialogRow + delta + rows.length) % rows.length;
@@ -485,6 +495,10 @@ function movePlayerDialogSelection(delta) {
 }
 
 function activatePlayerDialogSelection() {
+  if (playerSession.dialogMode === 'cheats') {
+    activateCheatsRow();
+    return;
+  }
   if (playerSession.dialogMode === 'shader') {
     closeShaderStrip(true);
     return;
@@ -496,6 +510,10 @@ function closePlayerDialog() {
   if (!playerSession.dialogOpen || playerSession.dialogMode === 'saving' || isPlayerGameClosed()) return;
   if (playerSession.dialogMode === 'shader') {
     closeShaderStrip(false);
+    return;
+  }
+  if (playerSession.dialogMode === 'cheats') {
+    cheatsBack();
     return;
   }
   playerSession.dialogOpen = false;
@@ -513,6 +531,10 @@ function handlePlayerDialogKey(event) {
   // Nor may the Escape that left fullscreen and so opened it, where the
   // browser passes that key on to the page.
   const leftFullscreen = event.key === 'Escape' && Date.now() < playerSession.escapeGuardUntil;
+  if (playerSession.dialogMode === 'cheats' && !leftFullscreen) {
+    handleCheatsKey(event);
+    return;
+  }
   if (event.repeat || leftFullscreen || playerSession.dialogMode === 'saving') {
     event.preventDefault?.();
     event.stopImmediatePropagation?.();
@@ -695,6 +717,12 @@ function onPlayerFullscreenChange() {
     closeShaderStrip(false);
     return;
   }
+  // So is BACK in the CHEATS list.
+  if (playerSession.active && playerSession.dialogMode === 'cheats') {
+    playerSession.escapeGuardUntil = Date.now() + FULLSCREEN_ESCAPE_GUARD_MS;
+    cheatsBack();
+    return;
+  }
   if (!playerSession.active || playerSession.dialogOpen) return;
   playerSession.escapeGuardUntil = Date.now() + FULLSCREEN_ESCAPE_GUARD_MS;
   showPlayerDialog('menu');
@@ -733,9 +761,11 @@ function closeInlinePlayer() {
   playerSession.padFrame = null;
   playerSession.iframe = null;
   playerSession.shaderSave = null; // its putBack holds the whole emulator
+  playerSession.cheats = null;
+  el.playerCheats.replaceChildren();
 
   el.playerScreen.replaceChildren();
-  el.playerDialog.classList.remove('open', 'choosing-shader');
+  el.playerDialog.classList.remove('open', 'choosing-shader', 'choosing-cheats');
   el.player.classList.remove('show-controls');
   el.playerHint.classList.remove('visible');
   if (document.fullscreenElement === el.player) exitPlayerFullscreen();

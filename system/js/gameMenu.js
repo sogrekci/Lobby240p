@@ -118,7 +118,7 @@ async function useOlderBattery(menu, copy) {
 
 function gameMenuSettingsRows(menu) {
   const rows = LobbySettingsSchema.DEFINITIONS
-    .filter((definition) => definition.levels.includes('game'))
+    .filter((definition) => definition.levels.includes('game') && !definition.inPlayer)
     .map((definition) => ({ type: 'setting', definition }));
   return [...rows, settingsResetRow('game')];
 }

@@ -126,7 +126,7 @@ lines only with RESET ALL SETTINGS.
 | `emulatorjs.source` | `auto`, `online`, `offline` (auto) | global | where EmulatorJS loads from |
 | `emulatorjs.version` | an EmulatorJS 4.x version (the reference) | global, system, game | the EmulatorJS version |
 | `emulatorjs.threads` | `auto`, `on`, `off` (auto) | global, system, game | the core's threaded build (Phase 7.8b; see [emulatorjs.md](emulatorjs.md#threads)) |
-| `emulatorjs.core` | `default` or a core name (default) | system, game | the core of a system or game (see [emulatorjs.md](emulatorjs.md#choosing-a-core)); the only setting without a global value, documented in the default file as `<system>.emulatorjs.core=default` |
+| `emulatorjs.core` | `default` or a core name (default) | system, game | the core of a system or game (see [emulatorjs.md](emulatorjs.md#choosing-a-core)); without a global value, documented in the default file as `<system>.emulatorjs.core=default` |
 | `ui.fullscreenPrompt` | on/off (on) | global | offer fullscreen on the start screen |
 | `ui.helpBar` | on/off (on) | global | the controls help bar; off: only while the mouse moves |
 | `ui.demoPrompt` | on/off (on) | global | ask for the games folder, and offer the demo library, when the library has no games (SETTINGS → LIBRARY DATA; see [library.md](library.md#the-demo-library)) |
@@ -139,6 +139,7 @@ lines only with RESET ALL SETTINGS.
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Chosen in SETTINGS → LIBRARY FOLDERS |
 | `cheats.folder` | a full path, empty for none (empty) | global | the user's own cheat files, read only (1.2; see [library.md](library.md#the-cheats-folder)). Chosen in SETTINGS → CHEATS |
+| `cheats.version` | a cheat file's name without `.cht` (empty) | game | the file chosen for the game under WHICH VERSION? in the pause menu ([player.md](player.md#cheats)); the only setting of a game alone, not shown in THIS GAME |
 | `collections.show.<name>` | on/off (on; `neverplayed` and `forgotten` off since Phase 7.5d) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
 | `collections.show.genres` | on/off (off) | global | the 13 genre cards together (1.2; see [library.md](library.md#collection-cards)) |
 | `collections.position` | `start`, `end` (end since Phase 7.5d) | global | the cards before or after the systems in the carousel |

@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -185,7 +185,7 @@ function createHarness(options = {}) {
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
-    'es-player-dialog-help', 'es-sound-hint', 'es-player-dialog-shader',
+    'es-player-dialog-help', 'es-sound-hint', 'es-player-dialog-shader', 'es-player-dialog-cheats', 'es-player-cheats',
     'es-player-shader-name', 'es-player-shader-previous', 'es-player-shader-next', 'es-player-shader-undo', 'es-player-shader-keep',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge', 'es-sidebar',
@@ -3657,6 +3657,255 @@ async function shaderHarness(settingsText, emulatorOptions, extra = {}) {
   };
 }
 
+// ---------- 1.2: CHEATS in the pause menu ----------
+
+const CODES = (...names) => names.map((name, index) => ({ name, codes: [`7E0001${String(index).padStart(2, '0')}`] }));
+
+// answers: what /api/cheats says for a version ('' for none chosen).
+async function cheatsHarness(answers, { emulator: more = {}, settingsText = '', open = true } = {}) {
+  const requests = [];
+  const harness = await inlinePlayerHarness({
+    settingsText,
+    fetch: async (url) => {
+      if (!url.startsWith('/api/cheats?')) return { ok: true, status: 200, text: async () => '', json: async () => ({ games: [] }) };
+      requests.push(url);
+      const answer = answers[new URLSearchParams(url.split('?')[1]).get('version') || ''];
+      return { ok: !!answer, status: answer ? 200 : 500, json: async () => ({ match: 'name', version: 'Game', versions: [], items: [], skipped: null, files: [], notDownloaded: 0, ...answer }) };
+    },
+  });
+  harness.elements.get('es-play-btn').click();
+  const sets = [];
+  const emulator = {
+    started: true, paused: false, cheats: [], settings: {},
+    pause() { this.paused = true; },
+    play() { this.paused = false; },
+    updateCheatUI() { this.gameManager.resetCheat(); },
+    gameManager: { getState: () => new Uint8Array([1]), loadState() {}, resetCheat() { sets.length = 0; }, setCheat(index, on, code) { sets.push(code); } },
+    ...more,
+  };
+  playerIframe(harness).contentWindow = { LobbyPlayerSaves: { adapter: EmulatorAdapter.create(() => emulator) } };
+  await flushAsync();
+  harness.api.requestPlayerExit();
+  const press = (key, props = {}) => harness.documentListeners.keydown.forEach((listener) => listener({
+    key, repeat: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {}, ...props,
+  }));
+  const panel = harness.elements.get('es-player-cheats');
+  const button = harness.elements.get('es-player-dialog-cheats');
+  const result = {
+    harness, requests, sets, emulator, press, panel, button,
+    dialog: harness.elements.get('es-player-dialog'),
+    rows: () => findNodes(panel, hasClass('es-player-cheat')).map(collectElementText),
+    selected: () => collectElementText(findNodes(panel, hasClass('selected'))[0]),
+    count: () => collectElementText(findNodes(panel, hasClass('es-player-cheats-count'))[0]),
+  };
+  if (open) button.click();
+  return result;
+}
+
+test('CHEATS lists the game\'s cheats in the menu\'s place; Enter switches one on at once, and ALL OFF every one', async () => {
+  const { harness, requests, sets, press, panel, button, dialog, rows, selected, count, emulator } = await cheatsHarness({
+    '': { items: [{ heading: 'General' }, ...CODES('Infinite lives', 'Infinite time')] },
+  }, { open: false });
+  assert.deepEqual(requests, ['/api/cheats?rom=%2Fgames%2Froms%2Fnes%2FGame.nes']);
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, 'CHEATS');
+  press('ArrowUp'); // from RESUME to the last item
+  assert.ok(button.classList.contains('selected'));
+  press('Enter');
+  assert.ok(dialog.classList.contains('choosing-cheats'));
+  assert.equal(harness.api.helpBarContext(), 'pause-cheats');
+  assert.deepEqual(rows(), ['ALL OFF', 'Infinite lives OFF', 'Infinite time OFF']);
+  assert.match(selected(), /^Infinite lives/, 'the first cheat, not ALL OFF');
+  press('Enter', { repeat: true });
+  assert.deepEqual(sets, [], 'the Enter that opened the list, still held');
+  press('Enter');
+  press('ArrowDown');
+  press('ArrowRight');
+  assert.deepEqual(sets, ['7E000100', '7E000101']);
+  assert.equal(count(), '2 ON · 2');
+  assert.equal(emulator.paused, true);
+
+  press('Escape');
+  assert.equal(dialog.classList.contains('choosing-cheats'), false);
+  assert.equal(button.textContent, 'CHEATS: 2 ON');
+  assert.ok(button.classList.contains('selected'), 'back on its row');
+  button.click();
+  press('ArrowUp');
+  assert.match(selected(), /^ALL OFF/);
+  press('Enter');
+  assert.deepEqual(sets, []);
+  assert.equal(count(), '2');
+
+  // Off at the next start.
+  press('ArrowDown');
+  press('Enter');
+  harness.api.closeInlinePlayer();
+  assert.equal(panel.children.length, 0);
+  assert.equal(dialog.classList.contains('choosing-cheats'), false);
+  assert.equal(harness.api.playerSession.cheats, null);
+  assert.deepEqual(harness.settingsServer.requests, []);
+});
+
+test('no CHEATS without cheats, without an answer, or where EmulatorJS cannot take them', async () => {
+  for (const [answers, options] of [
+    [{ '': { match: null, version: null } }, {}],
+    [{}, {}],
+    [{ '': { items: 'nonsense' } }, {}],
+    [{ '': { items: CODES('Lives') } }, { emulator: { updateCheatUI: null } }],
+  ]) assert.equal((await cheatsHarness(answers, { ...options, open: false })).button.hidden, true);
+});
+
+test('a title match asks WHICH VERSION? and keeps the choice as the game\'s setting; OTHER VERSION… changes it', async () => {
+  const versions = [{ name: 'Game (Europe)', count: 1 }, { name: 'Game (USA)', count: 2 }];
+  const answers = {
+    '': { match: null, version: null, versions },
+    'Game (USA)': { match: 'chosen', version: 'Game (USA)', versions, items: CODES('Lives', 'Time') },
+    'Game (Europe)': { match: 'name', version: 'Game (Europe)', versions, items: CODES('Energy') },
+  };
+  const { harness, press, rows, selected, sets, dialog } = await cheatsHarness(answers);
+  assert.equal(harness.api.helpBarContext(), 'pause-cheats-version');
+  assert.deepEqual(rows(), ['Game (Europe) USE', 'Game (USA) USE', 'NONE OF THESE BACK']);
+  press('ArrowDown');
+  press('Enter');
+  await flushAsync(20);
+  assert.deepEqual(rows(), ['ALL OFF', 'Lives OFF', 'Time OFF', 'OTHER VERSION…']);
+  const changes = () => harness.settingsServer.requests.flatMap((request) => request.changes).map(({ key, value, game, gamePath, level }) => [level, key, value]);
+  assert.deepEqual(changes(), [['game', 'cheats.version', 'Game (USA)']]);
+  press('Enter');
+  assert.equal(sets.length, 1);
+
+  // Another version: its codes are others, so what was on goes off. The file
+  // of the game's own name needs no setting.
+  press('ArrowDown');
+  press('ArrowDown');
+  assert.match(selected(), /^OTHER VERSION/);
+  press('Enter');
+  assert.deepEqual(rows(), ['Game (Europe) USE', 'Game (USA) IN USE', 'BACK']);
+  press('Enter');
+  await flushAsync(20);
+  assert.deepEqual(rows(), ['ALL OFF', 'Energy OFF', 'OTHER VERSION…']);
+  assert.deepEqual(sets, []);
+  assert.deepEqual(changes().at(-1), ['game', 'cheats.version', null]);
+  press('Escape');
+  assert.equal(dialog.classList.contains('choosing-cheats'), false);
+
+  // The kept choice is asked for at the next start.
+  const again = await cheatsHarness(answers, { settingsText: 'nes["Game.nes"].cheats.version=Game (USA)\n' });
+  assert.match(again.requests[0], /&version=Game%20\(USA\)$/);
+  assert.match(again.selected(), /^Lives/);
+});
+
+test('a long list jumps by heading or by ten, and is searched by typing', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => `Star ${i + 1}`);
+  const { harness, press, rows, selected, count } = await cheatsHarness({ '': { items: [{ heading: 'Harbor' }, ...CODES(...many), { heading: 'Mill' }, ...CODES('Open door', 'Star door')] } });
+  assert.equal(harness.api.helpBarContext(), 'pause-cheats-groups');
+  assert.equal(count(), '1 / 42');
+  press('PageDown');
+  assert.match(selected(), /^Open door/);
+  press('PageUp');
+  assert.match(selected(), /^Star 1 OFF/);
+  press('/');
+  assert.equal(harness.api.helpBarContext(), 'pause-cheats-search');
+  for (const key of 'star DO') press(key);
+  assert.deepEqual(rows(), ['Star door OFF']);
+  press('Enter');
+  assert.match(rows()[0], /ON$/);
+  press('x');
+  assert.deepEqual(rows(), []);
+  press('Enter');
+  press('Backspace');
+  assert.equal(rows().length, 1);
+  press('Escape');
+  assert.equal(rows().length, 43);
+  assert.match(count(), /^1 ON/);
+
+  const plain = await cheatsHarness({ '': { items: CODES(...many) } });
+  assert.equal(plain.harness.api.helpBarContext(), 'pause-cheats-pages');
+  plain.press('PageDown');
+  assert.match(plain.selected(), /^Star 11/);
+  const short = await cheatsHarness({ '': { items: CODES('A', 'B') } });
+  short.press('/');
+  assert.equal(short.harness.api.helpBarContext(), 'pause-cheats', 'no search in a short list');
+});
+
+test('the Escape that leaves fullscreen is a step back in CHEATS, once', async () => {
+  const { harness, press, dialog, rows } = await cheatsHarness({ '': { items: CODES('Lives') } });
+  press('ArrowUp');
+  const help = () => collectElementText(findNodes(harness.elements.get('es-player-cheats'), hasClass('es-player-cheats-help'))[0]);
+  assert.equal(help(), 'No cheat is on.');
+  for (const listener of harness.documentListeners.fullscreenchange) listener({});
+  assert.equal(dialog.classList.contains('choosing-cheats'), false);
+  assert.ok(dialog.classList.contains('open'));
+  press('Escape');
+  assert.ok(dialog.classList.contains('open'), 'the same Escape, seen as a key as well');
+  assert.deepEqual(rows(), []);
+});
+
+test('the gamepad walks the list, keeps going while held, and types with the on-screen keyboard', async () => {
+  const { harness, panel, rows, selected, dialog } = await cheatsHarness({ '': { items: CODES(...Array.from({ length: 40 }, (_, i) => `${i % 2 ? 'Bee' : 'Ant'} ${i}`)) } });
+  let pressed = [];
+  harness.window.LobbyHelpBar?.noteInputDevice('gamepad');
+  harness.api.noteInputDevice?.('gamepad');
+  const navigator = harness.api.playerSession.iframe.contentWindow;
+  navigator.navigator = { getGamepads: () => [standardPad(pressed)] };
+  let now = 1000;
+  const poll = (buttons, ms = 16) => { pressed = buttons; now += ms; harness.api.pollPlayerPad(now); };
+  const tap = (button) => { poll([button]); poll([]); };
+  poll([]);
+  tap(13);
+  assert.match(selected(), /^Bee 1/);
+  poll([13]);
+  poll([13], 100);
+  assert.match(selected(), /^Ant 2/, 'not yet');
+  poll([13], 400);
+  poll([13], 100);
+  assert.match(selected(), /^Ant 4/);
+  poll([]);
+  tap(0);
+  assert.match(selected(), /ON$/);
+  tap(7); // R2
+  assert.equal(harness.api.helpBarContext(), 'pause-cheats-typing');
+  const key = () => collectElementText(findNodes(panel, (node) => hasClass('es-search-key')(node) && hasClass('active')(node))[0]);
+  assert.equal(key(), 'A');
+  tap(15);
+  tap(0);
+  assert.equal(rows().length, 20, 'B typed: the Bees');
+  tap(1);
+  assert.equal(harness.api.helpBarContext(), 'pause-cheats-search');
+  assert.equal(rows().length, 20, 'the results stay');
+  tap(1);
+  assert.equal(rows().length, 41);
+  tap(1);
+  assert.equal(dialog.classList.contains('choosing-cheats'), false);
+  assert.ok(dialog.classList.contains('open'), 'the menu is still there');
+});
+
+test('arcade cheats are switched as the core\'s options, with their choices', async () => {
+  const options = 'fbneo-cheat-0-game-Infinite_Time|0 - Disabled; 0 - Disabled|1 - Enabled\nfbneo-cheat-2-game-Select_Stage|0 - Disabled; 0 - Disabled|1 - Docks|2 - Roof';
+  const values = {};
+  const choices = (...labels) => labels.map((label, value) => ({ value, label }));
+  const { harness, press, rows, button } = await cheatsHarness({
+    '': {
+      files: [{ name: 'game.ini', text: 'ini' }],
+      items: [
+        { name: 'Infinite Time', start: 0, choices: choices('Disabled', 'Enabled') }, { heading: 'Gone' }, { name: 'Not taken', start: 0, choices: choices('Disabled', 'Enabled') },
+        { name: 'Select Stage', start: 0, choices: choices('Disabled', 'Docks', 'Roof') }],
+    },
+  }, { emulator: { gameManager: { getState() {}, loadState() {}, getCoreOptions: () => options, setVariable: (key, value) => { values[key] = value; } } } });
+  assert.deepEqual(Array.from(await harness.window.LobbyPlayerHost.cheatFiles()), [{ name: 'game.ini', text: 'ini' }]);
+  assert.deepEqual(rows(), ['ALL OFF', 'Infinite Time OFF', 'Select Stage ◀ OFF ▶']);
+  press('ArrowDown');
+  press('ArrowLeft');
+  assert.deepEqual(values, { 'fbneo-cheat-2-game-Select_Stage': '2 - Roof' });
+  assert.match(rows()[2], /◀ ROOF ▶/);
+  press('Escape');
+  assert.equal(button.textContent, 'CHEATS: 1 ON');
+  button.click();
+  press('ArrowUp');
+  press('Enter');
+  assert.deepEqual(values, { 'fbneo-cheat-2-game-Select_Stage': '0 - Disabled' });
+});
+
 test('the pause menu names the shader; its strip shows the next one on the paused game and Enter keeps it for this game', async () => {
   const { harness, emulator, press, button, dialog, name, changes } = await shaderHarness('global.player.shader=crt-zfast\n');
   assert.equal(button.hidden, false);
@@ -4890,7 +5139,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   // this game.
   key('PageDown');
   key('PageDown');
-  const gameKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('game'));
+  const gameKeys = SettingsSchema.DEFINITIONS.filter((definition) => definition.levels.includes('game') && definition.key !== 'cheats.version');
   assert.equal(screenRowTexts(harness).length, gameKeys.length + 1);
   assert.equal(screenRowTexts(harness).at(-1), 'RESET THIS GAME ENTER');
   assert.doesNotMatch(screenDetailText(harness), /TAB LEVEL/, 'the game menu has one level');

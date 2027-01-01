@@ -445,9 +445,16 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   18,558 console games and versions and 3,413 arcade games, looked through in
   0.1 s, one game's cheats in 20 ms at most. INSTALL CHEATS comes into the same
   section with (g).
-- [ ] (e) **In the player:** the adapter's two ways (codes, FBNeo options),
-  feature-detected and in the EmulatorJS contract; the pause menu's list;
-  off at every start.
+- [x] (e) **In the player** (2027-01-01): `system/js/playerCheats.js` and the
+  adapter's two ways ([player.md](player.md#cheats)).
+  - Tried in headless Chrome with real keys: Super Mario All-Stars + World,
+    Super Mario Bros., Adventure Island (also with a pretended gamepad), Sonic
+    Rush, Maverick Hunter X and Cadillacs and Dinosaurs. All were off at the
+    next start; on SNES, DS and PSP a code was in the game's memory, also
+    after a state was loaded.
+  - **(verify)** Safari, and a real gamepad: the held direction, L1/R1, R2.
+  - **Open:** RESTART THE GAME, decided at the start, is not built: every code
+    tried worked without it, and no file says which cheat needs it.
 - [ ] (f) **Saves:** the CHEATS mark on save states; the arcade scores as
   decided below.
 - [ ] (g) **INSTALL CHEATS:** both downloads with progress, cancel and

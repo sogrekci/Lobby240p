@@ -319,6 +319,17 @@
       help: 'A folder of cheat files you have (read only): RetroArch\'s cheats folder with a folder per system (.cht), FBNeo\'s arcade cheats (.ini), or a folder that holds them.',
     },
     {
+      key: 'cheats.version',
+      type: 'string',
+      default: '',
+      maxLength: 200,
+      levels: ['game'],
+      category: 'cheats',
+      inPlayer: true, // chosen in the pause menu: no row in THIS GAME
+      label: 'Cheats of',
+      help: 'The name of the cheat file chosen for a game under WHICH VERSION? in the pause menu, without .cht.',
+    },
+    {
       key: 'library.folder',
       type: 'folder',
       default: '',
@@ -659,8 +670,8 @@
               : definition.type === 'folder' ? 'a full path, empty for none' : definition.type;
         const levels = definition.levels.join(', ');
         lines.push(`# ${definition.label}: ${definition.help} [${values}] (levels: ${levels})`);
-        // A setting without a global value is shown for one system.
-        const example = definition.levels.includes('global') ? 'global' : '<system>';
+        // A setting without a global value is shown for one system or game.
+        const example = definition.levels.includes('global') ? 'global' : definition.levels.includes('system') ? '<system>' : '<system>["<game file>"]';
         lines.push(`# ${example}.${definition.key}=${formatValue(definition, definition.default)}`);
       }
     }

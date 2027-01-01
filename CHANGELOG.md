@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## [1.2.0] - 2027-01-01
+
+Cheats by name in the pause menu, a card for each genre, a way back for games
+whose file was renamed, and videos that play when you leave Lobby240p alone.
 
 ### Added
 
@@ -24,10 +27,19 @@
 
 ### Fixed
 
-- SURPRISE reaches its game also when a filter (LIST) of that system leaves it
+- **SURPRISE and filters:** it reaches its game also when a filter (LIST) of that system leaves it
   out: the filter is cleared.
-- Systems whose folder has another name than the theme's logo (`segasaturn`,
+- **Missing logos:** systems whose folder has another name than the theme's logo (`segasaturn`,
   `lynx`, `jaguar`, `coleco`, `ps1` and 12 more) show their logo instead of text.
+
+### Known limitations
+
+- **Cheats:** none on Master System, PC Engine, Atari and other systems whose
+  emulator core takes none, nor in the popup window.
+- **Genres:** arcade, PlayStation and most DS games have one only from your
+  gamelist.
+- **OneDrive on Windows:** a library with files that are not downloaded has not
+  been tested.
 
 ## [1.1.0] - 2026-12-20
 

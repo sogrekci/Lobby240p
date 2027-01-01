@@ -46,6 +46,7 @@ const SETTINGS_SECTIONS = Object.freeze([
   { id: 'player', label: 'PLAYER' },
   { id: 'shaders', label: 'SHADERS' },
   { id: 'saves', label: 'SAVES' },
+  { id: 'cheats', label: 'CHEATS', rows: cheatsRows, banner: cheatsBanner, back: libraryFoldersBack },
   {
     id: 'emulatorjs',
     label: 'EMULATORJS',

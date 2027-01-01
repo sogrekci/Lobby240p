@@ -161,6 +161,35 @@ gamelist checked by `/api/exists` in 0.35 s, an arcade game played, and a
 PlayStation game with the BIOS from its `bios/`; the BIOS report found 18
 systems' files there.
 
+### The cheats folder
+
+The setting `cheats.folder` (1.2; SETTINGS → CHEATS) names a folder of cheat
+files the user has. `system/cheatLibrary.js` only reads it; the two formats and
+the codes each core takes are in `system/cheatFiles.js`.
+
+- **Where files are looked for:** in folders with libretro's names (`Nintendo -
+  Game Boy Advance`…) for `.cht`, and in the folder with the most `.ini` files
+  for arcade games. The chosen folder may be RetroArch's `cheats/`, one
+  system's folder, or a folder that holds them up to two levels down. On the
+  way only folders are entered whose name has `cheat`, `fbneo` or `libretro` in
+  it, or is `cht`: the home folder chosen by mistake must not make macOS ask
+  about Documents.
+- **Game Boy and Game Boy Color** look in each other's folder after their own.
+- **By name:** `<game>.cht` with the game's file name, without the device at
+  its end (`(Game Genie)`, `(Action Replay)`…), the disc's number, and with `_`
+  for the characters libretro replaces (`&`, `:`…). Several files of a game are
+  one list, each under its device.
+- **By the recognised name** ([below](#which-game-a-file-is)) when the file is
+  named otherwise.
+- **By the title alone** nothing is used: codes differ between regions and
+  revisions. The versions with usable cheats are offered, and the user chooses.
+- **Arcade:** `<rom>.ini`, with the files it takes in (`include`).
+- A file that is only in the cloud is not opened (it would be downloaded).
+
+The list of names is kept in memory and read again when a folder changes.
+Nothing is read before SETTINGS → CHEATS is open or a game's cheats are asked
+for.
+
 ## System ids and EmulatorJS cores
 
 A folder id is a Lobby240p identity (it matches EmulationStation / Batocera

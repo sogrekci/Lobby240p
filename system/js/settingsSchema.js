@@ -21,7 +21,7 @@
   // The sections of the settings screen (and of the default file), in order.
   // The screen adds its own sections for actions and reports (library data,
   // Library Health, reset).
-  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list', 'collections', 'library-folders', 'library-data']);
+  const CATEGORIES = Object.freeze(['previews', 'player', 'shaders', 'saves', 'cheats', 'emulatorjs', 'interface', 'list', 'collections', 'library-folders', 'library-data']);
 
   // type: boolean | integer | enum | string | version (an EmulatorJS 4.x version)
   //       | folder (an absolute path, or empty for none)
@@ -308,6 +308,15 @@
       category: 'list',
       label: 'Preferred region',
       help: 'The version a grouped row shows when none was played: this region first, then World, then the other regions.',
+    },
+    {
+      key: 'cheats.folder',
+      type: 'folder',
+      default: '',
+      levels: ['global'],
+      category: 'cheats',
+      label: 'Cheats folder',
+      help: 'A folder of cheat files you have (read only): RetroArch\'s cheats folder with a folder per system (.cht), FBNeo\'s arcade cheats (.ini), or a folder that holds them.',
     },
     {
       key: 'library.folder',

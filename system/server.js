@@ -37,6 +37,7 @@ const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createGameRecognition } = require('./gameRecognition');
+const { createCheatLibrary, SETTING_KEY: CHEATS_FOLDER_KEY } = require('./cheatLibrary');
 const { createGameFingerprints } = require('./gameFingerprints');
 const { createLostGames } = require('./lostGames');
 const { createGameJoiner, JoinError } = require('./joinGame');
@@ -148,6 +149,12 @@ const MAX_SETTINGS_CHANGES = 100;
 const saveStore = createSaveStore({ dataStore });
 // Which game a file is, its genre and players (1.2).
 const gameRecognition = createGameRecognition({ dataDir: path.join(SYSTEM_DIR, 'data', 'games'), dataStore });
+// The user's own cheat files (1.2), read only.
+const cheatLibrary = createCheatLibrary({
+  readSetting: () => settingsSchema.resolveSettings(loadSettings().entries)[CHEATS_FOLDER_KEY].value,
+  isOwnData: libraryFolders.isOwnData,
+  recognize: async (file) => (await gameRecognition.recognize([file])).games[0]?.name || null,
+});
 const BIOS_MANIFEST_PATH = path.join(SYSTEM_DIR, 'data', 'bios.json');
 const HISCORE_DAT_PATH = path.join(SYSTEM_DIR, 'data', 'hiscore.dat');
 // BIOS files: games/bios/, then the library folder's bios/ (libraryFolders
@@ -917,6 +924,23 @@ function recognizeGames(req, res) {
       if (!res.headersSent && !res.destroyed) sendJson(res, 500, { error: 'server error' });
     });
   });
+}
+
+// Without ?rom= what is in the chosen CHEATS FOLDER, with it the cheats of one
+// game (cheatLibrary.js); ?version= names the version the user chose.
+async function getCheats(req, res) {
+  const params = new URLSearchParams(req.url.split('?')[1] || '');
+  try {
+    if (!params.has('rom')) return sendJson(res, 200, { folder: await cheatLibrary.report() });
+    const rawPath = params.get('rom');
+    const file = createLibraryFileFinder()(rawPath);
+    if (!file) return sendJson(res, 404, { error: 'game not found' });
+    const systemId = systemOfRom(rawPath);
+    return sendJson(res, 200, await cheatLibrary.cheatsFor({ rawPath, systemId, ...file }, { version: params.get('version') }));
+  } catch (error) {
+    console.error('GET /api/cheats error:', error);
+    if (!res.headersSent) sendJson(res, 500, { error: 'the cheats could not be read' });
+  }
 }
 
 // ---------- settings (settings/lobby240p.conf) ----------
@@ -1772,6 +1796,11 @@ const server = http.createServer((req, res) => {
       return recognizeGames(req, res);
     }
 
+    if (requestPath === '/api/cheats') {
+      if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+      return getCheats(req, res);
+    }
+
     if (requestPath === '/api/runtime/install') {
       if (req.method === 'GET') return sendJson(res, 200, { job: runtimeInstaller.status() });
       if (req.method === 'POST') return startRuntimeInstall(req, res);
@@ -1876,7 +1905,8 @@ const server = http.createServer((req, res) => {
     // SETTINGS → LIBRARY FOLDERS: without ?path= the places to start from
     // and the chosen folders' state, with it the folders inside a folder;
     // ?chosen only the state (the launcher's start and LOOK AGAIN: looking
-    // at the drives can be slow, a lost network drive on Windows).
+    // at the drives can be slow, a lost network drive on Windows). With
+    // ?for=cheats a folder also says which cheat files are in it.
     if (requestPath === '/api/folders') {
       if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
       const params = new URLSearchParams(req.url.split('?')[1] || '');
@@ -1891,7 +1921,10 @@ const server = http.createServer((req, res) => {
           if (!res.headersSent) sendJson(res, 500, { error: 'the folders could not be read' });
         });
       }
-      return folderBrowser.browse(params.get('path')).then((listing) => sendJson(res, 200, listing)).catch((error) => {
+      return folderBrowser.browse(params.get('path')).then(async (listing) => {
+        if (params.get('for') === 'cheats') listing.about.cheats = await cheatLibrary.look(listing.path);
+        sendJson(res, 200, listing);
+      }).catch((error) => {
         if (error instanceof FolderBrowserError) return sendJson(res, FOLDER_ERROR_STATUS[error.code] || 404, { error: error.message, code: error.code });
         console.error('GET /api/folders?path error:', error);
         if (!res.headersSent) sendJson(res, 500, { error: 'the folder could not be read' });

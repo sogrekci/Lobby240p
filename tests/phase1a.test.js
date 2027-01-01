@@ -572,6 +572,15 @@ function createHarness(options = {}) {
     unreadable: new Set(), // there, but not to be listed
     hold: null, // a promise the answers wait for
     holds: new Map(), // the same for one path
+    // GET /api/cheats: every folder on the disk with "cheats" in its name has some.
+    found: (at) => (/cheats$/i.test(at) ? { systems: [{ id: 'nes', files: 1913 }, { id: 'snes', files: 2093 }], arcade: 3413 } : { systems: [], arcade: 0 }),
+    async cheats() {
+      this.requests.push('/api/cheats');
+      const configured = settingsServer.payload().entries.find((item) => item.key === 'cheats.folder')?.value;
+      const available = Object.hasOwn(this.disk, configured || '');
+      const folder = configured ? { configured, available, error: available ? null : 'missing', ...(available ? this.found(configured) : { systems: [], arcade: 0 }) } : null;
+      return { ok: true, status: 200, json: async () => ({ folder }) };
+    },
     async handle(url) {
       this.requests.push(url);
       await this.hold;
@@ -610,6 +619,7 @@ function createHarness(options = {}) {
           files: names.length ? 0 : 3,
           lobby240p: name === 'Lobby240p' ? 'own' : null,
           suggested: /snes|super nintendo/i.test(name) ? 'snes' : null,
+          ...(params.get('for') === 'cheats' ? { cheats: this.found(at) } : {}),
         },
       });
     },
@@ -618,6 +628,7 @@ function createHarness(options = {}) {
     if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
     if (url.startsWith('/api/lost-games')) return lostGamesServer.handle(url, request);
     if (url.startsWith('/api/folders')) return foldersServer.handle(url);
+    if (url === '/api/cheats') return foldersServer.cheats();
     if (url === '/api/settings/reset') {
       const body = JSON.parse(request.body);
       settingsServer.resets.push(body);
@@ -2345,7 +2356,7 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
   assert.equal(harness.video.src, '', 'the preview stops behind the screen');
   assert.ok(harness.crt.detachCount > 0);
   const sections = screenSectionIds(harness);
-  assert.deepEqual(sections.slice(0, 7), ['previews', 'player', 'shaders', 'saves', 'emulatorjs', 'interface', 'list']);
+  assert.deepEqual(sections.slice(0, 8), ['previews', 'player', 'shaders', 'saves', 'cheats', 'emulatorjs', 'interface', 'list']);
   assert.ok(sections.includes('library-health') && sections.slice(-2).join(' ') === 'reset about', sections.join(' '));
   assert.deepEqual(screenLevelTexts(harness), ['GLOBAL *', 'THIS SYSTEM', 'THIS GAME · Video Game']);
   const rows = screenRowTexts(harness);
@@ -7417,6 +7428,69 @@ test('LIBRARY FOLDERS chooses the library folder with a folder browser, and Esca
   // Escape in the list closes SETTINGS.
   pressKey(harness, 'Escape');
   assert.equal(harness.api.isScreenOpen('settings'), false);
+});
+
+test('CHEATS chooses, changes and removes the CHEATS FOLDER with the same browser, apart from LIBRARY FOLDERS', async () => {
+  const { harness, systemsRequests } = await libraryFoldersHarness({
+    folders: { '/home/you': ['Cheats', 'Games'], '/home/you/Cheats': [], '/home/you/Games': ['snes'] },
+  });
+  const requests = harness.foldersServer.requests;
+  assert.equal(requests.includes('/api/cheats'), false, 'not read before the section is open');
+  harness.api.selectSettingsSection('cheats');
+  await flushAsync();
+  assert.match(screenBannerText(harness), /CHEATS IN THE PAUSE MENU/);
+  assert.deepEqual(screenRowTexts(harness).length, 1);
+  assert.match(screenRowTexts(harness)[0], /^CHEATS FOLDER\s*NONE$/);
+
+  pressKey(harness, 'Enter');
+  assert.match(screenBannerText(harness), /CHOOSING THE CHEATS FOLDER/);
+  // The other section is still at its list.
+  harness.api.selectSettingsSection('library-folders');
+  assert.match(screenRowTexts(harness)[0], /^LIBRARY FOLDER/);
+  harness.api.selectSettingsSection('cheats');
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.equal(requests.at(-1), '/api/folders?path=%2Fhome%2Fyou&for=cheats');
+  assert.match(screenDetailText(harness), /No cheat files that Lobby240p knows here/);
+  selectScreenRow(harness, /^Cheats\//);
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenDetailText(harness), /Cheats for 4,006 console games and versions \(2 systems\) and 3,413 arcade games\./);
+  pressKey(harness, 'Enter');
+  await harness.api.state.settingsSaveChain;
+  await flushAsync(20);
+  assert.deepEqual(harness.settingsServer.requests, [{ changes: [{ level: 'global', key: 'cheats.folder', value: '/home/you/Cheats' }] }]);
+  assert.equal(systemsRequests.length, 0, 'the library is not read again');
+  assert.match(screenRowTexts(harness)[0], /^CHEATS FOLDER\s*Cheats$/);
+
+  // Its drive taken out: LOOK AGAIN comes first.
+  const disk = harness.foldersServer.disk;
+  const kept = disk['/home/you/Cheats'];
+  delete disk['/home/you/Cheats'];
+  harness.api.closeScreen();
+  await openSettings(harness, 'cheats');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[0], /NOT CONNECTED$/);
+  pressKey(harness, 'Enter');
+  assert.deepEqual(screenRowTexts(harness).map((text) => text.replace(/\s*(ENTER|BACK)$/, '')), ['LOOK AGAIN', 'CHOOSE ANOTHER FOLDER', 'REMOVE', 'CANCEL']);
+  disk['/home/you/Cheats'] = kept;
+  pressKey(harness, 'Enter');
+  await flushAsync();
+  assert.match(screenRowTexts(harness)[0], /^CHEATS FOLDER\s*Cheats$/);
+
+  // Escape goes back a step before it closes; REMOVE empties the setting.
+  pressKey(harness, 'Enter');
+  pressKey(harness, 'Escape');
+  assert.equal(harness.api.isScreenOpen('settings'), true);
+  pressKey(harness, 'Enter');
+  selectScreenRow(harness, /^REMOVE/);
+  pressKey(harness, 'Enter');
+  await harness.api.state.settingsSaveChain;
+  await flushAsync(20);
+  assert.match(screenRowTexts(harness)[0], /^CHEATS FOLDER\s*NONE$/);
+  assert.doesNotMatch(harness.settingsServer.text, /^global\.cheats\.folder=\//m);
+  harness.api.selectSettingsLevel('system');
+  assert.equal(screenSectionIds(harness).includes('cheats'), false, 'for everything only');
 });
 
 test('LIBRARY FOLDERS adds a folder of any name for one system, suggested by its name, and removes it', async () => {

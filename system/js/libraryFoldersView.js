@@ -11,15 +11,25 @@
 // browser), pick (which system a folder is) and edit (change or remove).
 // BACK goes up a mode before it closes SETTINGS. THIS SYSTEM has the same
 // modes for its own folder; another level starts at its list.
+//
+// SETTINGS → CHEATS (1.2) chooses its CHEATS FOLDER (cheats.folder) with the
+// same browser; each of the two sections keeps its own state.
 
 const LIBRARY_FOLDER_SETTING = 'library.folder';
+const CHEATS_FOLDER_SETTING = 'cheats.folder';
 
-function libraryFoldersView() {
+// The state of LIBRARY FOLDERS ('folders') or CHEATS ('cheatFolders'); what
+// the user does is always in the section shown.
+function shownFoldersKey() {
+  return state.settingsScreen?.section === 'cheats' ? 'cheatFolders' : 'folders';
+}
+
+function libraryFoldersView(key = shownFoldersKey()) {
   const screen = state.settingsScreen;
-  if (!screen.folders) {
-    screen.folders = { level: screen.level, mode: 'list', info: null, loading: false, failed: false, target: null, at: null, listing: null, error: null, busy: false, opening: 0, reading: 0 };
+  if (!screen[key]) {
+    screen[key] = { level: screen.level, mode: 'list', info: null, loading: false, failed: false, target: null, at: null, listing: null, error: null, busy: false, opening: 0, reading: 0 };
   }
-  return screen.folders;
+  return screen[key];
 }
 
 function folderName(dir) {
@@ -37,8 +47,10 @@ async function loadLibraryFolders(view = libraryFoldersView()) {
   const reading = ++view.reading; // an older answer may come after a newer one
   view.loading = true;
   try {
-    const response = await fetch('/api/folders');
-    const info = await readJsonResponse(response, 'Library folders');
+    const [info, cheats] = await Promise.all([
+      fetch('/api/folders').then((response) => readJsonResponse(response, 'Library folders')),
+      view === screen.cheatFolders ? readCheatsFolder() : null,
+    ]);
     if (reading !== view.reading) return;
     if (!Array.isArray(info?.places) || !Array.isArray(info.systems) || !info.chosen?.systems) {
       throw new Error('Library folders: unexpected answer');
@@ -48,8 +60,9 @@ async function loadLibraryFolders(view = libraryFoldersView()) {
     noticeChosenFolders(info.chosen);
     if (state.settingsScreen !== screen) return;
     view.info = info;
+    view.cheats = cheats;
     view.failed = false;
-    await loadSystemLabels(info.systems);
+    await loadSystemLabels([...info.systems, ...(cheats?.systems || []).map(({ id }) => id)]);
   } catch (error) {
     console.error('Library folders could not be read:', error);
     if (reading === view.reading) view.failed = true;
@@ -69,7 +82,7 @@ async function openLibraryFolder(dir, { select = null } = {}) {
   const left = () => state.settingsScreen !== screen || view.opening !== opening;
   view.error = null;
   try {
-    const response = await fetch(`/api/folders?path=${encodeURIComponent(dir)}`);
+    const response = await fetch(`/api/folders?path=${encodeURIComponent(dir)}${view.target === 'cheats' ? '&for=cheats' : ''}`);
     const listing = await response.json().catch(() => ({}));
     if (left()) return;
     if (!response.ok) {
@@ -112,7 +125,7 @@ function setLibraryFoldersMode(mode, props = {}) {
 // BACK / B / Esc: up a folder, back to the places, back to the list.
 // False when the list is shown (SETTINGS closes).
 function libraryFoldersBack() {
-  const view = state.settingsScreen?.folders;
+  const view = state.settingsScreen?.[shownFoldersKey()];
   if (!view || view.mode === 'list') return false;
   view.opening += 1; // a folder still being opened is not shown any more
   if (view.mode === 'browse' && view.listing) {
@@ -148,7 +161,7 @@ function backToLibraryFolderList(target = null) {
 // The list's row of a folder (the library folder's when it has none; THIS
 // SYSTEM has one row).
 function libraryFolderListRow(target) {
-  if (libraryFoldersView().level === 'system') return 0;
+  if (target === 'cheats' || libraryFoldersView().level === 'system') return 0;
   const rows = libraryFolderListRows(libraryFoldersView());
   const label = target && target !== 'library' ? `${target.toUpperCase()} FOLDER` : 'LIBRARY FOLDER';
   const index = rows.findIndex((row) => row.label === label);
@@ -176,6 +189,24 @@ async function saveLibraryFolder(target, dir) {
     screen.row = libraryFolderListRow(target);
   }
   await init();
+  refreshSettingsScreen();
+}
+
+// The state of the chosen CHEATS FOLDER (cheatLibrary.js), null for none.
+async function readCheatsFolder() {
+  const { folder } = await readJsonResponse(await fetch('/api/cheats'), 'Cheats folder');
+  if (folder === null) return null;
+  if (!validChosenFolder(folder) || !Array.isArray(folder.systems)) throw new Error('Cheats folder: unexpected answer');
+  return folder;
+}
+
+// Saves the CHEATS FOLDER (null removes it). The library stays as it is.
+async function saveCheatsFolder(dir) {
+  const view = libraryFoldersView('cheatFolders');
+  setLibraryFoldersMode('list', { busy: true });
+  await saveSettingChange({ level: 'global', systemId: null, gamePath: null }, CHEATS_FOLDER_SETTING, dir);
+  await loadLibraryFolders(view);
+  view.busy = false;
   refreshSettingsScreen();
 }
 
@@ -211,18 +242,28 @@ function refusedFolderText(dir) {
   return `${dir} is in Lobby240p's own folder or holds it, so it is not read: Lobby240p's settings and saves are never offered as games. Choose games/ or another folder.`;
 }
 
+function refusedCheatsFolderText(dir) {
+  return `${dir} is Lobby240p's own folder, so no cheats are read from it. Choose another folder, or one in games/.`;
+}
+
 // What Lobby240p would find in the folder shown: { text, tone }.
 function describeBrowsedFolder(listing, target) {
   const { about } = listing;
   const labels = (ids) => ids.map(folderSystemLabel).join(', ');
+  if (about.lobby240p === 'own' && target === 'cheats') return { text: refusedCheatsFolderText(listing.path), tone: 'warn' };
   if (about.lobby240p === 'own') {
     return { text: 'This is Lobby240p\'s own folder: its settings and saves are never offered as games. Open games/ or choose another folder.', tone: 'warn' };
   }
-  if (about.lobby240p === 'contains' && target !== 'library') {
+  if (about.lobby240p === 'contains' && !holdsManySystems(target)) {
     return { text: 'Lobby240p is inside this folder, so it cannot be one system\'s folder. Open the folder of the games.', tone: 'warn' };
   }
   if (!keepsFolderName(listing.path)) {
     return { text: 'This folder\'s name ends with a space, which the settings file cannot keep. Rename it, or choose another folder.', tone: 'warn' };
+  }
+  if (target === 'cheats') {
+    const inside = cheatsInFolderText(about.cheats);
+    return inside ? { text: `${inside}.`, tone: 'ok' }
+      : { text: 'No cheat files that Lobby240p knows here. They are in folders named as in RetroArch (Nintendo - Game Boy…), or .ini files of arcade games.', tone: 'hint' };
   }
   if (target === 'library') {
     if (about.systems.length) {
@@ -238,6 +279,24 @@ function describeBrowsedFolder(listing, target) {
   return { text: 'No files directly in this folder; open a folder below.', tone: 'hint' };
 }
 
+// The library folder and the cheats folder may hold Lobby240p's own folder (a
+// stick with both); a system's folder may not.
+function holdsManySystems(target) {
+  return target === 'library' || target === 'cheats';
+}
+
+// "Cheats for 18,558 console games and versions (13 systems) and 3,413 arcade
+// games", or ''.
+function cheatsInFolderText(found) {
+  const number = (count) => count.toLocaleString('en-US');
+  const systems = found?.systems || [];
+  const games = systems.reduce((sum, { files }) => sum + files, 0);
+  const parts = [];
+  if (games) parts.push(`${number(games)} console games and versions (${systems.length === 1 ? folderSystemLabel(systems[0].id) : `${systems.length} systems`})`);
+  if (found?.arcade) parts.push(`${number(found.arcade)} arcade games`);
+  return parts.length ? `Cheats for ${parts.join(' and ')}` : '';
+}
+
 // A value in lobby240p.conf has no spaces at its end: such a path would name
 // another folder.
 function keepsFolderName(dir) {
@@ -246,10 +305,11 @@ function keepsFolderName(dir) {
 
 function libraryFolderUsable(listing, target) {
   const { lobby240p } = listing.about;
-  return keepsFolderName(listing.path) && lobby240p !== 'own' && !(lobby240p === 'contains' && target !== 'library');
+  return keepsFolderName(listing.path) && lobby240p !== 'own' && !(lobby240p === 'contains' && !holdsManySystems(target));
 }
 
 function folderTargetName(target) {
+  if (target === 'cheats') return 'THE CHEATS FOLDER';
   if (target === 'library') return 'THE LIBRARY FOLDER';
   if (target === 'system') return 'A FOLDER FOR ONE SYSTEM';
   return `THE ${folderSystemLabel(target)} FOLDER`;
@@ -352,7 +412,8 @@ function libraryFolderSystemRows(view, context) {
 }
 
 function libraryFolderBrowseRows(view) {
-  if (!view.listing) {
+  const { listing, target } = view;
+  if (!listing) {
     const places = view.info?.places || [];
     return [
       ...places.map((place) => folderAction({
@@ -365,12 +426,11 @@ function libraryFolderBrowseRows(view) {
       folderAction({
         label: 'CANCEL',
         value: 'BACK',
-        help: 'Back to LIBRARY FOLDERS; nothing changes.',
+        help: `Back to ${target === 'cheats' ? 'CHEATS' : 'LIBRARY FOLDERS'}; nothing changes.`,
         run: () => setLibraryFoldersMode('list'),
       }),
     ];
   }
-  const { listing, target } = view;
   const here = describeBrowsedFolder(listing, target);
   const usable = libraryFolderUsable(listing, target);
   const more = listing.more ? ` ${listing.more} more folders are not listed.` : '';
@@ -388,6 +448,7 @@ function libraryFolderBrowseRows(view) {
     run: () => {
       if (!usable) return;
       if (target === 'library') saveLibraryFolder('library', listing.path);
+      else if (target === 'cheats') saveCheatsFolder(listing.path);
       else if (target === 'system') setLibraryFoldersMode('pick', { suggested: listing.about.suggested });
       else saveLibraryFolder(target, listing.path);
     },
@@ -452,16 +513,89 @@ function libraryFolderEditRows(view) {
   ];
 }
 
+// ---------- SETTINGS → CHEATS ----------
+
+function cheatsFolderEditRows(view) {
+  const folder = view.cheats;
+  const cancel = folderAction({ label: 'CANCEL', value: 'BACK', help: 'Nothing changes.', run: () => backToLibraryFolderList('cheats') });
+  if (!folder) return [cancel];
+  return [
+    ...(folder.available ? [] : [folderAction({
+      label: 'LOOK AGAIN',
+      help: `Looks for ${folder.configured} again: after plugging its drive in.`,
+      run: () => {
+        setLibraryFoldersMode('list');
+        loadLibraryFolders(view);
+      },
+    })]),
+    folderAction({ label: 'CHOOSE ANOTHER FOLDER', help: `Now ${folder.configured}.`, run: () => startLibraryFolderBrowser('cheats') }),
+    folderAction({
+      label: 'REMOVE',
+      className: 'is-folder-warn',
+      help: `Lobby240p reads no cheats from it any more. Nothing is deleted from ${folder.configured}.`,
+      run: () => saveCheatsFolder(null),
+    }),
+    cancel,
+  ];
+}
+
+function cheatsFolderRow(view) {
+  if (!view.info) return unreadLibraryFoldersRow(view, 'CHEATS FOLDER');
+  const folder = view.cheats;
+  const shown = folderState(folder);
+  let help = 'A folder of .cht and .ini files you already have, such as RetroArch\'s cheats folder. It is only read. ENTER chooses it.';
+  if (folder?.available) help = `${folder.configured}: ${cheatsInFolderText(folder) || 'no cheat files that Lobby240p knows'}. ENTER changes or removes it.`;
+  else if (folder?.error === 'refused') help = refusedCheatsFolderText(folder.configured);
+  else if (folder?.error === 'unreadable') help = unreadableFolderText(folder.configured);
+  else if (folder) help = `${folder.configured} is not there: plug the drive in, then ENTER and LOOK AGAIN.`;
+  return folderAction({
+    label: 'CHEATS FOLDER',
+    value: view.busy || view.loading ? '…' : shown.value,
+    className: `is-folder-${shown.tone}`,
+    help,
+    run: () => {
+      if (view.busy || view.loading) return;
+      if (folder) setLibraryFoldersMode('edit', { target: 'cheats' });
+      else startLibraryFolderBrowser('cheats');
+    },
+  });
+}
+
+function cheatsRows(level) {
+  if (level !== 'global' || !state.settingsScreen) return [];
+  const view = libraryFoldersView('cheatFolders');
+  readFoldersWhenShown(view, 'cheats');
+  if (view.mode === 'browse') return libraryFolderBrowseRows(view);
+  if (view.mode === 'edit') return cheatsFolderEditRows(view);
+  return [cheatsFolderRow(view)];
+}
+
+function cheatsBanner() {
+  const view = state.settingsScreen?.cheatFolders;
+  if (view?.mode === 'browse') return folderBrowserBanner(view);
+  if (view?.mode === 'edit') return { title: 'CHEATS FOLDER', text: view.cheats?.configured || '' };
+  return { title: 'CHEATS IN THE PAUSE MENU', text: 'Cheats come from files you have. They are off at every start.' };
+}
+
+// ---------- SETTINGS → LIBRARY FOLDERS ----------
+
+// Read when the section is open, not when SETTINGS asks every section whether
+// it has rows: looking at the drives can be slow.
+function readFoldersWhenShown(view, section) {
+  if (state.settingsScreen.section !== section || view.info || view.loading || view.failed) return;
+  view.loading = true;
+  Promise.resolve().then(() => loadLibraryFolders(view));
+}
+
+function folderBrowserBanner(view) {
+  return { title: `CHOOSING ${folderTargetName(view.target)}`, text: view.listing ? `NOW IN: ${view.listing.path}` : 'HOME OR A DRIVE' };
+}
+
 function libraryFolderRows(level, context) {
   if (level === 'game' || !state.settingsScreen) return [];
-  const view = libraryFoldersView();
+  const view = libraryFoldersView('folders');
   if (view.level !== level) Object.assign(view, { level, mode: 'list', error: null, opening: view.opening + 1 });
-  // Read when the section is open, not when SETTINGS asks every section
-  // whether it has rows: looking at the drives can be slow.
-  if (state.settingsScreen.section === 'library-folders' && !view.info && !view.loading && !view.failed) {
-    view.loading = true;
-    Promise.resolve().then(() => loadLibraryFolders(view));
-  }
+  readFoldersWhenShown(view, 'library-folders');
   if (view.mode === 'browse') return libraryFolderBrowseRows(view);
   if (view.mode === 'pick') return libraryFolderPickRows(view);
   if (view.mode === 'edit') return libraryFolderEditRows(view);
@@ -472,7 +606,7 @@ function libraryFolderRows(level, context) {
 function libraryFolderBanner(level) {
   const view = state.settingsScreen?.folders;
   if (level === 'game' || !view || view.mode === 'list') return null;
-  if (view.mode === 'browse') return { title: `CHOOSING ${folderTargetName(view.target)}`, text: view.listing ? `NOW IN: ${view.listing.path}` : 'HOME OR A DRIVE' };
+  if (view.mode === 'browse') return folderBrowserBanner(view);
   if (view.mode === 'pick') return { title: 'WHICH SYSTEM IS IT?', text: `${folderName(view.listing.path)}/` };
   const folder = view.target === 'library' ? view.info?.chosen.library : view.info?.chosen.systems[view.target];
   return { title: view.target === 'library' ? 'LIBRARY FOLDER' : `${view.target.toUpperCase()} FOLDER`, text: folder?.configured || '' };

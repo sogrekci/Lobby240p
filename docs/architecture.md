@@ -80,6 +80,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── gameFingerprints.js      what the files of the user's own games hold
 │   ├── lostGames.js             own games whose file is gone, and what matches
 │   ├── cheatFiles.js            reads cheat files (.cht, .ini)
+│   ├── cheatLibrary.js          the CHEATS FOLDER: its files, and a game's cheats
 │   ├── joinGame.js              gives a lost game's saves, history … to its file
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page

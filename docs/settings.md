@@ -138,6 +138,7 @@ lines only with RESET ALL SETTINGS.
 | `library.group` | on/off (off) | global | 1G1R: one row per game, its versions behind it (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
 | `library.region` | `usa`, `europe`, `japan` (usa) | global | the version a grouped row shows when none was played |
 | `library.folder` | a full path, empty for none (empty) | global, system | games outside `games/`: the library folder (global) or a system's own folder; the type `folder` takes `/…`, `C:\…` or `\\server\share` (see [library.md](library.md#library-folders)). Chosen in SETTINGS → LIBRARY FOLDERS |
+| `cheats.folder` | a full path, empty for none (empty) | global | the user's own cheat files, read only (1.2; see [library.md](library.md#the-cheats-folder)). Chosen in SETTINGS → CHEATS |
 | `collections.show.<name>` | on/off (on; `neverplayed` and `forgotten` off since Phase 7.5d) | global | the collection card `allgames`, `favorites`, `lastplayed`, `mostplayed`, `neverplayed` or `forgotten` |
 | `collections.show.genres` | on/off (off) | global | the 13 genre cards together (1.2; see [library.md](library.md#collection-cards)) |
 | `collections.position` | `start`, `end` (end since Phase 7.5d) | global | the cards before or after the systems in the carousel |
@@ -200,7 +201,7 @@ picked up.
   there is a system or game to edit. Tab / Shift+Tab or the gamepad's
   Select step through them.
 - **Sections** (left): one per schema `category` (PREVIEWS, PLAYER,
-  SHADERS, SAVES, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus LIBRARY
+  SHADERS, SAVES, CHEATS, EMULATORJS, INTERFACE, LIST, COLLECTIONS, LIBRARY DATA) plus LIBRARY
   FOLDERS (below), STATISTICS (see [library.md](library.md#statistics)),
   LIBRARY HEALTH and RESET. A level shows only the sections that have rows
   there (THIS GAME: PLAYER, SHADERS, SAVES, EMULATORJS, RESET); a section the new level
@@ -253,6 +254,11 @@ picked up.
   CONNECTED, NOT READABLE or NOT USED. Once a folder is chosen the list starts with LOOK
   AGAIN, which looks for the folders again and reads the library again
   ([library.md](library.md#a-folder-that-is-not-there)).
+- **CHEATS** (1.2, after SAVES, global level) has the row CHEATS FOLDER, chosen
+  with the same folder browser (`libraryFoldersView.js`; each of the two
+  sections keeps its own state). The detail says for how many games the folder
+  has cheats. ENTER on a chosen folder offers CHOOSE ANOTHER FOLDER and REMOVE,
+  and LOOK AGAIN first while it is not there. The library is not read again.
 - **GAMES NOT FOUND** (1.2, `lostGamesView.js`, after LIBRARY HEALTH, global
   level) is there only while a game of the user's is lost (a section's
   `visible`); `/api/lost-games` is asked once per opening of SETTINGS. The

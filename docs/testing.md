@@ -112,6 +112,7 @@ extend the older files where the behaviour belongs.
 | `game-recognition.test.js` | name, CRC, header and title; files not opened; the kept CRCs; `/api/recognize` and its boundary |
 | `game-fingerprints.test.js` | fingerprints of zips, files and disc images; which games have one, when it is kept and dropped; the games with saves |
 | `lost-games.test.js` | games whose file is gone: matches by content, name and title, arcade, what each has, folders that are not there; `/api/lost-games` |
+| `cheat-library.test.js` | the CHEATS FOLDER: where files are found, match by name, recognised name and title, the chosen version, several files of a game, arcade includes, links, refusals, `/api/cheats` and the folder browser's count |
 | `cheat-files.test.js` | cheat files: names and headings, the code forms of each core, what is left out and counted, limits, FBNeo's choices and includes; files written for the tests |
 | `join-game.test.js` | joining: every save, the two autosaves, a disk failing at each step, collections, settings, added-up histories; `/api/lost-games/join` and what it refuses |
 | `phase1a.test.js` (GAMES NOT FOUND) | the section's rows, the two steps of joining, reading the changed files again, refusals; LIBRARY HEALTH's count |

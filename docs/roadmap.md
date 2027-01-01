@@ -439,9 +439,12 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
     62,000 (9,600 with more than two choices). Left out: values to fill in,
     memory cheats, encrypted PlayStation and Xploder codes. The slowest file
     takes 22 ms.
-- [ ] (d) **CHEATS FOLDER:** the setting, the known folder names of libretro
-  and FBNeo (also one level down), the index of names, matching, and an
-  endpoint that gives one game's cheats.
+- [x] (d) **CHEATS FOLDER** (2027-01-01): the setting `cheats.folder`, SETTINGS
+  → CHEATS, `system/cheatLibrary.js` and `GET /api/cheats`
+  ([library.md](library.md#the-cheats-folder)). On the maintainer's folder:
+  18,558 console games and versions and 3,413 arcade games, looked through in
+  0.1 s, one game's cheats in 20 ms at most. INSTALL CHEATS comes into the same
+  section with (g).
 - [ ] (e) **In the player:** the adapter's two ways (codes, FBNeo options),
   feature-detected and in the EmulatorJS contract; the pause menu's list;
   off at every start.

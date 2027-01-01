@@ -93,6 +93,13 @@ authentication: these checks only tell this browser's pages from others.
   found with the check of `/api/exists`; it gives out their paths, not content.
   `/api/lost-games/join` writes only in `settings/` and `saves/`, and only for a
   match that the server finds itself.
+- **The CHEATS FOLDER (1.2,** `cheats.folder`**):** only regular `.cht` and
+  `.ini` files of at most 8 MB are read from it, no link below it is followed,
+  and a folder in Lobby240p's own data is refused (`games/` is fine). Below the
+  chosen folder only folders with libretro's names, or whose name speaks of
+  cheats, are entered. A game's file is found in the list of names: nothing
+  from a request or from an `.ini`'s `include` becomes a path. The files are
+  text that is parsed, never run.
 - **`/api/exists`** answers true only for regular files under `/games/`.
 - **Library folders (1.1):** the folders the user names with
   `library.folder` are read too, under `/games/roms/<system>/` only, with the

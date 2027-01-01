@@ -81,7 +81,7 @@ Left before the release ([maintenance.md](maintenance.md#releases)):
 - [ ] Windows, by hand: part C of [the live
   round](testing.md#the-live-round-of-12).
   - [ ] **(verify)** A OneDrive file that is not downloaded stays so.
-- [ ] A short try of the review's four fixes in the browser.
+- [x] A short try of the review's four fixes in the browser (maintainer, 2027-01-01).
 - [ ] New screenshots: those in `guide/img/` are 1.1's.
 - [ ] The changelog's date, the package, its signature and the release.
 

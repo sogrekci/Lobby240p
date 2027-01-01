@@ -108,9 +108,7 @@ since 1.0); an old phone as the server (Android only, through Termux, kept
 on a charger; a documentation note at most); play over the internet (only
 if it can be made safe, an open question).
 
-Order: 1.3a → 1.3b → 1.3c; 1.3d after 1.3b, when the relay exists. The
-secure context question needs no code and can be answered while 1.2 is
-being built.
+Order: 1.3a → 1.3b → 1.3c; 1.3d after 1.3b, when the relay exists.
 
 ### 1.3a LAN access (opt-in)
 
@@ -119,43 +117,82 @@ the server computer and play there, the game running on that device; the
 saves land in the server's `saves/`, so a game started on the iPad
 CONTINUEs on the computer. The base for 1.3b–1.3d.
 
-- [ ] **The secure context question first (research, before any code).**
-  `http://192.168.x.x` is not a secure context (`127.0.0.1` is), and a page
-  that is not one loses things Lobby240p relies on: cross-origin isolation,
-  so `SharedArrayBuffer` and with it threaded cores (PSP needs them; see
-  [security.md](security.md) for the COOP/COEP headers); in some browsers
-  the Gamepad API; possibly parts of WebRTC (1.3c). **Verify** in Chrome,
-  Safari (macOS and iPadOS), Edge and Firefox what works over plain HTTP.
-  Then choose: (a) plain HTTP, with the losses documented; (b) local HTTPS
-  with a certificate Lobby240p makes for itself (Node has no built-in
-  certificate maker: the `openssl` command where present, or a small DER
-  writer with `node:crypto`; every device trusts it once); (c) another way
-  the research finds.
-- [ ] `server.lan` setting, **off by default**. When on, the server also
-  binds to the LAN interface, and the screen shows the address and a QR
-  code for it.
-- [ ] **Pairing:** a short code shown on the server's screen; a paired
-  device gets a token. Roles: player (browse, play, its saves) and admin
-  (SETTINGS, LIBRARY HEALTH, installs); the server's own browser is always
-  admin.
-- [ ] The security boundary grows from loopback to the LAN: the Host and
-  Origin checks, CSRF on every write, no LAN access to `/api` routes that
-  change the system without the admin role, limits on request rates; a
-  security review before release.
-- [ ] A clear indicator on every screen while LAN access is on, and a way to
-  turn it off from the server.
-- [ ] **Touch devices:** EmulatorJS has its own on-screen gamepad for mobile
-  devices; iPadOS Safari presents itself as a Mac, so it may not show.
-  **Verify** and turn it on for touch screens if needed. Pause and exit
-  need a touch way in (no Escape, no Select+Start): an on-screen button.
-  A full touch layout for the launcher (scrolling the lists, the help bar)
-  is a later, separate item.
-- [ ] Performance on the devices that join: the 7.8 measurements, repeated
-  on an iPad.
-- [ ] **A marquee on a second screen** (small, last; maintainer, 2026-12-20):
-  a page for an old phone or tablet that shows the `marquee` picture of the
-  game being played, and the game's name where there is none. It only
-  looks: no browsing, no input. No list of moves: gamelists have none.
+The plan was approved by the maintainer on 2027-01-01, with the answers below.
+
+**Tried on 2027-01-01** with a throwaway page outside the repository, on
+macOS, over plain HTTP at the computer's `192.168.x.x` address:
+
+| | Chrome 159 | Firefox 157 | Safari 27.2 |
+|---|---|---|---|
+| Gamepad (8BitDo Arcade Stick) | yes | yes | **no** (yes at `127.0.0.1`) |
+| Sound after a click | yes | yes | yes |
+| WebSocket; a WebRTC data channel within one page | yes | yes | yes |
+| A `SameSite=Strict` cookie | yes | yes | yes |
+| `SharedArrayBuffer`, so threaded cores (PSP) | no | no | no |
+| `Sec-Fetch-Site` sent | no | no | no |
+
+Not tried: an iPad, Edge, Windows, HTTPS in any browser.
+
+**Decided:**
+
+- **Plain HTTP,** with the losses documented: no PSP on a device that joins,
+  no gamepad in Safari. HTTPS would need a certificate trusted by hand on
+  every device. **Provisional for the iPad:** if a gamepad does not work
+  there either, this is discussed again.
+- **No admin role over the network in 1.3a:** only the server's own browser
+  (a loopback connection *and* a local Host) changes settings or installs.
+- A paired device plays, makes saves and changes Favorites. It does not delete
+  saves (a new one may still push out an old one) or change collections.
+- The QR code carries the one-time pairing code; it can also be typed.
+- LAN access stays on after a restart, with the indicator always shown.
+
+**What the plan found:**
+
+- Two launchers cannot be used side by side today: each saves the whole
+  library state, so the older page stops with OPEN IN ANOTHER TAB OR BROWSER.
+- Without `Sec-Fetch-Site` the origin check does not catch a GET from another
+  site: on the LAN the pairing cookie has to.
+- Whoever listens on the network can take a device's token (plain HTTP). Not
+  prevented: LAN access is for a home network the user trusts.
+
+**The steps,** a commit each:
+
+- [~] **Try the devices.** macOS is done (above). **(verify)** An iPad: the
+  gamepad, sound and touch.
+- [ ] **Library state as changes:** the launcher sends what changed (a
+  Favorite, a play, play time) and the server merges it, so several launchers
+  work at once.
+- [ ] **A table of who may use which route:** a device gets only what is
+  listed, a new route is closed to it; folder paths are left out of its
+  answers. No LAN access yet.
+- [ ] **Pairing:** a short-lived one-time code with few tries, shown only on
+  the server's screen; a random token in an `HttpOnly`, `SameSite=Strict`
+  cookie, kept as a hash in `settings/`; devices can be removed. An unpaired
+  device gets only the pairing page.
+- [ ] **`server.lan`, off by default:** a second listener on the home
+  network's address only (never every interface), with the exact Host and
+  Origin checked and limits on requests and uploads per device; it follows a
+  changed address and stops when switched off. Not before the two steps
+  above.
+- [ ] **The screens (mockup):** the LAN section of SETTINGS (QR code, code,
+  devices), the pairing page, an indicator on every screen while it is on.
+- [ ] **The launcher on a device (mockup):** without what it may not use.
+- [ ] **Touch (mockup):** EmulatorJS 4.2.3 shows its on-screen gamepad only
+  when its own start button was touched, so Lobby240p has to turn it on; a
+  button to pause and exit. A full touch layout for the launcher is a later,
+  separate item.
+- [ ] **A security review,** its fixes, and the guide.
+- [ ] **(verify)** With real devices: CONTINUE from one device to another, the
+  same game open on two, a device whose clock is wrong (times decide which
+  in-game save is newer), sleep and a changed address, the firewalls of
+  macOS and Windows, the 7.8 measurements on an iPad.
+
+**Moved to the end of 1.3: a marquee on a second screen** (maintainer,
+2026-12-20 and 2027-01-01):
+
+- [ ] A page for an old phone or tablet that shows the `marquee` picture of the
+  game being played, and the game's name where there is none. It only looks:
+  no browsing, no input. No list of moves: gamelists have none.
 
 ### 1.3b Input from the network
 
@@ -231,7 +268,7 @@ is dropped.**
 - [ ] Decide with the maintainer: keep it as a choice per game or system,
   or drop it; record the per-core results in [emulatorjs.md](emulatorjs.md).
 
-**Open questions:** the secure context answer (1.3a); who controls the pause
+**Open questions:** a gamepad on an iPad over plain HTTP (1.3a); who controls the pause
 menu (1.3b); where the shader is drawn (1.3c); whether play over the internet
 is ever in scope.
 

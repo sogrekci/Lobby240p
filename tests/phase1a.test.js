@@ -8953,6 +8953,27 @@ test('the attract mode shows games with a video that is on this computer; â†’ â†
   assert.equal(two.shown(), second, 'a video that ends goes on to the next');
 });
 
+test('the minutes of the attract mode begin again when a game or another window is left', async () => {
+  for (const leaveFor of ['popup', 'page', 'other window']) {
+    const { api, harness } = await attractHarness();
+    const now = Date.now();
+    const since = now - 30 * 60000;
+    api.attract.lastInput = since; // the key that started the game
+    if (leaveFor === 'other window') harness.document.hasFocus = () => false;
+    else api.state.playerOpen = true;
+    if (leaveFor === 'page') Object.assign(api.playerSession, { active: true, dialogOpen: true, dialogMode: 'menu', startedAt: since, systemId: 'A', romPath: '/games/roms/A/Alpha.zip' });
+    api.attractTick(now);
+    if (leaveFor === 'page') api.closeInlinePlayer();
+    api.state.playerOpen = false;
+    harness.document.hasFocus = () => true;
+    for (const [minutes, runs] of [[0, false], [4.9, false], [5, true]]) {
+      api.attractTick(now + minutes * 60000);
+      await flushAsync(20);
+      assert.equal(!!api.attract.session, runs, `${leaveFor}, ${minutes} minutes later`);
+    }
+  }
+});
+
 test('the attract mode ends by itself after 30 minutes and waits for input; without videos it does not start', async () => {
   const { api, start, harness } = await attractHarness();
   const session = await start();

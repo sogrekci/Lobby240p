@@ -635,7 +635,9 @@ game's picture, system and facts beside them.
   list and its search stay as they are.
 - **It starts** only on the plain launcher: not while a game, a screen, the start
   screen, an install or update, or the notice of another tab is there, nor in a
-  hidden page or a window without the focus (the user works elsewhere).
+  hidden page or a window without the focus (the user works elsewhere). The
+  minutes count from the end of these: what is pressed in a game is not heard
+  by the launcher.
 - **It ends** by itself after 30 minutes and then waits for input. It does not
   keep the display awake: Safari on macOS let it sleep at the system's time. A video plays
   for a minute at most.

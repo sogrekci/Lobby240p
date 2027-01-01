@@ -48,9 +48,15 @@ function attractTick(now = Date.now()) {
     } else if (session.shownAt && now - session.shownAt >= ATTRACT_VIDEO_MS) showAttractGame(1);
     return;
   }
+  // The minutes count from when it may run: what is pressed in a game, or in
+  // another window, is not heard here.
+  if (!attractMayRun()) {
+    attract.lastInput = now;
+    return;
+  }
   const minutes = state.settings.loaded ? Number(effectiveSetting('ui.attractMode')) : 0;
   if (!(minutes > 0) || attract.spent || attract.preparing || now - attract.lastInput < minutes * 60000) return;
-  if (!isScreenOpen() && attractMayRun()) startAttract(now).catch((error) => console.error('The attract mode failed:', error));
+  if (!isScreenOpen()) startAttract(now).catch((error) => console.error('The attract mode failed:', error));
 }
 
 // The games with a video as systems of titles of versions: a title counts

@@ -135,10 +135,11 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
 
 **Decided:**
 
-- **Plain HTTP,** with the losses documented: no PSP or DOS on a device that joins,
-  no gamepad in Safari. HTTPS would need a certificate trusted by hand on
-  every device. **Provisional for the iPad:** if a gamepad does not work
-  there either, this is discussed again.
+- **HTTPS alone on the home network** (maintainer, 2027-01-02; it was plain HTTP,
+  provisionally, until then). Lobby240p makes its own certificate, so each
+  browser warns once and the user lets it pass; nothing is installed on the
+  device. The computer itself stays at `http://127.0.0.1`. The reason is
+  measured below: an iPhone runs plain HTTP pages without JIT.
 - **No admin role over the network in 1.3a:** only the server's own browser
   (a loopback connection *and* a local Host) changes settings or installs.
 - A paired device plays, makes saves and changes Favorites. It does not delete
@@ -153,8 +154,23 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   (solved by the first step below).
 - Without `Sec-Fetch-Site` the origin check does not catch a GET from another
   site: on the LAN the pairing cookie has to.
-- Whoever listens on the network can take a device's token (plain HTTP). Not
-  prevented: LAN access is for a home network the user trusts.
+- Whoever stands between the two on the network can take a device's token: over
+  HTTPS no longer by listening alone, but a certificate let pass by hand does
+  not say whose it is. LAN access is for a home network the user trusts.
+- **Plain HTTP is too slow on an iPhone.** From iOS 27 Safari runs such pages
+  without its JIT compiler, on purpose
+  ([WebKit 324968](https://bugs.webkit.org/show_bug.cgi?id=324968)); a private
+  address is no exception. Measured on 2027-01-02, an iPhone with iOS 27 (Safari), the
+  same page and a certificate of our own let pass by hand:
+
+  | | HTTP | HTTPS |
+  |---|---|---|
+  | A JavaScript loop | 1012 ms | 32 ms |
+  | A WebAssembly loop | 730 ms | 139 ms |
+  | Secure context, `SharedArrayBuffer` | no | yes |
+
+  Over HTTP 1942 and Final Fight crawled and took over a minute to unpack
+  FBNeo's core (43 MB); over HTTPS the maintainer found the games fast.
 
 **The steps,** a commit each:
 
@@ -197,6 +213,12 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   buttons at once, Safari; the numbers of arcade buttons in a few games; the
   Virtual Boy's right D-pad. A full touch layout for the launcher is a later,
   separate item (today PLAY has to be scrolled to on a phone).
+- [ ] **HTTPS (mockup):** a certificate made with Node alone (a small DER
+  writer, no `openssl`), its key in `settings/`, a new one for a new address;
+  the QR code and the address are `https://`, and a typed `http://` leads
+  there. HOME NETWORK says which warning comes and how to pass it.
+  **(verify)** How long Safari remembers the exception; the warning in Chrome,
+  Firefox and on Android; then a gamepad in Safari, PSP and DOS on a device.
 - [ ] **A security review,** its fixes, and the guide.
 - [ ] **(verify)** With real devices: CONTINUE from one device to another, the
   same game open on two, a device whose clock is wrong (times decide which

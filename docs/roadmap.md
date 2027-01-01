@@ -6,7 +6,7 @@ and for 1.2 to 1.4, unscheduled ideas and what is out of scope.
 before), [maintenance.md](maintenance.md) (way of working, releases).
 
 This is the working plan, written after the release of v1.0.0 (2026-12-12);
-1.2 is next since v1.1.0 (2026-12-20).
+1.2.0 was released on 2027-01-01; 1.3 is next.
 Finished work moves to [decisions.md](decisions.md); its behaviour is
 documented in the subsystem documents.
 
@@ -62,8 +62,7 @@ Not tried yet:
 
 - [ ] **(verify)** The first start on Windows 11, also where Smart App Control
   is on (that Unblock is enough).
-- [ ] **(verify)** The one-click update on Windows; the first real one is from
-  1.1.0 to the release after it ([testing.md](testing.md#one-click-update)).
+- [ ] **(verify)** The one-click update on Windows, from 1.1.0 to 1.2.0 ([testing.md](testing.md#one-click-update)).
 - [ ] **(verify)** A OneDrive file that is not downloaded stays so on Windows
   while games are recognised (1.2). The maintainer has no OneDrive: a user's
   report would tell.
@@ -76,7 +75,7 @@ The code of all its topics is in `main` (2027-01-01). The plan, with what was
 decided and measured on the way, is in
 [decisions.md](decisions.md#12-the-plan-as-it-was-written-2027-01-01).
 
-Left before the release ([maintenance.md](maintenance.md#releases)):
+**Released as 1.2.0 on 2027-01-01.** What was left before it ([maintenance.md](maintenance.md#releases)):
 
 - [x] Safari and a gamepad (maintainer, 2027-01-01), the code review and its
   fixes, the test suite on macOS, Windows and Linux.
@@ -85,7 +84,7 @@ Left before the release ([maintenance.md](maintenance.md#releases)):
   2027-01-01).
 - [x] A short try of the review's four fixes in the browser (maintainer, 2027-01-01).
 - [x] New screenshots of the screens that changed, and the changelog.
-- [ ] The package, its signature and the release.
+- [x] The package, its signature and the release; the update from 1.1.0 on macOS.
 
 ## 1.3 — Playing together
 

@@ -341,6 +341,10 @@ The published 1.1.0 was tried so on macOS (2026-12-20), through the server's
 API: a copy whose changelog said 1.0.9 found it, downloaded it, accepted its
 signature, started it and went back. Windows has not been tried.
 
+1.2.0 was tried the same way on macOS (2027-01-01), from the published 1.1.0: it
+found, downloaded and started 1.2.0, the settings and saves were there, and it
+went back to 1.1.0. The buttons of ABOUT and Windows were not tried.
+
 ### Gamepad (standard mapping)
 
 1. D-pad, left stick and right stick navigate (an arcade stick on DP, LS
@@ -465,7 +469,7 @@ maintainer has no OneDrive to try (2) with.
 1. The [first start](#fresh-install) with Smart App Control on.
 2. A OneDrive file that is not downloaded: it stays so after its system's list
    was opened, and the attract mode leaves its video out.
-3. The [one-click update](#one-click-update) from 1.1.0, once 1.2.0 is out.
+3. The [one-click update](#one-click-update) from 1.1.0 (1.2.0 is out).
 
 ## Browser matrix
 

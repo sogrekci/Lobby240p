@@ -80,16 +80,49 @@ one genre three ways). The source is libretro-database (CC BY-SA 4.0):
 system) and `metadat/maxusers/` (players). Its limits: no sub-genres (Tennis
 is Sports), and no genre files for PlayStation or arcade.
 
-- [ ] (a) a tool turns those files into a compact data file in the repository,
-  with the licence noted (a one-time download, with the maintainer's
-  approval; about 2.7 MB and 2 MB raw);
-- [ ] (b) the server identifies each game: by its No-Intro file name, then the CRC
-  stored in its zip, then the CRC of the whole file (cached in `runtime/`;
-  NES headers to verify; the CRC function exists in `zipWriter.js`); LIBRARY
-  HEALTH shows how many games have a genre;
-- [ ] (c) the cards drawn like custom collection cards (text, no new logos), a
-  setting to show them, the LIST filter on the same names;
-- [ ] (d) a gamelist's own genre, matched by keyword, where the data has none.
+**Agreed** (maintainer, 2027-01-01)
+
+- **Two sources.** libretro's data first; where it has no genre (arcade and
+  PlayStation always), the gamelist's own genre, matched by keyword. Where
+  both have one, the data wins. The game panel keeps the gamelist's own
+  words and is filled from the data when they are missing. An arcade game
+  without a gamelist has no genre.
+- **One genre per game**, the most specific one.
+- **Recognition in the server**, shared by the three topics of 1.2. In this
+  order: the No-Intro file name (the file is not opened), the CRC stored in
+  the zip, the CRC of the file itself (NES without its header). Disc images
+  and `.7z` by name only. It gives the No-Intro name, CRC, size, genre and
+  players. A file that a cloud folder has not downloaded is never opened
+  **(verify** how Windows shows one**)**.
+- The **No-Intro names** come with the data now, so that its format is
+  settled once and Cheats finds them ready.
+- Results are cached in `runtime/`. The fingerprints of *Games that were
+  renamed* must outlive it, so that topic keeps them in `settings/`.
+- **When:** in the background when a system's list first opens; with the
+  genre cards on, every system in turn.
+- **Cards:** about 12 main genres and 2+ PLAYERS; the other genres are in
+  the LIST filter only. The list is fixed once the data is seen. One setting
+  shows them all, **off by default** (13 more cards in the carousel); the
+  filter always works.
+- **Text or logo** on the cards: open until the mockup, which shows both (the
+  theme already has genre logos such as `auto-fight.svg`).
+
+Measured on the maintainer's library: the CRCs stored in 13,029 console zips
+are read in 1.7 s; unpacking all 2,742 NES games takes 2.7 s. Its gamelists
+write genres in 650 ways; 7,451 of 7,521 arcade games have one.
+
+**Steps**
+
+- [ ] (a) **Data:** `metadat/genre/`, `metadat/maxusers/` and
+  `metadat/no-intro/` for the systems Lobby240p plays (78 files, about 18 MB,
+  from a fixed commit) downloaded once by the maintainer's machine; a tool
+  turns them into compact files in the repository, with the licence noted.
+- [ ] (b) **Recognition** in the server, its cache and API.
+- [ ] (c) **Genres:** the table of names, the gamelist keywords, the LIST
+  filter.
+- [ ] (d) **(mockup)**, then the cards and their setting.
+- [ ] (e) LIBRARY HEALTH (how many games are recognised and have a genre),
+  guide, README, CHANGELOG, tries in the browser.
 
 About the size of 1.0's library work (Phase 7.2). The maintainer's library
 (11 gamelists, about 21,500 games) is a local test bed only: nothing from it

@@ -182,6 +182,7 @@ function createGameRecognition({ dataDir, dataStore }) {
     const games = [];
     const caches = new Map(); // system → { files, changed }
     let notDownloaded = 0;
+    let withData = 0;
     for (const file of files) {
       if (isStopped()) break;
       const data = file && gameData(file.systemId);
@@ -189,6 +190,7 @@ function createGameRecognition({ dataDir, dataStore }) {
         games.push(null);
         continue;
       }
+      withData++;
       const name = path.parse(file.filePath).name;
       let game = data.byName.get(nameKey(name));
       let by = 'name';
@@ -222,12 +224,13 @@ function createGameRecognition({ dataDir, dataStore }) {
       else games.push(genre ? { by: 'title', name: null, genre, players: null } : null);
     }
     for (const [systemId, cache] of caches) if (cache.changed) writeCache(systemId, cache.files);
-    return { games, notDownloaded };
+    return { games, notDownloaded, withData };
   }
 
   // files: [{ rawPath, systemId, filePath, stats } or null]. Resolves to
-  // { games, notDownloaded }: games has { by, name, genre, players } or null
-  // for each file, in order. One call at a time, so that a disk is not read
+  // { games, notDownloaded, withData }: games has { by, name, genre, players }
+  // or null for each file, in order; withData counts the files of systems
+  // that have game data. One call at a time, so that a disk is not read
   // from two places; isStopped ends one nobody waits for (what it read is
   // kept).
   function recognize(files, { isStopped = () => false } = {}) {

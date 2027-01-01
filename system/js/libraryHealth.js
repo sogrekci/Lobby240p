@@ -2,7 +2,7 @@
 // LIBRARY HEALTH section of the settings screen opens (settingsScreen.js
 // shows it and owns its async generation). It checks gamelists, scanned
 // folders, media, BIOS files, EmulatorJS runtimes and the settings file;
-// it never reads ROM contents or changes anything.
+// the games are recognised by the server (gameFacts.js). It changes nothing.
 
 function emptyDiagnosticMedia() {
   return {
@@ -93,6 +93,45 @@ async function analyzeDiagnosticSystem(system) {
       media: emptyDiagnosticMedia(),
     };
   }
+}
+
+// How many games have a genre and how many files were recognised
+// (gameFacts.js), over the systems that can be played.
+async function analyzeDiagnosticGenres() {
+  const games = await playableLibraryGames();
+  await recognizeSystemsOf(games);
+  const systems = new Map();
+  for (const game of games) {
+    if (!systems.has(game.systemId)) systems.set(game.systemId, { label: getSystemInfo(game.systemId).label, games: 0, withGenre: 0 });
+    const system = systems.get(game.systemId);
+    system.games++;
+    if (gameGenre(game)) system.withGenre++;
+  }
+  const entries = [...systems.keys()].map((id) => state.cache[id]);
+  const sum = (key) => entries.reduce((total, entry) => total + (entry?.files?.[key] || 0), 0);
+  return {
+    games: games.length,
+    withGenre: games.filter((game) => gameGenre(game)).length,
+    withData: sum('withData'),
+    recognized: games.filter((game) => game.facts?.recognized).length,
+    notDownloaded: sum('notDownloaded'),
+    failed: entries.some((entry) => entry?.recognition !== 'done'),
+    // Where a gamelist would help most.
+    lacking: [...systems.values()].filter((system) => system.withGenre * 2 < system.games)
+      .sort((a, b) => (b.games - b.withGenre) - (a.games - a.withGenre)),
+  };
+}
+
+function appendGenreDiagnostics(root, genres) {
+  if (genres.games === 0) return;
+  appendDiagnosticSection(root, 'GENRES', [
+    `${genres.withGenre} OF ${countOf(genres.games, 'GAME')} HAVE A GENRE`,
+    ...(genres.withData ? [`${genres.recognized} OF ${countOf(genres.withData, 'CONSOLE GAME')} RECOGNISED BY THEIR FILE`] : []),
+    ...(genres.failed ? [toned('SOME GAMES COULD NOT BE CHECKED — CHECK THE SERVER.', 'error')] : []),
+  ], [
+    ...genres.lacking.map((system) => `${system.label}: ${system.games - system.withGenre} OF ${system.games} WITHOUT A GENRE`),
+    ...(genres.notDownloaded ? [toned(`${countOf(genres.notDownloaded, 'FILE')} NOT DOWNLOADED FROM THE CLOUD: KNOWN BY NAME ONLY`, 'hint')] : []),
+  ]);
 }
 
 // The server's BIOS report (/api/bios); null when it cannot be read.
@@ -239,6 +278,7 @@ async function collectLibraryHealth(onProgress = null) {
     return result;
   }));
   const biosReport = await analyzeDiagnosticBios();
+  const genres = await analyzeDiagnosticGenres();
   // The "all systems" BIOS list names systems that are not in the library;
   // their display names are loaded like the library's own.
   const biosSystemIds = Object.keys(biosReport?.systems || {})
@@ -250,6 +290,7 @@ async function collectLibraryHealth(onProgress = null) {
   });
   return {
     ...report,
+    genres,
     about: await loadAbout(),
     reservedFolders: state.reservedFolders.slice(),
     folders,
@@ -290,6 +331,7 @@ function renderLibraryHealth(report) {
     toned(`IMAGE ${report.media.missingReferences.image} · THUMBNAIL ${report.media.missingReferences.thumbnail}`, 'warn'),
     toned(`MARQUEE ${report.media.missingReferences.marquee} · VIDEO ${report.media.missingReferences.video}`, 'warn'),
   ]);
+  if (report.genres) appendGenreDiagnostics(root, report.genres);
   appendDemoDiagnostics(root);
   appendBiosDiagnostics(root, report.bios);
   appendDiagnosticSection(root, 'UNSUPPORTED', [

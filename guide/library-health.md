@@ -20,6 +20,10 @@ It reports:
   missing.
 - **Media:** pictures and videos the gamelist names but that are missing,
   and games without any.
+- **Genres:** how many games have a genre, and how many console games
+  Lobby240p recognised by their file. A system is named when most of its
+  games have no genre: a gamelist with genres helps there. Files that a cloud
+  folder has not downloaded are not opened, only their names are used.
 - **BIOS:** for the systems you have games for, problems first; then one
   line for all systems (Enter, A or a click shows every BIOS file and its
   contents), with hints for common mistakes. See [BIOS files](bios.md).

@@ -904,11 +904,11 @@ function recognizeGames(req, res) {
       const systemId = found && systemOfRom(rawPath);
       return systemId ? { rawPath, systemId, ...found } : null;
     });
-    gameRecognition.recognize(files, { isStopped: () => res.destroyed }).then(({ games, notDownloaded }) => {
+    gameRecognition.recognize(files, { isStopped: () => res.destroyed }).then(({ games, notDownloaded, withData }) => {
       if (res.destroyed) return;
       const result = Object.create(null);
       paths.forEach((rawPath, index) => { result[rawPath] = games[index]; });
-      sendJson(res, 200, { games: result, notDownloaded });
+      sendJson(res, 200, { games: result, notDownloaded, withData });
     }).catch((error) => {
       console.error('/api/recognize error:', error);
       if (!res.headersSent && !res.destroyed) sendJson(res, 500, { error: 'server error' });

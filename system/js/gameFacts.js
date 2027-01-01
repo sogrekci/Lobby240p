@@ -1,7 +1,7 @@
 // What is known about a game beyond its gamelist (1.2): the server recognises
 // the files (POST /api/recognize) and its genre and players join the
 // gamelist's. The gamelist's own fields stay as they are; the answer is kept
-// beside them in game.facts ({ genre, players }). The games of a system are
+// beside them in game.facts ({ genre, players, recognized }). The games of a system are
 // asked about once, in the background, when a list with them first opens.
 
 const RECOGNIZE_CHUNK = 500;
@@ -38,21 +38,28 @@ async function requestGameFacts(paths) {
   if (!games || typeof games !== 'object' || Array.isArray(games)) {
     throw createLoadError('shape', 'Game recognition returned an unexpected response');
   }
-  return games;
+  return result;
 }
 
 // Asks about a loaded system's games. A failure only leaves the gamelist's
 // own genres; the next list with them asks again.
+// entry.files is for LIBRARY HEALTH: how many of them have game data to be
+// recognised by, and how many a cloud folder has not downloaded.
 async function recognizeSystemEntry(entry) {
   const games = entry.games.filter((game) => typeof game?.romPath === 'string' && !isDemoRomPath(game.romPath));
+  const files = { withData: 0, notDownloaded: 0 };
   for (let i = 0; i < games.length; i += RECOGNIZE_CHUNK) {
     const chunk = games.slice(i, i + RECOGNIZE_CHUNK);
-    const known = await requestGameFacts(chunk.map((game) => game.romPath));
+    const answer = await requestGameFacts(chunk.map((game) => game.romPath));
+    files.withData += answer.withData || 0;
+    files.notDownloaded += answer.notDownloaded || 0;
     for (const game of chunk) {
-      const facts = known[game.romPath];
-      if (facts) game.facts = { genre: facts.genre || null, players: facts.players || null };
+      const facts = answer.games[game.romPath];
+      // By its title alone a game has a genre, but it is not identified.
+      if (facts) game.facts = { genre: facts.genre || null, players: facts.players || null, recognized: facts.by !== 'title' };
     }
   }
+  entry.files = files;
 }
 
 // The entries of the games' systems that are not recognised yet.

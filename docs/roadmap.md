@@ -151,8 +151,12 @@ write genres in 650 ways; 7,451 of 7,521 arcade games have one.
     games the numbers of all 13 are there in 1 s.
   - [x] **(mockup)** The setting's row in SETTINGS → COLLECTIONS, and a 2+
     PLAYERS logo (the theme's said only PLAYERS).
-- [ ] (e) LIBRARY HEALTH (how many games are recognised and have a genre),
-  guide, README, CHANGELOG, tries in the browser.
+- [ ] (e) The rest.
+  - [x] LIBRARY HEALTH, GENRES (2027-01-01): how many games have a genre, how
+    many console games are recognised (by name or CRC, not by title), and
+    only the systems where most games have no genre (chosen from the mockup).
+  - [x] Guide, README, CHANGELOG.
+  - [ ] **(verify)** Safari and a gamepad.
 
 About the size of 1.0's library work (Phase 7.2). The maintainer's library
 (11 gamelists, about 21,500 games) is a local test bed only: nothing from it

@@ -611,7 +611,7 @@ function createHarness(options = {}) {
     if (url === '/api/recognize') {
       const { paths } = JSON.parse(request.body);
       const games = options.recognize ? await options.recognize(paths) : {};
-      return { ok: true, status: 200, json: async () => ({ games, notDownloaded: 0 }) };
+      return { ok: true, status: 200, json: async () => ({ games, notDownloaded: 0, withData: 0, ...options.recognizeCounts?.(paths) }) };
     }
     if (url === '/api/about') {
       aboutServer.reads++;
@@ -5828,6 +5828,36 @@ test('a genre card waits for games that are being recognised, and works without 
   });
   await openCard(down, 'auto-platform');
   assert.ok(rowTitles(down).includes('alpha · A'), "the gamelist's genres");
+});
+
+test('LIBRARY HEALTH counts the genres and the recognised games, and names the systems without', async () => {
+  const { recognize } = recognizer({
+    '/games/roms/A/Zeta.zip': { by: 'crc', name: 'Zeta', genre: 'Fighting', players: 2 },
+    '/games/roms/A/alpha.zip': { by: 'title', name: null, genre: 'Puzzle', players: null },
+  });
+  const bare = (system, name) => game(name, { romPath: `/games/roms/${system}/${name}.zip`, genre: null });
+  const games = () => ({ A: [bare('A', 'Zeta'), bare('A', 'alpha'), bare('A', 'Odd')], B: [bare('B', 'Beta'), bare('B', 'Mu')] });
+  const text = async (options) => {
+    const harness = await collectionHarness({ games: games(), ...options });
+    const report = await harness.api.collectLibraryHealth();
+    return collectElementText(harness.api.renderLibraryHealth(report));
+  };
+  const some = await text({
+    recognize,
+    recognizeCounts: (paths) => (paths[0].includes('/A/') ? { withData: paths.length, notDownloaded: 1 } : {}),
+  });
+  assert.match(some, /2 OF 5 GAMES HAVE A GENRE/);
+  assert.match(some, /1 OF 3 CONSOLE GAMES RECOGNISED BY THEIR FILE/, 'a title alone does not identify a game');
+  assert.match(some, /B: 2 OF 2 WITHOUT A GENRE/);
+  assert.doesNotMatch(some, /A: 1 OF 3/, 'most games of A have one');
+  assert.match(some, /1 FILE NOT DOWNLOADED FROM THE CLOUD/);
+  assert.doesNotMatch(some, /COULD NOT BE CHECKED/);
+
+  const down = await text({ recognize: async () => { throw new Error('down'); } });
+  assert.match(down, /0 OF 5 GAMES HAVE A GENRE/);
+  assert.match(down, /SOME GAMES COULD NOT BE CHECKED/);
+  assert.doesNotMatch(down, /CONSOLE GAME/);
+  assert.doesNotMatch(await text({ games: { A: [], B: [] } }), /GENRE/);
 });
 
 test('demo games are not asked about', async () => {

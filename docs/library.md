@@ -384,8 +384,8 @@ of the game data. A game has one genre (`chooseGenre`), or none:
 
 - `gameFacts.js` asks the server in the background when a list first opens,
   for the games of each system in it, once per loaded list; ALL GAMES asks for
-  every system. The answer is kept in `game.facts` (`{ genre, players }`): the
-  gamelist's own fields are not changed and go first in the game panel and the
+  every system. The answer is kept in `game.facts` (`{ genre, players, recognized }`):
+  the gamelist's own fields are not changed and go first in the game panel and the
   GAME MENU. A failed request leaves the gamelist's genres, and the next list
   asks again. Demo games are not asked about.
 - When the answer comes, a list filtered by genre or players is listed again;
@@ -395,6 +395,11 @@ of the game data. A game has one genre (`chooseGenre`), or none:
   650 ways its gamelists write one, none is unknown. In 13,092 games with both,
   the gamelist and the data agree on 80%; the data says Action in 1,774 where the
   gamelist is narrower.
+- LIBRARY HEALTH, GENRES (`analyzeDiagnosticGenres`) recognises every system
+  and counts the games with a genre, and the files recognised by name or CRC
+  (not by title) among those of systems with game data. It names the systems
+  where more than half of the games have no genre, and counts the files a
+  cloud folder has not downloaded.
 
 ### Game data
 

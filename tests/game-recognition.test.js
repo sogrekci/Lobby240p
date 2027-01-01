@@ -162,7 +162,7 @@ test("a file a cloud folder has not downloaded is not opened, and is counted", a
   file.stats.blocks = 0;
   let result;
   assert.equal(await countOpens(file.filePath, async () => { result = await newRecognition().recognize([file]); }), 0);
-  assert.deepEqual(result, { games: [null], notDownloaded: 1 });
+  assert.deepEqual(result, { games: [null], notDownloaded: 1, withData: 1 });
 });
 
 test('a file is opened once until it changes, also after a restart', async () => {
@@ -221,6 +221,7 @@ test('the API recognises library files of several systems', async () => {
       '/games/roms/gbc/Gone.gbc': null,
     },
     notDownloaded: 0,
+    withData: 1, // arcade has no game data
   });
 });
 

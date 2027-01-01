@@ -493,12 +493,6 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
 - The installed ZIPs stay ZIPs: one game's file is read out of them, so that
   28,700 files are not written to disk.
 
-### Extra media
-
-- [ ] The gamelist's `fanart`, `boxback`, `manual` (PDF) and `titleshot` in a
-  MEDIA section of the GAME MENU (a PDF opens in a new tab); ES-DE's media
-  folders.
-
 ### Attract mode (mockup)
 
 Moved here from the unscheduled ideas (maintainer, 2026-12-20).
@@ -773,6 +767,16 @@ history; descriptions.
   Not part of it: challenges that notice a win or take the time; they need
   the game's memory, which the probe of the computer player (above) looks
   into.
+
+- **Extra media (only on request;** taken out of 1.2 by the maintainer,
+  2027-01-01**).** The gamelist's `fanart`, `boxback`, `titleshot` and `manual`
+  (PDF) in the GAME MENU. One picture and one video show a game well enough;
+  few libraries have more (the maintainer's 21,478 entries have none), and a
+  new tab with a PDF cannot be used with a gamepad. The manual is the one with
+  a real use: Chrome shows a PDF with the `sandbox` header library files get
+  (tried 2027-01-01), Safari is not tried. ES-DE keeps its media apart from the
+  games (`~/ES-DE/downloaded_media/<system>/`), so it would need a setting of
+  its own.
 
 - **Background music** (or never).
 

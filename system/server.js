@@ -36,7 +36,7 @@ const { createSaveStore, SaveStoreError } = require('./saveStore');
 const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
-const { createGameRecognition } = require('./gameRecognition');
+const { createGameRecognition, isNotDownloaded } = require('./gameRecognition');
 const { createCheatInstaller, CheatInstallError } = require('./cheatInstaller');
 const { createCheatLibrary, SETTING_KEY: CHEATS_FOLDER_KEY } = require('./cheatLibrary');
 const { createGameFingerprints } = require('./gameFingerprints');
@@ -629,6 +629,8 @@ function serveStatic(req, res, target) {
       // shown by the launcher are not documents; the header does not touch
       // them.)
       if (target.library) {
+        // For the attract mode: a GET of this file would download it.
+        if (req.method === 'HEAD' && isNotDownloaded(stats)) crossOriginHeaders['X-Not-Downloaded'] = '1';
         crossOriginHeaders['Content-Security-Policy'] = 'sandbox';
         crossOriginHeaders['X-Content-Type-Options'] = 'nosniff';
         // Another site cannot load a library picture either (its loading or

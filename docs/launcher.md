@@ -621,6 +621,31 @@ CRTFilterWebGL (MIT, `system/js/vendor/`) over the preview video:
 - The effect is for the preview only; in-game shaders are RetroArch
   shaders chosen with `player.shader` (see [settings.md](settings.md)).
 
+## The attract mode
+
+`attractMode.js` (1.2, `ui.attractMode`: after 5 minutes): without input the
+launcher shows preview videos of random games over the whole page, with the
+game's picture, system and facts beside them.
+
+- **Input:** Enter / A or a click goes to the game in its system's list and does
+  not start it; ← → or the mouse wheel show another game; any other key or
+  button, or moving the mouse 40 px, goes back to where the user was. The
+  key that ends it does nothing else (a capturing handler takes it). It is the
+  active screen of `screenHost.js` for the gamepad and the help bar only: the
+  list and its search stay as they are.
+- **It starts** only on the plain launcher: not while a game, a screen, the start
+  screen, an install or update, or the notice of another tab is there, nor in a
+  hidden page or a window without the focus (the user works elsewhere).
+- **It ends** by itself after 30 minutes and then waits for input. A video plays
+  for a minute at most.
+- **Which game:** a system first, by the root of its number of titles (arcade
+  would be a third of them all otherwise), then a title, then one of its
+  versions. The last 50 do not come again. Left out are games without a video,
+  ScreenScraper's `ZZZ(notgame)` entries and files that a cloud folder has not
+  downloaded (`HEAD` answers `X-Not-Downloaded`).
+- Sound and the CRT effect follow the preview's settings. A browser that
+  refuses sound before the first click or key plays the videos silently.
+
 ## Styles
 
 - `style.css`: the page frame, splash, fullscreen prompt.

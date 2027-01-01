@@ -277,7 +277,7 @@ after another in the global scope, in the order of `index.html`:
    `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `cheatsView.js`, `lostGamesView.js`, `aboutView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
    `searchKeyboard.js`, `systemPicker.js`, `playerHost.js`, `playerCheats.js`,
-   `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
+   `attractMode.js`, `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
 3. Independent: `splash.js`, then `crtVideoEffect.js` (an ES module).
 
 **Rule:** functions may call each other across files at run time, but

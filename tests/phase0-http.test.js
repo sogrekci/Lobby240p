@@ -93,6 +93,19 @@ test('HTTP methods are enforced with Allow headers and HEAD has no body', async 
   assert.equal((await head.arrayBuffer()).byteLength, 0);
 });
 
+test('HEAD of a library file says when a cloud folder has not downloaded it', async (t) => {
+  const url = '/games/roms/gamelist-good/media/videos/Normal%20Game.mp4';
+  const head = () => request(url, { method: 'HEAD' });
+  assert.equal((await head()).headers.get('x-not-downloaded'), null);
+  // Such a file has a size and no blocks.
+  const stat = fs.stat;
+  t.mock.method(fs, 'stat', (file, callback) => stat(file, (error, stats) => {
+    if (stats) Object.assign(stats, { blocks: 0, size: 2000000 });
+    callback(error, stats);
+  }));
+  assert.equal((await head()).headers.get('x-not-downloaded'), '1');
+});
+
 test('scan-folder rejects dot escapes and accepts a normal system', async () => {
   for (const systemId of ['.', '..', '%2e', '%2e%2e']) {
     const response = await request(`/api/scan-folder?system=${systemId}`);

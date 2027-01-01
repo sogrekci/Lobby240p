@@ -18,6 +18,9 @@
   consoles and arcade games. They come from files: choose a folder you have,
   or INSTALL CHEATS in SETTINGS → CHEATS. All are off at every start. Save
   states made with one are marked CHEATS, and arcade scores are not kept.
+- **Attract mode:** after five minutes without input, videos of random games
+  play, one after another; Enter goes to the game shown. SETTINGS → INTERFACE →
+  Attract mode sets the time or turns it off.
 
 ## [1.1.0] - 2026-12-20
 

@@ -249,7 +249,7 @@ function initializeGamepadNavigation() {
       onNextView: () => screenCommand('nextSection') || (focusLauncherList(), systemAction(1)),
       onGameMenu: () => screenCommand('select') || (focusLauncherList(), toggleGameMenu()),
       onSettings: () => screenCommand('start') || (focusLauncherList(), toggleSettingsShortcut()),
-    }).map(([name, action]) => [name, (...args) => { window.LobbyHelpBar?.noteInputDevice('gamepad'); action(...args); }])),
+    }).map(([name, action]) => [name, (...args) => { window.LobbyHelpBar?.noteInputDevice('gamepad'); noteAttractInput(); action(...args); }])),
   });
   state.gamepadNavigation.start();
 }

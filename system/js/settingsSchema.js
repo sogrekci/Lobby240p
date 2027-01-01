@@ -244,6 +244,17 @@
       help: 'When a search leaves as many games as fit, show them as a grid of pictures instead of a list. ← → then move within the grid; Esc clears the search.',
     },
     {
+      key: 'ui.attractMode',
+      type: 'enum',
+      values: ['off', '2', '5', '10'],
+      labels: { off: 'OFF', 2: 'AFTER 2 MIN', 5: 'AFTER 5 MIN', 10: 'AFTER 10 MIN' },
+      default: '5',
+      levels: ['global'],
+      category: 'interface',
+      label: 'Attract mode',
+      help: 'After this long without input, show videos of random games from the whole library. ENTER goes to the game shown; any other key goes back.',
+    },
+    {
       key: 'ui.sounds',
       type: 'boolean',
       default: true,

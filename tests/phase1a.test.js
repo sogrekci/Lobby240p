@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -229,7 +229,7 @@ function createHarness(options = {}) {
     querySelector(selector) { return selector === '.es-main' ? main : null; },
     body: new FakeElement('', 'BODY'),
     fullscreenElement: null,
-    createElement(tagName = 'div') { return new FakeElement('', String(tagName).toUpperCase()); },
+    createElement(tagName = 'div') { return tagName === 'video' ? new FakeVideo('') : new FakeElement('', String(tagName).toUpperCase()); },
     addEventListener(type, listener) { (documentListeners[type] ||= []).push(listener); },
   };
   elements.get('es-search-input').focus = () => { document.activeElement = elements.get('es-search-input'); };
@@ -632,6 +632,7 @@ function createHarness(options = {}) {
     },
   };
   const fetchImpl = async (url, request = {}) => {
+    if (request.method === 'HEAD' && options.head) return options.head(url);
     if (url.startsWith('/api/saves')) return savesServer.handle(url, request);
     if (url.startsWith('/api/lost-games')) return lostGamesServer.handle(url, request);
     if (url.startsWith('/api/folders')) return foldersServer.handle(url);
@@ -765,12 +766,12 @@ function createHarness(options = {}) {
     stepSystem, activateCurrentAction, handleLauncherKeydown,
     initializeGamepadNavigation, isLauncherInputBlocked, setActiveListRow,
     maybeOfferDemo, lookAgain, installDemo, removeDemo, requestDemoRemoval, demoLibraryRows, isDemoRomPath, systemFolderUrl,
-    openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, isScreenOpen, screenCommand, screenKeydown,
+    openSettingsScreen, toggleSettingsScreen, closeScreen, toggleGameMenu, openSearchKeyboard, openScreen, isScreenOpen, screenCommand, screenKeydown,
     currentSettingsSection, openLibraryFolder, startLibraryFolderBrowser, selectSettingsSection, selectSettingsLevel, refreshSettingsScreen, effectiveSetting, loadSettings,
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    playerSession, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -1328,6 +1329,7 @@ test('a BIOS answer for a game no longer selected is dropped', async () => {
 
 test('one named popup owns one close poll across repeated launches', () => {
   const harness = createHarness();
+  const pageIntervals = harness.intervals.length; // the page's own (attractMode.js)
   const selected = game('Game');
   installSystemState(harness, [selected]);
   harness.api.state.activeGame = selected;
@@ -1338,16 +1340,17 @@ test('one named popup owns one close poll across repeated launches', () => {
     { systemId: 'S', romPath: selected.romPath },
     { systemId: 'S', romPath: selected.romPath },
   ]);
-  assert.equal(harness.intervals.length, 2);
-  assert.equal(harness.intervals[0].cleared, true);
-  assert.equal(harness.intervals[1].cleared, false);
+  const polls = harness.intervals.slice(pageIntervals);
+  assert.equal(polls.length, 2);
+  assert.equal(polls[0].cleared, true);
+  assert.equal(polls[1].cleared, false);
   assert.equal(harness.api.state.playerWindow, harness.popup);
 
   const generationBeforeClose = harness.api.state.mediaGeneration;
   harness.popup.closed = true;
-  harness.intervals[1].callback();
-  harness.intervals[1].callback();
-  assert.equal(harness.intervals[1].cleared, true);
+  polls[1].callback();
+  polls[1].callback();
+  assert.equal(polls[1].cleared, true);
   assert.equal(harness.api.state.playerOpen, false);
   assert.equal(harness.api.state.playerWindow, null);
   assert.ok(harness.api.state.mediaGeneration > generationBeforeClose);
@@ -8870,4 +8873,129 @@ test('LIBRARY HEALTH counts the lost games and what could not be checked', async
   assert.match(await text(), /EVERY GAME YOU PLAYED OR SAVED HAS ITS FILE/);
   harness.lostGamesServer.fail = true;
   assert.match(await text(), /YOUR GAMES COULD NOT BE CHECKED/);
+});
+
+// ---------- the attract mode (attractMode.js) ----------
+
+async function attractHarness({ settingsText = '', videos = {}, ...options } = {}) {
+  const heads = [];
+  const bare = (system, name) => game(name, { romPath: `/games/roms/${system}/${name}.zip`, image: `/games/roms/${system}/${name}.png`, video: `/games/roms/${system}/${name}.mp4` });
+  const harness = await collectionHarness({
+    games: { A: [bare('A', 'Alpha'), bare('A', 'Beta')], B: [bare('B', 'Gamma'), bare('B', 'ZZZ(notgame):#NONGAME [BIOS] Chip'), game('Silent', { romPath: '/games/roms/B/Silent.zip' })] },
+    settingsText,
+    helpBar: true,
+    head: async (url) => {
+      heads.push(url);
+      const name = decodeURIComponent(url).split('/').pop();
+      return { ok: videos[name] !== 'missing', headers: { get: () => (videos[name] === 'cloud' ? '1' : null) } };
+    },
+    ...options,
+  });
+  const { api } = harness;
+  const start = async (minutes = 5) => {
+    api.attractTick(api.attract.lastInput + minutes * 60000);
+    await flushAsync(20);
+    return api.attract.session;
+  };
+  return { harness, api, heads, start, shown: () => api.attract.session?.games[api.attract.session.at]?.name ?? null };
+}
+
+test('the attract mode starts after the minutes of its setting, over the launcher, and ends with any key', async () => {
+  const { api, heads, start, harness } = await attractHarness();
+  const before = api.state.activeGame;
+  assert.equal(await start(4.9), null);
+  assert.deepEqual(heads, [], 'nothing is asked before');
+  const session = await start(5);
+  assert.ok(session);
+  assert.equal(api.helpBarContext(), 'attract');
+  assert.equal(harness.elements.get('es-game-video')?.paused ?? true, true, 'the preview stands still');
+  assert.ok(session.video.src.endsWith('.mp4'));
+  pressKey(harness, 'x');
+  assert.equal(api.attract.session, null);
+  assert.equal(api.state.activeGame, before, 'back where the user was');
+  assert.equal(api.state.playerOpen, false);
+
+  for (const [settingsText, minutes, runs] of [['global.ui.attractMode=off\n', 600, false], ['global.ui.attractMode=2\n', 2, true], ['global.ui.attractMode=10\n', 9, false]]) {
+    assert.equal(!!(await (await attractHarness({ settingsText })).start(minutes)), runs, settingsText);
+  }
+});
+
+test('the attract mode shows games with a video that is on this computer; → ← go through them, Enter goes to one', async () => {
+  const { api, start, shown, harness } = await attractHarness({ videos: { 'Alpha.mp4': 'cloud', 'Beta.mp4': 'missing' } });
+  await start();
+  assert.equal(shown(), 'Gamma', 'the one left');
+  pressKey(harness, 'Enter');
+  await flushAsync(20);
+  assert.equal(api.attract.session, null);
+  assert.equal(api.state.systems[api.state.currentIndex].id, 'B');
+  assert.equal(api.state.activeGame.name, 'Gamma');
+  assert.equal(api.state.playerOpen, false, 'it is not started');
+
+  const two = await attractHarness();
+  await two.start();
+  const first = two.shown();
+  pressKey(two.harness, 'ArrowRight');
+  await flushAsync(20);
+  const second = two.shown();
+  assert.notEqual(second, first);
+  pressKey(two.harness, 'ArrowLeft');
+  await flushAsync(20);
+  assert.equal(two.shown(), first);
+  two.api.attract.session.video.onended();
+  await flushAsync(20);
+  assert.equal(two.shown(), second, 'a video that ends goes on to the next');
+});
+
+test('the attract mode ends by itself after 30 minutes and waits for input; without videos it does not start', async () => {
+  const { api, start, harness } = await attractHarness();
+  const session = await start();
+  api.attractTick(session.startedAt + 30 * 60000);
+  assert.equal(api.attract.session, null);
+  assert.equal(await start(600), null, 'not again without input');
+  pressKey(harness, 'Shift');
+  assert.ok(await start(5));
+
+  const none = await attractHarness({ videos: { 'Alpha.mp4': 'cloud', 'Beta.mp4': 'cloud', 'Gamma.mp4': 'cloud' } });
+  assert.equal(await none.start(), null);
+  const asked = none.heads.length;
+  assert.equal(await none.start(600), null);
+  assert.equal(none.heads.length, asked, 'nor is it tried every second');
+});
+
+test('the attract mode stays away from screens, games, downloads and a hidden page, and input calls it off', async () => {
+  const { api, start, harness } = await attractHarness();
+  api.openScreen({ id: 'test', commands: {} });
+  assert.equal(await start(), null);
+  api.closeScreen();
+  for (const [set, clear] of [
+    [() => { api.state.playerOpen = true; }, () => { api.state.playerOpen = false; }],
+    [() => { api.state.demo.busy = true; }, () => { api.state.demo.busy = false; }],
+    [() => { api.state.runtime.job = { status: 'running' }; }, () => { api.state.runtime.job = null; }],
+    [() => { harness.document.hidden = true; }, () => { harness.document.hidden = false; }],
+  ]) {
+    set();
+    assert.equal(await start(), null);
+    clear();
+  }
+  api.attractTick(api.attract.lastInput + 300000);
+  assert.ok(api.attract.preparing);
+  pressKey(harness, 'Shift');
+  await flushAsync(20);
+  assert.equal(api.attract.session, null, 'a key while it was being prepared');
+  const session = await start();
+  api.state.playerOpen = true;
+  api.attractTick(session.startedAt + 1000);
+  assert.equal(api.attract.session, null);
+});
+
+test('the attract mode picks a system by the root of its size, then a title, however many versions it has', () => {
+  const { api } = createHarness();
+  const big = Array.from({ length: 100 }, (_, index) => [`big ${index}`]);
+  const small = [['a1', 'a2', 'a3'], ['b']];
+  const pick = (...values) => api.pickAttractGame([big, small], () => values.shift() ?? 0);
+  assert.equal(pick(0.87, 0.5), 'big 50');
+  assert.equal(pick(0.89, 0, 0.99), 'a3');
+  assert.equal(pick(0.89, 0.6), 'b');
+  assert.equal(pick(0.999999, 0.999999), 'b');
+  assert.equal(api.pickAttractGame([]), null);
 });

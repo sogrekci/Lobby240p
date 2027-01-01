@@ -49,6 +49,7 @@ then global. A game's settings are also in its [GAME MENU](browsing.md#the-game-
 | INTERFACE | Fullscreen prompt on the start screen | on | global |
 | | Controls help bar (off: only while the mouse moves) | on | global |
 | | Search grid: few search results as pictures | on | global |
+| | Attract mode: OFF, AFTER 2, 5 or 10 MIN (see [Browsing](browsing.md#attract-mode)) | AFTER 5 MIN | global |
 | | Interface sounds | on | global |
 | | Interface sound volume, 0–100 | 40 | global |
 | LIST | Sort (see [Browsing](browsing.md#sorting-and-filters)) | LIST ORDER | global |

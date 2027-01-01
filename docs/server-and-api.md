@@ -42,7 +42,8 @@ default browser once the server listens.
 - Paths are decoded and joined with `safeJoin` (lexical containment) and
   rejected when a segment is hidden (starts with `.`) or when any component
   is a symbolic link (`isPathSymlinkFree`).
-- Only `GET` and `HEAD`. Responses carry `Cache-Control: no-cache`,
+- Only `GET` and `HEAD`. A `HEAD` of a library file that a cloud folder has not
+  downloaded answers `X-Not-Downloaded: 1` (1.2, for the attract mode). Responses carry `Cache-Control: no-cache`,
   `Last-Modified` and a weak `ETag` (size + mtime); `If-None-Match` and
   `If-Modified-Since` answer 304. A single byte range (`Range: bytes=…`) is
   answered with 206 (ROM and video streaming); invalid, multiple or

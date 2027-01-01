@@ -497,7 +497,8 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
 
 Moved here from the unscheduled ideas (maintainer, 2026-12-20).
 
-- [ ] After some time without input the launcher shows preview videos of
+- [x] (2027-01-01, `system/js/attractMode.js`,
+  [launcher.md](launcher.md#the-attract-mode)) After some time without input the launcher shows preview videos of
   random games, large, one after another, as an arcade does: a way to come
   across games one never scrolls to, with the videos the library already has.
 
@@ -513,9 +514,15 @@ Moved here from the unscheduled ideas (maintainer, 2026-12-20).
   not downloaded is left out: opening it would download it.
 - Sound follows *Preview video sound*.
 - Never while a game, a menu or a screen is open, during a download, in a hidden
-  tab, or without videos.
+  tab, or without videos. Nor while another window has the focus: the user is
+  there, and sound would start behind their work.
+- The look: the game's picture and facts at the left, the video at the right
+  (mockup approved: `system/mockups/attract.html`).
+- Tried in headless Chrome on the maintainer's library with real keys, the
+  mouse and a pretended gamepad: it starts in 0.2 to 1.5 s.
 
-**(verify)** whether a playing video keeps the display awake, and in Safari.
+**(verify)** whether a playing video keeps the display awake; Safari (sound); a
+real gamepad.
 
 ## 1.3 — Playing together
 

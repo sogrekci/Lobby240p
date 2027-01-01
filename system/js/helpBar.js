@@ -80,6 +80,11 @@ const HELP_BAR_TEXT = Object.freeze({
     gamepad: [['D-PAD', 'SELECT'], ['A', 'START / CHANGE', { action: 'primary' }], ['X', 'DELETE', { action: 'delete' }],
       ['L1/R1', 'SECTION', { action: 'section' }], ['Y', 'FAVORITE', { action: 'favorite' }], ['B SELECT', 'CLOSE', { action: 'back' }]],
   },
+  // The attract mode (attractMode.js).
+  attract: {
+    keyboard: [['ENTER', 'GO TO THIS GAME', { action: 'primary' }], ['←→', 'ANOTHER GAME', { action: 'nextAttract' }], ['ANY KEY', 'BACK', { action: 'back' }]],
+    gamepad: [['A', 'GO TO THIS GAME', { action: 'primary' }], ['←→', 'ANOTHER GAME', { action: 'nextAttract' }], ['B', 'BACK', { action: 'back' }]],
+  },
   settings: {
     keyboard: [['↑↓', 'SELECT'], ['←→ ENTER', 'CHANGE', { action: 'primary' }], ['PGUP/PGDN', 'SECTION', { action: 'section' }],
       ['TAB', 'LEVEL', { action: 'level' }], ['ESC', 'BACK', { action: 'back' }]],
@@ -242,6 +247,7 @@ const HELP_BAR_ACTIONS = Object.freeze({
   confirm: () => activatePlayerDialogSelection(),
   cancel: () => closePlayerDialog(),
   nextShader: () => stepShader(1),
+  nextAttract: () => screenCommand('right'),
   jumpCheats: () => jumpCheats(1),
   searchCheats: () => searchCheats(),
 });
@@ -308,6 +314,7 @@ function helpBarContext() {
     // In fullscreen (or the window-filling fallback) the game gets every pixel.
     return isPlayerFullscreen() ? null : 'player';
   }
+  if (isScreenOpen('attract')) return 'attract';
   if (isScreenOpen('settings')) {
     const section = currentSettingsSection();
     if (section?.id === 'statistics') return 'statistics';
@@ -369,7 +376,7 @@ function helpBarItemNode(entry) {
   // Each key is its own label ("HOLD SPACE", "HOLD L2" and "FN ↑↓" are one); gamepad
   // face buttons are drawn as badges (the pixel font has no circled letters).
   const shown = keys === 'PGUP/PGDN' ? pagingKeysText() : keys;
-  for (const key of shown.split(/ (?!(?:SPACE|L2|↑↓)$)/)) {
+  for (const key of shown.split(/ (?!(?:SPACE|L2|↑↓|KEY)$)/)) {
     const keyLabel = document.createElement('b');
     keyLabel.textContent = key;
     if (helpBar.device === 'gamepad' && /^[ABXY]$/.test(key)) keyLabel.className = 'help-bar-button';

@@ -131,6 +131,7 @@ lines only with RESET ALL SETTINGS.
 | `ui.helpBar` | on/off (on) | global | the controls help bar; off: only while the mouse moves |
 | `ui.demoPrompt` | on/off (on) | global | ask for the games folder, and offer the demo library, when the library has no games (SETTINGS → LIBRARY DATA; see [library.md](library.md#the-demo-library)) |
 | `ui.searchGrid` | on/off (on) | global | a search that fits shows a grid of pictures (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |
+| `ui.attractMode` | `off`, `2`, `5`, `10` (5) | global | minutes without input before videos of random games show (1.2; see [launcher.md](launcher.md#the-attract-mode)) |
 | `ui.sounds` | on/off (on) | global | the interface sounds (see [launcher.md](launcher.md#interface-sounds)) |
 | `ui.soundVolume` | 0–100, step 10 (40) | global | how loud they are |
 | `list.sort` | `default`, `name`, `year`, `rating`, `lastplayed`, `playcount`, `playtime` (default) | global | how every game list is sorted; `default` keeps each list's own order (see [launcher.md](launcher.md#the-list-sort-filters-az-search)) |

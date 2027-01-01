@@ -177,7 +177,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | `gameRecognition.js` | Which game a file is: name, genre, players (see [library.md](library.md#which-game-a-file-is)). |
 | `gameFingerprints.js` | What the files of the user's own games hold, to find a renamed one (see [library.md](library.md#fingerprints)). |
 | `lostGames.js` | The user's own games whose file is gone, and the files they may be now (see [library.md](library.md#games-not-found)). |
-| `cheatFiles.js` | Reads cheat files: RetroArch's `.cht`, in the code forms each core takes, and the names in FBNeo's `.ini` (see [roadmap.md](roadmap.md#cheats)). |
+| `cheatFiles.js` | Reads cheat files: RetroArch's `.cht`, in the code forms each core takes, and the names in FBNeo's `.ini` (see [decisions.md](decisions.md#cheats)). |
 | `cheatInstaller.js` | INSTALL CHEATS: downloads, checks and removes the ZIPs in `runtime/cheats/` (see [library.md](library.md#installed-cheats)). |
 | `cheatLibrary.js` | The installed cheats and the CHEATS FOLDER (`cheats.folder`): finds libretro's system folders and FBNeo's `.ini` files in it, and the file of a game (see [library.md](library.md#the-cheats-folder)). |
 | `joinGame.js` | Joins a lost game with the file it is now (see [library.md](library.md#joining-a-lost-game)). |

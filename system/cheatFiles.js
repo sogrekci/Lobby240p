@@ -3,7 +3,7 @@
 // Reads cheat files (1.2): RetroArch's .cht for consoles and FBNeo's .ini for
 // arcade games. Text in, plain lists out; nothing of a file is ever run. Only
 // codes of a form that was seen to work in the system's core get through
-// (docs/roadmap.md, Cheats); the others are counted in `skipped`, so that
+// (docs/decisions.md, Cheats); the others are counted in `skipped`, so that
 // the list shows no cheat that would do nothing.
 
 const { getSystemDefinition } = require('./js/systemDefinitions');

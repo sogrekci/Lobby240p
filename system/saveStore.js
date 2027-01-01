@@ -489,7 +489,8 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
 
   // Brings every save of a game into the folder of another, which is the same
   // one under its new name (1.2). Nothing is rotated out. The older of two
-  // autosaves becomes a state like those made by hand. Files are written and
+  // autosaves becomes a state like those made by hand; of two games' own saves
+  // the old game's is the one in use. Files are written and
   // read back before the index names them, and only then the old ones go, so
   // after a failure both folders are whole and the same call goes on: what
   // came over already is known by its id. A file that is not Lobby240p's stays
@@ -520,10 +521,10 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     const bring = (kind, entry, place = entry) => {
       const contents = read(source, kind, entry);
       // Without its files an entry is none; what is left of them stays.
-      if (contents.some((data) => !data)) return;
+      if (contents.some((data) => !data)) return null;
       over.push(...filesOf[kind](entry));
       const there = index[kind].find((item) => item.id === place.id);
-      if (there && same(read(target, kind, there), contents)) return;
+      if (there && same(read(target, kind, there), contents)) return there;
       const moved = { ...place, ...(there ? { id: entryId(place.savedAt) } : {}) };
       if (kind === 'states' && !contents[1]) moved.screenshot = null;
       filesOf[kind](moved).forEach((file, number) => {
@@ -533,6 +534,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
         }
       });
       index[kind].push(moved);
+      return moved;
     };
 
     // The same id each time, so that a second call finds it.
@@ -563,11 +565,17 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
       }
     }
     for (const entry of old.savs) bring('savs', entry);
-    for (const entry of old.battery) bring('battery', entry, { ...entry, moved: true });
+    const batteries = old.battery.map((entry) => bring('battery', entry, { ...entry, moved: true })).filter(Boolean);
 
     index.states.sort(newestFirst);
     index.savs.sort(newestFirst);
     index.battery.sort(inUseFirst);
+    // The old game's copy in use stays the one in use: a game started once
+    // under its new name has often written an empty save there.
+    if (batteries.length && index.battery[0] !== batteries[0]) {
+      batteries[0].usedAt = nextBatteryTime(index);
+      index.battery.sort(inUseFirst);
+    }
     const known = new Set();
     index.joined = [...index.joined, ...old.joined, [from.systemId, from.romPath]].filter((game) => {
       const key = JSON.stringify(game);

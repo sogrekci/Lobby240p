@@ -87,6 +87,8 @@ when a game you played, saved or marked is missing.
    is this game. With several files, such as **3 FILES**, you choose one.
 2. Choose the file and **JOIN**. What you have of the game moves to it. If you
    played the file already, plays and times are added up and all saves are kept.
+   If both have an in-game save, the game starts with the old one; the other is
+   in the GAME MENU under IN-GAME SAVES.
 
 Joining cannot be undone; the game files themselves are never changed. Games
 with **NO MATCH** stay in the list and nothing of them is deleted: when the file

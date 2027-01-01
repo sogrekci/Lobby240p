@@ -74,17 +74,38 @@ test('every save comes over; the newer autosave stays one, the older becomes a s
     }
     assert.deepEqual(await store.join(OLD, NEW), { saves: 4 });
     assert.deepEqual(await states(store, NEW), ['manual second state', 'autosave second auto', 'manual first state', 'manual first auto']);
-    assert.deepEqual(batteries(store, NEW), ['second', 'first']);
+    assert.deepEqual(batteries(store, NEW), newerIsOld ? ['second', 'first'] : ['first', 'second'], 'the old game\'s own save is in use');
     const list = store.list(...args(NEW));
     assert.equal(list.savs.length, 2);
     assert.deepEqual(list.joined, [args(OLD)]);
     for (const entry of list.states.filter((item) => item.screenshot)) {
       assert.equal(String(store.readScreenshot(...args(NEW), entry.id).data), 'png');
     }
-    assert.deepEqual(list.battery.map((entry) => !!entry.moved), newerIsOld ? [true, false] : [false, true]);
+    assert.deepEqual(list.battery.map((entry) => !!entry.moved), [true, false]);
     assert.equal(fs.existsSync(folderOf(OLD)), false);
     assert.deepEqual(store.listGames().games.map(([, romPath]) => romPath), [NEW.romPath]);
   }
+});
+
+test('a game started under its new name goes on from the old save after the joining, and keeps the other', async () => {
+  const store = disk();
+  for (const text of ['real 1', 'real 2', 'real 3']) await store.saveBattery(...args(OLD), battery(text));
+  await store.useBattery(...args(OLD), store.list(...args(OLD)).battery[1].id); // gone back to
+  await store.saveBattery(...args(NEW), battery('empty', 'Snes9x/Game (USA).srm'));
+  await store.join(OLD, NEW);
+  assert.deepEqual(batteries(store, NEW), ['real 2', 'empty', 'real 3', 'real 1']);
+  // The browser still has the new name's save: it does not come back.
+  const { entry, existing } = await store.saveBattery(...args(NEW), { ...battery('empty', 'Snes9x/Game (USA).srm'), at: 1 });
+  assert.equal(existing, true);
+  assert.equal(batteries(store, NEW)[0], 'real 2');
+  await store.useBattery(...args(NEW), entry.id);
+  assert.deepEqual(batteries(store, NEW).slice(0, 2), ['empty', 'real 2'], 'the user may choose it');
+
+  const THIRD = { ...OLD, romPath: '/games/roms/snes/Game (Europe).sfc' };
+  await store.saveBattery(...args(THIRD), battery('third'));
+  await store.saveBattery(...args(NEW), battery('played on'));
+  await store.join(THIRD, NEW);
+  assert.equal(batteries(store, NEW)[0], 'third', 'also in a game that was joined before');
 });
 
 test('more saves than are kept all stay; a new one then replaces only the oldest', async () => {

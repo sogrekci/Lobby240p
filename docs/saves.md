@@ -320,6 +320,9 @@ brings the saves of the old one into it, when the user joins the two
 - **Every save comes over.** Two autosaves: the newer stays the autosave, the
   older becomes a state like those made by hand. A joined game may then have
   more saves than are kept; they all stay, and each new one replaces the oldest.
+- **The game's own save in use** is the old game's, also when the file has a
+  newer one: a game started once under its new name has often written an empty
+  save there. Its copy gets a `usedAt`; the other stays in the GAME MENU.
 - **Order:** the files are written and read back, then the index names them,
   then the old files go. After a failure both folders are whole, and the same
   call goes on; saves that came over are known by their id. Files that are not

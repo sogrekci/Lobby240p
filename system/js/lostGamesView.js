@@ -138,7 +138,8 @@ function lostGameFileRows(view) {
       title: lostGameName(game),
       facts: lostGameFacts(game, file),
       note: lostGameNote(game),
-      help: 'JOIN gives this file the saves, the play history and the rest. The file itself is not changed. This cannot be undone.',
+      help: `JOIN gives this file the saves, the play history and the rest. ${file.has?.saves
+        ? 'If both have an in-game save, the game starts with the old one, and the other stays in its GAME MENU. ' : ''}The file itself is not changed. This cannot be undone.`,
       keysText: lostGamesKeys('JOIN'),
       run: () => joinLostGame(game, file),
     })),

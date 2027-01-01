@@ -373,6 +373,9 @@ keep its old value.
 | PlayStation (pcsx_rearmed) | `800B8B94+3737` | yes | yes |
 | DS (melonds) | `022C45A4+37373737`, also with a `94…` condition | yes | **no** |
 | PSP (ppsspp) | `_L 0x20227834 0x37373737`, several lines too | yes | **no** |
+| Nintendo 64 (mupen64plus_next) | `8033B21E 0037`, `8033B21E+0037`, several parts too | yes | yes |
+| Saturn (yabause) | `160886A8 3737`, `160886A83737`; **not** `160886A8+3737` | yes | yes |
+| PC Engine (mednafen_pce) | **none**: `1F0DB4:37` and ten other forms, also from the start | – | – |
 | Master System (smsplus) | **none**: `00D2-4637`, `00D24637`, `D246:37` | – | – |
 | Master System (genesis_plus_gx) | `00D2-4637`, `D246:37` | yes | yes |
 
@@ -388,15 +391,22 @@ keep its old value.
   9,300. The parser leaves them out.
 - **Atari 2600 and 5200** are left out without a try: their files hold
   RetroArch's memory cheats, hardly a usable code.
+- **Saturn** takes only the first part of a cheat. The parser joins address and
+  value and gives each part as an entry of its own (tried: both work). About
+  1,400 codes in its files: 957 of one part, 118 of several, 326 with other
+  kinds of lines (conditions, master codes), which cannot be split and are left
+  out.
+- **PC Engine:** the core's function for cheats is empty
+  (`retro_cheat_set` in EmulatorJS/beetle-pce-libretro), so no code can work.
 - Headings are also written as cheats that do nothing (PSP: `____[>>>General
   Cheats<<<]____` with `_L 0x00000000 0x00000000`).
 - **CHEATS is shown on:** SNES, NES, Mega Drive, Game Gear, Game Boy, Color and
-  Advance, PlayStation, DS, PSP and arcade. Other systems with cheat files
-  (Nintendo 64 1,345, PC Engine 397, Saturn 192 …) have no game here to try and
-  show none until one was tried.
-- **To decide:** Master System. Its cheats need the genesis_plus_gx core in
-  place of smsplus. Whether saves made so far would go on working with it is
-  not tried. Recommended: no cheats there in 1.2.
+  Advance, Nintendo 64, PlayStation, Saturn, DS, PSP and arcade. Other systems
+  show none until one of their games was tried.
+- **Known limits** (maintainer, 2027-01-01; for `guide/limitations.md` with the
+  feature): no cheats on **Master System** and **PC Engine**, whose cores take
+  none. Master System's other core (genesis_plus_gx) would, but is not taken for
+  it: whether saves made so far would go on working is not known.
 
 The scripts of these tries and of the comparison are kept on the
 maintainer's machine only (`system/mockups/cheats-probe/`, not in git).

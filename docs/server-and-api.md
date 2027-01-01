@@ -42,6 +42,8 @@ default browser once the server listens.
 - Paths are decoded and joined with `safeJoin` (lexical containment) and
   rejected when a segment is hidden (starts with `.`) or when any component
   is a symbolic link (`isPathSymlinkFree`).
+- **A file is sent up to the size it was announced with** (`Content-Length`), also
+  when it grows meanwhile: what is over would spoil the connection's next response.
 - Only `GET` and `HEAD`. A `HEAD` of a library file that a cloud folder has not
   downloaded answers `X-Not-Downloaded: 1` (1.2, for the attract mode). Responses carry `Cache-Control: no-cache`,
   `Last-Modified` and a weak `ETag` (size + mtime); `If-None-Match` and

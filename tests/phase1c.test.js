@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { closeServer } = require('./helpers/closeServer');
@@ -200,6 +201,36 @@ test('Last-Modified and ETag revalidate full responses with correct precedence',
   assert.equal(changed.status, 200);
   assert.notEqual(changed.headers.get('etag'), etag);
   await changed.arrayBuffer();
+});
+
+test('a file that grows while it is sent keeps the length it was announced with', async (t) => {
+  const growing = path.join(path.dirname(mediaPath), 'Growing.mp4');
+  const empty = path.join(path.dirname(mediaPath), 'Empty.mp4');
+  fs.writeFileSync(growing, 'x'.repeat(100));
+  fs.writeFileSync(empty, '');
+  const { createReadStream } = fs;
+  t.after(() => { fs.createReadStream = createReadStream; });
+  fs.createReadStream = (...args) => {
+    const stream = createReadStream(...args);
+    stream.once('data', () => fs.appendFileSync(growing, 'more'));
+    return stream;
+  };
+  // Read from the socket: fetch() would hide what is over.
+  const bodyOf = (name) => new Promise((resolve, reject) => {
+    let answer = '';
+    const { hostname, port } = new URL(baseUrl);
+    const socket = net.connect(Number(port), hostname, () => {
+      socket.write(`GET ${mediaUrl.replace('Normal%20Game', name)} HTTP/1.1\r\nHost: ${hostname}:${port}\r\nConnection: close\r\n\r\n`);
+    });
+    socket.on('data', (data) => { answer += data; });
+    socket.on('error', reject);
+    socket.on('end', () => resolve(answer.split('\r\n\r\n')));
+  });
+  const [head, body] = await bodyOf('Growing');
+  assert.match(head, /Content-Length: 100\r\n/i);
+  assert.equal(body, 'x'.repeat(100));
+  assert.ok(fs.statSync(growing).size > 100);
+  assert.equal((await bodyOf('Empty'))[1], '');
 });
 
 test('Range responses retain strict semantics and bypass full-response 304', async () => {

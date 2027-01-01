@@ -690,8 +690,10 @@ function serveStatic(req, res, target) {
         'Content-Length': stats.size,
         ...staticHeaders,
       });
-      if (req.method === 'HEAD') return res.end();
-      pipeFile(req, res, filePath);
+      if (req.method === 'HEAD' || stats.size === 0) return res.end();
+      // No more than Content-Length says, also when the file grows meanwhile:
+      // what is over would be read as the connection's next response.
+      pipeFile(req, res, filePath, { end: stats.size - 1 });
     } catch (e) {
       console.error('Static file serving error:', e);
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });

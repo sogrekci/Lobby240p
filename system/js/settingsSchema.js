@@ -548,6 +548,11 @@
     return conf.isValidGamePath(gamePath) ? gamePath : null;
   }
 
+  // The ROM path of a game-level setting: gamePathFor the other way round.
+  function romPathFor(systemId, gamePath) {
+    return gamePath.startsWith('/') ? gamePath : `/games/roms/${systemId}/${gamePath}`;
+  }
+
   // Resolves every setting for an optional system/game context. Returns
   // { [key]: { value, source } } where source is game|system|global|default.
   // Two folder ids of one system (systemDefinitions.js aliases).
@@ -670,6 +675,7 @@
     formatValue,
     analyzeConf,
     gamePathFor,
+    romPathFor,
     resolveSettings,
     validateChange,
     createDefaultConfText,

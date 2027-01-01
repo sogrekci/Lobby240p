@@ -9,7 +9,7 @@ media are only read. It writes only to three folders beside it:
 
 | Folder | What is in it |
 |---|---|
-| `settings/` | settings (`lobby240p.conf`), library data (Favorites, play history, the last selection), your collections |
+| `settings/` | settings (`lobby240p.conf`), library data (Favorites, play history, the last selection), your collections, checksums of the games you played, saved or marked |
 | `saves/` | save states and the games' own saves (see [Saves](saves.md)) |
 | `runtime/` | installed EmulatorJS versions, newer versions of Lobby240p and the [demo library](demo.md) |
 

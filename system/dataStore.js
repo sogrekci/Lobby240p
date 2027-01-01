@@ -228,6 +228,25 @@ function createDataStore(archiveRoot) {
 
   // Deletes a directory tree inside an area. The directory itself and every
   // entry are checked with lstat; symlinks are unlinked, never followed.
+  // The names of the plain folders in a folder of an area ('' is the area
+  // itself), without hidden ones and links; none when it is not there.
+  function listDirectories(area, relativePath = '') {
+    const segments = relativePath === '' ? [] : parseRelativePath(relativePath);
+    let current = ensureAreaRoot(area, false);
+    if (!current) return [];
+    for (const segment of segments) {
+      current = path.join(current, segment);
+      const stats = lstatOrNull(current);
+      if (!stats) return [];
+      if (stats.isSymbolicLink() || !stats.isDirectory()) {
+        throw new DataStoreError('unsafe-path', 'Not a plain directory');
+      }
+    }
+    return fs.readdirSync(current, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name);
+  }
+
   function removeDirectory(area, relativePath) {
     const segments = parseRelativePath(relativePath);
     const dir = ensureAreaRoot(area, false);
@@ -248,7 +267,7 @@ function createDataStore(archiveRoot) {
     return true;
   }
 
-  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeFile, removeDirectory });
+  return Object.freeze({ root, areaRoot, readFile, readText, writeFile, writeText, moveFile, removeFile, removeDirectory, listDirectories });
 }
 
 module.exports = {

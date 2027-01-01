@@ -167,12 +167,38 @@ is published.
 A renamed or moved file is a new game today: its Favorite, history,
 collections and saves stay under the old name.
 
-- [ ] Remember a fingerprint (size and CRC) of the games that have a save, a
-  Favorite or a history, from the recognition above.
-- [ ] LIBRARY HEALTH lists saves and history whose game is gone and proposes
-  the game that matches; the user confirms each one. Without a fingerprint
-  from before the rename, only the names can be compared, and it says so.
-- Nothing is joined or deleted without being asked.
+**Agreed** (maintainer, 2027-01-01)
+
+- **Fingerprints** of the games with something to lose: a save, a Favorite, a
+  history, a place in a collection or settings of their own. Size and CRC; of
+  a disc image, a `.7z` and a file over 64 MB only the two ends are read.
+- **Finding:** by the fingerprint first, then by the name, under every folder
+  name of the same system (`segaMD` is `megadrive`). A match by name alone is
+  offered and says so. Of several files that match, all are shown. A game on a
+  drive that is not plugged in is not lost.
+- **Joining:** the user confirms each game; there is no "all at once". If the
+  new name has a history too, plays and times are added up and every save is
+  kept. The old save folder goes once the new one is written and checked.
+- A game without a match stays in the list; nothing deletes it.
+- **Arcade:** the core knows a game by its zip's name, so only a changed folder
+  is offered there, not a changed file name.
+- LIBRARY HEALTH lists them as **GAMES NOT FOUND**.
+
+Measured (2027-01-01): of about 21,500 files 34 share their fingerprint with
+another; the ones looked at are copies of a game and arcade sets that are the
+same. All are read in under 1 s. Of the maintainer's 104 games with a history
+22 are gone, and 4 of 15 save folders.
+
+**Steps**
+
+- [x] (a) **Fingerprints** (2027-01-01): `system/gameFingerprints.js`, in
+  `settings/fingerprints.json`; see [library.md](library.md#fingerprints).
+  The maintainer's 104 games take 0.6 s the first time, 3 ms after that.
+- [ ] (b) **Finding** the games that are gone and what matches them.
+- [ ] (c) **Joining:** history, Favorite, collections, settings and saves. A
+  game's own save may be named after its ROM and then needs the new name.
+- [ ] (d) **(mockup)** GAMES NOT FOUND in LIBRARY HEALTH.
+- [ ] (e) Guide, CHANGELOG, tries with the large library.
 
 ### Cheats
 

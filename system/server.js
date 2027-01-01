@@ -37,6 +37,7 @@ const { createBiosChecker, loadBiosManifest } = require('./biosCheck');
 const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createGameRecognition } = require('./gameRecognition');
+const { createGameFingerprints } = require('./gameFingerprints');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -1316,6 +1317,43 @@ function putCollections(req, res) {
   });
 }
 
+// ---------- the user's own games (gameFingerprints.js) ----------
+
+// The games with something to lose when their file is renamed: a Favorite or
+// play history, a place in a collection, settings of their own, saves. The
+// demo's games come and go with it.
+function listOwnGames() {
+  const games = [];
+  let complete = true;
+  const add = (list) => { for (const game of list) games.push(game); };
+  const readDocument = (file, normalize, list) => {
+    try {
+      const text = dataStore.readText('settings', file);
+      if (text === null) return;
+      const doc = normalize(JSON.parse(text));
+      if (doc) add(list(doc));
+      else complete = false;
+    } catch (error) {
+      complete = false;
+    }
+  };
+  readDocument(LIBRARY_STATE_FILE, libraryState.normalizeStoredState, (state) => (
+    Object.values(state.games).map((game) => [game.systemId, game.romPath])));
+  readDocument(COLLECTIONS_FILE, customCollections.normalizeDocument, (doc) => (
+    doc.collections.flatMap((collection) => collection.games)));
+  const settings = loadSettings();
+  if (settings.readError) complete = false;
+  add(settings.entries.filter((entry) => entry.scope.level === 'game')
+    .map(({ scope }) => [scope.systemId, settingsSchema.romPathFor(scope.systemId, scope.gamePath)]));
+  const saved = saveStore.listGames();
+  add(saved.games);
+  return { games: games.filter(([, romPath]) => !romPath.startsWith('/games/demo/')), complete: complete && saved.complete };
+}
+
+const gameFingerprints = createGameFingerprints({ dataStore, listGames: listOwnGames, createFileFinder: createLibraryFileFinder });
+// What can give a game something to lose, or take it away.
+const OWN_GAMES_API = /^\/api\/(?:library-state|collections|settings|saves)(?:\/|$)/;
+
 // ---------- BIOS verification (biosCheck.js, read-only) ----------
 
 // An assembled BIOS (Phase 7.4a): built in memory from the files in
@@ -1671,6 +1709,10 @@ const server = http.createServer((req, res) => {
       return methodNotAllowed(res, ['GET', 'POST']);
     }
 
+    if (!['GET', 'HEAD'].includes(req.method) && OWN_GAMES_API.test(requestPath)) {
+      res.once('finish', () => { if (res.statusCode < 300) gameFingerprints.schedule(); });
+    }
+
     if (requestPath === '/api/collections') {
       if (req.method === 'GET') return getCollections(req, res);
       if (req.method === 'PUT') return putCollections(req, res);
@@ -1829,6 +1871,7 @@ function startServer() {
       console.log(`Archive root: ${ARCHIVE_ROOT}`);
       if (startedByStarter()) process.send({ type: 'listening' });
       appUpdater.started();
+      gameFingerprints.schedule({ all: true });
       if (process.env.LOBBY240P_OPEN_BROWSER === '1') openBrowser(url);
     });
   } catch (error) {
@@ -1866,6 +1909,7 @@ module.exports = {
   runtimeInventory,
   runtimeInstaller,
   saveStore,
+  gameFingerprints,
   MAX_STATE_BODY_BYTES,
   MAX_SCREENSHOT_BYTES,
   MAX_SAV_BODY_BYTES,

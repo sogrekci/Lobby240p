@@ -167,6 +167,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | `appUpdater.js`, `releasePackage.js`, `releaseSignature.js` | One-click updates of Lobby240p: check, download, verify, unpack (see [architecture.md](architecture.md#updating-with-one-click)). |
 | `aboutInfo.js`, `versions.js`, `start.js` | The running version; which installed version starts (see [architecture.md](architecture.md#which-version-starts)). |
 | `gameRecognition.js` | Which game a file is: name, genre, players (see [library.md](library.md#which-game-a-file-is)). |
+| `gameFingerprints.js` | What the files of the user's own games hold, to find a renamed one (see [library.md](library.md#fingerprints)). |
 | `demoLibrary.js` | The demo library: the pool, the random plan, the generated gamelists, install and remove (see [library.md](library.md#the-demo-library)). |
 
 ## Adding an endpoint

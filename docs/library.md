@@ -6,7 +6,7 @@
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
 `system/js/customCollections.js`, `system/js/libraryHealth.js`,
-`system/gameRecognition.js`, `system/js/genres.js`, `system/js/gameFacts.js`,
+`system/gameRecognition.js`, `system/gameFingerprints.js`, `system/js/genres.js`, `system/js/gameFacts.js`,
 `system/data/games/`,
 `system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
 `system/server.js`.
@@ -435,6 +435,39 @@ of the game data. A game has one genre (`chooseGenre`), or none:
   a 64-bit FNV-1a hash reduced to a safe integer (never 0), passed as
   `EJS_gameID`. EmulatorJS keys its own browser storage (cache, menu
   settings) with it.
+
+### Fingerprints
+
+A renamed or moved file is another game by its key. So that it can be found
+again, `system/gameFingerprints.js` (1.2) keeps what the files of the user's
+own games hold, in `settings/fingerprints.json`:
+
+```json
+{ "version": 1, "games": {
+  "[\"snes\",\"/games/roms/snes/Game.zip\"]": {
+    "print": "crc:3577AB04:524288", "size": 301222, "time": 1790000000000 } } }
+```
+
+| Fingerprint | Of |
+|---|---|
+| `crc:<CRC>:<bytes>` | one file: the CRC its zip stores, or that of a file up to 64 MB; the same zipped or not |
+| `set:<hash>` | a zip of several files: their CRCs and sizes, whatever their names and order |
+| `ends:<hash>:<bytes>` | a larger file, a disc image, a `.7z` or a damaged zip: its first and last 64 KB |
+
+- **Which games:** those with a play history, a Favorite, a place in a custom
+  collection, settings of their own or saves (`listOwnGames` in `server.js`).
+  Not the demo's.
+- **When:** in the background, 5 s after the server starts (then also whether
+  a known file changed: its size and time are kept) and 5 s after one of these
+  was saved (then only games not known yet).
+- A game whose file is gone keeps its fingerprint. One with nothing left loses
+  it, unless a file that may name it could not be read.
+- A file that a cloud folder has not downloaded is not opened and has none.
+- A damaged `fingerprints.json` is reported in the console and left alone. It
+  is not in EXPORT LIBRARY DATA.
+
+Nothing uses them yet: finding and joining the games come next
+([roadmap.md](roadmap.md#games-that-were-renamed)).
 
 ## Library state: selection, Favorites, play history
 

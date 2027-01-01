@@ -457,7 +457,29 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
     });
   }
 
-  return Object.freeze({ list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery, useBattery });
+  // Every game with saves, also one no longer in the library: { games:
+  // [[systemId, romPath], …], complete }. complete is false when an index
+  // could not be read or names a game its folder is not for.
+  function listGames() {
+    const games = [];
+    let complete = true;
+    for (const system of dataStore.listDirectories('saves')) {
+      for (const name of dataStore.listDirectories('saves', system)) {
+        const folder = `${system}/${name}`;
+        try {
+          const index = readIndex(folder);
+          if (!index) continue;
+          if (gameFolder(index.systemId, index.romPath) !== folder) throw new SaveStoreError('damaged-index', 'Another game');
+          if (index.states.length || index.savs.length || index.battery.length) games.push([index.systemId, index.romPath]);
+        } catch (error) {
+          complete = false;
+        }
+      }
+    }
+    return { games, complete };
+  }
+
+  return Object.freeze({ listGames, list, saveState, readState, readScreenshot, deleteState, saveSav, readSav, saveBattery, readBattery, useBattery });
 }
 
 module.exports = {

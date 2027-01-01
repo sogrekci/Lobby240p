@@ -65,6 +65,10 @@ the emulator is installed for offline play.
     <td><img src="guide/img/game-menu.webp" alt="The GAME MENU with a game's saves"></td>
     <td><img src="guide/img/settings.webp" alt="SETTINGS"></td>
   </tr>
+  <tr>
+    <td><img src="guide/img/cheats.webp" alt="A game's cheats in the pause menu"></td>
+    <td><img src="guide/img/attract.webp" alt="The attract mode showing a game"></td>
+  </tr>
 </table>
 
 ## Quick start

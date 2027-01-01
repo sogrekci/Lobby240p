@@ -84,8 +84,8 @@ Left before the release ([maintenance.md](maintenance.md#releases)):
 - [x] Windows, by hand: [not waited for](testing.md#c-windows) (maintainer,
   2027-01-01).
 - [x] A short try of the review's four fixes in the browser (maintainer, 2027-01-01).
-- [ ] New screenshots: those in `guide/img/` are 1.1's.
-- [ ] The changelog's date, the package, its signature and the release.
+- [x] New screenshots of the screens that changed, and the changelog.
+- [ ] The package, its signature and the release.
 
 ## 1.3 — Playing together
 

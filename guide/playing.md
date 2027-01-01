@@ -48,6 +48,8 @@ SAVE & EXIT.
 
 ## Cheats
 
+![The cheats of a game in the pause menu](img/cheats.webp)
+
 Cheats come from files, and Lobby240p has none of its own. In SETTINGS →
 CHEATS choose one of these, or both:
 

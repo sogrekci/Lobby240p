@@ -210,6 +210,13 @@ were not touched:
 - the folder browser on a small disk image named USB STICK, so that no
   personal path shows; the saves made by playing in the copy.
 
+For 1.2 (2027-01-01) only the screens that had changed were taken again, the
+same way, and three were added (`genre-cards`, `cheats`, `attract`): the SETTINGS
+sections and the pause menu. Games of the library state whose file is gone were
+left out of the copy, and the page was told that it runs on Windows, so that the
+help bar names PGUP/PGDN. The scripts are on the maintainer's machine
+(`system/mockups/screenshots-1.2/`).
+
 When `grid.webp` changes, render the social preview below again.
 
 ### `tools/social-preview.html`
@@ -260,7 +267,7 @@ PORT=8090 LOBBY240P_TEST_ARCHIVE_ROOT=/tmp/lobby-large node system/server.js
 - **v0.9.0** (2026-09-23) is a milestone tag, not a published release;
   **v1.0.0** (2026-12-12) is the first release; **v1.0.1** (2026-12-13)
   fixes lost in-game saves; **v1.1.0** (2026-12-20) is the everyday-use
-  release.
+  release; **v1.2.0** (2027-01-01) adds genres, cheats and the attract mode.
 - **A fix while the next 1.x is being built:** when `main` already holds
   work of the next release, the fix is made on a branch from the last
   release's tag (`git switch -c 1.0.1 v1.0.0`), released from there, and

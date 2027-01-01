@@ -137,6 +137,8 @@ cards* changes that.
 
 ### Genre cards
 
+![The genre cards in ALL SYSTEMS](img/genre-cards.webp)
+
 SETTINGS → COLLECTIONS → **Genre cards** adds Action, Adventure, Beat'em Up,
 Fighting, Platform, Puzzle, Racing, Role-Playing, Shoot'em Up, Shooter,
 Sports and Strategy, each with the games of every system, and **2+ PLAYERS**,
@@ -168,6 +170,8 @@ in `settings/collections.json`, and EXPORT LIBRARY DATA includes them.
 it: PLAY starts it. A filter of that system that leaves the game out is cleared.
 
 ## Attract mode
+
+![The attract mode showing a game](img/attract.webp)
 
 Leave Lobby240p alone for five minutes and it shows videos of random games from
 your whole library, as an arcade does, with each game's picture, system and

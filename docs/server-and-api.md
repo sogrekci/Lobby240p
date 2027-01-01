@@ -95,6 +95,7 @@ default browser once the server listens.
 | `GET /api/bios/pack/<file>` (and `HEAD`) | An assembled BIOS ([bios.md](bios.md#assembly-from-loose-files)), built in memory from the BIOS folders (`games/bios/`, then a library folder's `bios/`): a ZIP or a one-file BIOS under its expected name. 404 when the file needs no assembly or is not a BIOS of the manifest. |
 | `POST /api/exists` | Body `{ paths: [raw path, …] }` (at most 2 000 paths, 1 MB). Returns `{ [path]: true/false }`. Only paths under `/games/` can be true (`/games/demo/roms/` and `/games/demo/media/` are checked in the demo's folders); hidden segments and symlinks are false. Each folder's symlink and containment check runs once per request, then a file costs one `lstat` (40,000 ROMs of one folder: 0.8 s, was 2.6 s). Used to drop gamelist entries whose file is missing and to check media. |
 | `POST /api/recognize` | Body `{ paths: [raw path, …] }` (the limits of `/api/exists`; paths of several systems may be mixed). Returns `{ games: { [path]: { by, name, genre, players } or null }, notDownloaded, withData }`: which game each file is ([library.md](library.md#which-game-a-file-is)). `by` is `name`, `crc` or `title` (then `name` is null); `genre` and `players` are null when not known. null for a file that is not recognised, is not there, or is outside `/games/roms/` (the same boundary as `/api/exists`; the demo's games are left out). `notDownloaded` counts the files not opened because a cloud folder has not downloaded them, `withData` the files of systems that have game data. Calls run one after another; one whose client is gone stops. |
+| `GET /api/lost-games` | The user's own games whose file is gone: `{ games: [{ systemId, romPath, has, known, match, files: [{ systemId, romPath, has }] }], notConnected, notDownloaded, complete }` ([library.md](library.md#games-not-found)). `has` is what is kept for a game (`favorite`, `playCount`, `playTime`, `collections`, `settings`, `saves`; null for a file without any); `known` says whether it has a fingerprint; `match` is `content`, `name`, `title` or null. `complete` is false when a file that names own games could not be read. Changes nothing. Calls run one after another; one whose client is gone stops. |
 
 ### Settings and library state
 
@@ -168,6 +169,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | `aboutInfo.js`, `versions.js`, `start.js` | The running version; which installed version starts (see [architecture.md](architecture.md#which-version-starts)). |
 | `gameRecognition.js` | Which game a file is: name, genre, players (see [library.md](library.md#which-game-a-file-is)). |
 | `gameFingerprints.js` | What the files of the user's own games hold, to find a renamed one (see [library.md](library.md#fingerprints)). |
+| `lostGames.js` | The user's own games whose file is gone, and the files they may be now (see [library.md](library.md#games-not-found)). |
 | `demoLibrary.js` | The demo library: the pool, the random plan, the generated gamelists, install and remove (see [library.md](library.md#the-demo-library)). |
 
 ## Adding an endpoint

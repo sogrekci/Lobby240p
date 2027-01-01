@@ -242,4 +242,4 @@ function createGameRecognition({ dataDir, dataStore }) {
   return Object.freeze({ recognize });
 }
 
-module.exports = { createGameRecognition, isNotDownloaded, NAME_ONLY, MAX_FILE_BYTES };
+module.exports = { createGameRecognition, isNotDownloaded, looseTitle, LIST_NUMBER, NAME_ONLY, MAX_FILE_BYTES };

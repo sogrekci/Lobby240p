@@ -38,6 +38,7 @@ const { createLibraryFolders } = require('./libraryFolders');
 const { createFolderBrowser, FolderBrowserError } = require('./folderBrowser');
 const { createGameRecognition } = require('./gameRecognition');
 const { createGameFingerprints } = require('./gameFingerprints');
+const { createLostGames } = require('./lostGames');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -1320,8 +1321,9 @@ function putCollections(req, res) {
 // ---------- the user's own games (gameFingerprints.js) ----------
 
 // The games with something to lose when their file is renamed: a Favorite or
-// play history, a place in a collection, settings of their own, saves. The
-// demo's games come and go with it.
+// play history, a place in a collection, settings of their own, saves. Each is
+// [systemId, romPath, has] with what this place knows of it; a game can be in
+// several. The demo's games come and go with it.
 function listOwnGames() {
   const games = [];
   let complete = true;
@@ -1338,19 +1340,84 @@ function listOwnGames() {
     }
   };
   readDocument(LIBRARY_STATE_FILE, libraryState.normalizeStoredState, (state) => (
-    Object.values(state.games).map((game) => [game.systemId, game.romPath])));
+    Object.values(state.games).map(({ systemId, romPath, favorite, playCount, playTime }) => [systemId, romPath, {
+      ...(favorite ? { favorite } : {}), ...(playCount ? { playCount } : {}), ...(playTime ? { playTime } : {}),
+    }])));
   readDocument(COLLECTIONS_FILE, customCollections.normalizeDocument, (doc) => (
-    doc.collections.flatMap((collection) => collection.games)));
+    doc.collections.flatMap((collection) => collection.games.map(([systemId, romPath]) => [systemId, romPath, { collections: 1 }]))));
   const settings = loadSettings();
   if (settings.readError) complete = false;
   add(settings.entries.filter((entry) => entry.scope.level === 'game')
-    .map(({ scope }) => [scope.systemId, settingsSchema.romPathFor(scope.systemId, scope.gamePath)]));
+    .map(({ scope }) => [scope.systemId, settingsSchema.romPathFor(scope.systemId, scope.gamePath), { settings: 1 }]));
   const saved = saveStore.listGames();
   add(saved.games);
   return { games: games.filter(([, romPath]) => !romPath.startsWith('/games/demo/')), complete: complete && saved.complete };
 }
 
 const gameFingerprints = createGameFingerprints({ dataStore, listGames: listOwnGames, createFileFinder: createLibraryFileFinder });
+
+// The library as lostGames.js looks at it, for one search.
+function createLibraryView() {
+  // games/ itself may be a link or on a drive that is not there.
+  const romsThere = isPathSymlinkFree(DATA_ARCHIVE_ROOT, ROMS_DIR);
+  const { library } = libraryFolders.report();
+  const folders = new Map();
+
+  // { files, unread } of a system: unread are the folders in it that could
+  // not be read ('' is the system's own). null when there is no telling,
+  // as without a chosen folder that may hold the system.
+  const look = (systemId) => {
+    if (folders.has(systemId)) return folders.get(systemId);
+    const folder = libraryFolders.systemFolder(systemId);
+    let result = null;
+    if (folder?.dir && (folder.source !== 'games' || (romsThere && library?.available !== false))) {
+      const readErrors = [];
+      let files = [];
+      // A link is not followed; its games count as gone.
+      if (isPathSymlinkFree(folder.anchor || DATA_ARCHIVE_ROOT, folder.dir)) {
+        files = discoverRomFiles(systemId, folder.dir, 4, readErrors).romFiles.map((file) => `/games/roms/${systemId}/${file}`);
+      }
+      result = { files, unread: readErrors.filter((error) => error.code !== 'ENOENT').map((error) => error.folder) };
+    }
+    folders.set(systemId, result);
+    return result;
+  };
+
+  let inGames = [];
+  try {
+    if (romsThere) inGames = fs.readdirSync(ROMS_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  } catch (error) {
+    // Without games/roms/ the library folders may still have systems.
+  }
+  return {
+    systemIds: [...new Set([...inGames, ...libraryFolders.addedSystemIds()])].filter((id) => SAFE_SYSTEM_ID.test(id)),
+    files: (systemId) => look(systemId)?.files || [],
+    isAvailable(romPath) {
+      const systemId = systemOfRom(romPath);
+      if (!systemId) return true;
+      const seen = look(systemId);
+      const inSystem = romPath.slice(`/games/roms/${systemId}/`.length);
+      return !!seen && !seen.unread.some((folder) => inSystem.startsWith(folder));
+    },
+  };
+}
+
+const lostGames = createLostGames({
+  listGames: listOwnGames,
+  readPrints: () => gameFingerprints.read(),
+  createFileFinder: createLibraryFileFinder,
+  createLibraryView,
+});
+
+function getLostGames(req, res) {
+  lostGames.find({ isStopped: () => res.destroyed }).then((result) => {
+    if (result && !res.destroyed) sendJson(res, 200, result);
+  }).catch((error) => {
+    console.error('/api/lost-games error:', error);
+    if (!res.headersSent && !res.destroyed) sendJson(res, 500, { error: 'server error' });
+  });
+}
+
 // What can give a game something to lose, or take it away.
 const OWN_GAMES_API = /^\/api\/(?:library-state|collections|settings|saves)(?:\/|$)/;
 
@@ -1654,6 +1721,11 @@ const server = http.createServer((req, res) => {
     }
 
     // Which game each file is: its name, genre and number of players.
+    if (requestPath === '/api/lost-games') {
+      if (req.method === 'GET') return getLostGames(req, res);
+      return methodNotAllowed(res, ['GET']);
+    }
+
     if (requestPath === '/api/recognize') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return recognizeGames(req, res);

@@ -458,7 +458,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   }
 
   // Every game with saves, also one no longer in the library: { games:
-  // [[systemId, romPath], …], complete }. complete is false when an index
+  // [[systemId, romPath, { saves }], …], complete }. complete is false when an index
   // could not be read or names a game its folder is not for.
   function listGames() {
     const games = [];
@@ -470,7 +470,8 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
           const index = readIndex(folder);
           if (!index) continue;
           if (gameFolder(index.systemId, index.romPath) !== folder) throw new SaveStoreError('damaged-index', 'Another game');
-          if (index.states.length || index.savs.length || index.battery.length) games.push([index.systemId, index.romPath]);
+          const saves = index.states.length + index.savs.length + index.battery.length;
+          if (saves) games.push([index.systemId, index.romPath, { saves }]);
         } catch (error) {
           complete = false;
         }

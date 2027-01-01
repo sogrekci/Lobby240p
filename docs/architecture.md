@@ -78,6 +78,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── folderBrowser.js         the folder browser of LIBRARY FOLDERS (names only)
 │   ├── gameRecognition.js       which game a file is: name, genre, players
 │   ├── gameFingerprints.js      what the files of the user's own games hold
+│   ├── lostGames.js             own games whose file is gone, and what matches
 │   ├── demo/                    the demo pack: pool.txt, media/, placeholder.zip
 │   ├── index.html               the launcher page
 │   ├── player.html              the game page (EmulatorJS host)

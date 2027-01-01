@@ -184,7 +184,7 @@ test('a save folder that cannot be read is said to be missing', async () => {
   fs.writeFileSync(path.join(TEMP_ROOT, 'saves', 'snes', 'Odd--00000000', 'index.json'), '{');
   const { games, complete } = saveStore.listGames();
   assert.equal(complete, false);
-  assert.deepEqual(games, [['snes', '/games/roms/snes/Saved.sfc']]);
+  assert.deepEqual(games, [['snes', '/games/roms/snes/Saved.sfc', { saves: 1 }]]);
 });
 
 test('the folders of a data area are listed without hidden ones and links', () => {

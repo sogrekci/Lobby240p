@@ -6,7 +6,7 @@
 `system/js/libraryState.js`, `system/js/libraryDiscovery.js`,
 `system/js/libraryDiagnostics.js`, `system/js/collectionCards.js`,
 `system/js/customCollections.js`, `system/js/libraryHealth.js`,
-`system/gameRecognition.js`, `system/gameFingerprints.js`, `system/js/genres.js`, `system/js/gameFacts.js`,
+`system/gameRecognition.js`, `system/gameFingerprints.js`, `system/lostGames.js`, `system/js/genres.js`, `system/js/gameFacts.js`,
 `system/data/games/`,
 `system/demoLibrary.js`, `system/js/demoView.js`, the library routes of
 `system/server.js`.
@@ -466,7 +466,32 @@ own games hold, in `settings/fingerprints.json`:
 - A damaged `fingerprints.json` is reported in the console and left alone. It
   is not in EXPORT LIBRARY DATA.
 
-Nothing uses them yet: finding and joining the games come next
+### Games not found
+
+`system/lostGames.js` (1.2, `GET /api/lost-games`) lists the user's own games
+whose file is gone and the files each may be now. It changes nothing. Files of
+every folder of the same system are compared (`segaMD` and `megadrive`, `gb`
+and `gbc`: the aliases of `systemDefinitions.js`); the first kind of match that
+there is counts, with all its files:
+
+| `match` | The file |
+|---|---|
+| `content` | has the fingerprint kept for the game |
+| `name` | has the same name, in another folder or with another extension |
+| `title` | has the same title, compared as loosely as for genres; also another version of the game |
+
+- An arcade game matches only a file of its own name, by `content` or `name`:
+  its core knows a game by the name of its zip.
+- Not lost but only counted (`notConnected`): a game whose chosen folder is not
+  there or cannot be read. Without the library folder this is every game of a
+  system that has no folder of its own.
+- Only files that can have a wanted fingerprint are opened, by their size and
+  extension. Their fingerprints stay in memory until the server ends.
+- **Known limits:** a name of which only the case changed is not seen on macOS
+  and Windows, where the old path still opens the file. `mame` and `arcade` are
+  two systems.
+
+The launcher does not show them yet; joining the games comes next
 ([roadmap.md](roadmap.md#games-that-were-renamed)).
 
 ## Library state: selection, Favorites, play history

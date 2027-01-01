@@ -194,7 +194,12 @@ same. All are read in under 1 s. Of the maintainer's 104 games with a history
 - [x] (a) **Fingerprints** (2027-01-01): `system/gameFingerprints.js`, in
   `settings/fingerprints.json`; see [library.md](library.md#fingerprints).
   The maintainer's 104 games take 0.6 s the first time, 3 ms after that.
-- [ ] (b) **Finding** the games that are gone and what matches them.
+- [x] (b) **Finding** (2027-01-01): `system/lostGames.js`, `GET
+  /api/lost-games`; see [library.md](library.md#games-not-found). With the
+  large library 417 of 417 console games given another name are found by their
+  content (2.2 s, 0.3 s the second time). Of the maintainer's 22 games 7 have
+  a match, by name only. Two more are `mame` games that are in `arcade` now:
+  two systems with a core each, so not offered.
 - [ ] (c) **Joining:** history, Favorite, collections, settings and saves. A
   game's own save may be named after its ROM and then needs the new name.
 - [ ] (d) **(mockup)** GAMES NOT FOUND in LIBRARY HEALTH.

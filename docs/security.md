@@ -89,6 +89,8 @@ authentication: these checks only tell this browser's pages from others.
   `/games/roms/` found with the check of `/api/exists`; what it gives out is
   Lobby240p's own game data, never a file's content. A zip's member is
   unpacked up to its stated size, at most 64 MB.
+- **`/api/lost-games`** reads library files only to compare their fingerprints,
+  found with the check of `/api/exists`; it gives out their paths, not content.
 - **`/api/exists`** answers true only for regular files under `/games/`.
 - **Library folders (1.1):** the folders the user names with
   `library.folder` are read too, under `/games/roms/<system>/` only, with the

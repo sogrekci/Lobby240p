@@ -414,11 +414,31 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
 **Steps**
 
 - [x] (a) **The other systems first** (2027-01-01): the table above.
-- [ ] (b) **Mockup** of the CHEATS list in the pause menu (a long list: some
-  files have thousands) and of INSTALL CHEATS / CHEATS FOLDER in SETTINGS.
-- [ ] (c) **Reading:** a parser for `.cht` and one for the names in `.ini`
-  (headings, placeholders, memory cheats, `include`), with tests on small
-  files written for them, not copied from the sources.
+- [x] (b) **Mockup** (2027-01-01, approved; `system/mockups/cheats.html`):
+  - CHEATS under SHADER in the pause menu, `CHEATS: 2 ON` while some are on.
+    The list takes the menu's place: ALL OFF, the cheats, OTHER VERSION….
+  - PgUp/PgDn (L1/R1) go to the next heading, or ten rows on where there is
+    none. Over 30 cheats there is a search, `/` or R2, with the on-screen
+    keyboard for a gamepad.
+  - Without a file of the same name WHICH VERSION? comes first.
+  - Arcade cheats with more than two choices change with ←→.
+  - A yellow CHEATS label on the picture of a save card.
+  - SETTINGS → CHEATS after SAVES: CHEATS FOLDER and **one** INSTALL CHEATS
+    that downloads the console and the arcade cheats (maintainer: not a row for
+    each). Installed, it updates and removes both.
+- [x] (c) **Reading** (2027-01-01): `system/cheatFiles.js`, one reader for
+  `.cht` and one for the names in `.ini`, tested with files written for it. A
+  code gets through only in a form its core takes; the rest is counted.
+  - More forms tried by the game's memory: several parts joined with `+` on
+    SNES, Mega Drive, Game Gear, Game Boy, Nintendo 64 and PlayStation; NES
+    `0007FA37` too, its parts given one by one. Mega Drive `FFFE200037` does
+    nothing, so it becomes `FFFE20:0037`.
+  - Run on the maintainer's files, usable: NES 43,000, SNES 67,000, Mega Drive
+    37,000, Game Gear 7,100, Game Boy 16,000 and Color 6,800, Advance 6,800,
+    Nintendo 64 213,000, PlayStation 17,000, Saturn 1,100, PSP 77,000, arcade
+    62,000 (9,600 with more than two choices). Left out: values to fill in,
+    memory cheats, encrypted PlayStation and Xploder codes. The slowest file
+    takes 22 ms.
 - [ ] (d) **CHEATS FOLDER:** the setting, the known folder names of libretro
   and FBNeo (also one level down), the index of names, matching, and an
   endpoint that gives one game's cheats.

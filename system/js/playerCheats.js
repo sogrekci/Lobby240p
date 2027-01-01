@@ -362,7 +362,10 @@ function drawCheatsSelection({ toTop = false } = {}) {
     node.setAttribute('aria-selected', index === cheats.row ? 'true' : 'false');
   });
   const entry = cheats.rows[cheats.row];
-  setCheatsHelp(entry ? entry.help || 'Works at once.' : '');
+  const works = isArcadeCheats(cheats)
+    ? 'Works at once. From then on saves are marked CHEATS, and the scores of this play are not kept.'
+    : 'Works at once. Saves made from then on are marked CHEATS.';
+  setCheatsHelp(entry ? entry.help || works : '');
   drawCheatsCount();
   const first = cheats.row <= 1 || cheats.rows.slice(0, cheats.row).every((row) => row.heading || row.command);
   const withHeading = cheats.rows[cheats.row - 1]?.heading ? cheats.nodes[cheats.row - 1] : null;

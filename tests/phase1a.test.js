@@ -5104,7 +5104,7 @@ test('CONTINUE prefers states of the EmulatorJS version and core that run, else 
 
 test('the GAME MENU shows the game\'s saves, its settings and its info', async () => {
   const harness = await inlinePlayerHarness({
-    saveStates: { [`nes|${SAVED_ROM}`]: [...SAVED_STATES] },
+    saveStates: { [`nes|${SAVED_ROM}`]: [SAVED_STATES[0], { ...SAVED_STATES[1], cheats: true }] },
     settingsText: 'global.player.shader=crt-geom.glslp\n',
   });
   await flushAsync();
@@ -5121,6 +5121,7 @@ test('the GAME MENU shows the game\'s saves, its settings and its info', async (
   const cards = () => findNodes(harness.elements.get('es-screen'), hasClass('es-save-card'));
   assert.equal(cards().length, 2);
   assert.match(collectElementText(cards()[0]), /AUTOSAVE .* 4\.2\.3/, 'older states count as the reference version');
+  assert.deepEqual(cards().map((card) => findNodes(card, hasClass('es-save-cheats')).length), [0, 1], 'the CHEATS mark (1.2)');
 
   key('f');
   assert.deepEqual(harness.favoriteCalls.map((call) => call.favorite), [true]);

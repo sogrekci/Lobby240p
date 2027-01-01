@@ -522,6 +522,7 @@ span.es-screen-level{ cursor: default; }
 .es-save-card:hover{ background: rgba(255, 255, 255, 0.05); }
 .es-save-card.active{ outline: 1px solid var(--accent-glow); background: rgba(232, 121, 249, 0.12); }
 .es-save-shot{ display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: #0c0614; }
+.es-save-cheats{ position: absolute; left: 14px; top: 14px; padding: 6px 7px; border-radius: 4px; font-size: 8px; color: #140a22; background: #ffd166; }
 .es-save-delete{
   position: absolute; top: 14px; right: 14px; padding: 6px 7px; border-radius: 4px; cursor: pointer;
   font-family: 'Press Start 2P', var(--body-font); font-size: 8px;

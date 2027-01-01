@@ -313,6 +313,8 @@ is a step back too. ALL OFF is the first row.
   to `/fbneo/cheats/` before the game does. Each cheat becomes a core option,
   found by its name in the file's order; one the core did not take is not
   shown. One left on in EmulatorJS's own menu is off at the next start too.
+- **Saves** made once a cheat was on are marked CHEATS, and arcade scores of
+  that play are not kept ([saves.md](saves.md#cheats-and-saves)).
 - Known limits: a code that changes a number only at the start of a game
   ("Start with 9 lives") shows with the next new game. Switched off, a cheat
   leaves the last value until the game changes it. The popup's own menu has

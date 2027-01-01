@@ -143,7 +143,7 @@ All take `system` (library folder id) and `rom` (raw ROM path) in the query.
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/saves` | `{ folder, states: [{ id, kind, savedAt, bytes, screenshot }], savs: [{ id, savedAt, bytes, fileName }], battery: [{ id, savedAt, files: [{ name, bytes }] }] }`, newest first. |
-| `POST /api/saves/state?kind=manual\|autosave&keep=&name=` | Body: optional screenshot bytes (length in `X-Screenshot-Bytes`, type in `X-Screenshot-Type`) followed by the raw state (96 MB + 4 MB). Stored gzip-compressed; manual states beyond `keep` (default 10 when it is missing) are removed oldest first. The game must exist. Returns `{ entry, states }`. |
+| `POST /api/saves/state?kind=manual\|autosave&keep=&name=` | Body: optional screenshot bytes (length in `X-Screenshot-Bytes`, type in `X-Screenshot-Type`) followed by the raw state (96 MB + 4 MB). Stored gzip-compressed; manual states beyond `keep` (default 10 when it is missing) are removed oldest first. `ejs`, `core` and `cheats=1` are kept in the entry ([saves.md](saves.md#storage-layout)). The game must exist. Returns `{ entry, states }`. |
 | `GET /api/saves/state?id=` | The raw state bytes. |
 | `DELETE /api/saves/state?id=` | Deletes one state; returns `{ states }`. |
 | `GET /api/saves/screenshot?id=` | The state's screenshot. |

@@ -453,10 +453,12 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
     next start; on SNES, DS and PSP a code was in the game's memory, also
     after a state was loaded.
   - **(verify)** Safari, and a real gamepad: the held direction, L1/R1, R2.
-  - **Open:** RESTART THE GAME, decided at the start, is not built: every code
-    tried worked without it, and no file says which cheat needs it.
-- [ ] (f) **Saves:** the CHEATS mark on save states; the arcade scores as
-  decided below.
+- [x] (f) **Saves** (2027-01-01): the CHEATS mark on save states, and no
+  arcade scores from a play with a cheat
+  ([saves.md](saves.md#cheats-and-saves)). Tried in headless Chrome: on Super
+  Mario All-Stars + World the mark came and was passed on by CONTINUE;
+  Cadillacs and Dinosaurs wrote nothing after a cheat, its copy on disk
+  stayed, and the next play without one wrote again.
 - [ ] (g) **INSTALL CHEATS:** both downloads with progress, cancel and
   remove, into `runtime/`; the sources and their licence named on the
   screen and in the guide; the two addresses added to
@@ -471,8 +473,9 @@ maintainer's machine only (`system/mockups/cheats-probe/`, not in git).
   says so.
 - The CHEATS mark: once a cheat was on, every later save state of that session
   has it, and so has every one made after going on from a marked save.
-- Cheats are in the pause menu only, not in the GAME MENU, with RESTART THE
-  GAME where a cheat needs it.
+- Cheats are in the pause menu only, not in the GAME MENU. No RESTART THE GAME
+  (dropped 2027-01-01): every code tried works without it, and no file says
+  which cheat would need it.
 - The version the user chose for a title match is kept as a setting of the
   game. Which cheats were on is not kept.
 - With both a CHEATS FOLDER and installed cheats, the user's folder wins.

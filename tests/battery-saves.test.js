@@ -896,6 +896,38 @@ test('leaving an arcade game closes it once, so the core writes its scores; only
   assert.equal(calls.filter(([name]) => name === 'main').length, 1);
 });
 
+test('once an arcade cheat was on, the scores of this play are not written: the ones before stay (1.2)', async () => {
+  const key = 'fbneo-cheat-0-dkong-Infinite_Lives';
+  const play = () => {
+    const made = arcadeEmulator({ writes: { 'dkong.hi': 'cheated' } });
+    made.files.set('/data/saves/FinalBurn Neo/fbneo/dkong.hi', bytes('honest'));
+    Object.assign(made.emulator.gameManager, { getCoreOptions: () => `${key}|0 - Disabled; 0 - Disabled|1 - Enabled`, setVariable() {} });
+    const adapter = EmulatorAdapter.create(() => made.emulator);
+    adapter.noteCheats();
+    return { ...made, adapter, score: () => text(made.files.get('/data/saves/FinalBurn Neo/fbneo/dkong.hi')) };
+  };
+  const honest = play();
+  honest.emulator.gameManager.setVariable(key, '0 - Disabled');
+  assert.equal(await honest.adapter.storeSaveFiles(), true);
+  assert.equal(honest.score(), 'cheated', 'no cheat was on: written as ever');
+
+  for (const cheat of [
+    ({ adapter }) => { adapter.setArcadeCheat(key, '1 - Enabled'); adapter.setArcadeCheat(key, '0 - Disabled'); },
+    ({ emulator }) => emulator.gameManager.setVariable(key, '1 - Enabled'), // EmulatorJS's own menu
+    ({ adapter }) => adapter.markCheated(), // a marked state
+  ]) {
+    const made = play();
+    cheat(made);
+    let exit;
+    made.emulator.on = (event, listener) => { exit = listener; };
+    made.adapter.keepSavesMounted();
+    assert.equal(await made.adapter.storeSaveFiles(), true, 'nothing to report');
+    exit();
+    assert.equal(made.score(), 'honest');
+    assert.equal(made.adapter.isGameClosed(), false);
+  }
+});
+
 test('an arcade window closed at once writes its scores too; other cores are never closed', () => {
   const { emulator, calls } = arcadeEmulator();
   let exit;

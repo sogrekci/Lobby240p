@@ -238,6 +238,7 @@ function renderSaveCards(view, rerender, { columns = 2 } = {}) {
       picture.alt = '';
     }
     card.appendChild(picture);
+    if (entry.cheats) card.appendChild(screenNode('span', 'es-save-cheats', 'CHEATS'));
     const confirming = view.confirmDelete === entry.id;
     const remove = screenNode('button', `es-save-delete${confirming ? ' confirm' : ''}`, confirming ? 'PRESS AGAIN' : '✕ DELETE');
     remove.type = 'button';

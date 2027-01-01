@@ -909,6 +909,55 @@ test('CONTINUE downloads the state at once and loads it after the core ran 30 fr
   assert.equal(fake.calls.filter((call) => call[0] === 'load').length, loads, 'loaded once');
 });
 
+test('once a cheat was on, or a marked state was loaded, every later state is marked CHEATS (1.2)', async () => {
+  const start = (states = []) => {
+    const fake = fakeEmulator();
+    Object.assign(fake.emulator, { started: true, frames: 30, cheats: [], updateCheatUI() {} });
+    Object.assign(fake.emulator.gameManager, { resetCheat() {}, setCheat() {} });
+    const harness = createPlayerSavesHarness({ emulator: fake.emulator, states });
+    harness.context.LobbyPlayerSaves.gameStarted();
+    const marked = async () => {
+      await harness.context.LobbyPlayerSaves.saveState();
+      return new URLSearchParams(harness.requests.filter((request) => request.method === 'POST').at(-1).url.split('?')[1]).get('cheats');
+    };
+    return { harness, marked, emulator: fake.emulator };
+  };
+  const states = [
+    { id: 'autosave', kind: 'autosave', savedAt: 2000, screenshot: null, cheats: true },
+    { id: '0000000001000-abcd', kind: 'manual', savedAt: 1000, screenshot: null },
+  ];
+
+  const list = start();
+  assert.equal(await list.marked(), null);
+  list.harness.context.LobbyPlayerSaves.adapter.setCheats(['7E000101']);
+  list.harness.context.LobbyPlayerSaves.adapter.setCheats([]);
+  assert.equal(await list.marked(), '1', 'also after it is off again');
+
+  const typed = start(); // in EmulatorJS's own menu
+  typed.emulator.gameManager.setCheat(0, false, 'AAAA');
+  assert.equal(await typed.marked(), null);
+  typed.emulator.gameManager.setCheat(0, true, 'AAAA');
+  assert.equal(await typed.marked(), '1');
+
+  for (const [id, expected] of [['autosave', '1'], ['0000000001000-abcd', null]]) {
+    const { harness, marked } = start(states);
+    const done = harness.context.LobbyPlayerSaves.continueFrom(id);
+    await harness.tick();
+    assert.equal(await done, true);
+    assert.equal(await marked(), expected, `CONTINUE from ${id}`);
+  }
+
+  const { harness, marked } = start(states);
+  harness.context.EJS_onLoadState();
+  await flush();
+  assert.match(harness.rows()[0].children[1].textContent, /^AUTOSAVE · .* · CHEATS$/);
+  assert.doesNotMatch(harness.rows()[1].children[1].textContent, /CHEATS/);
+  harness.key('Enter');
+  await flush();
+  await flush();
+  assert.equal(await marked(), '1', 'LOAD STATE');
+});
+
 test('no state is loaded over the game\'s own save before that is on disk; choosing it again in the list does (1.1)', async () => {
   let kept = false;
   let other = null;

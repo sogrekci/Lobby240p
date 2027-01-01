@@ -13,6 +13,7 @@ const ARCHIVE = path.join(TEMP_ROOT, 'archive');
 fs.mkdirSync(path.join(ARCHIVE, 'games', 'roms', 'nes'), { recursive: true });
 fs.writeFileSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Game (USA).nes'), 'rom');
 fs.writeFileSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Other.nes'), 'rom');
+fs.writeFileSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Cheated.nes'), 'rom');
 process.env.LOBBY240P_TEST_ARCHIVE_ROOT = ARCHIVE;
 
 const SaveStore = require('../system/saveStore');
@@ -102,6 +103,14 @@ test('a state with a screenshot is stored compressed, listed and read back uncha
   const image = await fetch(`${baseUrl}/api/saves/screenshot?${query({ id: entry.id })}`);
   assert.equal(image.headers.get('content-type'), 'image/png');
   assert.equal(Buffer.from(await image.arrayBuffer()).toString(), 'fake-png');
+});
+
+test('a state of a play that had a cheat on keeps the mark (1.2)', async () => {
+  const other = { rom: '/games/roms/nes/Cheated.nes' };
+  await postState({ ...other, kind: 'manual', cheats: '1' }, Buffer.from('state'));
+  await postState({ ...other, kind: 'autosave' }, Buffer.from('state'));
+  const listed = await getJson('/api/saves', other);
+  assert.deepEqual(listed.body.states.map((entry) => [entry.kind, entry.cheats]), [['autosave', undefined], ['manual', true]]);
 });
 
 test('a state records the EmulatorJS version and core that made it', async () => {

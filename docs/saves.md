@@ -48,7 +48,7 @@ saves/<system id>/<ROM file name>--<8 hex>/
   copy's time is also later than every copy's before it, so a clock set back
   does not change their order.
 - A state entry: `id`, `kind`, `savedAt`, `bytes`, `screenshot` (type or
-  null) and, when the player knew them, `ejsVersion` and `core` (see
+  null) and, when the player knew them, `ejsVersion` and `core`, and `cheats` ([below](#cheats-and-saves)) (see
   [Compatibility of states](#compatibility-of-states)).
 - `index.json` has `version: 1`. A damaged or unknown index answers 409 and
   is **never overwritten**; the user can inspect or remove it.
@@ -232,6 +232,22 @@ unseen. The start's own requests are given up, and an answer that comes later
 changes nothing: the server looks whether the connection is still open before
 it writes the files and again before the index names them. Exit waits at most
 3 s for the copy.
+
+### Cheats and saves
+
+Once a cheat was on, that play counts as one with cheats until it ends, also
+when the cheat is off again (1.2; `wasCheated` in the adapter). Codes and
+options switched on in EmulatorJS's own menu count too.
+
+- **Save states** made from then on have `cheats: true` in the index: a yellow
+  CHEATS on the card, `· CHEATS` in the LOAD STATE list. A play that goes on
+  from such a state counts as well, so the mark is passed on.
+- **Arcade scores** of such a play are not written, neither to the browser nor
+  to disk: its game is not unloaded on exit, which is when the core would
+  write them. The scores and the board's settings from before it stay. So a
+  score made before the cheat was switched on goes too.
+- **The game's own saves** (battery memory) get no mark and are copied as
+  ever: nothing in them tells it afterwards.
 
 ### Arcade scores
 

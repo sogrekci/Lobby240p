@@ -64,7 +64,7 @@
   const sharedStates = new WeakMap();
   function sharedState(ejs) {
     if (!sharedStates.has(ejs)) {
-      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, missed: false, shader: undefined, watched: false, cheats: [], cheatsWatched: false, arcadeCheats: new Map() });
+      sharedStates.set(ejs, { redraw: null, nextRedraw: null, drawing: false, held: false, missed: false, shader: undefined, watched: false, cheats: [], cheatsWatched: false, cheated: false, arcadeCheats: new Map() });
     }
     return sharedStates.get(ejs);
   }
@@ -651,6 +651,13 @@
       if (shared.cheatsWatched) return;
       shared.cheatsWatched = true;
       const gm = ejs.gameManager;
+      // Codes typed into EmulatorJS's menu earlier are on from the start.
+      if (ejs.cheats.some((cheat) => cheat.checked)) shared.cheated = true;
+      const { setCheat } = gm;
+      gm.setCheat = function setAndNoteCheat(index, on, ...rest) {
+        if (on) shared.cheated = true;
+        return setCheat.call(this, index, on, ...rest);
+      };
       const { updateCheatUI } = ejs;
       ejs.updateCheatUI = function updateAllCheats(...args) {
         const result = updateCheatUI.apply(this, args);
@@ -663,6 +670,41 @@
         if (shared.cheats.length) for (const ms of CHEATS_AFTER_LOAD_MS) setTimeout(() => ejs.updateCheatUI(), ms);
         return result;
       };
+    }
+
+    // The same for FBNeo's, which its menu can switch on as well.
+    function watchArcadeCheats(ejs) {
+      const shared = sharedState(ejs);
+      if (shared.arcadeWatched) return;
+      shared.arcadeWatched = true;
+      const gm = ejs.gameManager;
+      const { setVariable } = gm;
+      gm.setVariable = function setAndNoteVariable(key, value, ...rest) {
+        if (!shared.cheated && String(key).startsWith('fbneo-cheat-') &&
+            arcadeCheats().some((cheat) => cheat.key === key && cheat.values[0] !== value)) shared.cheated = true;
+        return setVariable.call(this, key, value, ...rest);
+      };
+    }
+
+    // From the game's start on, every cheat that is switched on counts, those
+    // of EmulatorJS's own menu too.
+    function noteCheats() {
+      const can = capabilities();
+      if (can.cheats) watchCheats(emulator());
+      if (can.arcadeCheats) watchArcadeCheats(emulator());
+    }
+
+    // Whether a cheat was on at any time in this play, or a state made with
+    // one was loaded (markCheated): its states are marked, and the scores of
+    // an arcade game are not written (closeArcadeGame).
+    function wasCheated() {
+      const ejs = emulator();
+      return !!ejs && sharedState(ejs).cheated;
+    }
+
+    function markCheated() {
+      const ejs = emulator();
+      if (ejs) sharedState(ejs).cheated = true;
     }
 
     // FBNeo's cheats: [{ key, name, values, value }], values such as
@@ -754,10 +796,11 @@
     // game does it (about 0.05 s, whatever the game's size; 2026-12-13).
     // Only before the player closes: the game is gone after it. Once per
     // game, whichever adapter of the page asks. Without the command the game
-    // goes on and its scores count as not stored.
+    // goes on and its scores count as not stored. Not after a cheat: then
+    // nothing is written, and the scores from before this play stay.
     function closeArcadeGame() {
       const ejs = emulator();
-      if (!ejs?.started || closedArcadeGames.has(ejs) || !isArcade()) return;
+      if (!ejs?.started || closedArcadeGames.has(ejs) || !isArcade() || wasCheated()) return;
       if (!isFunction(ejs.Module?.callMain)) {
         failedArcadeGames.add(ejs);
         return;
@@ -907,7 +950,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat, writeCheatFiles, setCheats, arcadeCheats, setArcadeCheat, clearArcadeCheats });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat, writeCheatFiles, setCheats, arcadeCheats, setArcadeCheat, clearArcadeCheats, noteCheats, wasCheated, markCheated });
   }
 
   return Object.freeze({ create });

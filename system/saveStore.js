@@ -113,6 +113,8 @@ function normalizeStateEntry(entry) {
     screenshot: Object.hasOwn(SCREENSHOT_TYPES, entry.screenshot) ? entry.screenshot : null,
     ...(EJS_VERSION.test(entry.ejsVersion) ? { ejsVersion: entry.ejsVersion } : {}),
     ...(CORE_NAME.test(entry.core) ? { core: entry.core } : {}),
+    // Made in a play that had a cheat on (1.2).
+    ...(entry.cheats === true ? { cheats: true } : {}),
   };
 }
 
@@ -244,7 +246,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
   }
 
   function saveState(systemId, romPath, {
-    kind = 'manual', name = '', state, screenshot = null, screenshotType = null, keep, ejsVersion = null, core = null,
+    kind = 'manual', name = '', state, screenshot = null, screenshotType = null, keep, ejsVersion = null, core = null, cheats = false,
   } = {}) {
     const folder = gameFolder(systemId, romPath);
     if (!Buffer.isBuffer(state) || state.length === 0) throw new SaveStoreError('invalid-content', 'Empty state');
@@ -268,6 +270,7 @@ function createSaveStore({ dataStore, now = () => Date.now() }) {
         screenshot: screenshot && screenshot.length > 0 ? screenshotType : null,
         ...(ejsVersion ? { ejsVersion } : {}),
         ...(core ? { core } : {}),
+        ...(cheats ? { cheats: true } : {}),
       };
       const previousAutosave = index.states.find((item) => item.id === entry.id);
       const paths = statePaths(folder, entry);

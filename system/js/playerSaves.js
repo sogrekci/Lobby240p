@@ -56,10 +56,11 @@
     saving++;
     try {
       const bytes = state || adapter.getState();
+      const cheats = adapter.wasCheated();
       const screenshot = await adapter.screenshot();
       onTaken?.();
       return await client.saveState(game, {
-        state: bytes, screenshot, kind, name: game.name, keep: game.keep, ejsVersion: game.ejsVersion, core: adapter.coreName(),
+        state: bytes, screenshot, kind, name: game.name, keep: game.keep, ejsVersion: game.ejsVersion, core: adapter.coreName(), cheats,
       });
     } finally {
       saving--;
@@ -69,7 +70,7 @@
   // ---------- LOAD STATE overlay ----------
 
   function stateLabel(entry) {
-    return `${entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'} · ${root.LobbySavesClient.formatSaveTime(entry.savedAt)}`;
+    return `${entry.kind === 'autosave' ? 'AUTOSAVE' : 'SAVE'} · ${root.LobbySavesClient.formatSaveTime(entry.savedAt)}${entry.cheats ? ' · CHEATS' : ''}`;
   }
 
   function renderStates() {
@@ -136,6 +137,7 @@
       }
       closeStates();
       adapter.loadState(bytes);
+      if (entry.cheats) adapter.markCheated();
       toast('STATE LOADED');
     } catch (error) {
       console.error('Load state failed:', error);
@@ -280,6 +282,8 @@
     if (!game) return Promise.resolve(false);
     const download = client.readState(game, stateId);
     download.catch(() => {}); // reported below
+    const marked = client.list(game).then(({ states }) => states.find(({ id }) => id === stateId)?.cheats === true)
+      .catch(() => false);
     const startedAt = Date.now();
     let runningSince = null;
     return new Promise((resolve) => {
@@ -307,6 +311,7 @@
             return;
           }
           adapter.loadState(state);
+          if (await marked) adapter.markCheated();
           toast('CONTINUED FROM SAVE');
           resolve(true);
         } catch (error) {
@@ -357,6 +362,7 @@
 
   function gameStarted() {
     if (adapter.isArcade()) adapter.clearArcadeCheats();
+    adapter.noteCheats();
     battery?.gameStarted();
   }
 

@@ -67,6 +67,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── server.js                HTTP server and API routes
 │   ├── dataStore.js             the only code that writes to disk
 │   ├── accessPolicy.js          what a device on the home network may ask for
+│   ├── pairing.js               pairs a device: the code, its token, the list
 │   ├── pathSafety.js            path containment and symlink checks
 │   ├── romPolicy.js             fallback scan: which files are games
 │   ├── saveStore.js             save states and save files
@@ -292,7 +293,7 @@ the order in `index.html`.
 
 | Area | Contents | Served? |
 |---|---|---|
-| `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections), `fingerprints.json` (fingerprints of the user's own games) | no |
+| `settings/` | `lobby240p.conf` (settings), `lobby240p.conf.bak` (previous settings after RESET ALL), `library-state.json` (selection, Favorites, play history), `collections.json` (custom collections), `devices.json` (paired devices, with the hash of their token), `fingerprints.json` (fingerprints of the user's own games) | no |
 | `saves/` | save states, screenshots and save files per game | no (only through `/api/saves`) |
 | `runtime/` | installed EmulatorJS versions (`emulatorjs/<version>/`), what CHECK FOR NEW VERSIONS found (`emulatorjs-releases.json`), the demo library (`demo/`), the installed cheats (`cheats/`), the CRCs of recognised games (`recognition/`); a `frames/` folder from before Phase 7.9 is no longer used | read-only at `/runtime/` |
 

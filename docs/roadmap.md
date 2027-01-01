@@ -159,14 +159,14 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
 **The steps,** a commit each:
 
 - [~] **Try the devices.** macOS is done (above). **(verify)** An iPad: the
-  gamepad, sound and touch.
+  gamepad, sound and touch. Not waited for (maintainer, 2027-01-02).
 - [x] **Library state as changes:** the launcher sends what changed (a
   Favorite, a play, play time) and the server merges it, so several launchers
   work at once.
 - [x] **A table of who may use which route:** a device gets only what is
   listed, a new route is closed to it; folder paths are left out of its
   answers. No LAN access yet.
-- [ ] **Pairing:** a short-lived one-time code with few tries, shown only on
+- [x] **Pairing** (the server's side; the page comes with the screens): a short-lived one-time code with few tries, shown only on
   the server's screen; a random token in an `HttpOnly`, `SameSite=Strict`
   cookie, kept as a hash in `settings/`; devices can be removed. An unpaired
   device gets only the pairing page.

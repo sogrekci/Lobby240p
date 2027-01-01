@@ -92,6 +92,9 @@ const DEVICE_ROUTES = {
   '/api/cheats': [],
   '/api/bios': [],
   // Only the owner.
+  '/api/devices': [],
+  '/api/devices/pairing': [],
+  '/api/pair': [], // a stranger's (pairing.test.js)
   '/api/cheats/count': [],
   '/api/cheats/install': [],
   '/api/lost-games': [],
@@ -131,6 +134,7 @@ test('every route of the server is decided, and a device gets only the listed me
   assert.equal(may('POST', '/system/index.html'), false);
   for (const role of [undefined, null, '', 'admin', 'Owner']) {
     assert.equal(policy.mayRequest(role, 'POST', '/api/settings/reset'), false, `${role} is not the owner`);
+    assert.equal(policy.mayRequest(role, 'GET', '/api/systems'), false, `${role} is no device either`);
   }
 });
 

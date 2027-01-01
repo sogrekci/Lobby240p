@@ -43,6 +43,7 @@ const { createGameFingerprints } = require('./gameFingerprints');
 const { createLostGames } = require('./lostGames');
 const { createGameJoiner, JoinError } = require('./joinGame');
 const accessPolicy = require('./accessPolicy');
+const { createPairing, deviceCookie, PairingError } = require('./pairing');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
 const { createAppUpdater, UpdateError } = require('./appUpdater');
@@ -1389,6 +1390,46 @@ function postLibraryStateChanges(req, res) {
   });
 }
 
+// ---------- devices on the home network (pairing.js) ----------
+
+const pairing = createPairing({ dataStore });
+const MAX_PAIR_BODY_BYTES = 1024;
+const PAIRING_ERROR_STATUS = Object.freeze({ 'wrong-code': 403, 'no-code': 409, damaged: 409, full: 409 });
+
+// Whose a request from the network is: a paired device's or a stranger's.
+// Never the owner's, whatever it says about itself.
+function networkRole(req) {
+  return pairing.deviceOf(req.headers.cookie) ? accessPolicy.DEVICE : accessPolicy.VISITOR;
+}
+
+function runPairing(res, action) {
+  try {
+    return action();
+  } catch (error) {
+    if (error instanceof PairingError) {
+      return sendJson(res, PAIRING_ERROR_STATUS[error.code] || 400, { error: error.message, code: error.code, ...error.details });
+    }
+    console.error('Pairing error:', error);
+    return sendJson(res, 500, { error: 'the list of devices could not be saved' });
+  }
+}
+
+// Body { code, name? }, from the device. The token goes only into its cookie.
+function postPair(req, res) {
+  readJsonBody(req, res, MAX_PAIR_BODY_BYTES, '/api/pair', (payload) => runPairing(res, () => {
+    if (isOwner(req)) return sendJson(res, 400, { error: 'this computer needs no pairing' });
+    const { device, token } = pairing.pair(payload?.code, { name: payload?.name, userAgent: req.headers['user-agent'] });
+    sendJson(res, 200, { device }, { 'Set-Cookie': deviceCookie(token) });
+  }));
+}
+
+function removeDevice(req, res) {
+  const id = new URLSearchParams(req.url.split('?')[1] || '').get('id');
+  runPairing(res, () => (pairing.remove(id)
+    ? sendJson(res, 200, pairing.status())
+    : sendJson(res, 404, { error: 'there is no such device' })));
+}
+
 // ---------- the demo library (system/demo/ → runtime/demo/) ----------
 
 // Body { action: "install" | "remove" }; answers the new status.
@@ -1855,7 +1896,7 @@ function fromOtherSite(req) {
   return origin !== undefined && origin.toLowerCase() !== `http://${String(req.headers.host).toLowerCase()}`;
 }
 
-// Whose request it is (accessPolicy.js). One without a role is a device's.
+// Whose request it is (accessPolicy.js). One without a role is not the owner's.
 const requestRoles = new WeakMap();
 function isOwner(req) {
   return requestRoles.get(req) === accessPolicy.OWNER;
@@ -1883,7 +1924,9 @@ function handleRequest(req, res, role) {
     }
     if (!accessPolicy.mayRequest(role, req.method, req.url)) {
       req.resume();
-      return sendJson(res, 403, { error: 'only the computer that runs Lobby240p may do this', code: 'owner-only' });
+      return role === accessPolicy.DEVICE
+        ? sendJson(res, 403, { error: 'only the computer that runs Lobby240p may do this', code: 'owner-only' })
+        : sendJson(res, 401, { error: 'this device is not paired', code: 'not-paired' });
     }
 
     if (requestPath === '/' || requestPath === '') {
@@ -1981,6 +2024,30 @@ function handleRequest(req, res, role) {
     if (requestPath === '/api/update/restart') {
       if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
       return restartWith(req, res);
+    }
+
+    if (requestPath === '/api/pair') {
+      if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+      return postPair(req, res);
+    }
+
+    if (requestPath === '/api/devices') {
+      if (req.method === 'GET') return sendJson(res, 200, pairing.status());
+      if (req.method === 'DELETE') return removeDevice(req, res);
+      return methodNotAllowed(res, ['GET', 'DELETE']);
+    }
+
+    // The code on the server's screen: a new one, or none any more.
+    if (requestPath === '/api/devices/pairing') {
+      if (req.method === 'POST') {
+        req.resume();
+        return runPairing(res, () => sendJson(res, 200, pairing.start()));
+      }
+      if (req.method === 'DELETE') {
+        pairing.stop();
+        return sendJson(res, 200, pairing.status());
+      }
+      return methodNotAllowed(res, ['POST', 'DELETE']);
     }
 
     if (requestPath === '/api/demo') {
@@ -2191,6 +2258,7 @@ if (require.main === module) {
 module.exports = {
   server,
   handleRequest,
+  networkRole,
   HOST,
   ARCHIVE_ROOT,
   DATA_ARCHIVE_ROOT,

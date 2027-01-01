@@ -78,7 +78,8 @@ default browser once the server listens.
 - There is no authentication: the server is reachable only from the same
   machine. What a device on the home network will get is decided already
   ([security.md](security.md#who-may-ask-for-what)): 403 with `code`
-  `owner-only` for the rest. Unknown `/api/…` paths answer 404.
+  `owner-only` for the rest, 401 with `not-paired` for a device that is not
+  paired. Unknown `/api/…` paths answer 404.
 
 ## Endpoints
 
@@ -122,6 +123,18 @@ default browser once the server listens.
 | `PUT /api/collections` | Body: the whole collections document (4 MB), validated by `customCollections.js` (invalid collections and games are dropped); written atomically; `revision` and If-Match (412) as for the library state. 400 when it is not a document, 409 while the existing file is damaged (it is never overwritten). |
 
 Format and semantics: [settings.md](settings.md), [library.md](library.md).
+
+### Devices on the home network
+
+For LAN access (1.3; nothing listens on the network yet). Rules and limits:
+[security.md](security.md#pairing).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/devices` | `{ devices: [{ id, name, pairedAt }], readError, pairing }`; `pairing` is null or `{ code, expiresAt, triesLeft }`, the code to show on the screen. |
+| `DELETE /api/devices?id=` | Removes a device; answers the same. 404 when there is none. |
+| `POST /api/devices/pairing` | A new code; answers the same. 409 with `code` `full` (20 devices) or `damaged`. `DELETE` takes the code away. |
+| `POST /api/pair` | From the device: body `{ code, name? }` (1 KB; spaces and `-` in the code do not matter). Answers `{ device }` and sets the cookie. 403 `wrong-code` with `triesLeft`, 409 `no-code`, `full` or `damaged`. Without a name the device is called what its browser says (an iPad says it is a Mac). |
 
 ### EmulatorJS runtime
 
@@ -171,6 +184,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | Module | Responsibility |
 |---|---|
 | `accessPolicy.js` | Which routes a device on the home network may use, and its answers without the computer's folder paths (see [security.md](security.md#who-may-ask-for-what)). |
+| `pairing.js` | Pairs devices on the home network: the code, the token's cookie, `settings/devices.json` (see [security.md](security.md#pairing)). |
 | `pathSafety.js` | `safeJoin` (decodes an HTTP path and keeps it inside a root), `safeJoinRaw` (the same for raw paths, no decoding), `isPathContained`, `isPathSymlinkFree`, `hasHiddenPathSegment`. |
 | `dataStore.js` | The data areas: `areaRoot`, `readFile/readText`, `writeFile/writeText` (atomic), `moveFile`, `removeFile`, `removeDirectory`; per-area size limits. The only code that writes to disk. |
 | `romPolicy.js` | Which files are games in the fallback scan (see [library.md](library.md)). |

@@ -5,11 +5,12 @@
 // The OWNER is the browser on the server's own computer and may do
 // everything. A DEVICE is a paired one on the home network: it browses, plays,
 // makes saves and changes Favorites. It gets only what is listed here, so a
-// new route is closed to devices until someone decides otherwise. Whatever is
-// not OWNER counts as a device.
+// new route is closed to devices until someone decides otherwise. Everyone
+// else is a VISITOR, who may only send a pairing code (pairing.js).
 
 const OWNER = 'owner';
 const DEVICE = 'device';
+const VISITOR = 'visitor';
 
 const always = () => true;
 
@@ -46,10 +47,13 @@ const DEVICE_API = new Map(Object.entries({
   'GET /api/about': always,
 }));
 
+const VISITOR_API = new Set(['POST /api/pair']);
+
 // url: the request's, with its query.
 function mayRequest(role, method, url) {
   if (role === OWNER) return true;
   const [requestPath, query = ''] = String(url || '').split('?');
+  if (role !== DEVICE) return VISITOR_API.has(`${method} ${requestPath}`);
   const reads = method === 'GET' || method === 'HEAD';
   // Files: what is served at all is decided by the server.
   if (requestPath !== '/api' && !requestPath.startsWith('/api/')) return reads;
@@ -95,5 +99,5 @@ function changesFromDevice(changes) {
 }
 
 module.exports = {
-  OWNER, DEVICE, mayRequest, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
+  OWNER, DEVICE, VISITOR, mayRequest, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
 };

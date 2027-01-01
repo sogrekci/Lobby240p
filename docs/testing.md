@@ -102,6 +102,7 @@ extend the older files where the behaviour belongs.
 | `phase7-rom-names.test.js` | ROM name tags and region ranks for 1G1R |
 | `phase7-statistics.test.js` | monthly totals in the library state (schema 4) and the statistics derivation |
 | `access-policy.test.js` | what a device on the home network may ask for: every route decided, refusals, no folder path in any answer, its saves and library state changes |
+| `pairing.test.js` | pairing a device: the code's time and tries, the token and its hash, removal, a damaged or unwritable list; what a stranger gets |
 | `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |
 | `start.test.js` | the starter (`start.js`, `versions.js`): which version starts, starting again, an update that fails, an occupied port; the real server from `runtime/lobby240p/`, restarting to another version and back |
 | `app-updater.test.js` | one-click updates against a pretended GitHub: the check, the download and its limits, refused signatures and packages, cancelling, what is written; restarting, going back, removing old versions |

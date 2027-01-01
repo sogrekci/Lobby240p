@@ -66,9 +66,11 @@ authentication: these checks only tell this browser's pages from others.
 the network yet: every request is the owner's.)
 
 - **The owner** is the browser on the server's own computer: everything, as
-  before. **A device** is a paired one on the home network. Whatever is not
-  the owner counts as a device (`handleRequest` in `server.js` is told whose
-  listener a request came to).
+  before. **A device** is a paired one on the home network. Everyone else is a
+  **visitor**, who may only send a pairing code (401 with `code` `not-paired`
+  for the rest, the pages and files included). `handleRequest` in `server.js`
+  is told the role by the listener a request came to; a request from the
+  network is never the owner's (`networkRole`).
 - **A list of what is allowed, not of what is forbidden:** a device gets the
   API routes and methods in `DEVICE_API`, else 403 with `code` `owner-only`. A
   new route is closed to devices, and a test fails until it is decided.
@@ -85,6 +87,26 @@ the network yet: every request is the owner's.)
 - **Saves of a device** push out older states only as `saves.keepStates` says; the
   number in its request is not used. A request to remove a game's history is
   left out of its library state changes.
+
+### Pairing
+
+(1.3, `system/pairing.js`.)
+
+- **The code** has six digits and is made when the owner asks for it, to be
+  shown on the server's own screen. It works for one device, for 5 minutes and
+  until the fifth wrong try, from all devices together; a new one ends the one
+  before. So a guess has a chance of 5 in 1,000,000 per code. Without a code
+  asked for there is nothing to guess. Somebody on the network can use up the
+  tries: then the owner asks for another code.
+- **The token** is 32 random bytes, told once, in a cookie that scripts cannot
+  read and that no other site's request carries (`HttpOnly`,
+  `SameSite=Strict`, 400 days). `settings/devices.json` holds only its SHA-256.
+- **Removing a device** counts from its next request. A `devices.json` that
+  cannot be read lets no device in and is not overwritten. At most 20 devices.
+- **Known limits:** over plain HTTP whoever listens on the network can read the
+  token and the code (the roadmap's 1.3a says why it is HTTP). A cookie belongs
+  to an address, not to a port: another web server on the same computer that
+  the device opens gets it too.
 
 ## Reading: containment and the no-symlink rule
 

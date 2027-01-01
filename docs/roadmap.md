@@ -213,12 +213,18 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   buttons at once, Safari; the numbers of arcade buttons in a few games; the
   Virtual Boy's right D-pad. A full touch layout for the launcher is a later,
   separate item (today PLAY has to be scrolled to on a phone).
-- [ ] **HTTPS (mockup):** a certificate made with Node alone (a small DER
-  writer, no `openssl`), its key in `settings/`, a new one for a new address;
-  the QR code and the address are `https://`, and a typed `http://` leads
-  there. HOME NETWORK says which warning comes and how to pass it.
-  **(verify)** How long Safari remembers the exception; the warning in Chrome,
-  Firefox and on Android; then a gamepad in Safari, PSP and DOS on a device.
+- [x] **HTTPS** (mockup approved 2027-01-02: the device explains the warning): a
+  certificate made with Node alone, its key in `settings/`, one for each address
+  ([security.md](security.md#https-with-a-certificate-of-our-own)). HTTPS and
+  plain HTTP share the port: the QR code opens `http://`, where a page says how
+  to pass this browser's warning and goes on to `https://`.
+  Tried in Chromium on this computer: that page, and what comes behind the
+  warning (pairing, a paired device coming back) without the certificate; the
+  certificate itself with OpenSSL and Node.
+  **(verify)** The QR code's way through Safari's warning with the code kept;
+  how long Safari remembers the exception; the words in Chrome, Edge, Firefox and
+  on Android; then a gamepad in Safari, PSP and DOS on a device (they are no
+  longer held back there).
 - [ ] **A security review,** its fixes, and the guide.
 - [ ] **(verify)** With real devices: CONTINUE from one device to another, the
   same game open on two, a device whose clock is wrong (times decide which

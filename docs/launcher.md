@@ -602,9 +602,10 @@ address: the server treats it as one. What the server would refuse
   (`lobby240p_device_selection`) and never sent; a new device starts at the
   computer's. Favorites, plays and play time are shared.
 - **PSP and DOS games:** their cores (`ppsspp`, `dosbox_pure`) need threads,
-  which a browser gives only to a secure page. PLAY reads PLAYS ONLY ON THE
-  COMPUTER, and a message says why once per selected game. For the other games
-  `emulatorjs.threads` ON on the computer is ignored on the device.
+  which a browser gives only to a secure page. The HTTPS address is one. Where
+  a browser does not take it for secure, PLAY reads PLAYS ONLY ON THE COMPUTER,
+  a message says why once per selected game, and `emulatorjs.threads` ON is
+  ignored for the other games.
 - **Removed:** a 401 loads the page again, which is then the pairing page; not
   under a running game.
 

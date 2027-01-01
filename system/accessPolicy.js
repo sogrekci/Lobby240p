@@ -7,11 +7,14 @@
 // makes saves and changes Favorites. It gets only what is listed here, so a
 // new route is closed to devices until someone decides otherwise. Everyone
 // else is a VISITOR, who gets the page that pairs a device and may send its code
-// (pairing.js).
+// (pairing.js). All of these come over HTTPS (or from this computer); a
+// request in PLAIN HTTP gets only the page that says which warning its browser
+// shows on the way there.
 
 const OWNER = 'owner';
 const DEVICE = 'device';
 const VISITOR = 'visitor';
+const PLAIN = 'plain';
 
 const always = () => true;
 
@@ -60,9 +63,17 @@ const VISITOR_FILES = new Set([
   '/system/fonts/PressStart2P-Regular.ttf', '/system/img/icons/favicon.ico', '/system/img/icons/apple-touch-icon.png',
 ]);
 
-// What is served for a page's address: the launcher, or the pairing page.
+const WARNING_PAGE = '/system/warning.html';
+const PLAIN_FILES = new Set([
+  '/', ...LAUNCHER_PAGES, WARNING_PAGE, '/favicon.ico',
+  '/system/css/pair.css', '/system/js/warningPage.js', '/system/js/gamepadNavigation.js',
+  '/system/fonts/PressStart2P-Regular.ttf', '/system/img/icons/favicon.ico', '/system/img/icons/apple-touch-icon.png',
+]);
+
+// What is served for a page's address: the launcher, or the page before it.
 function pageFor(role, requestPath) {
-  return role !== OWNER && role !== DEVICE && LAUNCHER_PAGES.has(requestPath) ? PAIRING_PAGE : requestPath;
+  if (role === OWNER || role === DEVICE || !LAUNCHER_PAGES.has(requestPath)) return requestPath;
+  return role === PLAIN ? WARNING_PAGE : PAIRING_PAGE;
 }
 
 // url: the request's, with its query.
@@ -70,6 +81,7 @@ function mayRequest(role, method, url) {
   if (role === OWNER) return true;
   const [requestPath, query = ''] = String(url || '').split('?');
   const reads = method === 'GET' || method === 'HEAD';
+  if (role === PLAIN) return reads && PLAIN_FILES.has(requestPath);
   if (role !== DEVICE) return VISITOR_API.has(`${method} ${requestPath}`) || (reads && VISITOR_FILES.has(requestPath));
   // Files: what is served at all is decided by the server.
   if (requestPath !== '/api' && !requestPath.startsWith('/api/')) return reads;
@@ -116,5 +128,5 @@ function changesFromDevice({ selection, ...changes }) {
 }
 
 module.exports = {
-  OWNER, DEVICE, VISITOR, VISITOR_FILES, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
+  OWNER, DEVICE, VISITOR, PLAIN, VISITOR_FILES, PLAIN_FILES, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
 };

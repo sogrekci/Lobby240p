@@ -72,7 +72,9 @@ owner's.)
   launcher's addresses, with the few files it needs: `VISITOR_FILES`) and may
   send a code; 401 with `code` `not-paired` for the rest. `handleRequest` in `server.js`
   is told the role by the listener a request came to; a request from the
-  network is never the owner's (`networkRole`).
+  network is never the owner's (`networkRole`). One in **plain HTTP**, from a
+  paired device too, gets only the page that explains the browser's warning
+  (`warning.html`, `PLAIN_FILES`): no code, token or game goes over it.
 - **A list of what is allowed, not of what is forbidden:** a device gets the
   API routes and methods in `DEVICE_API`, else 403 with `code` `owner-only`. A
   new route is closed to devices, and a test fails until it is decided.
@@ -104,18 +106,46 @@ owner's.)
   asked for there is nothing to guess. Somebody on the network can use up the
   tries: then the owner asks for another code.
 - **The token** is 32 random bytes, told once, in a cookie that scripts cannot
-  read and that no other site's request carries (`HttpOnly`,
-  `SameSite=Strict`, 400 days). `settings/devices.json` holds only its SHA-256.
+  read, that goes over HTTPS only and that no other site's request carries
+  (`HttpOnly`, `Secure`, `SameSite=Strict`, 400 days). A browser takes the
+  `http://` page for another site, so a paired device that comes from there
+  gets the pairing page first; that page asks for itself and opens the launcher. `settings/devices.json` holds only its SHA-256.
 - **The QR code** holds the address with the code in its fragment, which a
   browser does not send to a server; the page takes it out of the address and
   sends it as if it had been typed. It is drawn in the launcher
   (`qrCode.js`), by no service.
 - **Removing a device** counts from its next request. A `devices.json` that
   cannot be read lets no device in and is not overwritten. At most 20 devices.
-- **Known limits:** over plain HTTP whoever listens on the network can read the
-  token and the code (the roadmap's 1.3a says why it is HTTP). A cookie belongs
+- **Known limits:** whoever can put themselves between the device and the
+  computer can show a certificate of their own when the warning is passed for
+  the first time, and read the code and the token
+  ([below](#https-with-a-certificate-of-our-own)). A cookie belongs
   to an address, not to a port: another web server on the same computer that
   the device opens gets it too.
+
+### HTTPS with a certificate of our own
+
+(1.3, `system/certificate.js`.)
+
+- **Why HTTPS:** from iOS 27 Safari runs pages in plain HTTP without its JIT
+  compiler, which makes games unplayable; threads and, in Safari, gamepads also
+  need a secure page (measured: [roadmap.md](roadmap.md), 1.3a).
+- **Why our own:** no authority vouches for an address in a home network. Every
+  browser therefore warns once per address. The `http://` address, which the QR
+  code holds, shows a page with the browser's own words for going on.
+- **The certificate** is for one IPv4 address, signed by its own key (ECDSA,
+  P-256), for a web server only, and may not sign others. It is good for 800
+  days (Apple takes at most 825) and replaced when fewer than 30 are left. Node
+  has no function for it, so `certificate.js` writes the DER itself.
+- **Kept** in `settings/certificates.json` with its private key, readable only
+  by the user who runs the server (on Windows the folder's rights decide). One
+  for each of the last 10 addresses, so a laptop that comes home causes no new
+  warning. A file that cannot be read is replaced: nothing in it is the user's.
+- **No `Strict-Transport-Security`:** with it a browser would not let the
+  warning pass.
+- **Known limit:** a certificate passed by hand encrypts, but does not say whose
+  it is. It keeps out who only listens, not who stands in between at the first
+  visit.
 
 ### The listener on the home network
 
@@ -127,6 +157,9 @@ owner's.)
   public address, or the interface of a VPN, a virtual machine or a container
   (told by its name). With several, the one the system's own route uses; that
   is looked up without sending anything.
+- **One port for both protocols:** the first byte of a connection tells HTTPS
+  from plain HTTP. One that sends nothing is closed after 10 seconds; an answer
+  in plain HTTP ends its connection.
 - **It follows the setting** at once: switched off, its connections are cut. A
   settings file that cannot be read means off. It looks every 10 seconds whether the
   address changed or the port became free. It is on again after a restart.

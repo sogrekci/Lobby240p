@@ -327,7 +327,7 @@
       levels: ['global'],
       category: 'network',
       label: 'LAN access',
-      help: 'Other devices on your home network open Lobby240p and play there, each after pairing with a code. The connection is not encrypted: only for a network you trust.',
+      help: 'Other devices on your home network open Lobby240p and play there, each after pairing with a code. Only for a network you trust.',
     },
     {
       key: 'cheats.folder',

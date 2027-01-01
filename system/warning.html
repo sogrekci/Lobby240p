@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lobby240p — A warning comes next</title>
+<link rel="icon" href="/system/img/icons/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/system/img/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#140a22">
+<link rel="stylesheet" href="/system/css/pair.css">
+</head>
+<body>
+  <!-- What a device on the home network gets at the http:// address, before
+       its browser warns about our own certificate at the https:// one
+       (server.js). A file added here has to be named in accessPolicy.js.
+       Managed by js/warningPage.js. -->
+  <main>
+    <div class="text">
+      <div class="name">LOBBY240P</div>
+      <h1>A WARNING COMES NEXT</h1>
+      <p class="help" id="help"></p>
+    </div>
+    <div class="text">
+      <ol class="steps" id="steps"></ol>
+      <a class="go" id="go">CONTINUE</a>
+    </div>
+  </main>
+  <script src="/system/js/gamepadNavigation.js"></script>
+  <script src="/system/js/warningPage.js"></script>
+</body>
+</html>

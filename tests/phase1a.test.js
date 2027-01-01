@@ -2426,7 +2426,7 @@ test('SETTINGS opens over the right column, saves a changed value, and Escape re
 // The server side of HOME NETWORK, as lanListener.js and pairing.js answer.
 function createLanServer() {
   const server = {
-    status: { enabled: true, url: 'http://192.168.1.20:8080/', error: null },
+    status: { enabled: true, url: 'https://192.168.1.20:8080/', error: null },
     devices: [], readError: null, pairing: null, requests: [],
     handle: async (url, { method = 'GET' } = {}) => {
       if (method !== 'GET') server.requests.push(`${method} ${url}`);
@@ -2463,7 +2463,7 @@ test('HOME NETWORK shows a code, says which device used it, and removes one afte
   const { harness, lanServer, tick } = await networkHarness();
   assert.deepEqual(screenRowTexts(harness), ['LAN ACCESS ◀ ON ▶', 'PAIR A DEVICE SHOW CODE']);
   assert.match(screenBannerText(harness), /ON: 192\.168\.1\.20:8080.*No device is paired yet/);
-  assert.match(screenDetailText(harness), /http:\/\/192\.168\.1\.20:8080 .*not encrypted.*also after a restart/);
+  assert.match(screenDetailText(harness), /http:\/\/192\.168\.1\.20:8080 .*Only for a network you trust.*also after a restart.*warns once/);
 
   selectScreenRow(harness, /PAIR A DEVICE/);
   pressKey(harness, 'Enter');

@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
@@ -23,15 +24,17 @@ const { createLanListener, findHomeAddress, homeAddresses } = require('../system
 const { createRequestLimits, RATES, MAX_UPLOADS_EACH, MAX_UPLOADS, SMALL_BODY_BYTES } = require('../system/requestLimits');
 const { createPairing, COOKIE_NAME } = require('../system/pairing');
 const settingsSchema = require('../system/js/settingsSchema');
-const { handleNetworkRequest, dataStore } = require('../system/server');
+const { certificateFor, makeCertificate } = require('../system/certificate');
+const { handleNetworkRequest, handlePlainRequest, dataStore } = require('../system/server');
 
 const HOME = '127.0.0.1';
 test.after(() => fs.rmSync(TEMP_ROOT, { recursive: true, force: true }));
 
-// http.request, so that the Host can be anything.
+// Not fetch, so that the Host can be anything. The certificate is our own.
 function get(url, { headers = {}, method = 'GET' } = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.request(url, { method, headers, agent: false }, (res) => {
+    const secure = String(url).startsWith('https:');
+    const req = (secure ? https : http).request(url, { method, headers, agent: false, ...(secure && { rejectUnauthorized: false }) }, (res) => {
       let text = '';
       res.on('data', (chunk) => { text += chunk; });
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
@@ -66,7 +69,8 @@ test('only a private address of a real interface is the home network\'s', async 
 
 // ---------- the listener ----------
 
-const quiet = { log() {}, checkMs: 1000000 };
+const certificate = makeCertificate(HOME);
+const quiet = { log() {}, checkMs: 1000000, certificateFor: () => certificate, onPlainRequest: (req, res, isOwnHost) => res.end(`plain ${isOwnHost(req)}`) };
 
 test('it listens while it is on, tells its address, and is gone at once when off', async () => {
   const lan = createLanListener({
@@ -76,7 +80,7 @@ test('it listens while it is on, tells its address, and is gone at once when off
   assert.deepEqual(lan.status(), { enabled: false, url: null, error: null });
   await lan.set(true);
   const { url, error } = lan.status();
-  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+  assert.match(url, /^https:\/\/127\.0\.0\.1:\d+\/$/);
   assert.equal(error, null);
   const { port } = new URL(url);
 
@@ -85,6 +89,12 @@ test('it listens while it is on, tells its address, and is gone at once when off
   for (const host of [HOME, `localhost:${port}`, `${HOME}:${Number(port) + 1}`, `attacker.example:${port}`, `${HOME}:${port}.attacker.example`]) {
     assert.equal((await get(url, { headers: { Host: host } })).text, 'false', host);
   }
+
+  // The same port in plain HTTP is another matter.
+  const plain = await get(url.replace('https:', 'http:'));
+  assert.equal(plain.text, 'plain true');
+  assert.equal(plain.headers.connection, 'close');
+  assert.equal((await get(url.replace('https:', 'http:'), { headers: { Host: 'attacker.example' } })).text, 'plain false');
 
   // A connection that is held open does not keep it there.
   const held = net.connect(Number(port), HOME);
@@ -95,6 +105,42 @@ test('it listens while it is on, tells its address, and is gone at once when off
   await ended;
   await assert.rejects(get(url), { code: 'ECONNREFUSED' });
   assert.deepEqual(lan.status(), { enabled: false, url: null, error: null });
+});
+
+test('a large body and many requests on one connection arrive whole', async () => {
+  const lan = createLanListener({
+    ...quiet, port: 0, findAddress: async () => HOME,
+    onRequest: (req, res) => { let size = 0; req.on('data', (part) => { size += part.length; }); req.on('end', () => res.end(String(size))); },
+  });
+  await lan.set(true);
+  const agent = new https.Agent({ keepAlive: true, maxSockets: 1, rejectUnauthorized: false });
+  try {
+    for (const size of [0, 5000000, 1, 70000]) {
+      const text = await new Promise((resolve, reject) => {
+        const req = https.request(lan.status().url, { method: 'POST', agent }, (res) => { let all = ''; res.on('data', (part) => { all += part; }); res.on('end', () => resolve(all)); });
+        req.on('error', reject);
+        req.end(Buffer.alloc(size, 7));
+      });
+      assert.equal(text, String(size));
+    }
+  } finally {
+    agent.destroy();
+    await lan.set(false);
+  }
+});
+
+test('a connection that is neither HTTPS nor HTTP does no harm', async () => {
+  const lan = createLanListener({ ...quiet, port: 0, findAddress: async () => HOME, onRequest: (req, res) => res.end('ok') });
+  await lan.set(true);
+  const { url } = lan.status();
+  for (const bytes of [Buffer.from([0x16, 1, 2, 3, 4, 5, 6, 7]), Buffer.from([0, 0, 0]), Buffer.from('GET\r\n\r\n')]) {
+    const socket = net.connect(Number(new URL(url).port), HOME);
+    socket.on('error', () => {});
+    socket.end(bytes);
+    await new Promise((resolve) => { socket.once('close', resolve); socket.resume(); });
+  }
+  assert.equal((await get(url)).text, 'ok');
+  await lan.set(false);
 });
 
 test('switched on and off quickly, it ends as it was set last', async () => {
@@ -204,7 +250,7 @@ test('only so many large bodies at once, each and in all', () => {
 // ---------- the real server behind it ----------
 
 test('from the home network: pair first, then play; never as the owner, never under another name', async () => {
-  const lan = createLanListener({ ...quiet, port: 0, findAddress: async () => HOME, onRequest: handleNetworkRequest });
+  const lan = createLanListener({ ...quiet, port: 0, findAddress: async () => HOME, onRequest: handleNetworkRequest, onPlainRequest: handlePlainRequest });
   // A device paired before; the server reads the list when it is first asked.
   const pairing = createPairing({ dataStore });
   const { token } = pairing.pair(pairing.start().pairing.code, { name: 'iPad' });
@@ -224,8 +270,23 @@ test('from the home network: pair first, then play; never as the owner, never un
     assert.equal((await get(rom, { headers: { Cookie, Host: `localhost:${new URL(url).port}` } })).status, 421);
     const Origin = url.slice(0, -1);
     const exists = (origin) => get(`${url}api/exists`, { method: 'POST', headers: { Cookie, Origin: origin } });
-    assert.equal((await exists('http://attacker.example')).status, 403);
+    assert.equal((await exists('https://attacker.example')).status, 403);
+    assert.equal((await exists(Origin.replace('https:', 'http:'))).status, 403, 'nor does the page in plain HTTP');
     assert.equal((await exists(Origin)).status, 400, 'its own page gets through (to an empty body)');
+
+    // In plain HTTP even a paired device gets only the page before the warning.
+    const plain = url.replace('https:', 'http:');
+    const before = await get(`${plain}system/`, { headers: { Cookie } });
+    assert.equal(before.status, 200);
+    assert.match(before.text, /A WARNING COMES NEXT/);
+    assert.equal(before.headers['x-frame-options'], 'DENY');
+    assert.equal((await get(plain)).headers.location, '/system/');
+    for (const path of ['games/roms/nes/Game.nes', 'api/about', 'system/index.html?x', 'system/js/launcher.js', 'system/pair.html']) {
+      const answer = await get(plain + path, { headers: { Cookie } });
+      if (path.startsWith('system/index')) assert.match(answer.text, /A WARNING COMES NEXT/);
+      else assert.equal(answer.status, 403, path);
+    }
+    assert.equal((await get(`${plain}api/pair`, { method: 'POST', headers: { Origin: plain.slice(0, -1) } })).status, 403);
 
     // A stranger who asks too much is held up; the device is not.
     const statuses = [];

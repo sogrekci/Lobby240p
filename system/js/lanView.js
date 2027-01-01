@@ -20,7 +20,9 @@ const lan = {
 
 const lanSectionShown = () => isScreenOpen('settings') && currentSettingsSection()?.id === 'network';
 const lanWanted = () => effectiveSetting('server.lan') === true;
-const lanAddress = () => lan.status?.url?.replace(/\/$/, '') || null;
+// What a device opens first: in plain HTTP, where a page explains the warning
+// that its browser shows at the https:// address (warning.html).
+const lanAddress = () => lan.status?.url?.replace(/^https:/, 'http:').replace(/\/$/, '') || null;
 
 // ---------- the server's side ----------
 
@@ -114,7 +116,8 @@ function lanPairContent() {
   left.id = 'lan-left';
   for (const node of [picture, screenNode('div', 'lan-code', `${code.slice(0, 3)} ${code.slice(3)}`), left,
     screenNode('p', 'es-screen-help', 'Point the camera of a phone or tablet at the picture. Or open this address there and type the code:'),
-    screenNode('p', 'lan-url', lanAddress())]) box.appendChild(node);
+    screenNode('p', 'lan-url', lanAddress()),
+    screenNode('p', 'es-screen-note', 'The device then shows how to pass its browser\'s warning.')]) box.appendChild(node);
   return box;
 }
 
@@ -202,6 +205,7 @@ function lanNoteNodes() {
   return [
     screenNode('p', 'es-screen-note', 'Devices browse your library, play, save and change Favorites. Settings, collections and deleting stay on this computer.'),
     screenNode('p', 'es-screen-note is-warn', 'It stays on until you switch it off, also after a restart and on another network.'),
+    screenNode('p', 'es-screen-note', 'Each device warns once that the connection is not private: Lobby240p makes its own certificate, which no company vouches for.'),
   ];
 }
 

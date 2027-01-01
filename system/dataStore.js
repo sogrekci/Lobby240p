@@ -138,7 +138,9 @@ function createDataStore(archiveRoot) {
     throw new DataStoreError('invalid-content', 'Content must be a string or Buffer');
   }
 
-  function writeFile(area, relativePath, content) {
+  // secret: only the user who runs the server may read the file (not on
+  // Windows, where the folder's own rights count).
+  function writeFile(area, relativePath, content, { secret = false } = {}) {
     const data = toBuffer(content);
     areaRoot(area);
     if (data.length > AREA_MAX_BYTES[area]) {
@@ -153,7 +155,7 @@ function createDataStore(archiveRoot) {
 
     let fd = null;
     try {
-      fd = fs.openSync(tempPath, 'wx', 0o644);
+      fd = fs.openSync(tempPath, 'wx', secret ? 0o600 : 0o644);
       let offset = 0;
       while (offset < data.length) {
         offset += fs.writeSync(fd, data, offset, data.length - offset);

@@ -154,8 +154,8 @@ test('a device without a name is called what its browser says', () => {
 
 test('the cookie is not for scripts or other sites', () => {
   const cookie = deviceCookie('T');
-  for (const part of ['; HttpOnly', '; SameSite=Strict', '; Path=/', '; Max-Age=34560000']) assert.ok(cookie.includes(part), part);
-  assert.equal(/Domain|Secure/.test(cookie), false);
+  for (const part of ['; HttpOnly', '; Secure', '; SameSite=Strict', '; Path=/', '; Max-Age=34560000']) assert.ok(cookie.includes(part), part);
+  assert.equal(/Domain/.test(cookie), false);
 });
 
 // ---------- the routes ----------

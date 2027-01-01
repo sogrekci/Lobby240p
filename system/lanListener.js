@@ -5,14 +5,20 @@
 // and on no other (never 0.0.0.0, which would include a VPN). It follows the
 // address when the router gives another one, and is gone at once when it is
 // switched off. What a request from there may do is not decided here.
+//
+// It speaks HTTPS, with a certificate of our own (certificate.js): a browser
+// runs games at full speed only on a secure page (docs/security.md). The same
+// port also answers plain HTTP, for the page that says which warning comes.
 
 const dgram = require('node:dgram');
 const http = require('node:http');
+const https = require('node:https');
 const os = require('node:os');
 
 const CHECK_MS = 10000;
 const MAX_CONNECTIONS = 256;
 const HEADERS_TIMEOUT_MS = 10000;
+const TLS_HANDSHAKE = 0x16; // the first byte of every HTTPS connection
 // VPNs, virtual machines and containers: networks, but not the home's.
 const VIRTUAL_INTERFACE = /^(?:utun|tun|tap|ppp|ipsec|wg|docker|br-|bridge|veth|virbr|vmnet|vboxnet|awdl|llw|zt|tailscale)|virtual|vmware|vethernet|hyper-v|wsl|vpn|tailscale|zerotier|wireguard/i;
 
@@ -63,9 +69,42 @@ async function findHomeAddress({ networkInterfaces = os.networkInterfaces, route
   return addresses.includes(used) ? used : addresses[0];
 }
 
+// An HTTPS server that hands connections in plain HTTP to onPlain. What a
+// connection is, its first byte tells; one that says nothing is closed.
+function createServerForBoth({ key, cert }, onSecure, onPlain) {
+  const secure = https.createServer({ key, cert, headersTimeout: HEADERS_TIMEOUT_MS, handshakeTimeout: HEADERS_TIMEOUT_MS }, onSecure);
+  const plain = http.createServer((req, res) => {
+    res.setHeader('Connection', 'close');
+    onPlain(req, res);
+  });
+  const sockets = new Set();
+  const [startTls] = secure.listeners('connection');
+  secure.removeListener('connection', startTls);
+  secure.on('connection', (socket) => {
+    sockets.add(socket);
+    const silent = setTimeout(() => socket.destroy(), HEADERS_TIMEOUT_MS);
+    socket.once('close', () => { sockets.delete(socket); clearTimeout(silent); });
+    socket.on('error', () => socket.destroy());
+    socket.once('data', (first) => {
+      socket.pause();
+      socket.unshift(first);
+      if (first[0] === TLS_HANDSHAKE) {
+        clearTimeout(silent); // from here on the HTTPS server has its own limits
+        startTls.call(secure, socket); // reads on by itself
+      } else {
+        plain.emit('connection', socket); // one short answer, in the same time
+        socket.resume();
+      }
+    });
+  });
+  secure.cutConnections = () => { for (const socket of sockets) socket.destroy(); };
+  return secure;
+}
+
 // onRequest(req, res, isOwnHost): isOwnHost(req) says that the request names
-// exactly the address and port it came to.
-function createLanListener({ port, onRequest, findAddress = findHomeAddress, checkMs = CHECK_MS, log = console.log }) {
+// exactly the address and port it came to. onPlainRequest: the same for one
+// in plain HTTP. certificateFor(address) gives { key, cert }.
+function createLanListener({ port, onRequest, onPlainRequest, certificateFor, findAddress = findHomeAddress, checkMs = CHECK_MS, log = console.log }) {
   let enabled = false;
   let server = null;
   let address = null; // of server
@@ -84,16 +123,20 @@ function createLanListener({ port, onRequest, findAddress = findHomeAddress, che
     return new Promise((resolve) => {
       old.close(() => resolve());
       if (finish) old.closeIdleConnections?.();
-      else old.closeAllConnections?.();
+      else old.cutConnections();
     });
   }
 
   function open(newAddress) {
     return new Promise((resolve) => {
-      let host = null;
-      const next = http.createServer({ headersTimeout: HEADERS_TIMEOUT_MS }, (req, res) => {
-        onRequest(req, res, (request) => String(request.headers.host || '').toLowerCase() === host);
-      });
+      let ownPort = null;
+      // (A browser leaves the protocol's usual port out of the Host.)
+      const isOwnHost = (usualPort) => (request) => String(request.headers.host || '') === (ownPort === usualPort ? newAddress : `${newAddress}:${ownPort}`);
+      const next = createServerForBoth(
+        certificateFor(newAddress),
+        (req, res) => onRequest(req, res, isOwnHost(443)),
+        (req, res) => onPlainRequest(req, res, isOwnHost(80)),
+      );
       next.maxConnections = MAX_CONNECTIONS;
       server = next;
       address = newAddress;
@@ -108,12 +151,10 @@ function createLanListener({ port, onRequest, findAddress = findHomeAddress, che
       });
       next.once('close', resolve); // closed before it listened
       next.listen(port, newAddress, () => {
-        const actual = next.address()?.port;
-        // (A browser leaves the usual port out of the Host.)
-        host = actual === 80 ? newAddress : `${newAddress}:${actual}`;
+        ownPort = next.address()?.port;
         if (server === next) {
           error = null;
-          url = `http://${host}/`;
+          url = `https://${newAddress}:${ownPort}/`;
           log(`On the home network: ${url}`);
         }
         resolve();

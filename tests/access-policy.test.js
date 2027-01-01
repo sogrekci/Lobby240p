@@ -249,3 +249,21 @@ test('the checks of the host name and of other sites come first for a device too
   });
   assert.equal(status, 421);
 });
+
+test('in plain HTTP there is only the page before the browser\'s warning, for a paired device too', () => {
+  const { PLAIN, PLAIN_FILES } = policy;
+  for (const page of ['/system/', '/system/index.html']) assert.equal(policy.pageFor(PLAIN, page), '/system/warning.html');
+  for (const url of PLAIN_FILES) assert.equal(policy.mayRequest(PLAIN, 'GET', url), true, url);
+  assert.equal(policy.mayRequest(PLAIN, 'POST', '/api/pair'), false, 'no code goes over it');
+  for (const url of ['/api/about', '/api/systems', '/system/js/launcher.js', '/system/js/pairPage.js', '/games/roms/nes/Game.nes', '/system/player.html']) {
+    assert.equal(policy.mayRequest(PLAIN, 'GET', url), false, url);
+  }
+  // The page gets every file it names, and they are there.
+  const page = fs.readFileSync(path.join(__dirname, '../system/warning.html'), 'utf8');
+  const named = [...page.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(named.length >= 5);
+  for (const url of named) {
+    assert.ok(PLAIN_FILES.has(url), url);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', url)), url);
+  }
+});

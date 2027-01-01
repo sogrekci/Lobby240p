@@ -152,7 +152,13 @@
     }
     window.addEventListener('hashchange', useFragment);
     draw(pairing.entry);
-    useFragment();
+    // A paired device gets this page too when it comes from the http://
+    // address: the browser takes that for another site and holds the cookie
+    // back. This page's own requests carry it.
+    window.fetch('/api/about').then((response) => response.ok, () => false).then((paired) => {
+      if (paired) location.replace('/');
+      else useFragment();
+    });
   }
 
   return { start, createEntry, messageFor, deviceName, codeInFragment, KEYS, HELP };

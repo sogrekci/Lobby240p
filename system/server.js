@@ -45,6 +45,7 @@ const { createGameJoiner, JoinError } = require('./joinGame');
 const accessPolicy = require('./accessPolicy');
 const { createPairing, deviceCookie, PairingError } = require('./pairing');
 const { createLanListener } = require('./lanListener');
+const { certificateFor } = require('./certificate');
 const { createRequestLimits } = require('./requestLimits');
 const { createAboutInfo } = require('./aboutInfo');
 const { EXIT_PORT_IN_USE, EXIT_RESTART, rootFor } = require('./versions');
@@ -601,7 +602,7 @@ function serveStatic(req, res, target) {
         return res.end('404 Not Found');
       }
       const isPlayerPage = realName === 'player.html';
-      const isIndexPage = realName === 'index.html' || realName === 'pair.html';
+      const isIndexPage = realName === 'index.html' || realName === 'pair.html' || realName === 'warning.html';
       // The player is opened by the launcher only; a link on another site
       // may not open it with parameters of its choosing. (A bookmark or a
       // typed address is not "another site".)
@@ -1424,9 +1425,23 @@ function handleNetworkRequest(req, res, isOwnHost) {
   return handleRequest(req, res, networkRole(req), isOwnHost);
 }
 
+// One in plain HTTP, paired or not: the page before the browser's warning.
+function handlePlainRequest(req, res, isOwnHost) {
+  if (!requestLimits.take(`address ${req.socket.remoteAddress}`, 'visitor')) {
+    req.resume();
+    return sendJson(res, 429, { error: 'too many requests at once', code: 'too-many' }, { 'Retry-After': '1' });
+  }
+  return handleRequest(req, res, accessPolicy.PLAIN, isOwnHost);
+}
+
 // The setting server.lan, at the start and after every change of the
 // settings. Only for a server that was started (not one in a test).
-const lan = createLanListener({ port: PORT, onRequest: handleNetworkRequest });
+const lan = createLanListener({
+  port: PORT,
+  onRequest: handleNetworkRequest,
+  onPlainRequest: handlePlainRequest,
+  certificateFor: (address) => certificateFor(address, { dataStore }),
+});
 let lanAllowed = false;
 function applyLan() {
   if (!lanAllowed) return;
@@ -1926,7 +1941,8 @@ function fromOtherSite(req) {
   const site = req.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') return true;
   const origin = req.headers.origin;
-  return origin !== undefined && origin.toLowerCase() !== `http://${String(req.headers.host).toLowerCase()}`;
+  const scheme = req.socket.encrypted ? 'https' : 'http';
+  return origin !== undefined && origin.toLowerCase() !== `${scheme}://${String(req.headers.host).toLowerCase()}`;
 }
 
 // Whose request it is (accessPolicy.js). One without a role is not the owner's.
@@ -1958,6 +1974,7 @@ function handleRequest(req, res, role, isOwnHost = hostAllowed) {
     }
     if (!accessPolicy.mayRequest(role, req.method, req.url)) {
       req.resume();
+      if (role === accessPolicy.PLAIN) return sendJson(res, 403, { error: 'Lobby240p answers here over https:// only', code: 'needs-https' });
       return role === accessPolicy.DEVICE
         ? sendJson(res, 403, { error: 'only the computer that runs Lobby240p may do this', code: 'owner-only' })
         : sendJson(res, 401, { error: 'this device is not paired', code: 'not-paired' });
@@ -2300,6 +2317,7 @@ module.exports = {
   server,
   handleRequest,
   handleNetworkRequest,
+  handlePlainRequest,
   networkRole,
   HOST,
   ARCHIVE_ROOT,

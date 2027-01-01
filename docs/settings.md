@@ -269,7 +269,10 @@ picked up.
   on the server's own computer) has LAN ACCESS (`server.lan`); while it is on,
   PAIR A DEVICE and a row for each paired device. SHOW CODE puts a QR code,
   the code and its time left in the detail column; the QR code holds the
-  address with the code in its fragment (`#pair=`). Esc / B, CANCEL and leaving
+  `http://` address with the code in its fragment (`#pair=`). There
+  `warning.html` says how to pass the warning of this browser and goes on to
+  the same address over HTTPS
+  ([security.md](security.md#https-with-a-certificate-of-our-own)). Esc / B, CANCEL and leaving
   the section take the code away. The section asks `/api/lan` and
   `/api/devices` every second while it is shown and is drawn again only when
   something changed, so it says by itself which device was paired. REMOVE needs

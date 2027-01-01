@@ -186,9 +186,8 @@ function createPairing({ dataStore, now = Date.now }) {
   return Object.freeze({ start, stop, status, pair, deviceOf, remove });
 }
 
-// Not Secure: LAN access is plain HTTP (docs/roadmap.md, 1.3a).
 function deviceCookie(token) {
-  return `${COOKIE_NAME}=${token}; Path=/; Max-Age=${COOKIE_SECONDS}; HttpOnly; SameSite=Strict`;
+  return `${COOKIE_NAME}=${token}; Path=/; Max-Age=${COOKIE_SECONDS}; HttpOnly; Secure; SameSite=Strict`;
 }
 
 module.exports = {

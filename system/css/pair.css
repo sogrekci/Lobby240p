@@ -1,5 +1,5 @@
-/* The page that pairs a device (pair.html). On its own: a device that is not
-   paired gets no other style sheet. Colours as in es.css. */
+/* The pages that pair a device (warning.html, pair.html). On their own: a
+   device that is not paired gets no other style sheet. Colours as in es.css. */
 @font-face{ font-family: 'Press Start 2P'; src: url('/system/fonts/PressStart2P-Regular.ttf') format('truetype'); font-display: swap; }
 *{ box-sizing: border-box; }
 html, body{ height: 100%; margin: 0; }
@@ -35,5 +35,17 @@ h1{ margin: 0; font-size: 12px; font-weight: normal; line-height: 1.6; color: #f
 .pad button.small{ font-size: 9px; }
 @media (hover: hover){ .pad button:hover{ background: rgba(232, 121, 249, 0.28); } }
 .pad button:active, .pad button.selected{ border-color: #fff; background: linear-gradient(90deg, #c0266f 0%, #c0266f 70%, #e879f9 100%); }
+/* warning.html */
+.steps{
+  margin: 0; width: min(300px, 88vw); padding: 14px 14px 14px 36px; text-align: left; border: 1px solid rgba(232, 121, 249, 0.45); border-radius: 8px;
+  background: rgba(8, 3, 16, 0.6); font: 15px/1.5 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; color: #fff;
+}
+.steps li + li{ margin-top: 8px; }
+.go{
+  padding: 20px 26px; border: 1px solid #fff; border-radius: 8px; color: #fff; font-size: 12px; text-decoration: none;
+  background: linear-gradient(90deg, #c0266f 0%, #c0266f 70%, #e879f9 100%);
+}
+.go:focus{ outline: none; }
+.go:focus-visible{ outline: 2px solid #fff; outline-offset: 3px; }
 /* A phone held sideways, a tablet, a computer. */
 @media (min-width: 620px) and (orientation: landscape){ main{ flex-direction: row; gap: 48px; } }

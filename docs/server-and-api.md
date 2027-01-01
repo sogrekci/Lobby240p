@@ -8,10 +8,10 @@
 
 ## Overview
 
-One Node.js file, built-in modules only (`http`, `fs`, `path`, `crypto`,
+One Node.js file, built-in modules only (`http`, `https`, `fs`, `path`, `crypto`,
 `zlib`, `child_process`, global `fetch`). It listens on `127.0.0.1` at
 `PORT` (default 8080), with the setting `server.lan` also on the computer's
-address in the home network
+address in the home network, over HTTPS
 ([security.md](security.md#the-listener-on-the-home-network)), and:
 
 - serves static files from three roots,
@@ -53,8 +53,9 @@ default browser once the server listens.
   answered with 206 (ROM and video streaming); invalid, multiple or
   unsatisfiable ranges answer 416. Range requests skip 304 evaluation;
   `If-Range` is not implemented.
-- A device that is not paired gets `pair.html` instead of the launcher
-  ([security.md](security.md#who-may-ask-for-what)).
+- A device that is not paired gets `pair.html` instead of the launcher, and a
+  request from the network in plain HTTP gets `warning.html`, else 403 with
+  `code` `needs-https` ([security.md](security.md#who-may-ask-for-what)).
 - `index.html` and `player.html` get `Cross-Origin-Opener-Policy:
   same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. The player
   needs them for `SharedArrayBuffer` (threaded cores such as PSP); the
@@ -135,7 +136,7 @@ For LAN access (1.3). Rules and limits: [security.md](security.md#pairing).
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/lan` | `{ enabled, url, error }`: `enabled` is the setting, `url` the address to open on a device (null while there is none), `error` null, `no-network`, `port-in-use` or `failed`. Switched with `server.lan` (`PUT /api/settings`), which takes a moment. |
+| `GET /api/lan` | `{ enabled, url, error }`: `enabled` is the setting, `url` the `https://` address of this computer (null while there is none; the same with `http://` leads there), `error` null, `no-network`, `port-in-use` or `failed`. Switched with `server.lan` (`PUT /api/settings`), which takes a moment. |
 | `GET /api/devices` | `{ devices: [{ id, name, pairedAt }], readError, pairing }`; `pairing` is null or `{ code, expiresAt, triesLeft }`, the code to show on the screen. |
 | `DELETE /api/devices?id=` | Removes a device; answers the same. 404 when there is none. |
 | `POST /api/devices/pairing` | A new code; answers the same. 409 with `code` `full` (20 devices) or `damaged`. `DELETE` takes the code away. |
@@ -189,6 +190,7 @@ index or unsafe path), 413. Details: [saves.md](saves.md).
 | Module | Responsibility |
 |---|---|
 | `accessPolicy.js` | Which routes a device on the home network may use, and its answers without the computer's folder paths (see [security.md](security.md#who-may-ask-for-what)). |
+| `certificate.js` | Makes and keeps the certificate for the home network, `settings/certificates.json` (see [security.md](security.md#https-with-a-certificate-of-our-own)). |
 | `pairing.js` | Pairs devices on the home network: the code, the token's cookie, `settings/devices.json` (see [security.md](security.md#pairing)). |
 | `lanListener.js`, `requestLimits.js` | The listener on the home network and the address it takes; how much a device may ask for (see [security.md](security.md#the-listener-on-the-home-network)). |
 | `pathSafety.js` | `safeJoin` (decodes an HTTP path and keeps it inside a root), `safeJoinRaw` (the same for raw paths, no decoding), `isPathContained`, `isPathSymlinkFree`, `hasHiddenPathSegment`. |

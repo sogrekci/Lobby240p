@@ -199,7 +199,7 @@ is `/pad`, with only the files it needs (`PLAIN_FILES`); asked for over
 https:// it leads to http://.
 
 - **What a phone can do:** press the buttons of one player, choose a free player,
-  pause and go on. It learns which system's buttons to show and which players
+  pause and go on (not while it waits for a free player). It learns which system's buttons to show and which players
   are taken, not the game's name; nothing is read or written for it.
 - **The session** is opened on the computer and only with LAN access on. Its
   code has six digits and holds until it is closed there, LAN access is switched
@@ -212,6 +212,12 @@ https:// it leads to http://.
   nothing for 4 seconds, or does not join within 10, is cut off.
 - **Known limit:** who listens on the home network can read the code and the
   buttons, join, and press buttons. That disturbs a game; it opens nothing else.
+  Someone in the network can also take up the connections or use up codes, so that
+  nobody new gets in until they stop; those who play go on.
+- **Reviewed 2027-01-02** against a trial server: foreign, missing and https
+  Origins, foreign Hosts, each socket at the other's door, broken, unmasked and
+  oversized messages, wrong types, guessing, and idle and many connections were
+  all refused. Found and fixed: a phone that waited for a place could pause.
 
 ## Reading: containment and the no-symlink rule
 

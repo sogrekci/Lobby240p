@@ -238,7 +238,8 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
       seatWaiting();
       return changed();
     }
-    if (message.type === 'pause' || message.type === 'resume') return toHost({ type: message.type, player: pad.player });
+    // One that waits for a place has no say in the game.
+    if (message.type === 'pause' || message.type === 'resume') return pad.player ? toHost({ type: message.type, player: pad.player }) : undefined;
     if (message.type === 'leave') {
       const { link } = pad;
       pad.link = null;

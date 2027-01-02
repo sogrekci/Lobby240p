@@ -318,10 +318,15 @@ test('a phone hears once a second that the computer is there', () => {
 
 test('there are only so many phones', () => {
   const { host, phone } = setUp();
-  host().say({ type: 'open' });
+  const computer = host();
+  computer.say({ type: 'open' });
   const all = Array.from({ length: session.MAX_PADS }, (_, index) => phone(JOIN, `10.0.0.${index}`));
   const late = phone(JOIN);
   assert.equal(late.last('refused').code, 'full');
+  all.at(-1).say({ type: 'pause' });
+  assert.ok(!computer.last('pause'), 'one that waits for a place has no say');
+  all[0].say({ type: 'pause' });
+  assert.equal(computer.last('pause').player, 2);
   assert.equal(late.open, false, 'a refused one holds no place');
   all[3].drop();
   assert.ok(phone(JOIN).last('you'), 'one that dropped makes room');

@@ -121,6 +121,9 @@ screen.
 
 ## Two to four players
 
+**No second gamepad?** [A phone can be one](devices.md#phones-as-controllers):
+choose **CONTROLLERS** in the pause menu.
+
 Each connected gamepad plays as its own player:
 
 - Pads connected before the game starts get players in order; the pad

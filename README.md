@@ -35,7 +35,8 @@ the emulator is installed for offline play.
   → [Browsing your games](guide/browsing.md)
 - **Plays it.** Games run inside the launcher with
   [EmulatorJS](https://emulatorjs.org/), with CRT shaders, fullscreen, and
-  two to four players on gamepads, or with phones as controllers. → [Playing](guide/playing.md)
+  two to four players on gamepads, or with
+  [phones as controllers](guide/devices.md#phones-as-controllers). → [Playing](guide/playing.md)
 - **Plays on your phone and tablet too.** Let other devices at home in with a QR
   code; they play in their browser, with touch buttons, and share your saves.
   Off until you switch it on. → [Play on other devices](guide/devices.md)

@@ -11,6 +11,9 @@ browser and play your games there. Nothing is installed on it.
   home network.
 - **It is off until you switch it on,** and each device is let in once by you.
 
+**To play together on the computer's screen**, a phone can also be just a
+controller, without pairing: see [Phones as controllers](#phones-as-controllers).
+
 Tried so far: an iPhone with iOS 27 (Safari). iPads, Android devices, and PSP
 and DOS games on a device have not been tried yet.
 
@@ -87,6 +90,43 @@ on a phone you scroll to reach PLAY.
 Home computers and DOS games have no keyboard on the screen. If a game stays
 silent or waits on PRESS START, tap it once.
 
+## Phones as controllers
+
+![CONTROLLERS over a paused game: the QR code and the players](img/controllers.webp)
+
+The game runs on the computer and everybody looks at its screen; each phone is
+the controller of one player. Nothing is installed on the phone, it is not
+paired, and its browser does not warn.
+
+1. Start a game on the computer, open the [pause menu](playing.md#the-pause-menu)
+   and choose **CONTROLLERS**. If LAN access is off, it offers to switch it on
+   ([what that means](#switch-it-on)).
+2. Point the phone's camera at the QR code and open the link. Or open the address
+   shown there, ending in `/pad`, and type the six numbers.
+3. Press any button on the phone: a light shows which player it is.
+4. Choose **BACK TO THE GAME**.
+
+![A phone as a controller, held sideways](img/pad.webp)
+
+- **The buttons are those of the running system.** Start another game and they
+  change by themselves; the phones stay connected.
+- **✚ / ◉** at the top changes between a D-pad and a stick. The Nintendo 64 and
+  the PSP have both at once.
+- **Who is who:** a phone gets the first free player from 2 on; the keyboard or the
+  first gamepad is player 1. Tap **PLAYER 2** on the phone to take another free
+  player; player 1 is free too when no gamepad has it.
+- **❚❚** pauses the game for everybody. Saving and leaving are done on the
+  computer, and so is choosing a game.
+- **When a phone's screen goes dark** or its browser is left, the computer says
+  that the player lost the connection. Open the page again within a minute and
+  the phone is the same player.
+- **CLOSE FOR PHONES** in CONTROLLERS ends it for all phones. LAN access stays as
+  it is.
+
+Up to four play, as far as the game and its system allow: Super Nintendo games
+take two here. Demo games and computer games without touch buttons cannot be
+played with a phone.
+
 ## What is shared and what is not
 
 | | |
@@ -114,6 +154,9 @@ plays stay. Remove a device that you sell or lose.
   pairing page and nothing else.
 - A paired device can play and save, but not change Lobby240p or delete
   anything. Pair only devices of people you trust.
+- A phone as a controller needs the code on your computer's screen. It can press
+  the buttons of its player and pause the game, nothing else. Its connection
+  is not encrypted: what goes over it is the code and the buttons.
 - Nothing is opened to the internet, and there is no account.
 - The folder `settings/` holds the key of your certificate. Do not give that
   folder to others.
@@ -140,6 +183,10 @@ The details are in [docs/security.md](https://github.com/sogrekci/Lobby240p/blob
   was cleared (private windows forget it each time). Pair it again.
 - **NO DEVICE GETS IN:** `settings/devices.json` is damaged. Fix or remove the
   file; without it every device has to be paired again.
+- **A phone as a controller answers late:** stay near the router, and use its 5 GHz
+  network if it has one.
+- **CONTROLLERS is not in the pause menu:** the game is a demo, or it is not
+  played on the computer that runs Lobby240p.
 - **Games are slow:** heavy systems (PlayStation, PSP, Nintendo 64) need a fast
   phone or tablet. Make sure the address in the browser begins with `https://`
   once you are past the warning.

@@ -333,7 +333,10 @@ touched for a while goes dark, and the page has to come back by itself.
   WHICH PLAYER ARE YOU?, and a stick in place of the cross with a switch between
   the two (mockup approved 2027-01-02: the switch is on the controller, the
   stick comes first). Both are done.
-- [ ] **Tries with real phones, a short security review and the guide.**
+- [x] **Tries with real phones, a short security review**
+  ([security.md](security.md#phones-as-controllers)) **and the guide**
+  ([devices.md](../guide/devices.md#phones-as-controllers)). Tried with an iPhone with
+  iOS 27; Android and a gamepad together with phones are in the (verify) batch.
 
 ### 1.3c Screen streaming
 

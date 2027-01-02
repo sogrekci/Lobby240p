@@ -220,7 +220,10 @@ help bar names PGUP/PGDN. The scripts are on the maintainer's machine
 For 1.3 (2027-01-02) two were added: `home-network`, with the demo library, a
 made-up address and a code that had ended, and `touch`, a phone held sideways
 (844×390 at twice the size, Chrome's phone emulation) with a small NES scene
-drawn for it, because demo games have no touch buttons.
+drawn for it, because demo games have no touch buttons. Two more came with phones as
+controllers: `controllers` (the game hidden behind the panel, a made-up address,
+a code that had ended) and `pad` (the phone's page, taken like `touch`).
+`pause-menu` is from before CONTROLLERS: take it again for the release.
 
 When `grid.webp` changes, render the social preview below again.
 

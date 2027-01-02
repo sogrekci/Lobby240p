@@ -13,6 +13,8 @@ What Lobby240p does not do, or has not been tested to do.
   iPads, Android devices, and PSP and DOS games on a device have not. Games have
   touch buttons, but the screens of Lobby240p are laid out for a larger
   display, and there is no keyboard on the screen for home computers.
+- **Phones as controllers** press the buttons of a game; they do not move in
+  Lobby240p's lists and menus, and work only for games played on the computer.
 - **Each device's browser warns once** about the connection
   ([why](devices.md#the-browsers-warning)).
 - **Tested on macOS and Windows.** Linux is expected to work (`start.sh`

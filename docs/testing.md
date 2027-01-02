@@ -106,6 +106,7 @@ extend the older files where the behaviour belongs.
 | `pairing.test.js` | pairing a device: the code's time and tries, the token and its hash, removal, a damaged or unwritable list; what a stranger gets |
 | `certificate.test.js` | the certificate for the home network: its content, a client that trusts it, keeping and renewing it, a damaged file |
 | `lan-listener.test.js` | LAN access: which address is the home network's, HTTPS and plain HTTP on one port, switching on and off, a changed address, a port in use, the limits, and the real server behind it (on 127.0.0.1) |
+| `controller-session.test.js` | phones as controllers: the WebSocket of our own byte by byte, the code, who plays which player, buttons that never stay down, the limits, and the way there through the real server |
 | `warning-page.test.js` | the page before the browser's warning: the words for each browser, where it goes on to |
 | `pair-page.test.js` | the page that pairs a device: typing, refusals, the QR code's fragment; the QR encoder, read back bit by bit |
 | `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |

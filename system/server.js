@@ -43,8 +43,10 @@ const { createGameFingerprints } = require('./gameFingerprints');
 const { createLostGames } = require('./lostGames');
 const { createGameJoiner, JoinError } = require('./joinGame');
 const accessPolicy = require('./accessPolicy');
-const { createPairing, deviceCookie, PairingError } = require('./pairing');
+const { createPairing, deviceCookie, nameFromUserAgent, PairingError } = require('./pairing');
 const { createLanListener } = require('./lanListener');
+const { acceptWebSocket } = require('./webSocket');
+const { createControllerSession } = require('./controllerSession');
 const { certificateFor } = require('./certificate');
 const { createRequestLimits } = require('./requestLimits');
 const { createAboutInfo } = require('./aboutInfo');
@@ -1294,6 +1296,7 @@ function restartWith(req, res) {
 const RESTART_WAIT_MS = 1500;
 function endForRestart() {
   const end = () => process.exit(EXIT_RESTART);
+  controllers.end();
   Promise.all([lan.finish(), new Promise((resolve) => server.close(resolve))]).then(end, end);
   server.closeIdleConnections?.();
   setTimeout(end, RESTART_WAIT_MS);
@@ -1461,8 +1464,42 @@ const lan = createLanListener({
   port: PORT,
   onRequest: handleNetworkRequest,
   onPlainRequest: handlePlainRequest,
+  onPlainUpgrade: handlePlainUpgrade,
   certificateFor: (address) => certificateFor(address, { dataStore }),
 });
+
+// Phones as controllers (1.3b).
+const controllers = createControllerSession({ isAllowed: () => lan.status().enabled });
+
+// A WebSocket: the host's page or a phone. True when it is taken. Browsers
+// always say which page asks for one, and no other page may.
+function handleUpgrade(req, socket, head, role, isOwnHost = hostAllowed) {
+  socket.on('error', () => socket.destroy());
+  const refuse = (status) => {
+    socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    return false;
+  };
+  if (!isOwnHost(req)) return refuse('421 Misdirected Request');
+  if (req.headers.origin === undefined || fromOtherSite(req)) return refuse('403 Forbidden');
+  if (!accessPolicy.mayConnect(role, req.url)) return refuse('404 Not Found');
+  let calls = null;
+  const link = acceptWebSocket(req, socket, head, {
+    onMessage: (text) => calls?.message(text),
+    onClose: () => calls?.gone(),
+  });
+  if (!link) return false;
+  const connection = { send: link.send, close: link.close };
+  calls = role === accessPolicy.OWNER ? controllers.addHost(connection)
+    : controllers.addPad(connection, { address: req.socket.remoteAddress, name: nameFromUserAgent(req.headers['user-agent']) });
+  if (!calls) link.close();
+  return true;
+}
+
+function handlePlainUpgrade(req, socket, head, isOwnHost) {
+  if (!requestLimits.take(`address ${req.socket.remoteAddress}`, 'visitor')) return false;
+  return handleUpgrade(req, socket, head, accessPolicy.PLAIN, isOwnHost);
+}
+
 let lanAllowed = false;
 function applyLan() {
   if (!lanAllowed) return;
@@ -1984,6 +2021,7 @@ function isOwner(req) {
 
 // Everything that reaches the listener on 127.0.0.1 is the owner's.
 const server = http.createServer((req, res) => handleRequest(req, res, accessPolicy.OWNER));
+server.on('upgrade', (req, socket, head) => handleUpgrade(req, socket, head, accessPolicy.OWNER));
 
 // isOwnHost(req): that the request names this server's own address.
 function handleRequest(req, res, role, isOwnHost = hostAllowed) {
@@ -2349,6 +2387,8 @@ module.exports = {
   handleRequest,
   handleNetworkRequest,
   handlePlainRequest,
+  handlePlainUpgrade,
+  controllers,
   networkRole,
   HOST,
   ARCHIVE_ROOT,

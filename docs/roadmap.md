@@ -308,8 +308,13 @@ touched for a while goes dark, and the page has to come back by itself.
 - [x] **A trial outside the repository,** on an iPhone: a WebSocket over plain
   HTTP and over our certificate, and the delay. The aim was mostly under 20 ms
   from the phone to the computer, seldom over 50: met, in one network.
-- [ ] **Mockups:** the controller page, joining, the players on the computer.
-- [ ] **The server:** a WebSocket relay with Node built-ins (the HTTP upgrade
+- [x] **Mockups** (approved 2027-01-02): CONTROLLERS in the pause menu opens a
+  large panel over the paused game (QR code, code, the players, each with a light
+  that shows who presses); on the phone large buttons that fill the screen, L and
+  R in the upper corners. Each player has one colour on both. That a phone joined
+  or dropped is said in large letters at the top, green and red. With LAN access
+  off, CONTROLLERS is there all the same and offers to switch it on.
+- [x] **The server** ([security.md](security.md#phones-as-controllers)): a WebSocket relay with Node built-ins (the HTTP upgrade
   and RFC 6455 framing), the session with its code, and limits. It only forwards
   input.
 - [ ] **Players:** phones and the computer's own pads take their places without

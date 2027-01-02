@@ -70,6 +70,8 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── accessPolicy.js          what a device on the home network may ask for
 │   ├── pairing.js               pairs a device: the code, its token, the list
 │   ├── lanListener.js, requestLimits.js     the listener on the home network; its limits
+│   ├── controllerSession.js     phones as controllers: the code, who plays which player
+│   ├── webSocket.js             a WebSocket for short messages, with Node alone
 │   ├── certificate.js           its certificate for HTTPS, made without a tool
 │   ├── pathSafety.js            path containment and symlink checks
 │   ├── romPolicy.js             fallback scan: which files are games

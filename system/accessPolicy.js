@@ -70,6 +70,15 @@ const PLAIN_FILES = new Set([
   '/system/fonts/PressStart2P-Regular.ttf', '/system/img/icons/favicon.ico', '/system/img/icons/apple-touch-icon.png',
 ]);
 
+// The live connections (1.3b): the page that runs the game on the computer, and
+// a phone that is a controller. That one comes over plain HTTP, so that a guest
+// gets no browser's warning; it needs the session's code (controllerSession.js).
+const HOST_SOCKET = '/api/controllers';
+const PAD_SOCKET = '/pad/socket';
+function mayConnect(role, url) {
+  return (role === OWNER && url === HOST_SOCKET) || (role === PLAIN && url === PAD_SOCKET);
+}
+
 // What is served for a page's address: the launcher, or the page before it.
 function pageFor(role, requestPath) {
   if (role === OWNER || role === DEVICE || !LAUNCHER_PAGES.has(requestPath)) return requestPath;
@@ -129,5 +138,5 @@ function changesFromDevice({ selection, ...changes }, isKnown) {
 }
 
 module.exports = {
-  OWNER, DEVICE, VISITOR, PLAIN, VISITOR_FILES, PLAIN_FILES, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
+  OWNER, DEVICE, VISITOR, PLAIN, VISITOR_FILES, PLAIN_FILES, HOST_SOCKET, PAD_SOCKET, mayConnect, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
 };

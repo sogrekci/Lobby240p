@@ -186,6 +186,31 @@ owner's.)
   the computer there with LAN access on is reachable there too (a visitor can
   still only try a code). Only one network at a time, and no IPv6.
 
+### Phones as controllers
+
+(1.3b, `system/controllerSession.js`, `system/webSocket.js`.)
+
+A phone that is only a controller is not paired. It reaches one WebSocket,
+`/pad/socket`, in **plain HTTP**, so that a guest gets no browser's warning; the
+page that runs the game has its own, `/api/controllers`, on `127.0.0.1` only.
+Both check the Host and demand the Origin of their own address; every other
+address answers 404 to an upgrade (`mayConnect` in `accessPolicy.js`).
+
+- **What a phone can do:** press the buttons of one player, choose a free player,
+  pause and go on. It learns which system's buttons to show and which players
+  are taken, not the game's name; nothing is read or written for it.
+- **The session** is opened on the computer and only with LAN access on. Its
+  code has six digits and holds until it is closed there, LAN access is switched
+  off, or no page of the computer is connected for 10 minutes. Five wrong codes
+  a minute from one address; after 50 in all there is a new code, and those who
+  play go on. A phone that joined has a random key of its own, which brings it
+  back to its place for a minute after it dropped.
+- **Limits:** 8 phones, 24 connections (4 from one address), messages of 1 KB,
+  400 a second. What is no message of ours ends the connection. One that says
+  nothing for 4 seconds, or does not join within 10, is cut off.
+- **Known limit:** who listens on the home network can read the code and the
+  buttons, join, and press buttons. That disturbs a game; it opens nothing else.
+
 ## Reading: containment and the no-symlink rule
 
 - **Static roots:** only `/system/`, `/games/` and `/runtime/emulatorjs/`

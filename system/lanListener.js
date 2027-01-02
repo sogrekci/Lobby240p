@@ -74,11 +74,18 @@ async function findHomeAddress({ networkInterfaces = os.networkInterfaces, route
 
 // An HTTPS server that hands connections in plain HTTP to onPlain. What a
 // connection is, its first byte tells; one that says nothing is closed.
-function createServerForBoth({ key, cert }, onSecure, onPlain) {
+// onPlainUpgrade(req, socket, head): a WebSocket in plain HTTP; true when it
+// is taken, and the connection stays.
+function createServerForBoth({ key, cert }, onSecure, onPlain, onPlainUpgrade) {
   const secure = https.createServer({ key, cert, headersTimeout: HEADERS_TIMEOUT_MS, handshakeTimeout: HEADERS_TIMEOUT_MS }, onSecure);
   const plain = http.createServer((req, res) => {
     res.setHeader('Connection', 'close');
     onPlain(req, res);
+  });
+  const silences = new WeakMap(); // connection → the timer that ends it
+  plain.on('upgrade', (req, socket, head) => {
+    if (onPlainUpgrade(req, socket, head) === true) clearTimeout(silences.get(socket));
+    else socket.destroySoon();
   });
   const sockets = new Set();
   const counts = new Map(); // address → its connections
@@ -91,6 +98,7 @@ function createServerForBoth({ key, cert }, onSecure, onPlain) {
     counts.set(from, count);
     sockets.add(socket);
     const silent = setTimeout(() => socket.destroy(), HEADERS_TIMEOUT_MS);
+    silences.set(socket, silent);
     socket.once('close', () => {
       sockets.delete(socket);
       clearTimeout(silent);
@@ -116,8 +124,9 @@ function createServerForBoth({ key, cert }, onSecure, onPlain) {
 
 // onRequest(req, res, isOwnHost): isOwnHost(req) says that the request names
 // exactly the address and port it came to. onPlainRequest: the same for one
-// in plain HTTP. certificateFor(address) gives { key, cert }.
-function createLanListener({ port, onRequest, onPlainRequest, certificateFor, findAddress = findHomeAddress, checkMs = CHECK_MS, log = console.log }) {
+// in plain HTTP; onPlainUpgrade(req, socket, head, isOwnHost) for a WebSocket
+// there. certificateFor(address) gives { key, cert }.
+function createLanListener({ port, onRequest, onPlainRequest, onPlainUpgrade = () => false, certificateFor, findAddress = findHomeAddress, checkMs = CHECK_MS, log = console.log }) {
   let enabled = false;
   let server = null;
   let address = null; // of server
@@ -149,6 +158,7 @@ function createLanListener({ port, onRequest, onPlainRequest, certificateFor, fi
         certificateFor(newAddress),
         (req, res) => onRequest(req, res, isOwnHost(443)),
         (req, res) => onPlainRequest(req, res, isOwnHost(80)),
+        (req, socket, head) => onPlainUpgrade(req, socket, head, isOwnHost(80)),
       );
       next.maxConnections = MAX_CONNECTIONS;
       server = next;

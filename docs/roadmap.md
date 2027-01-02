@@ -282,7 +282,13 @@ device; the popup player.
 
 - EmulatorJS 4.2.3 takes the buttons and sticks of players 1 to 4 through
   `gameManager.simulateInput(player, input, value)`, which its own touch buttons
-  use for player 1 (read in its code; players 2 to 4 are not tried yet).
+  use for player 1. Tried on 2027-01-02 with four simulated phones in headless
+  Chrome: all four move the menu of a four-player Mega Drive game, and two join
+  an arcade game for two.
+- **Some systems hear only two players.** In a Super Nintendo game for four, the
+  start button of players 3 and 4 did nothing and player 2's did: that console needs a
+  multitap, which EmulatorJS gives no way to connect (the core lists no such
+  option). The PlayStation, the NES and the others are not tried.
 - Safari once refused a WebSocket over a certificate let pass by hand
   ([WebKit 41419](https://bugs.webkit.org/show_bug.cgi?id=41419), an old
   report); on iOS 27 it connects (below), so 1.3c can use one too.
@@ -317,7 +323,7 @@ touched for a while goes dark, and the page has to come back by itself.
 - [x] **The server** ([security.md](security.md#phones-as-controllers)): a WebSocket relay with Node built-ins (the HTTP upgrade
   and RFC 6455 framing), the session with its code, and limits. It only forwards
   input.
-- [ ] **Players:** phones and the computer's own pads take their places without
+- [x] **Players** ([player.md](player.md#phones-as-controllers)): phones and the computer's own pads take their places without
   a clash; through `emulatorAdapter.js`. A phone that drops releases every
   button it held.
 - [ ] **The controller page** (the running system's touch buttons, as in 1.3a)

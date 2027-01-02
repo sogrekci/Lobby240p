@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'deviceView.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'lanView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'lanView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'controllers.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -786,7 +786,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    refreshLanMark, playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    controllers, openControllers, closeControllers, refreshLanMark, playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -9429,4 +9429,120 @@ test('a game played by touch keeps the pause button and hides the help bar until
   harness.elements.get('es-player-dialog-exit').click();
   await flushAsync();
   assert.equal(player.classList.contains('touch'), false);
+});
+
+// ---------- phones as controllers (1.3b) ----------
+
+class FakeWebSocket {
+  constructor(url) { this.url = url; this.readyState = 0; this.sent = []; FakeWebSocket.all.push(this); }
+  send(text) { this.sent.push(JSON.parse(text)); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.onclose?.(); }
+  open() { this.readyState = 1; this.onopen(); }
+  hear(message) { this.onmessage({ data: JSON.stringify(message) }); }
+  take(type) { const found = this.sent.filter((message) => message.type === type); this.sent = this.sent.filter((message) => message.type !== type); return found; }
+}
+
+async function controllersHarness() {
+  FakeWebSocket.all = [];
+  const timers = [];
+  const store = new Map();
+  const harness = await inlinePlayerHarness({
+    setTimeout: (callback, ms) => { if (ms === 400) callback(); else if (ms === 2000) timers.push(callback); else return setTimeout(callback, ms); return 0; },
+  });
+  harness.window.WebSocket = FakeWebSocket;
+  harness.window.location.host = '127.0.0.1:8080';
+  harness.window.sessionStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) };
+  const inputs = [];
+  const emulator = {
+    started: true,
+    gamepad: { gamepads: [], listeners: {} }, gamepadSelection: ['', '', '', ''],
+    gameManager: { getState: () => new Uint8Array(1), loadState() {}, simulateInput: (...input) => inputs.push(input) },
+    pause() { this.paused = true; }, play() { this.paused = false; },
+  };
+  const play = () => {
+    harness.elements.get('es-play-btn').click();
+    playerIframe(harness).contentWindow = { focus() {}, LobbyPlayerSaves: { adapter: EmulatorAdapter.create(() => emulator) } };
+    harness.api.onPlayerEvent('started', 'nes');
+  };
+  return { ...harness, timers, store, inputs, emulator, play };
+}
+const SESSION = { type: 'state', open: true, code: '482915', pads: [{ name: 'iPhone, Safari', player: 2, connected: true }] };
+
+test('phones press the buttons of their players; the server hears of the game and the pads', async () => {
+  const { api, play, inputs, emulator, intervals, store } = await controllersHarness();
+  assert.equal(FakeWebSocket.all.length, 0, 'nothing connects by itself');
+  api.openControllers();
+  const [socket] = FakeWebSocket.all;
+  assert.equal(socket.url, 'ws://127.0.0.1:8080/api/controllers');
+  socket.hear({ type: 'state', open: false, code: null, pads: [] });
+  assert.equal(api.controllers.wanted, true, 'the state before the answer');
+  socket.open();
+  assert.deepEqual(socket.sent, [{ type: 'open' }, { type: 'local', players: [] }, { type: 'game', layout: null, paused: false }]);
+  socket.hear(SESSION);
+  assert.equal(api.controllers.code, '482915');
+  assert.equal(store.size, 1, 'a reload goes on with it');
+
+  play();
+  assert.deepEqual(emulator.gamepadSelection, ['', 'phone', '', ''], 'before the pads get their players');
+  assert.deepEqual(socket.take('game').at(-1), { type: 'game', layout: 'nes', paused: false });
+  socket.hear([2, 8, 1]);
+  socket.hear([2, 8, 0]);
+  assert.deepEqual(inputs, [[1, 8, 1], [1, 8, 0]]);
+  emulator.gamepad.gamepads.push({ id: 'Pad', index: 0 });
+  emulator.gamepadSelection[0] = 'Pad_0';
+  socket.sent = [];
+  for (const interval of intervals.filter((entry) => !entry.cleared)) if (/syncControllers/.test(interval.callback.name)) { interval.callback(); interval.callback(); }
+  assert.deepEqual(socket.sent, [{ type: 'local', players: [1] }], 'only what changed');
+
+  socket.hear({ type: 'pause', player: 2 });
+  assert.equal(api.playerSession.dialogMode, 'menu');
+  assert.equal(emulator.paused, true);
+  assert.equal(socket.take('game').at(-1).paused, true);
+  socket.hear({ type: 'resume', player: 2 });
+  assert.equal(api.playerSession.dialogOpen, false);
+  assert.equal(socket.take('game').at(-1).paused, false);
+  api.closeInlinePlayer();
+  assert.deepEqual(socket.take('game'), [{ type: 'game', layout: null, paused: false }]);
+  socket.hear([2, 8, 1]);
+  assert.equal(inputs.length, 2, 'no game, no input');
+  socket.hear({ type: 'pause', player: 2 });
+  assert.equal(api.playerSession.dialogOpen, false);
+});
+
+test('a lost server lets every button go and is tried again; a session that ended is not', async () => {
+  const { api, play, inputs, timers, store, emulator } = await controllersHarness();
+  api.openControllers();
+  const [socket] = FakeWebSocket.all;
+  socket.open();
+  socket.hear(SESSION);
+  play();
+  socket.hear([2, 8, 1]);
+  socket.close();
+  assert.deepEqual(inputs.at(-1), [1, 8, 0]);
+  timers.pop()();
+  const again = FakeWebSocket.all[1];
+  again.open();
+  assert.deepEqual(again.take('open'), [], 'the session is still there');
+  assert.deepEqual(again.take('game'), [{ type: 'game', layout: 'nes', paused: false }]);
+  again.hear({ type: 'state', open: false, code: null, pads: [] });
+  assert.equal(api.controllers.wanted, false);
+  assert.equal(again.readyState, 3);
+  assert.equal(store.size, 0);
+  assert.deepEqual(emulator.gamepadSelection, ['', '', '', ''], 'the places are free again');
+  assert.equal(timers.length, 0);
+
+  // LAN access is off, another tab took over, closed here.
+  for (const end of [
+    (line) => line.hear({ type: 'state', open: false, refused: true, code: null, pads: [] }),
+    (line) => { line.hear(SESSION); line.hear({ type: 'replaced' }); },
+    (line) => { line.hear(SESSION); api.closeControllers(); assert.deepEqual(line.sent.at(-1), { type: 'close' }); },
+  ]) {
+    api.openControllers();
+    const line = FakeWebSocket.all.at(-1);
+    line.open();
+    end(line);
+    assert.equal(line.readyState, 3);
+    assert.equal(api.controllers.wanted, false);
+    assert.equal(timers.length, 0);
+  }
 });

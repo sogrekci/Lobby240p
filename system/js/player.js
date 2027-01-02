@@ -144,7 +144,7 @@ if (demo) {
   window.EJS_Buttons = { exitEmulation: false, fullscreen: false };
   if (touchLayout) window.EJS_VirtualGamepadSettings = touchLayout;
   window.EJS_onGameStart = () => {
-    notifyHost('started');
+    notifyHost('started', window.LobbyTouchPad?.nameFor?.(core) || null);
     touchPad?.gameStarted();
     emulatorAdapter?.keepSavesMounted?.();
     window.LobbyPlayerSaves?.gameStarted?.();

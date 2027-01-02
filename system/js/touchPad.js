@@ -151,9 +151,12 @@
 
   const own = (object, key) => (Object.prototype.hasOwnProperty.call(object, key) ? object[key] : undefined);
 
-  function layoutFor(core) {
-    return (own(LAYOUTS, core) || own(LAYOUTS, own(CORES, core)) || superNintendo)();
+  // The name of a core's layout, which a phone as a controller is told (1.3b).
+  function nameFor(core) {
+    return [core, own(CORES, core)].find((name) => name !== undefined && own(LAYOUTS, name)) || 'snes';
   }
+
+  const layoutFor = (core) => LAYOUTS[nameFor(core)]();
 
   // How far up the buttons reach, in --u: held upright, the game stands above.
   function heightOf(layout) {
@@ -205,5 +208,5 @@
     });
   }
 
-  return Object.freeze({ layoutFor, heightOf, install, SYSTEMS: Object.freeze(Object.keys(LAYOUTS)) });
+  return Object.freeze({ layoutFor, nameFor, heightOf, install, SYSTEMS: Object.freeze(Object.keys(LAYOUTS)) });
 }));

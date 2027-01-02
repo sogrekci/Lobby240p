@@ -13,7 +13,7 @@
 // To a phone: {"type":"you",…}, {"type":"game",…}, {"type":"refused",…}, {"type":"closed"}.
 // From the host: {"type":"open"}, {"type":"close"}, {"type":"local","players":[1]}
 // (players of the computer's own pads), {"type":"game","layout":"snes","paused":false}.
-// To the host: {"type":"state",…}, [player, input, value], {"type":"pause","player":2}…
+// To the host: {"type":"state",…}, {"type":"replaced"} (by another page), [player, input, value], {"type":"pause","player":2}…
 
 const crypto = require('node:crypto');
 
@@ -55,8 +55,9 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
 
   const taken = (except = null) => [...new Set([...local, ...pads.filter((pad) => pad !== except).map((pad) => pad.player)])].filter(Boolean).sort();
 
-  function sendState() {
-    toHost({ type: 'state', open: code !== null, code, pads: pads.map(({ name, player, link }) => ({ name, player, connected: link !== null })) });
+  // refused: "open" was asked for with LAN access off.
+  function sendState(refused = false) {
+    toHost({ type: 'state', open: code !== null, ...(refused && { refused }), code, pads: pads.map(({ name, player, link }) => ({ name, player, connected: link !== null })) });
   }
 
   const sendYou = (pad) => tell(pad.link, { type: 'you', key: pad.key, player: pad.player, taken: taken(pad) });
@@ -94,7 +95,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
       tries.clear();
       startTimer();
     }
-    sendState();
+    sendState(code === null);
   }
 
   function close() {
@@ -133,6 +134,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
   function addHost(link) {
     const before = host;
     host = link;
+    tell(before, { type: 'replaced' });
     before?.close();
     local = [];
     game = { layout: null, paused: false };

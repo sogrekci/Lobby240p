@@ -125,6 +125,7 @@ extend the older files where the behaviour belongs.
 | `cheat-files.test.js` | cheat files: names and headings, the code forms of each core, what is left out and counted, limits, FBNeo's choices and includes; files written for the tests |
 | `join-game.test.js` | joining: every save, the two autosaves, a disk failing at each step, collections, settings, added-up histories; `/api/lost-games/join` and what it refuses |
 | `phase1a.test.js` (CHEATS in the pause menu) | the list by keyboard and gamepad, the search, WHICH VERSION? and its setting, arcade options, all off at the next start; the adapter's part in `phase5b-player-saves.test.js` |
+| `phase1a.test.js` (phones as controllers) | the launcher as the session's host: presses, pause, the pads' players, a lost server, a session that ended |
 | `phase1a.test.js` (the attract mode) | when it starts, stays away and ends; which games it picks and leaves out; its keys |
 | `phase1a.test.js` (GAMES NOT FOUND) | the section's rows, the two steps of joining, reading the changed files again, refusals; LIBRARY HEALTH's count |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |

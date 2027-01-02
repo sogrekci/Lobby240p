@@ -87,7 +87,7 @@ function fakeEmulator() {
 }
 
 test('the adapter detects each capability separately and never throws on a missing emulator', async () => {
-  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, shader: false, cheats: false, arcadeCheats: false, gamepads: false });
+  assert.deepEqual(EmulatorAdapter.create(() => null).capabilities(), { state: false, screenshot: false, pause: false, frames: false, saveFile: false, storeSaves: false, gameSaves: false, core: false, shader: false, cheats: false, arcadeCheats: false, gamepads: false, players: false });
   assert.deepEqual(EmulatorAdapter.create(() => { throw new Error('gone'); }).capabilities().state, false);
   const empty = EmulatorAdapter.create(() => ({}));
   assert.throws(() => empty.getState(), /does not provide "state"/);
@@ -97,7 +97,7 @@ test('the adapter detects each capability separately and never throws on a missi
 
   const { emulator, calls, files } = fakeEmulator();
   const adapter = EmulatorAdapter.create(() => emulator);
-  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, shader: false, cheats: false, arcadeCheats: false, gamepads: false });
+  assert.deepEqual(adapter.capabilities(), { state: true, screenshot: true, pause: true, frames: true, saveFile: true, storeSaves: false, gameSaves: false, core: false, shader: false, cheats: false, arcadeCheats: false, gamepads: false, players: false });
   assert.equal(adapter.frameCount(), 42);
   assert.equal(EmulatorAdapter.create(() => ({})).frameCount(), null);
   assert.deepEqual([...adapter.getState()], [4, 2]);
@@ -247,6 +247,45 @@ test('the adapter gives a pad EmulatorJS left without a player the first free pl
   emulator.gamepadSelection = ['A_1', 'B_2', 'C_3', 'D_4'];
   assert.equal(adapter.adoptGamepads(), 0, 'no free player');
   assert.equal(EmulatorAdapter.create(() => ({})).adoptGamepads(), 0);
+});
+
+test('a player a phone has is not given to a pad, and what a phone holds is let go', () => {
+  const inputs = [];
+  const pad = (id, index) => ({ id, index });
+  const emulator = {
+    started: true,
+    gamepad: { gamepads: [pad('A', 0), pad('B', 1)], listeners: {}, getGamepads: () => [] },
+    gamepadSelection: ['', '', '', ''],
+    gameManager: { simulateInput: (...input) => inputs.push(input) },
+  };
+  const adapter = EmulatorAdapter.create(() => emulator);
+  assert.equal(adapter.capabilities().players, true);
+  adapter.reservePlayers([2]);
+  assert.equal(adapter.adoptGamepads(), 2);
+  assert.deepEqual(emulator.gamepadSelection, ['A_0', 'phone', 'B_1', '']);
+  assert.deepEqual(adapter.padPlayers(), [1, 3]);
+  adapter.reservePlayers([3, 4]);
+  assert.deepEqual(emulator.gamepadSelection, ['A_0', 'B_1', 'phone', 'phone'], 'a pad in the way moves; the place given back is free');
+  adapter.adoptGamepads();
+  assert.deepEqual(adapter.padPlayers(), [1, 2]);
+  adapter.reservePlayers([]);
+  assert.deepEqual(emulator.gamepadSelection, ['A_0', 'B_1', '', '']);
+
+  assert.equal(adapter.pressFor(3, 8, 1), true);
+  assert.equal(adapter.pressFor(4, 16, 20000), true);
+  assert.equal(adapter.pressFor(3, 0, 1), true);
+  assert.equal(adapter.pressFor(3, 0, 0), true);
+  for (const wrong of [[0, 1, 1], [5, 1, 1], [1, 24, 1], [1, -1, 1], [1, undefined, 1]]) assert.equal(adapter.pressFor(...wrong), false, 'no function of EmulatorJS\'s own');
+  adapter.releasePlayers();
+  adapter.releasePlayers();
+  assert.deepEqual(inputs, [[2, 8, 1], [3, 16, 20000], [2, 0, 1], [2, 0, 0], [2, 8, 0], [3, 16, 0]]);
+
+  // EmulatorJS 4.2.0 has no places: its pads are players in their order.
+  const older = EmulatorAdapter.create(() => ({ started: true, gamepad: { gamepads: [pad('A', 0)] }, gameManager: { simulateInput() {} } }));
+  older.reservePlayers([2]);
+  assert.deepEqual(older.padPlayers(), [1]);
+  assert.equal(EmulatorAdapter.create(() => null).pressFor(1, 0, 1), false);
+  assert.deepEqual(EmulatorAdapter.create(() => null).padPlayers(), []);
 });
 
 test('pads that appear together are ordered standard first; a pad already playing keeps its player', () => {

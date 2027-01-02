@@ -403,6 +403,30 @@ EmulatorJS lacks is skipped.
   in a menu opened while the game loads. The popup's own menu does not have
   it.
 
+## Phones as controllers
+
+(1.3b, `system/js/controllers.js`; the server's side: [security.md](security.md#phones-as-controllers).
+Nothing in the launcher opens it yet.)
+
+- **The launcher is the session's host,** not the player page: its WebSocket
+  outlives a game, and the player page may connect to nothing more than before.
+  It tells the server which buttons the running game has (`nameFor` in
+  `touchPad.js`), whether it is paused, and the players of the computer's pads
+  (looked at twice a second). A reload of the tab goes on with the session; a
+  lost server is tried again every 2 seconds.
+- **A press** goes to `pressFor` of the adapter and so to EmulatorJS's
+  `simulateInput`, for players 1 to 4. Inputs over 23 are refused there too:
+  those are EmulatorJS's own functions, such as loading a state.
+- **No clash with pads:** a phone's player is marked as taken in EmulatorJS's list
+  (`reservePlayers`), before the pads get theirs. So with one phone and two
+  pads the pads are players 1 and 3. The keyboard is always player 1, also when
+  a phone is. EmulatorJS 4.2.0 has no such list: a second pad is player 2 there
+  even when a phone is.
+- **No button stays down** when a phone drops (the server lets go) or the
+  server does (`releasePlayers`).
+- **PAUSE on a phone** opens the pause menu, going on closes it, but only
+  from the menu's first page.
+
 ## Fullscreen
 
 - **⛶** (or FULLSCREEN in the pause menu) puts the player, with its pause
@@ -432,6 +456,8 @@ EmulatorJS lacks is skipped.
 
 ## Known limits
 
+- Super Nintendo games hear players 1 and 2 only: EmulatorJS cannot connect a
+  multitap (tried 2027-01-02). That holds for pads and phones alike.
 - The game is scaled smoothly to the window, not in integer steps; the
   study that shelved integer scaling is in
   [lessons-and-studies.md](lessons-and-studies.md).

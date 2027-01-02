@@ -342,7 +342,7 @@ test('the session ends on the computer, with LAN access, or without a host', () 
   off.clock.allowed = false;
   const alone = off.host();
   alone.say({ type: 'open' });
-  assert.equal(alone.last('state').open, false, 'not without LAN access');
+  assert.deepEqual([alone.last('state').open, alone.last('state').refused], [false, true], 'not without LAN access');
 });
 
 test('a page loaded again is the host of the same session', () => {
@@ -353,6 +353,7 @@ test('a page loaded again is the host of the same session', () => {
   const end = phone(JOIN);
   const after = host();
   assert.equal(before.open, false);
+  assert.ok(before.last('replaced'), 'it does not try again');
   assert.equal(after.last('state').code, '482915');
   assert.equal(after.last('state').pads.length, 1);
   after.say(GAME);

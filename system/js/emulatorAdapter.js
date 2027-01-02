@@ -23,6 +23,8 @@
 //              updateGamepadLabels(), gamepad.listeners    starts gets a player (Phase 7.5a);
 //                                                          events of a pad whose browser index
 //                                                          is not its place in the list (7.5d)
+//   players    gameManager.simulateInput(),                phones press buttons of players 1-4;
+//              gamepadSelection                            no pad takes their places (1.3b)
 //   disks      allSettings                                 a game of several discs starts (7.6a)
 //   running    preGetSetting(), config, webgl2Enabled      what the performance readout shows (7.8a)
 //   shader     changeSettingOption(), settings,            the shader changed while the game
@@ -104,6 +106,7 @@
         arcadeCheats: isFunction(gm?.getCoreOptions) && isFunction(gm?.setVariable) && ejs?.started === true,
         gamepads: Array.isArray(ejs?.gamepad?.gamepads) && Array.isArray(ejs?.gamepadSelection) &&
           !!ejs.gamepad.listeners && typeof ejs.gamepad.listeners === 'object',
+        players: isFunction(gm?.simulateInput) && ejs?.started === true,
       };
     }
 
@@ -281,6 +284,7 @@
     // that already plays keeps its player. Run when the game starts and
     // just after a pad connects. Returns how many pads got a player.
     const seenPads = new Set();
+    const PHONE = 'phone'; // in a pad's place: the player is a phone's
     function adoptGamepads() {
       if (!capabilities().gamepads) return 0;
       try {
@@ -299,7 +303,7 @@
         let live = [];
         try { live = Array.from(ejs.gamepad.getGamepads?.() || []); } catch (error) { live = []; }
         const standard = (key) => live.some((pad) => pad && `${pad.id}_${pad.index}` === key && pad.mapping === 'standard');
-        const fresh = selection.map((key, player) => ({ key, player })).filter(({ key }) => key && !seenPads.has(key));
+        const fresh = selection.map((key, player) => ({ key, player })).filter(({ key }) => key && key !== PHONE && !seenPads.has(key));
         const ordered = [...fresh].sort((a, b) => (standard(b.key) - standard(a.key)) || (a.player - b.player));
         let moved = false;
         fresh.forEach(({ player }, place) => {
@@ -313,6 +317,56 @@
       } catch (error) {
         return 0;
       }
+    }
+
+    // ---------- phones as controllers (1.3b) ----------
+
+    // Keeps players (1-4) from the pads, those given before are free again. A
+    // pad that has one of them moves to a free player. 4.2.0 has no places:
+    // its pads are players in the browser's order.
+    function reservePlayers(players) {
+      const ejs = emulator();
+      const selection = ejs?.gamepadSelection;
+      if (!Array.isArray(selection)) return;
+      const without = [];
+      selection.forEach((key, place) => {
+        const phone = players.includes(place + 1);
+        if (phone && key && key !== PHONE) without.push(key);
+        if (phone) selection[place] = PHONE;
+        else if (key === PHONE) selection[place] = '';
+      });
+      for (const key of without) {
+        const free = selection.indexOf('');
+        if (free >= 0) selection[free] = key;
+      }
+      if (without.length && isFunction(ejs.updateGamepadLabels)) ejs.updateGamepadLabels();
+    }
+
+    // The players (1-4) the computer's own pads have.
+    function padPlayers() {
+      const ejs = emulator();
+      const pads = ejs?.gamepad?.gamepads;
+      if (!Array.isArray(pads)) return [];
+      if (!Array.isArray(ejs.gamepadSelection)) return [1, 2, 3, 4].filter((player) => pads[player - 1]);
+      const keys = pads.filter(Boolean).map((pad) => `${pad.id}_${pad.index}`);
+      return [1, 2, 3, 4].filter((player) => keys.includes(ejs.gamepadSelection[player - 1]));
+    }
+
+    // What the phones hold now: "player:input".
+    const pressed = new Map();
+
+    // input: EmulatorJS's numbers, 0-15 buttons and 16-23 sticks (24 and up
+    // are its own functions, such as loading a state).
+    function pressFor(player, input, value) {
+      if (!capabilities().players || ![1, 2, 3, 4].includes(player) || !(input >= 0 && input <= 23)) return false;
+      if (value) pressed.set(`${player}:${input}`, [player, input]);
+      else pressed.delete(`${player}:${input}`);
+      manager().simulateInput(player - 1, input, value);
+      return true;
+    }
+
+    function releasePlayers() {
+      for (const [player, input] of [...pressed.values()]) pressFor(player, input, 0);
     }
 
     // EmulatorJS (4.2.0-4.2.3) maps buttons for player 1 alone: its defaults
@@ -950,7 +1004,7 @@
       manager().saveSaveFiles();
     }
 
-    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat, writeCheatFiles, setCheats, arcadeCheats, setArcadeCheat, clearArcadeCheats, noteCheats, wasCheated, markCheated });
+    return Object.freeze({ capabilities, getState, loadState, screenshot, pause, resume, holdRedraws, allowRedraws, frameCount, coreName, alignGamepadEvents, adoptGamepads, sharePadControls, reservePlayers, padPlayers, pressFor, releasePlayers, prepareDisksMenu, keepCurrentDisk, showShader, forgetSavedShader, redrawPaused, runningOptions, saveFileName, importSaveFile, storeSaveFiles, keepSavesMounted, beforeStart, browserSaveFiles, writeSaveFile, removeSaveFile, gameSaveFiles, saveFileNames, renamedSaveFile, flushSaveFiles, isArcade, isGameClosed, writeHiscoreDat, writeCheatFiles, setCheats, arcadeCheats, setArcadeCheat, clearArcadeCheats, noteCheats, wasCheated, markCheated });
   }
 
   return Object.freeze({ create });

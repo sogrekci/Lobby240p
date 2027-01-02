@@ -75,6 +75,7 @@ test('the PlayStation and arcade games have the buttons EmulatorJS\'s own layout
   assert.deepEqual(arcade, { 1: 0, 2: 8, 3: 1, 4: 9, 5: 11, 6: 10, COIN: 2, START: 3 });
   assert.deepEqual(TouchPad.layoutFor('fbneo'), TouchPad.layoutFor('arcade'), 'a core chosen by name');
   assert.deepEqual(TouchPad.layoutFor('constructor'), TouchPad.layoutFor('snes'), 'anything else gets every button');
+  assert.deepEqual(['fbneo', 'nes', 'mupen64plus_next', 'constructor'].map(TouchPad.nameFor), ['arcade', 'nes', 'n64', 'snes']);
 });
 
 test('the small buttons the layouts name have their places in the stylesheet, held both ways', () => {

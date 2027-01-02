@@ -55,6 +55,7 @@ window.LobbyPlayerHost = Object.freeze({
     // The menu was opened while the game loaded: it starts paused.
     if (event === 'started' && playerSession.dialogOpen && playerSession.dialogMode !== 'saving') playerPauseTarget()?.pause();
     if (event === 'started' || event === 'press-start') focusPlayerFrame();
+    if (event === 'started') controllersGameStarted(detail);
   },
   // The LOAD STATE list (playerSaves.js) stands still under the menu.
   isMenuOpen: () => playerSession.active && playerSession.dialogOpen,
@@ -402,6 +403,7 @@ function showPlayerDialog(mode) {
     // The game stands still beneath the menu (when EmulatorJS allows it).
     if (mode === 'menu') playerPauseTarget()?.pause();
   }
+  syncControllers();
   el.playerDialog.classList.add('open');
   playerSession.dialogRow = 0;
   updatePlayerDialogSelection();
@@ -535,6 +537,7 @@ function closePlayerDialog() {
   if (playerSaves()?.isOverlayOpen?.()) playerEmulatorAdapter()?.allowRedraws?.();
   else playerPauseTarget()?.resume();
   focusPlayerFrame();
+  syncControllers();
 }
 
 function handlePlayerDialogKey(event) {
@@ -785,6 +788,7 @@ function closeInlinePlayer() {
 
   recordPlayerSessionTime(startedAt, systemId, romPath);
   state.playerOpen = false;
+  controllersGameEnded();
   resumeLauncher();
   focusLauncherList();
   // A newer tab opened while the game was playing here.

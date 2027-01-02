@@ -335,7 +335,11 @@
         choice.append(node('small', '', own ? 'YOU' : view.computer.includes(player) ? 'COMPUTER' : taken ? 'TAKEN' : 'FREE'));
         pick.append(choice);
       }
-      return [box, pick];
+      if (waiting) return [box, pick];
+      // Nobody has to choose: back to where it was opened.
+      const right = node('div', 'text');
+      right.append(pick, choices(button('big', 'BACK', () => { choosing = false; render(); })));
+      return [box, right];
     }
 
     function pausedPage() {

@@ -422,7 +422,7 @@ EmulatorJS lacks is skipped.
   (`touchPad.js`), as large as the screen allows (`arrange`): held sideways
   the shoulder buttons are in the upper corners, upright above the others. A finger slides from button to
   button; one that began on the cross or the stick holds it beyond its edge.
-  Its other pages: the code, which player, paused, no game runs, connection
+  Its other pages: the code, which player (BACK leaves it as it is), paused, no game runs, connection
   lost, closed. It is made for fingers and a mouse; the code can be typed too.
 - **The connection:** while a game runs the phone sends something every 50 ms,
   because a radio that rests answers late. A phone that hears nothing for 4

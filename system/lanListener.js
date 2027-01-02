@@ -17,6 +17,9 @@ const os = require('node:os');
 
 const CHECK_MS = 10000;
 const MAX_CONNECTIONS = 256;
+// A browser opens about six at once to one server; so one device alone cannot
+// take them all.
+const MAX_CONNECTIONS_EACH = 48;
 const HEADERS_TIMEOUT_MS = 10000;
 const TLS_HANDSHAKE = 0x16; // the first byte of every HTTPS connection
 // VPNs, virtual machines and containers: networks, but not the home's.
@@ -78,14 +81,24 @@ function createServerForBoth({ key, cert }, onSecure, onPlain) {
     onPlain(req, res);
   });
   const sockets = new Set();
+  const counts = new Map(); // address → its connections
   const [startTls] = secure.listeners('connection');
   secure.removeListener('connection', startTls);
   secure.on('connection', (socket) => {
+    const from = socket.remoteAddress;
+    const count = (counts.get(from) || 0) + 1;
+    if (count > MAX_CONNECTIONS_EACH) return socket.destroy();
+    counts.set(from, count);
     sockets.add(socket);
     const silent = setTimeout(() => socket.destroy(), HEADERS_TIMEOUT_MS);
-    socket.once('close', () => { sockets.delete(socket); clearTimeout(silent); });
+    socket.once('close', () => {
+      sockets.delete(socket);
+      clearTimeout(silent);
+      if (counts.get(from) > 1) counts.set(from, counts.get(from) - 1);
+      else counts.delete(from);
+    });
     socket.on('error', () => socket.destroy());
-    socket.once('data', (first) => {
+    return socket.once('data', (first) => {
       socket.pause();
       socket.unshift(first);
       if (first[0] === TLS_HANDSHAKE) {
@@ -207,4 +220,4 @@ function createLanListener({ port, onRequest, onPlainRequest, certificateFor, fi
   return Object.freeze({ set, finish, check, status });
 }
 
-module.exports = { createLanListener, findHomeAddress, homeAddresses, CHECK_MS };
+module.exports = { createLanListener, findHomeAddress, homeAddresses, CHECK_MS, MAX_CONNECTIONS_EACH };

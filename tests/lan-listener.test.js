@@ -20,7 +20,7 @@ fs.mkdirSync(path.join(ARCHIVE, 'games', 'roms', 'nes'), { recursive: true });
 fs.writeFileSync(path.join(ARCHIVE, 'games', 'roms', 'nes', 'Game.nes'), 'ROM');
 process.env.LOBBY240P_TEST_ARCHIVE_ROOT = ARCHIVE;
 
-const { createLanListener, findHomeAddress, homeAddresses } = require('../system/lanListener');
+const { createLanListener, findHomeAddress, homeAddresses, MAX_CONNECTIONS_EACH } = require('../system/lanListener');
 const { createRequestLimits, RATES, MAX_UPLOADS_EACH, MAX_UPLOADS, SMALL_BODY_BYTES } = require('../system/requestLimits');
 const { createPairing, COOKIE_NAME } = require('../system/pairing');
 const settingsSchema = require('../system/js/settingsSchema');
@@ -141,6 +141,34 @@ test('a connection that is neither HTTPS nor HTTP does no harm', async () => {
   }
   assert.equal((await get(url)).text, 'ok');
   await lan.set(false);
+});
+
+test('one address gets only so many connections, and gets them back', async () => {
+  const lan = createLanListener({ ...quiet, port: 0, findAddress: async () => HOME, onRequest: (req, res) => res.end('ok') });
+  await lan.set(true);
+  const { url } = lan.status();
+  const { port } = new URL(url);
+  const held = [];
+  try {
+    for (let index = 0; index < MAX_CONNECTIONS_EACH; index++) {
+      const socket = net.connect(Number(port), HOME);
+      socket.on('error', () => {});
+      held.push(socket);
+      await new Promise((resolve) => { socket.once('connect', resolve); });
+    }
+    await assert.rejects(get(url));
+    const ended = held.slice(0, 5).map((socket) => new Promise((resolve) => { socket.once('close', resolve); socket.destroy(); }));
+    await Promise.all(ended);
+    for (let tries = 0; ; tries++) {
+      const answer = await get(url).catch(() => null);
+      if (answer) { assert.equal(answer.text, 'ok'); break; }
+      assert.ok(tries < 50, 'still refused');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  } finally {
+    held.forEach((socket) => socket.destroy());
+    await lan.set(false);
+  }
 });
 
 test('switched on and off quickly, it ends as it was set last', async () => {

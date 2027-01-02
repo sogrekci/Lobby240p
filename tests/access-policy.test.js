@@ -230,6 +230,53 @@ test('a device adds to the library state and forgets no history', async () => {
   assert.deepEqual(await games(), []);
 });
 
+test('a device writes only for games that are there or known', async () => {
+  const change = (who, id, games) => ask(who, 'POST', '/api/library-state/changes', JSON.stringify({ id, revision: 'none', changes: { games } }), json);
+  const paths = async () => Object.values((await ask('owner', 'GET', '/api/library-state')).json.state.games).map((game) => `${game.systemId} ${game.romPath}`);
+  const gone = '/games/roms/nes/Gone.nes';
+  const star = (systemId, romPath) => ({ systemId, romPath, favorite: true });
+  const battery = (who, systemId, romPath) => {
+    const list = Buffer.from(JSON.stringify([['a.srm', 4]]));
+    return ask(who, 'POST', `/api/saves/battery?system=${systemId}&rom=${encodeURIComponent(romPath)}`, Buffer.concat([list, Buffer.from('SAVE')]), { 'X-List-Bytes': String(list.length) });
+  };
+  // Made up, or a real file under another system's name.
+  await change('device', 'device-fake-1', [star('nes', gone), star('nes2', ROM), star('nes', '/games/roms/nes/../nes/x'), null, {}, star('nes', ROM), star('snes', '/games/roms/snes/Other.sfc')]);
+  assert.deepEqual((await paths()).sort(), [`nes ${ROM}`, 'snes /games/roms/snes/Other.sfc'], 'also one in a folder elsewhere');
+  for (const [systemId, romPath] of [['nes', gone], ['nes2', ROM]]) {
+    assert.equal((await battery('device', systemId, romPath)).status, 404, `${systemId} ${romPath}`);
+  }
+  assert.equal((await ask('device', 'POST', `/api/saves/state?system=nes2&rom=${encodeURIComponent(ROM)}`, Buffer.from('state'))).status, 404);
+  assert.equal(fs.existsSync(path.join(ARCHIVE, 'saves', 'nes2')), false, 'nothing is left behind');
+  assert.equal((await battery('device', 'nes', ROM)).status, 200);
+
+  // Its drive is out, but the owner has played it: the save is kept.
+  await change('owner', 'owner-known-1', [star('nes', gone)]);
+  assert.equal((await battery('device', 'nes', gone)).status, 200);
+  // And once it has saves, those are enough.
+  await change('owner', 'owner-known-2', [{ systemId: 'nes', romPath: gone, removed: true }]);
+  assert.equal((await battery('device', 'nes', gone)).status, 200);
+  for (const [systemId, romPath] of [['nes', ROM], ['snes', '/games/roms/snes/Other.sfc']]) await change('owner', `owner-clean-${systemId}`, [{ systemId, romPath, removed: true }]);
+});
+
+test('a device does not fill the library state for the owner', async () => {
+  const file = path.join(ARCHIVE, 'settings', 'library-state.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const games = {};
+  for (let index = 0; index < 11000; index++) {
+    const romPath = `/games/roms/nes/${'x'.repeat(100)}${index}.nes`;
+    games[JSON.stringify(['nes', romPath])] = { systemId: 'nes', romPath, favorite: true };
+  }
+  const text = JSON.stringify({ version: 4, selection: null, games }, null, 2);
+  assert.ok(text.length > 3 * 1024 * 1024 && text.length < 4 * 1024 * 1024, String(text.length));
+  fs.writeFileSync(file, text);
+  const change = (who, favorite) => ask(who, 'POST', '/api/library-state/changes',
+    JSON.stringify({ id: `full-${who}-${favorite}`, revision: 'none', changes: { games: [{ systemId: 'nes', romPath: ROM, favorite }] } }), json);
+  assert.equal((await change('device', true)).status, 413);
+  assert.equal((await change('owner', true)).status, 200);
+  assert.equal((await change('device', false)).status, 200, 'it may still take one away');
+  fs.writeFileSync(file, before);
+});
+
 test('where a device is in the library is not where the computer is', async () => {
   const change = (who, romPath) => ask(who, 'POST', '/api/library-state/changes',
     JSON.stringify({ id: `select-${who}-1`, revision: 'none', changes: { selection: { systemId: 'nes', romPath }, games: [] } }), json);

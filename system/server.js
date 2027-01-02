@@ -184,6 +184,9 @@ const LIBRARY_STATE_FILE = 'library-state.json';
 const COLLECTIONS_FILE = 'collections.json';
 // Favorites and play history for many thousands of games fit well below this.
 const MAX_LIBRARY_STATE_BODY_BYTES = 4 * 1024 * 1024;
+// A device on the home network does not fill the file up to its limit (4 MB,
+// dataStore.js): the owner could then add nothing.
+const MAX_DEVICE_LIBRARY_STATE_BYTES = 3 * 1024 * 1024;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -786,6 +789,21 @@ function isLibraryFilePath(rawPath) {
   return /^(?:demo\/)?roms\/[^/]+\/./.test(path.relative(GAMES_DIR, target).split(path.sep).join('/'));
 }
 
+// Tells whether a device may write for a game: one in the library, under its
+// own system, or one that is known already (its drive may be out). `state` is
+// the library state. Else a device could fill the disk with made-up games.
+function createDeviceGameCheck(state) {
+  const findFile = createLibraryFileFinder();
+  return (systemId, romPath) => {
+    const key = libraryState.createGameKey(systemId, romPath);
+    if (!key) return false;
+    if (Object.hasOwn(state?.games || {}, key)) return true;
+    const target = romPath.startsWith('/games/') ? safeJoinRaw(GAMES_DIR, romPath.slice('/games'.length)) : null;
+    const [, folder] = (target && /^(?:demo\/)?roms\/([^/]+)\/./.exec(path.relative(GAMES_DIR, target).split(path.sep).join('/'))) || [];
+    return folder === systemId && findFile(romPath) !== null;
+  };
+}
+
 function sendJson(res, status, payload, extraHeaders = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', ...extraHeaders });
   res.end(JSON.stringify(payload));
@@ -1380,8 +1398,11 @@ function postLibraryStateChanges(req, res) {
       let text = current;
       const again = appliedChanges.has(id);
       if (!again) {
-        state = libraryState.applyChanges(state, isOwner(req) ? changes : accessPolicy.changesFromDevice(changes));
+        state = libraryState.applyChanges(state, isOwner(req) ? changes : accessPolicy.changesFromDevice(changes, createDeviceGameCheck(state)));
         text = `${JSON.stringify(state, null, 2)}\n`;
+        if (!isOwner(req) && Buffer.byteLength(text) > Math.max(MAX_DEVICE_LIBRARY_STATE_BYTES, Buffer.byteLength(current || ''))) {
+          return sendJson(res, 413, { error: 'the library state is too large for more from a device' });
+        }
         dataStore.writeText('settings', LIBRARY_STATE_FILE, text);
         appliedChanges.add(id);
         if (appliedChanges.size > MAX_REMEMBERED_CHANGES) appliedChanges.delete(appliedChanges.values().next().value);
@@ -1787,8 +1808,17 @@ function handleSaves(req, res, requestPath) {
   const id = params.get('id');
   const label = `${req.method} ${requestPath}`;
   const run = (fn) => Promise.resolve().then(fn).catch((error) => sendSaveError(res, error, label));
+  // From a device only for a game it can have from here (createDeviceGameCheck).
+  const requireKnownGame = () => {
+    let state = null;
+    try { state = libraryState.normalizeStoredState(JSON.parse(dataStore.readText('settings', LIBRARY_STATE_FILE))); } catch (error) { /* none, or damaged */ }
+    if (createDeviceGameCheck(state)(systemId, romPath)) return;
+    const { states, savs, battery } = saveStore.list(systemId, romPath);
+    if (states.length + savs.length + battery.length === 0) throw new SaveStoreError('not-found', 'Game not found in the library');
+  };
   // States and exported files are taken only for a game that is in the library.
   const requireGame = () => {
+    if (!isOwner(req)) requireKnownGame();
     if (!libraryFileExists(romPath)) throw new SaveStoreError('not-found', 'Game not found in the library');
   };
 
@@ -1856,6 +1886,7 @@ function handleSaves(req, res, requestPath) {
     // Also for a game that is not there now: its drive was taken out, while
     // the browser holds the only copy of its last save.
     return readBinaryBody(req, res, MAX_BATTERY_BODY_BYTES, label, async (body) => {
+      if (!isOwner(req)) requireKnownGame();
       if (!isLibraryFilePath(romPath)) requireGame();
       sendJson(res, 200, await saveStore.saveBattery(systemId, romPath, {
         // A start waits only so long. That a request was given up meanwhile

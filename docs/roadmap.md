@@ -228,7 +228,13 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   **(verify)** How long Safari remembers the exception; the words in Chrome,
   Edge, Firefox and on Android; then a gamepad in Safari, PSP and DOS on a device
   (they are no longer held back there).
-- [ ] **A security review,** its fixes, and the guide.
+- [x] **A security review** (2027-01-02, of the code and with attacks on a trial
+  server): a stranger got nothing but the pairing page. Fixed: one address could
+  take all 256 connections and keep the devices out; a paired device could write
+  saves and Favorites for games that do not exist, without end. The rest is
+  written down as known limits ([security.md](security.md#who-may-ask-for-what)).
+- [ ] **The guide:** LAN access, phones and touch; `settings/` now holds a private
+  key and is not to be given to others.
 - [ ] **(verify)** With real devices: CONTINUE from one device to another, the
   same game open on two, a device whose clock is wrong (times decide which
   in-game save is newer), sleep and a changed address, the firewalls of

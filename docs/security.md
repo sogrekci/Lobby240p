@@ -9,9 +9,11 @@ the offline Content-Security-Policy, downloads.
 Lobby240p is a single-user application on the user's own computer. What it
 protects against:
 
-- **Other machines:** the server binds to `127.0.0.1` only; nothing on the
-  network can reach it, unless the owner switches on `server.lan`
-  ([below](#the-listener-on-the-home-network)).
+- **Other machines:** the server binds to `127.0.0.1` only, and nothing on the
+  network can reach it. With LAN access switched on (1.3), nobody on the home
+  network gets further than the pairing page without a code from the owner's
+  screen, and a paired device never does what only the owner may
+  ([below](#who-may-ask-for-what)).
 - **Other web sites in the same browser:** a page elsewhere must not change
   or read anything through the server (see below).
 - **Reading outside the allowed folders:** a crafted URL or API path must
@@ -91,6 +93,15 @@ owner's.)
 - **Saves of a device** push out older states only as `saves.keepStates` says; the
   number in its request is not used. A request to remove a game's history, and
   the device's last selection, are left out of its library state changes.
+- **A device writes only for games it can have from here:** one that is in the
+  library under its own system, or one that is known already (in the library
+  state, or with saves: its drive may be out). Other games in its library state
+  changes are left out, its saves for them answer 404
+  (`createDeviceGameCheck`). It cannot grow the library state beyond 3 MB of
+  the 4 MB the file may have, so the owner can always add to it.
+- **Known limits:** a paired device is trusted not to be hostile. It can load
+  any file in a game or BIOS folder whose name it knows, games or not (nothing
+  lists the others), and take much disk space with saves of games that exist.
 - **The launcher leaves out** what a device is refused
   ([launcher.md](launcher.md#the-launcher-on-a-device)); that is for the eye, the
   server's list is what protects.
@@ -144,8 +155,9 @@ owner's.)
 - **No `Strict-Transport-Security`:** with it a browser would not let the
   warning pass.
 - **Known limit:** a certificate passed by hand encrypts, but does not say whose
-  it is. It keeps out who only listens, not who stands in between at the first
-  visit.
+  it is. It keeps out who only listens (the code is not sent in plain HTTP), not
+  who stands in between: they could also change the page that comes in plain HTTP
+  and read the code there.
 
 ### The listener on the home network
 
@@ -168,7 +180,8 @@ owner's.)
 - **Limits,** so that one device cannot hold up the others: 3000 requests at
   once and 300 a second for a device, 60 and 5 for a visitor (counted by
   address), 3 bodies over 1 MB under way for a device and 6 in all; beyond that
-  429 with `code` `too-many`. At most 256 connections. The owner has none.
+  429 with `code` `too-many`. At most 256 connections, 48
+  from one address. The owner has no limits.
 - **Known limits:** nothing tells a home network from a café's: whoever takes
   the computer there with LAN access on is reachable there too (a visitor can
   still only try a code). Only one network at a time, and no IPv6.

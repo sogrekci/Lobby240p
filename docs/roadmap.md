@@ -253,28 +253,56 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
 
 ### 1.3b Input from the network
 
-Phones (or other computers) become controllers of a game running
-elsewhere: the family plays on one screen, each with their own phone or
-pad. The first half of 1.3c.
+Phones become controllers of a game that runs on the computer: the family
+plays on one screen, each with their own phone or pad. The first half of 1.3c.
 
-- [ ] A **WebSocket relay** in `server.js` with Node built-ins (the HTTP
-  upgrade and RFC 6455 framing; no dependency). It only forwards messages
-  between the devices of one session.
-- [ ] **Sessions:** the host (the browser running the game) opens one; the
-  screen shows a QR code and a code; a device joins and takes a free
-  player slot (2–4; slot 1 is the host's own). Leaving frees the slot.
-- [ ] A **controller page** (`/pad`): touch buttons in the running system's
-  layout (D-pad, face buttons, Start/Select, shoulders where the system has
-  them), big enough for thumbs, with vibration feedback where the phone
-  allows it. A computer that joins can use its keyboard or gamepad instead.
-- [ ] **On the host:** the player page takes the relayed input and gives it
-  to EmulatorJS for that player (`gameManager.simulateInput`, through
-  `emulatorAdapter.js`, the one place that touches EmulatorJS internals).
-  A device that drops releases every button it held.
-- [ ] Who may open the pause menu and leave the game: the host only, or
-  every player (open question).
-- [ ] Measure the delay from a phone press to the host (the performance
-  readout can show it); home Wi-Fi is the target.
+The plan was approved by the maintainer on 2027-01-02, with the answers below.
+
+**Decided:**
+
+- **No pairing for a controller:** the session's code on the computer's screen
+  is enough (QR, or typed). A guest presses buttons and nothing else: no
+  library, no saves. The session lasts until it is closed on the computer; the
+  next game needs no new code.
+- **The controller page may come over plain HTTP,** so that a guest scans and
+  plays without a browser's warning: an exception to "HTTPS alone on the home
+  network" (1.3a), for this page and its input only. The price: who listens on
+  the home network can read the buttons and the session's code, and press
+  buttons too. Paired devices stay on HTTPS.
+- **Pause:** every player may pause and go on. Saving and leaving the game stay
+  on the computer.
+- **Players:** a phone takes the first free player from 2 on; player 1 can be
+  chosen on the phone when the computer has no pad.
+
+**Not part of it:** the picture on the phone (1.3c); moving in the menus and
+choosing games with the phone; controllers for a game that runs on another
+device; the popup player.
+
+**What the plan found:**
+
+- EmulatorJS 4.2.3 takes the buttons and sticks of players 1 to 4 through
+  `gameManager.simulateInput(player, input, value)`, which its own touch buttons
+  use for player 1 (read in its code; players 2 to 4 are not tried yet).
+- Safari may refuse a WebSocket over our own certificate even where it let the
+  page pass ([WebKit 41419](https://bugs.webkit.org/show_bug.cgi?id=41419), an
+  old report; iOS 27 is not known).
+- Safari has no `navigator.vibrate`; a browser on Android may.
+
+**The steps,** a commit each:
+
+- [ ] **A trial outside the repository,** on an iPhone: a WebSocket over plain
+  HTTP and over our certificate, and the delay. The aim: mostly under 20 ms from
+  the phone to the computer, seldom over 50.
+- [ ] **Mockups:** the controller page, joining, the players on the computer.
+- [ ] **The server:** a WebSocket relay with Node built-ins (the HTTP upgrade
+  and RFC 6455 framing), the session with its code, and limits. It only forwards
+  input.
+- [ ] **Players:** phones and the computer's own pads take their places without
+  a clash; through `emulatorAdapter.js`. A phone that drops releases every
+  button it held.
+- [ ] **The controller page** (the running system's touch buttons, as in 1.3a)
+  **and the screens on the computer.**
+- [ ] **Tries with real phones, a short security review and the guide.**
 
 ### 1.3c Screen streaming
 
@@ -325,8 +353,7 @@ is dropped.**
 - [ ] Decide with the maintainer: keep it as a choice per game or system,
   or drop it; record the per-core results in [emulatorjs.md](emulatorjs.md).
 
-**Open questions:** a gamepad on an iPad over plain HTTP (1.3a); who controls the pause
-menu (1.3b); where the shader is drawn (1.3c); whether play over the internet
+**Open questions:** a gamepad on an iPad over plain HTTP (1.3a); where the shader is drawn (1.3c); whether play over the internet
 is ever in scope.
 
 ## 1.4 — Local scraping and gamelist editing

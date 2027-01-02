@@ -127,6 +127,10 @@ const HELP_BAR_TEXT = Object.freeze({
     keyboard: [['←→', 'SHADER', { action: 'nextShader' }], ['ENTER', 'KEEP', { action: 'confirm' }], ['ESC', 'UNDO', { action: 'cancel' }]],
     gamepad: [['←→', 'SHADER', { action: 'nextShader' }], ['A', 'KEEP', { action: 'confirm' }], ['B', 'UNDO', { action: 'cancel' }]],
   },
+  'pause-controllers': {
+    keyboard: [['←→', 'CHOOSE'], ['ENTER', 'CONFIRM', { action: 'confirm' }], ['ESC', 'BACK', { action: 'cancel' }]],
+    gamepad: [['←→', 'CHOOSE'], ['A', 'CONFIRM', { action: 'confirm' }], ['B', 'BACK', { action: 'cancel' }]],
+  },
   // CHEATS in the pause menu (playerCheats.js): a short list, one with a
   // search (its headings or pages), WHICH VERSION?, the search's results and
   // its on-screen keyboard.
@@ -311,6 +315,7 @@ function helpBarContext() {
     if (playerSession.touch) return null;
     if (playerSession.dialogMode === 'shader') return 'pause-shader';
     if (playerSession.dialogMode === 'cheats') return cheatsHelpBarContext();
+    if (playerSession.dialogMode === 'controllers') return 'pause-controllers';
     if (playerSession.dialogMode === 'saving') return 'pause-saving';
     if (playerSession.dialogOpen) return isPlayerGameClosed() ? 'pause-closed' : 'pause';
     // In fullscreen (or the window-filling fallback) the game gets every pixel.

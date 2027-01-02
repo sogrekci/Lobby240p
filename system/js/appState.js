@@ -181,6 +181,9 @@ const el = {
   playerShaderKeep: document.getElementById('es-player-shader-keep'),
   playerDialogCheats: document.getElementById('es-player-dialog-cheats'),
   playerCheats: document.getElementById('es-player-cheats'),
+  playerDialogControllers: document.getElementById('es-player-dialog-controllers'),
+  playerControllers: document.getElementById('es-player-controllers'),
+  playerNotice: document.getElementById('es-player-notice'),
   playerDialogHelp: document.getElementById('es-player-dialog-help'),
 };
 

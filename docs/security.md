@@ -194,7 +194,9 @@ A phone that is only a controller is not paired. It reaches one WebSocket,
 `/pad/socket`, in **plain HTTP**, so that a guest gets no browser's warning; the
 page that runs the game has its own, `/api/controllers`, on `127.0.0.1` only.
 Both check the Host and demand the Origin of their own address; every other
-address answers 404 to an upgrade (`mayConnect` in `accessPolicy.js`).
+address answers 404 to an upgrade (`mayConnect` in `accessPolicy.js`). The page
+is `/pad`, with only the files it needs (`PLAIN_FILES`); asked for over
+https:// it leads to http://.
 
 - **What a phone can do:** press the buttons of one player, choose a free player,
   pause and go on. It learns which system's buttons to show and which players

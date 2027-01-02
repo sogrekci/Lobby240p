@@ -607,7 +607,7 @@ function serveStatic(req, res, target) {
         return res.end('404 Not Found');
       }
       const isPlayerPage = realName === 'player.html';
-      const isIndexPage = realName === 'index.html' || realName === 'pair.html' || realName === 'warning.html';
+      const isIndexPage = realName === 'index.html' || realName === 'pair.html' || realName === 'warning.html' || realName === 'pad.html';
       // The player is opened by the launcher only; a link on another site
       // may not open it with parameters of its choosing. (A bookmark or a
       // typed address is not "another site".)
@@ -2040,6 +2040,11 @@ function handleRequest(req, res, role, isOwnHost = hostAllowed) {
       req.resume();
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('403 Forbidden: requests from other sites are refused');
+    }
+    // A browser that tries https:// first finds the controller's page there too.
+    if (requestPath === accessPolicy.PAD_ADDRESS && !writes && (role === accessPolicy.VISITOR || role === accessPolicy.DEVICE)) {
+      res.writeHead(302, { Location: `http://${req.headers.host}${accessPolicy.PAD_ADDRESS}`, 'Cache-Control': 'no-store' });
+      return res.end();
     }
     if (!accessPolicy.mayRequest(role, req.method, req.url)) {
       req.resume();

@@ -71,6 +71,7 @@ These hold for every change (the reasons are in [decisions.md](decisions.md)):
 │   ├── pairing.js               pairs a device: the code, its token, the list
 │   ├── lanListener.js, requestLimits.js     the listener on the home network; its limits
 │   ├── controllerSession.js     phones as controllers: the code, who plays which player
+│   ├── pad.html                the page of a phone that is a controller (js/padPage.js)
 │   ├── webSocket.js             a WebSocket for short messages, with Node alone
 │   ├── certificate.js           its certificate for HTTPS, made without a tool
 │   ├── pathSafety.js            path containment and symlink checks
@@ -285,7 +286,7 @@ after another in the global scope, in the order of `index.html`:
    `gamePanel.js`, `collectionCards.js`, `listView.js`, `virtualList.js`, `libraryHealth.js`, `statisticsView.js`,
    `screenHost.js`, `demoView.js`, `settingsView.js`, `libraryFoldersView.js`, `cheatsView.js`, `lostGamesView.js`, `aboutView.js`, `lanView.js`, `settingsScreen.js`,
    `runtimeState.js`, `saveViews.js`, `gameMenu.js`,
-   `searchKeyboard.js`, `systemPicker.js`, `playerHost.js`, `playerCheats.js`, `controllers.js`,
+   `searchKeyboard.js`, `systemPicker.js`, `playerHost.js`, `playerCheats.js`, `controllers.js`, `controllersView.js`,
    `attractMode.js`, `helpBar.js`, `launcher.js`, `input.js` (last: it starts the app).
 3. Independent: `splash.js`, then `crtVideoEffect.js` (an ES module).
 

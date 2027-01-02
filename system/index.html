@@ -101,6 +101,7 @@
       <section class="es-player" id="es-player" aria-label="Game">
         <div class="es-player-screen" id="es-player-screen"></div>
         <p class="es-player-hint" id="es-player-hint">HOLD ESC OR PRESS SELECT+START FOR THE PAUSE MENU</p>
+        <p class="es-player-notice" id="es-player-notice" role="status" aria-live="polite"></p>
         <div class="es-player-controls">
           <button class="es-player-control" id="es-player-fullscreen" type="button" aria-label="Fullscreen" title="Fullscreen">⛶</button>
           <button class="es-player-control" id="es-player-exit" type="button" aria-label="Pause menu" title="Pause menu (or hold Esc / press Select+Start)">✕</button>
@@ -116,6 +117,7 @@
               <button class="es-player-dialog-button" id="es-player-dialog-save" type="button" tabindex="-1" hidden>SAVE &amp; EXIT</button>
               <button class="es-player-dialog-button" id="es-player-dialog-exit" type="button" tabindex="-1">EXIT</button>
               <button class="es-player-dialog-button" id="es-player-dialog-fullscreen" type="button" tabindex="-1">FULLSCREEN</button>
+              <button class="es-player-dialog-button" id="es-player-dialog-controllers" type="button" tabindex="-1" hidden>CONTROLLERS</button>
               <button class="es-player-dialog-button" id="es-player-dialog-shader" type="button" tabindex="-1" hidden>SHADER</button>
               <button class="es-player-dialog-button" id="es-player-dialog-cheats" type="button" tabindex="-1" hidden>CHEATS</button>
             </div>
@@ -123,6 +125,8 @@
           </div>
           <!-- CHEATS: instead of the menu (js/playerCheats.js). -->
           <div class="es-player-cheats" id="es-player-cheats" role="group" aria-label="Cheats"></div>
+          <!-- CONTROLLERS: instead of the menu (js/controllersView.js). -->
+          <div class="es-player-controllers-panel" id="es-player-controllers" role="group" aria-label="Controllers"></div>
           <!-- SHADER: instead of the menu, on the undimmed game. -->
           <div class="es-player-shader" role="group" aria-label="Game shader">
             <button class="es-player-shader-step" id="es-player-shader-previous" type="button" tabindex="-1" aria-label="Previous shader">◀</button>
@@ -190,6 +194,7 @@
   <script src="js/playerHost.js"></script>
   <script src="js/playerCheats.js"></script>
   <script src="js/controllers.js"></script>
+  <script src="js/controllersView.js"></script>
   <script src="js/attractMode.js"></script>
   <script src="js/helpBar.js"></script>
   <script src="js/launcher.js"></script>

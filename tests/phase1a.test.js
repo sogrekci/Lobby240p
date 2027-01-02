@@ -23,7 +23,7 @@ const GamepadNavigation = require('../system/js/gamepadNavigation');
 // tags, so a top-level reference to a later file fails here as in a browser.
 const LAUNCHER_SCRIPTS = Object.freeze([
   'appState.js', 'deviceView.js', 'uiSounds.js', 'libraryData.js', 'gameFacts.js', 'systemView.js', 'gamePanel.js',
-  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'lanView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'controllers.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
+  'collectionCards.js', 'listView.js', 'virtualList.js', 'libraryHealth.js', 'statisticsView.js', 'screenHost.js', 'demoView.js', 'settingsView.js', 'libraryFoldersView.js', 'cheatsView.js', 'lostGamesView.js', 'aboutView.js', 'lanView.js', 'settingsScreen.js', 'runtimeState.js', 'saveViews.js', 'gameMenu.js', 'searchKeyboard.js', 'systemPicker.js', 'playerHost.js', 'playerCheats.js', 'controllers.js', 'controllersView.js', 'attractMode.js', 'helpBar.js', 'launcher.js', 'input.js',
 ]);
 const LAUNCHER_SOURCES = LAUNCHER_SCRIPTS.map((name, index) => {
   const source = fs.readFileSync(path.resolve(__dirname, '..', 'system', 'js', name), 'utf8');
@@ -187,7 +187,7 @@ function createHarness(options = {}) {
     'es-status-action', 'es-status-dismiss',
     'es-player', 'es-player-screen', 'es-player-hint', 'es-player-fullscreen', 'es-player-exit',
     'es-player-dialog', 'es-player-dialog-exit', 'es-player-dialog-resume', 'es-player-dialog-game', 'es-player-dialog-fullscreen',
-    'es-player-dialog-help', 'es-sound-hint', 'es-player-dialog-shader', 'es-player-dialog-cheats', 'es-player-cheats',
+    'es-player-dialog-help', 'es-sound-hint', 'es-player-dialog-shader', 'es-player-dialog-cheats', 'es-player-cheats', 'es-player-dialog-controllers', 'es-player-controllers', 'es-player-notice',
     'es-player-shader-name', 'es-player-shader-previous', 'es-player-shader-next', 'es-player-shader-undo', 'es-player-shader-keep',
     'es-player-dialog-title', 'es-player-dialog-text', 'es-player-dialog-save',
     'es-continue-btn', 'es-continue', 'es-continue-more', 'es-continue-hold', 'es-continue-badge', 'es-sidebar',
@@ -786,7 +786,7 @@ function createHarness(options = {}) {
     loadLibraryState, flushLibraryState, libraryStateSync, importLibraryDataText, loadRuntimeInfo,
     pollRuntimeInstall, pollUpdate, loadAbout, versionChoices, activateSettingsRow, isInlinePlayerActive, requestPlayerExit, closeInlinePlayer, closePlayerDialog, movePlayerDialogSelection,
     activeGameSystemId, settingsScreenContext, stampGameSystem, tabGuard, showOtherTabNotice, saveCustomCollections, otherTabNoticeKeydown,
-    controllers, openControllers, closeControllers, refreshLanMark, playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
+    lan, requestPlayerExit, closePlayerDialog, controllers, openControllers, closeControllers, refreshLanMark, playerSession, attract, attractTick, pickAttractGame, closeAttract, pollCheatInstall, pollPlayerPad, loadCollectionGames, toggleSavePicker, refreshSaveButtons, helpBarContext, renderHelpBar, heldVerticalAction, heldJumpTarget, heldJumpGrouping, heldJumpLabel, heldMove, selectGameAt, helpBarLauncherPages, helpBarOverflow, helpBarGameState, turnHelpBarPage, helpBar, noteInputDevice, systemPicker, openSystemPicker, tileInNextRow, togglePlayerFullscreen, unlockPreviewSound, playerEmulatorAdapter, onPlayerEvent: window.LobbyPlayerHost.onPlayerEvent, LobbyLibraryState: globalThis.LobbyLibraryState
   };`, context);
 
   return {
@@ -9545,4 +9545,77 @@ test('a lost server lets every button go and is tried again; a session that ende
     assert.equal(api.controllers.wanted, false);
     assert.equal(timers.length, 0);
   }
+});
+
+test('CONTROLLERS shows the code and the players over the paused game, by keyboard and by gamepad', async () => {
+  const { api, play, elements, emulator, documentListeners } = await controllersHarness();
+  const button = elements.get('es-player-dialog-controllers');
+  const panel = elements.get('es-player-controllers');
+  const text = () => collectElementText(panel);
+  const key = (name) => documentListeners.keydown.forEach((listener) => listener({ key: name, repeat: false, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }));
+  play();
+  api.requestPlayerExit();
+  assert.equal(button.hidden, false);
+  button.click();
+  assert.equal(api.playerSession.dialogMode, 'controllers');
+  assert.match(text(), /LAN ACCESS has to be on/);
+  assert.match(text(), /SWITCH ON LAN ACCESS.*BACK/s);
+  assert.equal(FakeWebSocket.all.length, 0, 'nothing is switched on by looking');
+  key('Escape');
+  assert.equal(api.playerSession.dialogMode, 'menu', 'a step back, not to the game');
+  assert.equal(button.classList.contains('selected'), true);
+
+  api.state.settings.entries.push({ scope: { level: 'global', systemId: null, gamePath: null }, key: 'server.lan', value: true });
+  api.lan.status = { enabled: true, url: 'https://192.168.1.20:8080/', error: null };
+  key('Enter');
+  api.openControllers();
+  const socket = FakeWebSocket.all[0];
+  socket.open();
+  assert.equal(socket.take('game').at(-1).trying, true, 'the phones keep their buttons');
+  socket.hear({ ...SESSION, pads: [{ id: 1, name: 'iPhone, Safari', player: 2, connected: true }, { id: 2, name: 'Android, Chrome', player: 3, connected: false }] });
+  assert.match(text(), /482 915/);
+  assert.match(text(), /192\.168\.1\.20:8080\/pad/);
+  const slots = () => findNodes(panel, hasClass('es-player-slot')).map(collectElementText);
+  assert.deepEqual(slots().map((slot) => slot.replace(/\s+/g, ' ').trim()), ['P1 THIS COMPUTER', 'P2 iPhone', 'P3 Android CONNECTION LOST', 'P4 FREE']);
+  assert.equal(elements.get('es-player-notice').classList.contains('visible'), false, 'the list says it');
+  socket.hear({ type: 'press', player: 2 });
+  assert.equal(findNodes(panel, hasClass('lit')).length, 1);
+  const selected = () => findNodes(panel, hasClass('selected')).map(collectElementText).join();
+  assert.equal(selected(), 'BACK TO THE GAME');
+  key('ArrowRight');
+  assert.equal(selected(), 'CLOSE FOR PHONES');
+  key('ArrowLeft');
+  key('Enter');
+  assert.equal(api.playerSession.dialogOpen, false);
+  assert.equal(emulator.paused, false);
+
+  api.requestPlayerExit();
+  button.click();
+  key('ArrowRight');
+  key('Enter');
+  assert.deepEqual(socket.take('close'), [{ type: 'close' }]);
+  assert.equal(api.playerSession.dialogOpen, false);
+  api.closeInlinePlayer();
+});
+
+test('a phone that joins or drops is said over the game', async () => {
+  const { api, play, elements } = await controllersHarness();
+  const notice = elements.get('es-player-notice');
+  api.openControllers();
+  const [socket] = FakeWebSocket.all;
+  socket.open();
+  const pad = (player, connected, id = 1) => ({ id, name: 'iPhone, Safari', player, connected });
+  const say = (...pads) => { socket.hear({ ...SESSION, pads }); return [notice.textContent, notice.classList.contains('is-bad')]; };
+  say(pad(2, true));
+  assert.equal(notice.classList.contains('visible'), false, 'not without a game');
+  play();
+  assert.deepEqual(say(pad(2, true), pad(3, true, 2)), ['PLAYER 3 JOINED: iPhone', false]);
+  assert.equal(notice.classList.contains('visible'), true);
+  assert.deepEqual(say(pad(2, false), pad(3, true, 2)), ['PLAYER 2 LOST THE CONNECTION', true]);
+  assert.deepEqual(say(pad(2, true), pad(3, true, 2)), ['PLAYER 2 IS BACK', false]);
+  assert.deepEqual(say(pad(2, true)), ['PLAYER 3 LEFT', true]);
+  notice.textContent = '';
+  assert.deepEqual(say(pad(4, true))[0], '', 'another player: the phone shows it');
+  api.closeInlinePlayer();
+  assert.equal(notice.classList.contains('visible'), false);
 });

@@ -304,6 +304,7 @@ function pollPlayerPad(now) {
     }
     if (turned('up')) movePlayerDialogSelection(-1);
     if (turned('down')) movePlayerDialogSelection(1);
+    if (playerSession.dialogMode === 'controllers' && (turned('left') || turned('right'))) movePlayerDialogSelection(1);
     if (turned('left')) stepShader(-1);
     if (turned('right')) stepShader(1);
     if (edge(0)) activatePlayerDialogSelection();
@@ -326,7 +327,7 @@ function pollPlayerPad(now) {
 
 // Opened by holding Esc, pressing Select+Start, or with ✕. The game is paused
 // beneath it. Modes: 'menu' (RESUME · SAVE & EXIT · EXIT · FULLSCREEN ·
-// SHADER · CHEATS), 'shader' (the strip, below), 'cheats' (playerCheats.js), 'saving' (no items), 'failed' (EXIT
+// CONTROLLERS · SHADER · CHEATS), 'shader' (the strip, below), 'cheats' (playerCheats.js), 'controllers' (controllersView.js), 'saving' (no items), 'failed' (EXIT
 // without saving · RESUME) and 'unstored' (the game's own save is not stored:
 // EXIT tries again and then leaves · RESUME). ↑↓ walk the items; a line under the menu explains the selected one.
 
@@ -350,10 +351,11 @@ function autosaveOnExit() {
 
 // Visible items as rows; the fullscreen pair is one row.
 function pauseMenuRows() {
+  if (playerSession.dialogMode === 'controllers') return controllersView.buttons.map((button) => [button]);
   const visible = (button) => !button.hidden;
   const rows = ['failed', 'unstored'].includes(playerSession.dialogMode)
     ? [[el.playerDialogExit], [el.playerDialogResume]]
-    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen], [el.playerDialogShader], [el.playerDialogCheats]];
+    : [[el.playerDialogResume], [el.playerDialogSave], [el.playerDialogExit], [el.playerDialogFullscreen], [el.playerDialogControllers], [el.playerDialogShader], [el.playerDialogCheats]];
   return rows.map((row) => row.filter(visible)).filter((row) => row.length > 0);
 }
 
@@ -373,6 +375,7 @@ function pauseMenuHelp(button) {
     case el.playerDialogFullscreen: return isPlayerFullscreen()
       ? 'Leave fullscreen: the game fills the window.'
       : 'Fullscreen: the game fills the whole screen.';
+    case el.playerDialogControllers: return 'Phones at home join as controllers with a QR code.';
     case el.playerDialogShader: return playerSession.shaderUnsaved
       ? 'This shader could not be saved (check the settings/ folder). Open it and press OK to try again.'
       : 'See each shader on the game and keep one for it.';
@@ -396,6 +399,7 @@ function showPlayerDialog(mode) {
   // No fullscreen of a page's part on an iPhone.
   el.playerDialogFullscreen.hidden = mode !== 'menu' || (playerSession.touch && typeof el.player.requestFullscreen !== 'function');
   el.playerDialogFullscreen.textContent = isPlayerFullscreen() ? 'LEAVE FULLSCREEN' : 'FULLSCREEN';
+  renderControllersButton(mode);
   renderShaderButton(mode);
   renderCheatsButton(mode);
   if (!playerSession.dialogOpen) {
@@ -493,7 +497,7 @@ function updatePlayerDialogSelection() {
   const rows = pauseMenuRows();
   playerSession.dialogRow = Math.max(0, Math.min(playerSession.dialogRow, rows.length - 1));
   const selected = rows[playerSession.dialogRow]?.[0] || null;
-  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen, el.playerDialogShader, el.playerDialogCheats]) {
+  for (const button of [el.playerDialogResume, el.playerDialogSave, el.playerDialogExit, el.playerDialogFullscreen, el.playerDialogControllers, el.playerDialogShader, el.playerDialogCheats, ...controllersView.buttons]) {
     button.classList.toggle('selected', button === selected);
   }
   el.playerDialogHelp.textContent = selected ? pauseMenuHelp(selected) : '';
@@ -530,6 +534,10 @@ function closePlayerDialog() {
     cheatsBack();
     return;
   }
+  if (playerSession.dialogMode === 'controllers') {
+    closeControllersPanel();
+    return;
+  }
   playerSession.dialogOpen = false;
   playerSession.dialogMode = null;
   el.playerDialog.classList.remove('open');
@@ -555,7 +563,7 @@ function handlePlayerDialogKey(event) {
     event.stopImmediatePropagation?.();
     return;
   }
-  const moves = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1 };
+  const moves = { ArrowUp: -1, ArrowDown: 1, Tab: event.shiftKey ? -1 : 1, ...(playerSession.dialogMode === 'controllers' && { ArrowLeft: -1, ArrowRight: 1 }) };
   if (event.key in moves) movePlayerDialogSelection(moves[event.key]);
   else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') stepShader(event.key === 'ArrowLeft' ? -1 : 1);
   else if (event.key === 'Enter' || event.key === ' ') activatePlayerDialogSelection();
@@ -780,7 +788,9 @@ function closeInlinePlayer() {
   el.playerCheats.replaceChildren();
 
   el.playerScreen.replaceChildren();
-  el.playerDialog.classList.remove('open', 'choosing-shader', 'choosing-cheats');
+  el.playerDialog.classList.remove('open', 'choosing-shader', 'choosing-cheats', 'choosing-controllers');
+  el.playerControllers.replaceChildren();
+  controllersView.buttons = [];
   el.player.classList.remove('show-controls', 'touch');
   el.playerHint.classList.remove('visible');
   if (document.fullscreenElement === el.player) exitPlayerFullscreen();

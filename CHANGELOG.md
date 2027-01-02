@@ -14,6 +14,11 @@
 - **Touch buttons:** on a phone or tablet a game has the buttons of its system
   on the screen and a pause button at the top right. They go away when a key or
   a gamepad is used. Held upright, the picture stands above the buttons.
+- **Phones as controllers:** CONTROLLERS in the pause menu shows a QR code. A
+  phone that scans it is the controller of the next free player, with the
+  buttons of the running system: no pairing and no warning. Up to four play; a
+  phone can pause the game and change its player. It needs LAN ACCESS, which
+  CONTROLLERS offers to switch on.
 
 ### Changed
 

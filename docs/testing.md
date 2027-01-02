@@ -107,6 +107,7 @@ extend the older files where the behaviour belongs.
 | `certificate.test.js` | the certificate for the home network: its content, a client that trusts it, keeping and renewing it, a damaged file |
 | `lan-listener.test.js` | LAN access: which address is the home network's, HTTPS and plain HTTP on one port, switching on and off, a changed address, a port in use, the limits, and the real server behind it (on 127.0.0.1) |
 | `controller-session.test.js` | phones as controllers: the WebSocket of our own byte by byte, the code, who plays which player, buttons that never stay down, the limits, and the way there through the real server |
+| `pad-page.test.js` | the phone's controller page: no button on another at nine screen sizes, what fingers press, the connection and its refusals |
 | `warning-page.test.js` | the page before the browser's warning: the words for each browser, where it goes on to |
 | `pair-page.test.js` | the page that pairs a device: typing, refusals, the QR code's fragment; the QR encoder, read back bit by bit |
 | `about-info.test.js` | Lobby240p's own version from `CHANGELOG.md` (releases, entries as plain text, a git clone), `/api/about` |
@@ -125,7 +126,7 @@ extend the older files where the behaviour belongs.
 | `cheat-files.test.js` | cheat files: names and headings, the code forms of each core, what is left out and counted, limits, FBNeo's choices and includes; files written for the tests |
 | `join-game.test.js` | joining: every save, the two autosaves, a disk failing at each step, collections, settings, added-up histories; `/api/lost-games/join` and what it refuses |
 | `phase1a.test.js` (CHEATS in the pause menu) | the list by keyboard and gamepad, the search, WHICH VERSION? and its setting, arcade options, all off at the next start; the adapter's part in `phase5b-player-saves.test.js` |
-| `phase1a.test.js` (phones as controllers) | the launcher as the session's host: presses, pause, the pads' players, a lost server, a session that ended |
+| `phase1a.test.js` (phones as controllers) | the launcher as the session's host: presses, pause, the pads' players, a lost server, a session that ended; the CONTROLLERS panel and the notices |
 | `phase1a.test.js` (the attract mode) | when it starts, stays away and ends; which games it picks and leaves out; its keys |
 | `phase1a.test.js` (GAMES NOT FOUND) | the section's rows, the two steps of joining, reading the changed files again, refusals; LIBRARY HEALTH's count |
 | `shader-previews.test.js` | the shader preview tool's parser; a preview picture for every shader |

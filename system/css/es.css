@@ -945,6 +945,53 @@ span.es-screen-level{ cursor: default; }
 .es-player-cheat-heading{ padding: 14px 10px 6px; font-size: 8px; line-height: 1.6; color: #e879f9; }
 .es-player-cheats-help{ flex: none; min-height: 3em; margin: 10px 0 0; font-family: var(--body-font); font-size: 13px; line-height: 1.5; text-transform: none; color: var(--card-ink-muted); }
 
+/* CONTROLLERS: the panel takes the menu's place, over the dimmed game. Each
+   player has one colour, here and on the phone (pad.css). */
+.es-player-controllers-panel{ display: none; }
+.es-player-dialog.choosing-controllers .es-player-dialog-card{ display: none; }
+.es-player-dialog.choosing-controllers .es-player-controllers-panel{
+  display: grid; grid-template-columns: 1fr; gap: 16px 40px; box-sizing: border-box; width: min(520px, 94%); max-height: calc(100% - 32px); padding: 28px 32px; overflow-y: auto;
+  border: 1px solid rgba(232, 121, 249, 0.55); border-radius: 12px; background: rgba(18, 7, 35, 0.96); font-family: 'Press Start 2P', var(--body-font); color: #fff;
+}
+.es-player-dialog.choosing-controllers .es-player-controllers-panel.is-open{ grid-template-columns: minmax(180px, 270px) minmax(0, 1fr); width: min(840px, 94%); }
+.es-player-controllers-panel h2{ grid-column: 1 / -1; margin: 0 0 4px; text-align: center; font-size: 16px; font-weight: 400; letter-spacing: 2px; color: #ffd166; }
+.es-player-controllers-join img{ display: block; width: 100%; max-width: 44vh; margin: 0 auto; border-radius: 8px; }
+.es-player-controllers-code{ margin-top: 16px; text-align: center; font-size: 28px; }
+.es-player-controllers-text{ margin: 12px 0 0; text-align: center; font-family: var(--body-font); font-size: 16px; line-height: 1.5; text-transform: none; color: #d4a3e0; }
+.es-player-controllers-text strong{ display: block; color: #fff; }
+.es-player-slots{ display: flex; flex-direction: column; gap: 10px; }
+.es-player-slot{
+  display: flex; align-items: center; gap: 16px; min-height: 58px; box-sizing: border-box; padding: 0 16px; font-size: 12px;
+  border: 1px solid rgba(232, 121, 249, 0.18); border-radius: 8px; background: rgba(232, 121, 249, 0.05);
+}
+.es-player-slot.p1{ --player: #e879f9; } .es-player-slot.p2{ --player: #8fd3ff; } .es-player-slot.p3{ --player: #ffd166; } .es-player-slot.p4{ --player: #7ee2a8; }
+.es-player-slot b{ width: 30px; font-size: 15px; font-weight: 400; color: var(--player); }
+.es-player-slot span{ flex: 1; min-width: 0; overflow-wrap: anywhere; text-transform: none; }
+.es-player-slot.is-free span{ color: #a98bc0; }
+.es-player-slot em{ font-size: 9px; font-style: normal; color: #ffd166; }
+.es-player-slot i{ flex: none; width: 14px; height: 14px; border: 2px solid var(--player); border-radius: 50%; opacity: 0.6; }
+.es-player-slot i.lit{ background: var(--player); opacity: 1; box-shadow: 0 0 12px var(--player); }
+.es-player-controllers-acts{ grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 6px; }
+.es-player-controllers-acts .es-player-dialog-button{ min-width: 230px; padding: 16px; font-size: 11px; }
+@media (max-height: 680px){
+  .es-player-dialog.choosing-controllers .es-player-controllers-panel{ gap: 8px 28px; padding: 14px 20px; }
+  .es-player-controllers-join img{ max-width: 32vh; }
+  .es-player-controllers-code{ margin-top: 8px; font-size: 20px; }
+  .es-player-controllers-text{ margin-top: 6px; font-size: 14px; }
+  .es-player-slots{ gap: 6px; }
+  .es-player-slot{ min-height: 40px; }
+  .es-player-controllers-acts .es-player-dialog-button{ padding: 11px; }
+}
+/* A phone joined (green) or dropped (red). */
+.es-player-notice{
+  --tone: var(--status-ok);
+  position: absolute; z-index: 3; left: 50%; top: 24px; transform: translateX(-50%); box-sizing: border-box; max-width: 94%; margin: 0; padding: 20px 28px; visibility: hidden; pointer-events: none;
+  border: 2px solid var(--tone); border-radius: 10px; background: rgba(10, 5, 18, 0.95); box-shadow: 0 0 26px color-mix(in srgb, var(--tone) 45%, transparent);
+  font-family: 'Press Start 2P', var(--body-font); font-size: 16px; line-height: 1.5; text-align: center; text-transform: none; color: var(--tone);
+}
+.es-player-notice.is-bad{ --tone: #ff5c72; }
+.es-player-notice.visible{ visibility: visible; }
+
 /* SHADER: the strip takes the menu's place, and the game is not dimmed. */
 .es-player-shader{
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: none; align-items: center; gap: 6px;

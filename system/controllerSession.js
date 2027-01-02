@@ -8,12 +8,15 @@
 // Messages are JSON. From a phone:
 //   {"type":"join","code":"482915"} or {"type":"join","key":…}  first
 //   [input, value]       a button or stick: EmulatorJS's numbers
-//   []                   nothing: it is still there
+//   []                   nothing: it is still there (answered with [] once a second)
 //   {"type":"player","player":3}, {"type":"pause"}, {"type":"resume"}, {"type":"leave"}
-// To a phone: {"type":"you",…}, {"type":"game",…}, {"type":"refused",…}, {"type":"closed"}.
+// To a phone: {"type":"you",…}, {"type":"game",…}, {"type":"refused",…}, {"type":"closed"},
+// {"type":"replaced"} (by another tab of the same phone).
 // From the host: {"type":"open"}, {"type":"close"}, {"type":"local","players":[1]}
-// (players of the computer's own pads), {"type":"game","layout":"snes","paused":false}.
-// To the host: {"type":"state",…}, {"type":"replaced"} (by another page), [player, input, value], {"type":"pause","player":2}…
+// (players of the computer's own pads), {"type":"game","layout":"snes","paused":false}
+// ("trying":true while paused: the phones keep their buttons, to find out whose is whose).
+// To the host: {"type":"state",…}, {"type":"replaced"} (by another page), [player, input, value], {"type":"pause","player":2},
+// {"type":"press","player":2} (a button while they try)…
 
 const crypto = require('node:crypto');
 
@@ -33,6 +36,8 @@ const TRIES_IN_ALL = 50; // then there is a new code
 const BURST = 600;
 const PER_SECOND = 400;
 const TICK_MS = 1000;
+const ANSWER_MS = 1000;
+const NO_GAME = Object.freeze({ layout: null, paused: false, trying: false });
 const LAYOUT_PATTERN = /^[A-Za-z0-9_]{1,24}$/;
 
 const newCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -44,7 +49,8 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
   let host = null; // { send, close }
   let hostGoneAt = 0;
   let local = [];
-  let game = { layout: null, paused: false };
+  let game = NO_GAME;
+  let padCount = 0;
   let pads = []; // { key, name, player, held, link, goneAt }
   const links = new Set(); // phones' connections, joined or not
   const tries = new Map(); // address → { count, until }
@@ -57,10 +63,10 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
 
   // refused: "open" was asked for with LAN access off.
   function sendState(refused = false) {
-    toHost({ type: 'state', open: code !== null, ...(refused && { refused }), code, pads: pads.map(({ name, player, link }) => ({ name, player, connected: link !== null })) });
+    toHost({ type: 'state', open: code !== null, ...(refused && { refused }), code, pads: pads.map(({ id, name, player, link }) => ({ id, name, player, connected: link !== null })) });
   }
 
-  const sendYou = (pad) => tell(pad.link, { type: 'you', key: pad.key, player: pad.player, taken: taken(pad) });
+  const sendYou = (pad) => tell(pad.link, { type: 'you', key: pad.key, player: pad.player, taken: taken(pad), computer: local });
   const sendGame = (link) => tell(link, { type: 'game', ...game });
 
   function changed() {
@@ -123,7 +129,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
       seatWaiting();
       changed();
     } else if (message?.type === 'game' && (message.layout === null || (typeof message.layout === 'string' && LAYOUT_PATTERN.test(message.layout)))) {
-      const next = { layout: message.layout, paused: message.paused === true };
+      const next = { layout: message.layout, paused: message.paused === true, trying: message.trying === true };
       if (!next.layout || next.paused) for (const pad of pads) release(pad);
       game = next;
       for (const pad of pads) sendGame(pad.link);
@@ -137,7 +143,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
     tell(before, { type: 'replaced' });
     before?.close();
     local = [];
-    game = { layout: null, paused: false };
+    game = NO_GAME;
     for (const pad of pads) { pad.held.clear(); sendGame(pad.link); }
     changed();
     return {
@@ -147,7 +153,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
         host = null;
         hostGoneAt = now();
         local = [];
-        game = { layout: null, paused: false };
+        game = NO_GAME;
         for (const pad of pads) { pad.held.clear(); sendGame(pad.link); }
         changed();
       },
@@ -184,6 +190,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
       const old = known.link;
       release(known);
       known.link = link;
+      tell(old, { type: 'replaced' });
       old?.close();
       if (!known.player) known.player = freePlayer();
       changed();
@@ -204,7 +211,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
       tell(link, { type: 'refused', code: refused });
       return null;
     }
-    const pad = { key: crypto.randomBytes(16).toString('hex'), name, player: freePlayer(), held: new Map(), link, goneAt: 0 };
+    const pad = { id: ++padCount, key: crypto.randomBytes(16).toString('hex'), name, player: freePlayer(), held: new Map(), link, goneAt: 0 };
     pads.push(pad);
     changed();
     sendGame(link);
@@ -212,7 +219,11 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
   }
 
   function press(pad, [input, value]) {
-    if (!pad.player || !game.layout || game.paused) return;
+    if (!pad.player || !game.layout) return;
+    if (game.paused) {
+      if (game.trying && value) toHost({ type: 'press', player: pad.player });
+      return;
+    }
     if (value === 0) {
       if (!pad.held.delete(input)) return;
     } else pad.held.set(input, value);
@@ -248,6 +259,7 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
     Object.assign(link, { address, since: now(), heardAt: now(), joined: false });
     startTimer();
     let pad = null;
+    let answeredAt = 0;
     const bucket = { left: BURST, at: now() };
     return {
       message(text) {
@@ -267,6 +279,9 @@ function createControllerSession({ isAllowed = () => true, now = Date.now, tickM
         else if (message.length) {
           if (!isInput(message)) return link.close();
           press(pad, message);
+        } else if (time - answeredAt >= ANSWER_MS) {
+          answeredAt = time;
+          tell(link, []);
         }
         return undefined;
       },

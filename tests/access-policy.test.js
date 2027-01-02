@@ -306,9 +306,14 @@ test('in plain HTTP there is only the page before the browser\'s warning, for a 
     assert.equal(policy.mayRequest(PLAIN, 'GET', url), false, url);
   }
   // The page gets every file it names, and they are there.
-  const page = fs.readFileSync(path.join(__dirname, '../system/warning.html'), 'utf8');
-  const named = [...page.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(named.length >= 5);
+  // So does a controller's, at an address of its own.
+  assert.equal(policy.pageFor(PLAIN, '/pad'), '/system/pad.html');
+  for (const role of ['owner', 'device', 'visitor']) assert.equal(policy.pageFor(role, '/pad'), '/pad');
+  assert.equal(policy.mayRequest('visitor', 'GET', '/system/js/padPage.js'), false);
+  const named = ['warning.html', 'pad.html'].flatMap((name) => (
+    [...fs.readFileSync(path.join(__dirname, '../system', name), 'utf8').matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1])
+  ));
+  assert.ok(named.length >= 10);
   for (const url of named) {
     assert.ok(PLAIN_FILES.has(url), url);
     assert.ok(fs.existsSync(path.join(__dirname, '..', url)), url);

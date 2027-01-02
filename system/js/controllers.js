@@ -16,6 +16,7 @@ const controllers = {
   layout: null, // the running game's buttons (touchPad.js), null without a game
   retryTimer: null,
   padsTimer: null,
+  local: [], // the players of the computer's own pads
   sentLocal: null,
   sentGame: null,
 };
@@ -61,6 +62,7 @@ function endControllers() {
   socket?.close();
   Object.assign(controllers, { code: null, pads: [], sentLocal: null, sentGame: null });
   reserveControllerPlayers();
+  renderControllersPanel();
 }
 
 function connectControllers() {
@@ -96,6 +98,7 @@ function onControllersMessage(message) {
     return;
   }
   if (message.type === 'replaced') endControllers();
+  if (message.type === 'press') lightController(message.player);
   if (message.type === 'pause') requestPlayerExit();
   if (message.type === 'resume' && playerSession.dialogMode === 'menu') closePlayerDialog();
   if (message.type !== 'state') return;
@@ -107,9 +110,11 @@ function onControllersMessage(message) {
   }
   controllers.opening = false;
   controllers.code = message.code;
+  const before = controllers.pads;
   controllers.pads = message.pads;
   reserveControllerPlayers();
   syncControllers();
+  controllersChanged(before, message.pads);
 }
 
 // ---------- the game ----------
@@ -137,8 +142,12 @@ function releaseControllers() {
 // players of the computer's own pads.
 function syncControllers() {
   const adapter = controllers.layout ? playerPhones() : null;
-  const game = { type: 'game', layout: adapter ? controllers.layout : null, paused: playerSession.dialogOpen };
+  const game = { type: 'game', layout: adapter ? controllers.layout : null, paused: playerSession.dialogOpen, ...(isControllersOpen() && { trying: true }) };
   const local = { type: 'local', players: adapter?.padPlayers?.() || [] };
+  if (String(controllers.local) !== String(local.players)) {
+    controllers.local = local.players;
+    renderControllersPanel();
+  }
   for (const [key, message] of [['sentLocal', local], ['sentGame', game]]) {
     const text = JSON.stringify(message);
     if (controllers[key] !== text && sendToControllers(message)) controllers[key] = text;
@@ -150,10 +159,16 @@ function controllersGameStarted(layout) {
   controllers.layout = layout;
   reserveControllerPlayers();
   syncControllers();
+  // The menu was opened while the game loaded.
+  if (playerSession.dialogMode === 'menu') {
+    renderControllersButton();
+    updatePlayerDialogSelection();
+  }
 }
 
 function controllersGameEnded() {
   controllers.layout = null;
+  hideControllersNotice();
   syncControllers();
 }
 

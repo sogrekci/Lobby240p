@@ -405,8 +405,29 @@ EmulatorJS lacks is skipped.
 
 ## Phones as controllers
 
-(1.3b, `system/js/controllers.js`; the server's side: [security.md](security.md#phones-as-controllers).
-Nothing in the launcher opens it yet.)
+(1.3b, `system/js/controllers.js`, `controllersView.js`; the phone's page
+`system/pad.html`, `js/padPage.js`, `css/pad.css`; the server's side:
+[security.md](security.md#phones-as-controllers).)
+
+- **CONTROLLERS** is in the pause menu of every game EmulatorJS runs, on the server's own
+  computer. A panel over the paused game shows the QR code, the code, the
+  address and players 1 to 4; a light goes on when a phone presses a button, so each
+  finds out who they are (the phones keep their buttons meanwhile). The session
+  starts when the panel first opens and lasts over the next games until CLOSE
+  FOR PHONES. With LAN ACCESS off the panel says what it is for and offers to
+  switch it on.
+- **Over the game** a notice says for 3.5 seconds that a phone joined or is back
+  (green), lost the connection or left (red).
+- **The phone's page** (`/pad`) has the same buttons as a game played on that phone
+  (`touchPad.js`), as large as the screen allows (`arrange`): held sideways
+  the shoulder buttons are in the upper corners, upright above the others. A finger slides from button to
+  button; one that began on the cross or the stick holds it beyond its edge.
+  Its other pages: the code, which player, paused, no game runs, connection
+  lost, closed. It is made for fingers and a mouse; the code can be typed too.
+- **The connection:** while a game runs the phone sends something every 50 ms,
+  because a radio that rests answers late. A phone that hears nothing for 4
+  seconds says CONNECTION LOST and tries every second; its key, kept in the
+  browser, brings it back to its player. A page that is closed says so at once.
 
 - **The launcher is the session's host,** not the player page: its WebSocket
   outlives a game, and the player page may connect to nothing more than before.

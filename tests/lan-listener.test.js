@@ -316,6 +316,13 @@ test('from the home network: pair first, then play; never as the owner, never un
     }
     assert.equal((await get(`${plain}api/pair`, { method: 'POST', headers: { Origin: plain.slice(0, -1) } })).status, 403);
 
+    // A phone as a controller: its page, which https:// leads to as well.
+    const pad = await get(`${plain}pad`);
+    assert.equal(pad.status, 200);
+    assert.match(pad.text, /padPage\.js/);
+    assert.equal(pad.headers['x-frame-options'], 'DENY');
+    for (const headers of [{}, { Cookie }]) assert.equal((await get(`${url}pad`, { headers })).headers.location, `${plain}pad`);
+
     // A stranger who asks too much is held up; the device is not.
     const statuses = [];
     for (let index = 0; index < RATES.visitor.burst + 20; index++) statuses.push((await get(rom)).status);

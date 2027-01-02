@@ -9,7 +9,7 @@
 // else is a VISITOR, who gets the page that pairs a device and may send its code
 // (pairing.js). All of these come over HTTPS (or from this computer); a
 // request in PLAIN HTTP gets only the page that says which warning its browser
-// shows on the way there.
+// shows on the way there, and the page of a phone that is a controller.
 
 const OWNER = 'owner';
 const DEVICE = 'device';
@@ -70,6 +70,11 @@ const PLAIN_FILES = new Set([
   '/system/fonts/PressStart2P-Regular.ttf', '/system/img/icons/favicon.ico', '/system/img/icons/apple-touch-icon.png',
 ]);
 
+// A phone as a controller (1.3b): its page, in plain HTTP only.
+const PAD_ADDRESS = '/pad';
+const PAD_PAGE = '/system/pad.html';
+for (const url of [PAD_ADDRESS, PAD_PAGE, '/system/css/pad.css', '/system/js/padPage.js', '/system/js/touchPad.js']) PLAIN_FILES.add(url);
+
 // The live connections (1.3b): the page that runs the game on the computer, and
 // a phone that is a controller. That one comes over plain HTTP, so that a guest
 // gets no browser's warning; it needs the session's code (controllerSession.js).
@@ -81,6 +86,7 @@ function mayConnect(role, url) {
 
 // What is served for a page's address: the launcher, or the page before it.
 function pageFor(role, requestPath) {
+  if (role === PLAIN && requestPath === PAD_ADDRESS) return PAD_PAGE;
   if (role === OWNER || role === DEVICE || !LAUNCHER_PAGES.has(requestPath)) return requestPath;
   return role === PLAIN ? WARNING_PAGE : PAIRING_PAGE;
 }
@@ -138,5 +144,5 @@ function changesFromDevice({ selection, ...changes }, isKnown) {
 }
 
 module.exports = {
-  OWNER, DEVICE, VISITOR, PLAIN, VISITOR_FILES, PLAIN_FILES, HOST_SOCKET, PAD_SOCKET, mayConnect, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
+  OWNER, DEVICE, VISITOR, PLAIN, VISITOR_FILES, PLAIN_FILES, PAD_ADDRESS, HOST_SOCKET, PAD_SOCKET, mayConnect, mayRequest, pageFor, systemsForDevice, chosenFoldersForDevice, settingsForDevice, changesFromDevice,
 };

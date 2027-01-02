@@ -176,7 +176,7 @@ test('phones take the players after the computer\'s, and press for theirs', () =
   const third = phone(JOIN);
   assert.deepEqual([first, second, third].map((end) => end.last('you').player), [2, 4, null]);
   assert.deepEqual(first.last('you').taken, [1, 3, 4]);
-  assert.deepEqual(first.last('game'), { type: 'game', layout: 'snes', paused: false });
+  assert.deepEqual(first.last('game'), { type: 'game', layout: 'snes', paused: false, trying: false });
   assert.deepEqual(computer.last('state').pads.map((pad) => [pad.player, pad.name, pad.connected]), [[2, 'iPhone, Safari', true], [4, 'Android, Chrome', true], [null, 'iPhone, Safari', true]]);
   assert.equal(JSON.stringify(computer.said).includes(first.last('you').key), false, 'a phone\'s key is its own');
   first.say([8, 1]);
@@ -228,6 +228,12 @@ test('no button stays down: pause, another game, a dropped or silent phone', () 
   released(() => computer.say({ ...GAME, paused: true }));
   end.say([0, 1]);
   assert.equal(computer.inputs().length, 1, 'nothing while it is paused');
+  computer.say({ ...GAME, paused: true, trying: true });
+  assert.equal(end.last('game').trying, true);
+  end.say([0, 1]);
+  end.say([0, 0]);
+  assert.deepEqual(computer.said.filter((message) => message.type === 'press'), [{ type: 'press', player: 2 }], 'the light in CONTROLLERS');
+  assert.equal(computer.inputs().length, 1);
   end.say({ type: 'resume' });
   assert.deepEqual(computer.last('resume'), { type: 'resume', player: 2 });
   computer.say(GAME);
@@ -253,6 +259,7 @@ test('a phone that dropped gets its place back for a minute', () => {
   // Twice at once: the newer connection counts.
   const again = phone({ type: 'join', key });
   assert.equal(back.open, false);
+  assert.ok(back.last('replaced'), 'its older tab does not try again');
   assert.equal(computer.last('state').pads.length, 2);
   again.drop();
   other.say([]);
@@ -296,6 +303,17 @@ test('what is no message of ours ends a phone\'s connection', () => {
   const flood = phone(JOIN);
   for (let index = 0; index < session.BURST + 5; index++) flood.say([0, index % 2]);
   assert.equal(flood.open, false);
+});
+
+test('a phone hears once a second that the computer is there', () => {
+  const { host, phone, wait } = setUp();
+  host().say({ type: 'open' });
+  const end = phone(JOIN);
+  for (let index = 0; index < 20; index++) end.say([]);
+  assert.equal(end.inputs().length, 1);
+  wait(1000);
+  end.say([]);
+  assert.equal(end.inputs().length, 2);
 });
 
 test('there are only so many phones', () => {

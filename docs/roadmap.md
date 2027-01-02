@@ -326,8 +326,9 @@ touched for a while goes dark, and the page has to come back by itself.
 - [x] **Players** ([player.md](player.md#phones-as-controllers)): phones and the computer's own pads take their places without
   a clash; through `emulatorAdapter.js`. A phone that drops releases every
   button it held.
-- [ ] **The controller page** (the running system's touch buttons, as in 1.3a)
-  **and the screens on the computer.**
+- [x] **The controller page** (the running system's touch buttons, as in 1.3a)
+  **and the screens on the computer** ([player.md](player.md#phones-as-controllers)).
+  Tried with an emulated phone in headless Chrome.
 - [ ] **Tries with real phones, a short security review and the guide.**
 
 ### 1.3c Screen streaming

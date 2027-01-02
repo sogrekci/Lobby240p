@@ -283,16 +283,31 @@ device; the popup player.
 - EmulatorJS 4.2.3 takes the buttons and sticks of players 1 to 4 through
   `gameManager.simulateInput(player, input, value)`, which its own touch buttons
   use for player 1 (read in its code; players 2 to 4 are not tried yet).
-- Safari may refuse a WebSocket over our own certificate even where it let the
-  page pass ([WebKit 41419](https://bugs.webkit.org/show_bug.cgi?id=41419), an
-  old report; iOS 27 is not known).
+- Safari once refused a WebSocket over a certificate let pass by hand
+  ([WebKit 41419](https://bugs.webkit.org/show_bug.cgi?id=41419), an old
+  report); on iOS 27 it connects (below), so 1.3c can use one too.
 - Safari has no `navigator.vibrate`; a browser on Android may.
+
+**Tried on 2027-01-02** with a throwaway page, an iPhone with iOS 27 (Safari) and
+the computer in the same home network. The delay is half of the way there and
+back, in ms:
+
+| | HTTP: half / 95 % / longest | HTTPS: half / 95 % / longest |
+|---|---|---|
+| 150 messages, 33 ms apart | 3.5 / 4 / 9.5 | 3.5 / 4.5 / 6 |
+| 8 messages, a second apart | 5.5 / – / 28 | 5.5 / – / 24.5 |
+| 15 taps on a button | 5 / – / 6 | 4 / – / 20.5 |
+
+None was lost. Encryption costs nothing here. After a quiet second single messages
+took over 20 ms, so the controller sends something small all the time while a
+game runs. Over plain HTTP there is no Screen Wake Lock: a phone that is not
+touched for a while goes dark, and the page has to come back by itself.
 
 **The steps,** a commit each:
 
-- [ ] **A trial outside the repository,** on an iPhone: a WebSocket over plain
-  HTTP and over our certificate, and the delay. The aim: mostly under 20 ms from
-  the phone to the computer, seldom over 50.
+- [x] **A trial outside the repository,** on an iPhone: a WebSocket over plain
+  HTTP and over our certificate, and the delay. The aim was mostly under 20 ms
+  from the phone to the computer, seldom over 50: met, in one network.
 - [ ] **Mockups:** the controller page, joining, the players on the computer.
 - [ ] **The server:** a WebSocket relay with Node built-ins (the HTTP upgrade
   and RFC 6455 framing), the session with its code, and limits. It only forwards

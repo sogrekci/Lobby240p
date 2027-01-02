@@ -75,6 +75,9 @@ The game's own buttons are EmulatorJS's: its controls menu (in the bar at
 the bottom of the game, shown when you move the mouse) shows and changes
 them for each player. On the keyboard, Start is Enter and Select is V.
 
+On a phone or tablet a game has [touch buttons](devices.md#play-by-touch), and
+❚❚ at the top right opens the pause menu.
+
 ## The attract mode
 
 While [videos of random games](browsing.md#attract-mode) play by themselves:

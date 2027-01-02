@@ -6,11 +6,15 @@ What Lobby240p does not do, or has not been tested to do.
 
 ## Where it runs
 
-- **One computer, one person.** Lobby240p answers only the computer it runs
-  on: it cannot be opened from a phone, a TV or another computer on your
-  network. (Access from your network is planned.)
-- **Desktop browsers with a mouse, keyboard or gamepad.** Touch screens and
-  mobile browsers are not supported.
+- **Your computer and your home network.** Other devices at home can play
+  when you [let them](devices.md); from the internet Lobby240p cannot be
+  reached.
+- **Phones and tablets:** only an iPhone with iOS 27 (Safari) has been tried.
+  iPads, Android devices, and PSP and DOS games on a device have not. Games have
+  touch buttons, but the screens of Lobby240p are laid out for a larger
+  display, and there is no keyboard on the screen for home computers.
+- **Each device's browser warns once** about the connection
+  ([why](devices.md#the-browsers-warning)).
 - **Tested on macOS and Windows.** Linux is expected to work (`start.sh`
   is the same as on macOS) but was not tried on a Linux desktop.
 - **Edge and Firefox have not been tested.** Chrome (on macOS and
@@ -82,4 +86,5 @@ What Lobby240p does not do, or has not been tested to do.
   another (marked ⚠).
 - **Saves from Lobby240p before 0.9** (kept by EmulatorJS under a shared
   ID) are not moved to the current per-game saves.
-- **No online play (netplay).** Two to four players play on one computer.
+- **No online play (netplay).** Two to four players play on one computer or
+  device; several devices each play a game of their own.

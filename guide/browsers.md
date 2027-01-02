@@ -9,6 +9,9 @@
 | **Safari** | Tested on macOS. Needs one click or key per game (below). |
 | **Firefox** | Not tested with Lobby240p. It supports what Lobby240p uses, so it may well work, but nothing is promised. |
 
+These are the browsers of a computer. For phones and tablets, and the warning a
+browser shows there, see [Play on other devices](devices.md).
+
 Open Lobby240p at `http://127.0.0.1:8080/`, as the start script does.
 Opening its HTML files directly (`file://…`) does not work.
 

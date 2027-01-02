@@ -233,8 +233,12 @@ Not tried: an iPad, Edge, Windows, HTTPS in any browser.
   take all 256 connections and keep the devices out; a paired device could write
   saves and Favorites for games that do not exist, without end. The rest is
   written down as known limits ([security.md](security.md#who-may-ask-for-what)).
-- [ ] **The guide:** LAN access, phones and touch; `settings/` now holds a private
-  key and is not to be given to others.
+- [x] **The guide** (plan approved 2027-01-02): a page of its own,
+  [Play on other devices](../guide/devices.md), and the pages that said no other
+  device can reach Lobby240p. It names what has been tried (an iPhone with iOS 27)
+  and what has not (iPads, Android, PSP and DOS on a device): update it after
+  the tries below. `settings/` holds a private key now and is not to be given to
+  others.
 - [ ] **(verify)** With real devices: CONTINUE from one device to another, the
   same game open on two, a device whose clock is wrong (times decide which
   in-game save is newer), sleep and a changed address, the firewalls of

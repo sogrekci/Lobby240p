@@ -41,8 +41,8 @@ Windows](#the-first-time-on-macos-and-windows).
 
 The start script checks Node.js, starts Lobby240p and opens your browser at
 `http://127.0.0.1:8080/`. If the browser does not open, open that address
-yourself. Lobby240p only answers your own computer; other devices on your
-network cannot reach it.
+yourself. Lobby240p only answers your own computer, until you let [other
+devices at home](devices.md) in.
 
 If another program already uses port 8080, Lobby240p says so and stops.
 Close that program, or start Lobby240p on another port from a terminal in
@@ -149,7 +149,8 @@ version is a new folder, and these four move into it:
 1. Stop Lobby240p (close its Terminal or Command Prompt window) and its
    browser tab.
 2. Copy `settings/` and `saves/` somewhere safe, in case you want to go
-   back to the old version.
+   back to the old version. (Keep `settings/` to yourself: with [LAN
+   access](devices.md) it holds a private key.)
 3. Download the new `Lobby240p-<version>.zip` and unpack it next to the old
    folder.
 4. In the new folder, delete `games/`, `settings/`, `saves/` and

@@ -61,6 +61,7 @@ then global. A game's settings are also in its [GAME MENU](browsing.md#the-game-
 | | Genre cards (see [Browsing](browsing.md#genre-cards)) | off | global |
 | | Card position: before or after the systems | after | global |
 | | Hide empty cards | on | global |
+| HOME NETWORK | LAN access: play on [other devices](devices.md) at home | off | global |
 | LIBRARY FOLDERS | Library folder; a folder for one system (see [Your library](library.md#games-in-another-folder)) | none | global, system |
 | LIBRARY DATA | Empty library question | on | global |
 
@@ -75,6 +76,9 @@ the version of Lobby240p you have; its WHAT'S NEW lists what changed in it.
 CHECK FOR UPDATES there asks GitHub for a newer version, and UPDATE TO
 downloads it; RESTART WITH then starts it, and GO BACK TO starts the
 version before again.
+
+On a [paired device](devices.md#what-is-shared-and-what-is-not) SETTINGS has
+fewer sections, and what you change there is kept on that device only.
 
 ## Resetting
 
@@ -125,4 +129,5 @@ belongs to the value). Lines Lobby240p does not understand are kept,
 ignored, and listed in Library Health.
 
 Deleting the `settings/` folder resets Lobby240p completely, including
-Favorites, play history and collections.
+Favorites, play history, collections and the paired devices. Do not give the
+folder to others: with [LAN access](devices.md) it holds a private key.

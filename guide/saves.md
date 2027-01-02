@@ -35,6 +35,9 @@ Each save notes the EmulatorJS version and core that made it. A save made
 by another one is marked ⚠: it may not load, because emulator cores cannot
 always read each other's states. CONTINUE skips such saves.
 
+Saves made on [another device](devices.md) at home are in the same list; deleting
+them is done on the computer.
+
 ## Battery saves
 
 Many games save on their own (in-game save points, high scores): in the

@@ -22,7 +22,9 @@ To pause or leave a game:
 - keyboard: hold **Escape** for a moment (in fullscreen, one press
   leaves fullscreen and opens the menu);
 - gamepad: press **Select + Start** together;
-- mouse: move it and click **✕** in the corner.
+- mouse: move it and click **✕** in the corner;
+- touch: **❚❚** at the top right (see [Play by
+  touch](devices.md#play-by-touch)).
 
 A hint at the bottom of the screen says so when a game starts in
 fullscreen or in a popup window, or when the help bar is off.

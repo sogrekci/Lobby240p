@@ -29,8 +29,10 @@ names most problems with your library and says what to do.
   not a finished release by Lobby240p's maintainer: do not install it by
   hand either.
 - **"421 Misdirected Request":** Lobby240p answers only at
-  `http://127.0.0.1:8080/` or `http://localhost:8080/`, not under another
-  name for your computer.
+  `http://127.0.0.1:8080/` or `http://localhost:8080/`, and with LAN access at
+  the address HOME NETWORK shows, not under another name for your computer.
+- **A phone or another computer cannot open Lobby240p:** see [Play on other
+  devices](devices.md#when-it-does-not-work).
 
 ## The library
 

@@ -36,6 +36,9 @@ the emulator is installed for offline play.
 - **Plays it.** Games run inside the launcher with
   [EmulatorJS](https://emulatorjs.org/), with CRT shaders, fullscreen, and
   two to four players on gamepads. → [Playing](guide/playing.md)
+- **Plays on your phone and tablet too.** Let other devices at home in with a QR
+  code; they play in their browser, with touch buttons, and share your saves.
+  Off until you switch it on. → [Play on other devices](guide/devices.md)
 - **Has cheats, if you want them.** Use your own cheat files or install them,
   and switch them on in the pause menu. → [Cheats](guide/playing.md#cheats)
 - **Keeps your progress on disk.** Save states with screenshots, CONTINUE

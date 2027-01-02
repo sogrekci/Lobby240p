@@ -217,6 +217,11 @@ left out of the copy, and the page was told that it runs on Windows, so that the
 help bar names PGUP/PGDN. The scripts are on the maintainer's machine
 (`system/mockups/screenshots-1.2/`).
 
+For 1.3 (2027-01-02) two were added: `home-network`, with the demo library, a
+made-up address and a code that had ended, and `touch`, a phone held sideways
+(844×390 at twice the size, Chrome's phone emulation) with a small NES scene
+drawn for it, because demo games have no touch buttons.
+
 When `grid.webp` changes, render the social preview below again.
 
 ### `tools/social-preview.html`

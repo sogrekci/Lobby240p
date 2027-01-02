@@ -11,6 +11,7 @@ it. This guide explains every feature, one page per topic.
 | [Browsing your games](browsing.md) | The main screen: systems, lists and grids, search, sorting and filters, the GAME MENU, Favorites, collections and genre cards, the attract mode, statistics. |
 | [Controls](controls.md) | Every key, mouse action and gamepad button, and the help bar. |
 | [Playing](playing.md) | Starting a game, the pause menu, cheats, fullscreen, shaders, two to four players. |
+| [Play on other devices](devices.md) | Phones, tablets and other computers at home: switching it on, pairing, the browser's warning, touch buttons. |
 | [Saves](saves.md) | Save states, CONTINUE, the save list, battery saves, saves made with cheats. |
 | [Settings](settings.md) | The SETTINGS screen, every setting, the settings file, resetting, exporting and importing your library data. |
 | [Library Health](library-health.md) | The report that tells you what is missing or wrong in your library. |

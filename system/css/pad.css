@@ -43,6 +43,20 @@ h1.player{ color: var(--c); }
 .cross .left{ left: 2%; top: 36%; width: 33%; height: 28%; } .cross .right{ right: 2%; top: 36%; width: 33%; height: 28%; }
 .stick{ border: 2px solid rgba(232, 121, 249, 0.75); border-radius: 50%; background: rgba(20, 10, 34, 0.6); }
 .stick i{ position: absolute; inset: 28%; border-radius: 50%; background: rgba(232, 121, 249, 0.55); pointer-events: none; }
+/* The cross as a stick: four marks and a knob that follows the finger. */
+.round-cross{ position: absolute; cursor: pointer; border: 2px solid rgba(232, 121, 249, 0.75); border-radius: 50%; background: rgba(20, 10, 34, 0.6); }
+.round-cross i{ position: absolute; border: 7px solid transparent; opacity: 0.35; }
+.round-cross i.on{ opacity: 1; }
+.round-cross .up{ left: calc(50% - 7px); top: -1px; border-bottom: 10px solid #fff; } .round-cross .down{ left: calc(50% - 7px); bottom: -1px; border-top: 10px solid #fff; }
+.round-cross .left{ top: calc(50% - 7px); left: -1px; border-right: 10px solid #fff; } .round-cross .right{ top: calc(50% - 7px); right: -1px; border-left: 10px solid #fff; }
+.round-cross b{ position: absolute; inset: 27%; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 40% 35%, #f0a5fb, #c0266f); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5); }
+.switch{
+  position: absolute; display: flex; gap: 3px; padding: 3px; border: 1px solid rgba(232, 121, 249, 0.45); border-radius: 22px;
+  background: rgba(10, 5, 18, 0.7); cursor: pointer;
+}
+.switch i{ flex: 1; display: grid; place-items: center; border-radius: 19px; }
+.switch i.on{ background: linear-gradient(90deg, #c0266f, #e879f9); }
+.switch svg{ width: 20px; height: 20px; fill: #fff; }
 .who{
   position: absolute; width: 150px; height: 52px; padding: 0; border: 0; background: none; cursor: pointer;
   color: var(--c); font: 11px/1.8 'Press Start 2P', monospace;

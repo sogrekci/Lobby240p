@@ -24,6 +24,7 @@ test('every system\'s buttons fit phones and tablets held both ways, and none is
       // The player's name and the pause button.
       const top = sideways ? { kind: 'top', x: width / 2 - 108, y: 12, w: 210, h: 52 } : { kind: 'top', x: 0, y: 0, w: width, h: 64 };
       const all = [...controls, top];
+      if (sideways && Pad.canSwitch(controls)) all.push({ kind: 'switch', ...Pad.switchPlace(width, sideways) });
       all.forEach((a, index) => {
         const name = `${width}×${height} ${system} ${a.text || a.kind}`;
         assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= width + 0.5 && a.y + a.h <= height + 0.5, `${name} is on the screen`);
@@ -31,6 +32,11 @@ test('every system\'s buttons fit phones and tablets held both ways, and none is
       });
     }
   }
+});
+
+test('the cross can be a stick, except where the system has one', () => {
+  const without = TouchPad.SYSTEMS.filter((system) => !Pad.canSwitch(Pad.arrange(TouchPad.layoutFor(system), 844, 390).controls));
+  assert.deepEqual(without.sort(), ['n64', 'psp']);
 });
 
 const middle = (control) => ({ x: control.x + control.w / 2, y: control.y + control.h / 2 });

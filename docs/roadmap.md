@@ -330,8 +330,9 @@ touched for a while goes dark, and the page has to come back by itself.
   **and the screens on the computer** ([player.md](player.md#phones-as-controllers)).
   Tried with an emulated phone in headless Chrome, then by the maintainer with
   an iPhone with iOS 27 (Safari): it all worked. Asked for after it: BACK in
-  WHICH PLAYER ARE YOU? (done), and a stick in place of the cross, with a
-  switch between the two (mockup first).
+  WHICH PLAYER ARE YOU?, and a stick in place of the cross with a switch between
+  the two (mockup approved 2027-01-02: the switch is on the controller, the
+  stick comes first). Both are done.
 - [ ] **Tries with real phones, a short security review and the guide.**
 
 ### 1.3c Screen streaming

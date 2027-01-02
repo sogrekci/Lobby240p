@@ -12,6 +12,7 @@
   'use strict';
 
   const KEY_NAME = 'lobby240p.controller';
+  const DIRECTIONS_NAME = 'lobby240p.controller.directions';
   const BEAT_MS = 50; // while a game runs: a radio that rests answers late
   const IDLE_BEAT_MS = 900;
   const SILENT_MS = 4000; // the server answers at least every second
@@ -94,6 +95,13 @@
     smalls.forEach((part, index) => put(part, (width - smallRow) / 2 + index * (smallWidth + smallGap), height - smallBottom - 40, smallWidth, 40));
     return { controls, sideways, unit: u };
   }
+
+  // The cross can be a stick instead: the same eight directions, drawn round.
+  // Not where the system has a stick of its own beside the cross.
+  const SWITCH = { w: 102, h: 44 };
+  const canSwitch = (controls) => controls.some((control) => control.kind === 'cross') && !controls.some((control) => control.kind === 'stick');
+  const firstCross = (controls) => controls.filter((control) => control.kind === 'cross').sort((a, b) => a.x - b.x)[0];
+  const switchPlace = (width, sideways) => ({ x: sideways ? (width - SWITCH.w) / 2 : width - 178, y: sideways ? 76 : 16, ...SWITCH });
 
   // ---------- what a finger presses ----------
 
@@ -261,6 +269,8 @@
     let shown = '';
     let storage = null;
     try { storage = win.localStorage; } catch (error) { /* private browsing */ }
+    let asStick = true;
+    try { asStick = storage.getItem(DIRECTIONS_NAME) !== 'cross'; } catch (error) { /* the first choice */ }
 
     const node = (tag, className = '', text = '') => {
       const made = doc.createElement(tag);
@@ -375,14 +385,46 @@
 
     // ---------- the controller ----------
 
+    function drawing(box, path) {
+      const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', box);
+      const line = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', path);
+      line.setAttribute('fill-rule', 'evenodd');
+      svg.append(line);
+      return svg;
+    }
+
+    function switchButton(sideways, width) {
+      const made = button('switch', '', () => {
+        letGo();
+        asStick = !asStick;
+        try { storage.setItem(DIRECTIONS_NAME, asStick ? 'stick' : 'cross'); } catch (error) { /* for this visit */ }
+        drawStage();
+      });
+      made.setAttribute('aria-label', `Directions: ${asStick ? 'stick' : 'D-pad'}. Change`);
+      const sides = [['M7 1h6v6h6v6h-6v6H7v-6H1V7h6z', !asStick], ['M10 1a9 9 0 100 18 9 9 0 000-18zm0 2a7 7 0 110 14 7 7 0 010-14zm0 3a4 4 0 100 8 4 4 0 000-8z', asStick]];
+      for (const [path, on] of sides) {
+        const side = node('i', on ? 'on' : '');
+        side.append(drawing('0 0 20 20', path));
+        made.append(side);
+      }
+      const at = switchPlace(width, sideways);
+      Object.assign(made.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
+      return made;
+    }
+
     function drawStage() {
       const width = stage.clientWidth;
       const height = stage.clientHeight;
       const arranged = arrange(TouchPad.layoutFor(view.game.layout), width, height);
+      const switched = canSwitch(arranged.controls);
+      const round = switched && asStick ? firstCross(arranged.controls) : null;
       controls = arranged.controls.map((control) => {
         const held = isHeld(control);
-        const made = node('div', held ? (control.kind === 'stick' ? 'stick' : 'cross') : `key ${control.kind}${control.shape ? ' shape' : ''}`);
+        const made = node('div', held ? (control.kind === 'stick' ? 'stick' : control === round ? 'round-cross' : 'cross') : `key ${control.kind}${control.shape ? ' shape' : ''}`);
         if (control.kind === 'stick') made.append(node('i'));
+        else if (control === round) made.append(...['up', 'down', 'left', 'right'].map((name) => node('i', name)), node('b'));
         else if (held) for (const name of ['up', 'down', 'left', 'right']) made.append(node('i', name));
         else {
           made.textContent = control.text;
@@ -390,7 +432,7 @@
           made.style.fontSize = `${Math.round(size)}px`;
         }
         Object.assign(made.style, { left: `${control.x}px`, top: `${control.y}px`, width: `${control.w}px`, height: `${control.h}px` });
-        return { ...control, node: made };
+        return { ...control, knob: control.kind === 'stick' || control === round ? made.lastChild : null, node: made };
       });
       const who = button(`who p${view.player}`, `PLAYER ${view.player}`, () => { letGo(); choosing = true; render(); });
       who.append(node('small', '', 'CHANGE'));
@@ -400,16 +442,21 @@
       who.style.left = arranged.sideways ? `${width / 2 - 108}px` : '8px';
       pause.style.left = arranged.sideways ? `${width / 2 + 50}px` : `${width - 64}px`;
       who.style.top = pause.style.top = '12px';
-      stage.replaceChildren(...controls.map((control) => control.node), who, pause);
+      if (!arranged.sideways) who.style.width = '124px';
+      stage.replaceChildren(...controls.map((control) => control.node), who, pause, ...(switched ? [switchButton(arranged.sideways, width)] : []));
     }
 
     function showPressed(pressed) {
       for (const control of controls) {
-        if (control.kind === 'stick') {
+        if (control.knob) {
           const finger = [...fingers.values()].find((entry) => entry.held === control);
-          const part = (value, start, size) => clamp((value - start - size / 2) / (size / 2), -1, 1) * 30;
-          control.node.firstChild.style.transform = finger ? `translate(${part(finger.x, control.x, control.w)}%, ${part(finger.y, control.y, control.h)}%)` : '';
-        } else if (isHeld(control)) control.inputs.forEach((input, index) => control.node.children[index].classList.toggle('on', pressed.has(input)));
+          const dx = finger ? finger.x - control.x - control.w / 2 : 0;
+          const dy = finger ? finger.y - control.y - control.h / 2 : 0;
+          const near = Math.min(1, control.w * 0.3 / (Math.hypot(dx, dy) || 1));
+          control.knob.style.transform = `translate(${dx * near}px, ${dy * near}px)`;
+        }
+        if (control.kind === 'stick') continue;
+        if (isHeld(control)) control.inputs.forEach((input, index) => control.node.children[index].classList.toggle('on', pressed.has(input)));
         else control.node.classList.toggle('down', pressed.has(control.inputs[0]));
       }
     }
@@ -487,5 +534,5 @@
     return connection;
   }
 
-  return Object.freeze({ arrange, directions, pressedBy, createConnection, install, BEAT_MS, SILENT_MS, STICK_MAX });
+  return Object.freeze({ arrange, canSwitch, switchPlace, directions, pressedBy, createConnection, install, BEAT_MS, SILENT_MS, STICK_MAX });
 }));
